@@ -48,5 +48,14 @@ namespace Chronokeep.Objects.ChronokeepRemote
         [JsonPropertyName("readers")]
         public List<RemoteReader> Readers { get; init; } = [];
     }
+
+    /*
+     * Response for heartbeats request.
+     */
+    public class GetHeartbeatsResponse
+    {
+        [JsonPropertyName("heartbeats")]
+        public List<ReaderHeartbeat> Heartbeats { get; init; } = [];
+    }
 }
 

@@ -306,6 +306,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 </DataGrid.Columns>
                             </DataGrid>
                     </Expander>
+                    <!-- The latest status of each remote reader that's downloading automatically. Only shown, and only
+                         fetched, while remote reads are being downloaded. Filled in by UpdateRemoteStatus. -->
+                    <Expander
+                        Name="RemoteStatusExpander"
+                        Header="Remote Status"
+                        Margin="5,5,5,0"
+                        IsExpanded="True"
+                        IsVisible="False"
+                        >
+                        <StackPanel Name="RemoteStatusList"/>
+                    </Expander>
                     <Expander
                         Name="ExtraExpander"
                         Header="More"

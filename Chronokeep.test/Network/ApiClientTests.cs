@@ -304,6 +304,71 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task GetHeartbeats_ParsesEveryField()
+        {
+            server.ResponseBody = """
+                {"heartbeats":[
+                  {"reader":"Finish","received":"2026-06-15T08:00:05Z","heartbeat":{
+                    "dev":"Portal 1","location":"Finish Line","now":1781510400000,"uptime":3725,
+                    "battery":"12450","charging":true,"hash":"Chronokeep Portal v0.2.4","upload_errors":2,
+                    "readers_connected":1,"readers_total":2,"reading":true,"chip_type":"DEC","temperature":61.5}},
+                  {"reader":"Start","received":"2026-06-15T07:59:00Z","heartbeat":{
+                    "dev":"Relay","location":"","now":1781510340000,"uptime":60,"battery":"","charging":false,
+                    "hash":"","upload_errors":0,"readers_connected":0,"readers_total":0,"reading":false,"chip_type":""}}
+                ]}
+                """;
+
+            var response = await RemoteHandlers.GetHeartbeats(api);
+
+            Assert.Equal(("GET", "heartbeats"), (server.Single().Method, server.Single().Path));
+            Assert.Equal("Bearer remote-token", server.Single().Authorization);
+            Assert.Equal("", server.SingleBody().GetProperty("reader").GetString());
+            Assert.Equal(2, response.Heartbeats.Count);
+
+            var finish = response.Heartbeats[0];
+            Assert.Equal("Finish", finish.ReaderName);
+            Assert.Equal(new DateTimeOffset(2026, 6, 15, 8, 0, 5, TimeSpan.Zero), finish.Received);
+            var hb = finish.Heartbeat;
+            Assert.Equal("Portal 1", hb.Device);
+            Assert.Equal("Finish Line", hb.Location);
+            Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1781510400000), hb.DeviceTime);
+            Assert.Equal(new TimeSpan(1, 2, 5), hb.UptimeSpan);
+            Assert.Equal("12450", hb.Battery);
+            Assert.True(hb.Charging);
+            Assert.Equal("Chronokeep Portal v0.2.4", hb.Hash);
+            Assert.Equal(2, hb.UploadErrors);
+            Assert.Equal((1, 2), (hb.ReadersConnected, hb.ReadersTotal));
+            Assert.True(hb.Reading);
+            Assert.Equal("DEC", hb.ChipType);
+            Assert.Equal(61.5, hb.Temperature);
+
+            // Remote leaves temperature out when the device couldn't read it.
+            Assert.Null(response.Heartbeats[1].Heartbeat.Temperature);
+        }
+
+        [Fact]
+        public async Task GetHeartbeats_SendsTheReaderName()
+        {
+            server.ResponseBody = "{\"heartbeats\":[]}";
+
+            var response = await RemoteHandlers.GetHeartbeats(api, "Finish");
+
+            Assert.Equal("Finish", server.SingleBody().GetProperty("reader").GetString());
+            Assert.Empty(response.Heartbeats);
+        }
+
+        [Fact]
+        public async Task GetHeartbeats_ErrorBecomesApiException()
+        {
+            server.Status = HttpStatusCode.Unauthorized;
+            server.ResponseBody = "{\"message\":\"Expired Key\"}";
+
+            var ex = await Assert.ThrowsAsync<ApiException>(() => RemoteHandlers.GetHeartbeats(api));
+
+            Assert.Contains("Expired Key", ex.Message);
+        }
+
+        [Fact]
         public async Task DeleteReads_ReturnsCount()
         {
             server.ResponseBody = "{\"count\":4}";

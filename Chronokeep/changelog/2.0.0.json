@@ -200,6 +200,7 @@
     "Anonymous runners show as Anonymous on the announcer page, without their city, state or comments.",
     "Fixed an issue where switching an event between Man/Woman and Male/Female relabeled its participants but results kept showing the old gender until they were processed again.",
     "Requests to the results and remote APIs, Runsignup, Chronoclocks, and the update check now ask the server to close the connection once it has replied, so servers aren't left holding connections open, especially on spotty connections.",
-    "Fixed an issue where emails sent from the Timing page weren't waited for, so a runner was marked as emailed even when the email failed and wasn't sent again. Failed emails are now logged and sent again the next time."
+    "Fixed an issue where emails sent from the Timing page weren't waited for, so a runner was marked as emailed even when the email failed and wasn't sent again. Failed emails are now logged and sent again the next time.",
+    "While reads are being downloaded from Chronokeep Remote, a Remote Status section under Stats on the Timing page shows the latest status of each remote reader set up to download: when it was last heard from, its battery, temperature, readers connected, whether it's reading, upload errors, uptime and software version. It refreshes every minute, and shows warnings in orange (such as a reader not heard from in over 3 minutes or running hot) and in red (too hot)."
   ]
 }
