@@ -1,0 +1,68 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="360" d:DesignHeight="200"
+        x:Class="Chronokeep.UI.LoadingWindow"
+        Title="Chronokeep"
+        Icon="avares://Chronokeep/icon.png"
+        Width="360"
+        Height="200"
+        CanResize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource PrimaryBackground}"
+        >
+    <Border BorderBrush="{DynamicResource BackgroundBrush}"
+            BorderThickness="1">
+        <StackPanel VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Spacing="12">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Spacing="12">
+                <Image Name="AppIcon"
+                       Source="avares://Chronokeep/icon.png"
+                       Width="56"
+                       Height="56"
+                       VerticalAlignment="Center"/>
+                <TextBlock Name="AppName"
+                           Text="Chronokeep"
+                           FontSize="32"
+                           Foreground="{DynamicResource ForegroundBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+            <ProgressBar Name="LoadingProgress"
+                         IsIndeterminate="True"
+                         Width="280"
+                         Height="6"
+                         MinHeight="6"
+                         Foreground="{DynamicResource LightPrimaryColor}"/>
+            <TextBlock Name="LoadingText"
+                       Text="Loading..."
+                       FontSize="14"
+                       Foreground="{DynamicResource ForegroundBrush}"
+                       HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Border>
+</Window>

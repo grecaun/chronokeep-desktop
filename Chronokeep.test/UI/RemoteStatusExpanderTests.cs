@@ -24,7 +24,8 @@ namespace Chronokeep.Test.UI
     {
         private readonly FakeApiServer server = new();
         private readonly Event theEvent;
-        private double temperature = 50.0;
+        private double? temperature = 50.0;
+        private string battery = "13150";
         private string heartbeatReaders = "Finish A,Elsewhere";
 
         public RemoteStatusExpanderTests()
@@ -51,7 +52,7 @@ namespace Chronokeep.Test.UI
                 received = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 heartbeat = new
                 {
-                    dev = "Portal 1", location = "Finish Line", now = 0, uptime = 120, battery = "13150", charging = false,
+                    dev = "Portal 1", location = "Finish Line", now = 0, uptime = 120, battery, charging = false,
                     hash = "Chronokeep Portal v0.2.4", upload_errors = 0, readers_connected = 1, readers_total = 2,
                     reading = true, chip_type = "DEC", temperature,
                 },
@@ -127,13 +128,18 @@ namespace Chronokeep.Test.UI
             Assert.True(Expander(page).IsVisible);
             // "Elsewhere" sent a heartbeat but isn't set up here, so it isn't shown.
             Assert.Equal(["Finish A", "Finish B"], rows.Select(r => r.ReaderName));
-            string a = rows[0].StatusText;
-            foreach (string piece in new[] { "Seen just now", "Portal 1", "13.15 V", "81.0 °C", "1/2 readers connected", "Reading" })
-            {
-                Assert.Contains(piece, a);
-            }
-            Assert.Equal(StatusLevel.Danger, rows[0].Parts.Single(p => p.Text!.StartsWith("81.0")).Tag);
-            Assert.Equal("No status in the last day", rows[1].StatusText);
+            RemoteReaderStatus a = rows[0];
+            Assert.Equal("(Portal 1)", a.DeviceText.Text);
+            Assert.Equal(
+                ["81.0 °C · 13.15 V · 1/2 · Reading", "Seen recently · Up 2m · 0 upload errors"],
+                a.LineTexts);
+            Assert.Equal("Chronokeep Portal v0.2.4", a.VersionText.Text);
+            Assert.Equal(StatusLevel.Danger, a.TemperatureText.Tag);
+            Assert.Equal(StatusLevel.Warning, a.ReadersText.Tag);
+            Assert.False(a.MessageText.IsVisible);
+            Assert.Equal("No status in the last day", rows[1].MessageText.Text);
+            Assert.True(rows[1].MessageText.IsVisible);
+            Assert.False(rows[1].BatteryText.IsEffectivelyVisible);
             FakeApiServer.Request request = ServerRequests.Of(server).Single(r => r.Path == "heartbeats");
             Assert.Equal(("GET", "Bearer tok"), (request.Method, request.Authorization));
         }
@@ -156,8 +162,8 @@ namespace Chronokeep.Test.UI
             await page.UpdateRemoteStatus(refresh: true);
 
             Assert.Equal(2, HeartbeatRequests());
-            Assert.Contains("76.5 °C", Rows(page)[0].StatusText);
-            Assert.Equal(StatusLevel.Warning, Rows(page)[0].Parts.Single(p => p.Text!.StartsWith("76.5")).Tag);
+            Assert.Equal("76.5 °C", Rows(page)[0].TemperatureText.Text);
+            Assert.Equal(StatusLevel.Warning, Rows(page)[0].TemperatureText.Tag);
         }
 
         [AvaloniaFact]
@@ -206,9 +212,57 @@ namespace Chronokeep.Test.UI
             List<RemoteReaderStatus> rows = await LoadedRows(page);
 
             Assert.Equal(["Finish A", "Start"], rows.Select(r => r.ReaderName));
-            Assert.Contains("Seen just now", rows[0].StatusText);
-            Assert.Equal("Unable to reach Broken", rows[1].StatusText);
-            Assert.Equal(StatusLevel.Warning, rows[1].Parts.Single().Tag);
+            Assert.Equal("Seen recently", rows[0].SeenText.Text);
+            Assert.Equal("Unable to reach Broken", rows[1].MessageText.Text);
+            Assert.Equal(StatusLevel.Warning, rows[1].MessageText.Tag);
+        }
+
+        [AvaloniaFact]
+        public async Task Last_seen_keeps_counting_between_fetches()
+        {
+            SetUpReaders(AddRemoteApi(server), "Finish A");
+            MainWindow.RemoteState = RemoteStatus.RUNNING;
+            TimingPage page = await OpenPage();
+            RemoteReaderStatus row = (await LoadedRows(page)).Single();
+            DateTimeOffset received = row.Status.Received!.Value;
+
+            page.UpdateRemoteSeen(received.AddSeconds(42));
+            Assert.Equal("Seen recently", row.SeenText.Text);
+
+            page.UpdateRemoteSeen(received.AddMinutes(4).AddSeconds(30));
+            Assert.Equal("Seen 4m ago", row.SeenText.Text);
+            Assert.Equal(StatusLevel.Warning, row.SeenText.Tag);
+            Assert.Equal(1, HeartbeatRequests());
+        }
+
+        [AvaloniaFact]
+        public async Task A_reader_without_a_temperature_or_battery_leaves_them_out()
+        {
+            SetUpReaders(AddRemoteApi(server), "Finish A");
+            MainWindow.RemoteState = RemoteStatus.RUNNING;
+            temperature = null;
+            battery = "0";
+            TimingPage page = await OpenPage();
+            RemoteReaderStatus row = (await LoadedRows(page)).Single();
+            await Settle();
+
+            Assert.False(row.TemperatureText.IsVisible);
+            Assert.False(row.BatteryText.IsVisible);
+            // No gap or stray dot where they'd be.
+            Assert.Equal(["1/2 · Reading", "Seen recently · Up 2m · 0 upload errors"], row.LineTexts);
+        }
+
+        [AvaloniaFact]
+        public async Task A_battery_without_a_temperature_leads_its_line()
+        {
+            SetUpReaders(AddRemoteApi(server), "Finish A");
+            MainWindow.RemoteState = RemoteStatus.RUNNING;
+            temperature = null;
+            TimingPage page = await OpenPage();
+            RemoteReaderStatus row = (await LoadedRows(page)).Single();
+            await Settle();
+
+            Assert.Equal("13.15 V · 1/2 · Reading", row.LineTexts.First());
         }
     }
 }

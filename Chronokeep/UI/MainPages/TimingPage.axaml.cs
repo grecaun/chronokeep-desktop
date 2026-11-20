@@ -92,6 +92,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     /// <summary>How often the Remote Status expander fetches the readers' latest heartbeats while it's showing.</summary>
     internal static readonly TimeSpan RemoteStatusRefresh = TimeSpan.FromSeconds(60);
     private readonly DispatcherTimer remoteStatusTimer = new() { Interval = RemoteStatusRefresh };
+    // Counts each reader's "last seen" up between fetches. It's shown to the minute, so this needn't run often.
+    private readonly DispatcherTimer remoteSeenTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     // The readers the Remote Status expander was last filled in for, so it's fetched again when they change.
     private string remoteStatusReaders = "";
     private bool fetchingRemoteStatus;
@@ -122,6 +124,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
 
         remoteStatusTimer.Tick += async (_, _) => await UpdateRemoteStatus(refresh: true);
+        remoteSeenTimer.Tick += (_, _) => UpdateRemoteSeen(DateTimeOffset.Now);
 
         // Set up the running clock.
         timer.Tick += Timer_Tick;
@@ -390,6 +393,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
         timer.Stop();
         remoteStatusTimer.Stop();
+        remoteSeenTimer.Stop();
     }
 
     // Reader changes are only listened for while the page is showing, so a page that's been replaced (or never
@@ -406,6 +410,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         base.OnDetachedFromVisualTree(e);
         RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
         remoteStatusTimer.Stop();
+        remoteSeenTimer.Stop();
     }
 
     /// <summary>The readers set up to download changed in the Remote Readers window.</summary>
@@ -622,6 +627,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         if (TopLevel.GetTopLevel(this) == null)
         {
             remoteStatusTimer.Stop();
+            remoteSeenTimer.Stop();
             return;
         }
         RemoteReadsController.RemoteStatus status = mWindow.IsRemoteRunning();
@@ -636,6 +642,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         if (readers.Count == 0)
         {
             remoteStatusTimer.Stop();
+            remoteSeenTimer.Stop();
             RemoteStatusExpander.IsVisible = false;
             RemoteStatusList.Children.Clear();
             remoteStatusReaders = "";
@@ -645,6 +652,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         if (!remoteStatusTimer.IsEnabled)
         {
             remoteStatusTimer.Start();
+        }
+        if (!remoteSeenTimer.IsEnabled)
+        {
+            remoteSeenTimer.Start();
         }
         string readerKey = string.Join("\n", readers.Select(r => $"{r.ApiiDentifier}:{r.Name}").Order());
         if ((!refresh && readerKey == remoteStatusReaders) || fetchingRemoteStatus)
@@ -671,6 +682,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         finally
         {
             fetchingRemoteStatus = false;
+        }
+    }
+
+    /// <summary>Counts each reader's "last seen" in the Remote Status expander up to <paramref name="now"/>.</summary>
+    internal void UpdateRemoteSeen(DateTimeOffset now)
+    {
+        foreach (RemoteReaderStatus row in RemoteStatusList.Children.OfType<RemoteReaderStatus>())
+        {
+            row.UpdateSeen(now);
         }
     }
 
@@ -702,10 +722,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             foreach (RemoteReader reader in group)
             {
-                List<StatusPart> parts = beats == null
-                    ? [new StatusPart($"Unable to reach {api.Nickname}", StatusLevel.Warning)]
-                    : HeartbeatStatus.Describe(reader.Name, beats.GetValueOrDefault(reader.Name), now);
-                rows.Add(new RemoteReaderStatus(reader.Name, parts));
+                ReaderStatus status = beats == null
+                    ? HeartbeatStatus.Unreachable(api.Nickname)
+                    : HeartbeatStatus.Describe(reader.Name, beats.GetValueOrDefault(reader.Name));
+                rows.Add(new RemoteReaderStatus(reader.Name, status, now));
             }
         }
         return [.. rows.OrderBy(r => r.ReaderName, StringComparer.OrdinalIgnoreCase)];

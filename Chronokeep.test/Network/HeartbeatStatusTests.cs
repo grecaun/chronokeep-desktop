@@ -2,7 +2,11 @@ using Chronokeep.Objects.ChronokeepRemote;
 
 namespace Chronokeep.Test.Network
 {
-    /// <summary>The status line shown under each reader in the Remote Readers window, built from its latest heartbeat.</summary>
+    /// <summary>
+    /// The fields shown for each reader in the Timing page's Remote Status expander, built from its latest heartbeat.
+    /// Temperature and battery are left out when the device didn't send them; other fields are always there, with a
+    /// muted "--" for anything missing.
+    /// </summary>
     public class HeartbeatStatusTests
     {
         private static readonly DateTimeOffset Now = new(2026, 6, 15, 8, 0, 0, TimeSpan.Zero);
@@ -38,39 +42,54 @@ namespace Chronokeep.Test.Network
                 },
             };
 
-        private static List<StatusPart> Describe(ReaderHeartbeat? beat) => HeartbeatStatus.Describe("Finish", beat, Now);
-
-        private static StatusPart Part(ReaderHeartbeat beat, string startsWith) =>
-            Describe(beat).Single(p => p.Text.StartsWith(startsWith));
+        private static ReaderStatus Describe(ReaderHeartbeat? beat) => HeartbeatStatus.Describe("Finish", beat);
 
         [Fact]
-        public void A_healthy_portal_shows_everything_plainly()
+        public void A_healthy_portal_fills_in_every_field_plainly()
         {
-            var parts = Describe(Beat(age: TimeSpan.FromSeconds(30), temperature: 52.3));
+            ReaderStatus status = Describe(Beat(temperature: 52.3));
 
-            Assert.Equal(
-                ["Seen 30s ago", "Portal 1", "13.15 V", "52.3 °C", "2/2 readers connected", "Reading", "Up 1h 2m", "Chronokeep Portal v0.2.4"],
-                parts.Select(p => p.Text));
-            Assert.DoesNotContain(parts, p => p.Level is StatusLevel.Warning or StatusLevel.Danger);
-            Assert.Equal(StatusLevel.Muted, parts.Single(p => p.Text.StartsWith("Up")).Level);
+            Assert.Equal("Portal 1", status.Device);
+            Assert.Equal(Now, status.Received);
+            Assert.Equal(new StatusPart("52.3 °C"), status.Temperature);
+            Assert.Equal(new StatusPart("13.15 V"), status.Battery);
+            Assert.Equal(new StatusPart("2/2"), status.Readers);
+            Assert.Equal(new StatusPart("Reading"), status.Reading);
+            Assert.Equal(new StatusPart("Up 1h 2m", StatusLevel.Muted), status.Uptime);
+            Assert.Equal(new StatusPart("0 upload errors", StatusLevel.Muted), status.UploadErrors);
+            Assert.Equal(new StatusPart("Chronokeep Portal v0.2.4", StatusLevel.Muted), status.Version);
+            Assert.Null(status.Message);
         }
 
         [Fact]
-        public void No_heartbeat_says_so()
+        public void No_heartbeat_shows_only_a_message()
         {
-            Assert.Equal([new StatusPart("No status in the last day", StatusLevel.Muted)], Describe(null));
+            ReaderStatus status = Describe(null);
+
+            Assert.Equal(new StatusPart("No status in the last day", StatusLevel.Muted), status.Message);
+            Assert.Null(status.Received);
+            Assert.Null(status.Battery);
+        }
+
+        [Fact]
+        public void An_unreachable_api_shows_only_a_warning()
+        {
+            Assert.Equal(new StatusPart("Unable to reach Remote", StatusLevel.Warning), HeartbeatStatus.Unreachable("Remote").Message);
         }
 
         [Theory]
-        [InlineData(2, "Seen just now", StatusLevel.Normal)]
-        [InlineData(45, "Seen 45s ago", StatusLevel.Normal)]
+        [InlineData(-3, "Seen recently", StatusLevel.Normal)]
+        [InlineData(2, "Seen recently", StatusLevel.Normal)]
+        [InlineData(59, "Seen recently", StatusLevel.Normal)]
+        [InlineData(60, "Seen 1m ago", StatusLevel.Normal)]
         [InlineData(180, "Seen 3m ago", StatusLevel.Normal)]
         [InlineData(181, "Seen 3m ago", StatusLevel.Warning)]
-        [InlineData(615, "Seen 10m ago", StatusLevel.Warning)]
-        [InlineData(7500, "Seen 2h 5m ago", StatusLevel.Warning)]
-        public void Last_seen_warns_once_a_few_heartbeats_are_missed(int seconds, string text, StatusLevel level)
+        [InlineData(3599, "Seen 59m ago", StatusLevel.Warning)]
+        [InlineData(7500, "Seen 2h ago", StatusLevel.Warning)]
+        [InlineData(90000, "Seen 1d ago", StatusLevel.Warning)]
+        public void Last_seen_shows_only_its_largest_unit_and_warns_once_a_few_heartbeats_are_missed(int seconds, string text, StatusLevel level)
         {
-            Assert.Equal(new StatusPart(text, level), Describe(Beat(age: TimeSpan.FromSeconds(seconds)))[0]);
+            Assert.Equal(new StatusPart(text, level), HeartbeatStatus.Seen(Now, Now.AddSeconds(seconds)));
         }
 
         [Theory]
@@ -80,42 +99,64 @@ namespace Chronokeep.Test.Network
         [InlineData(80.0, StatusLevel.Danger)]
         public void Temperature_warns_at_portals_limits(double temperature, StatusLevel level)
         {
-            Assert.Equal(level, Part(Beat(temperature: temperature), $"{temperature:0.0}").Level);
+            Assert.Equal(new StatusPart($"{temperature:0.0} °C", level), Describe(Beat(temperature: temperature)).Temperature);
         }
 
         [Fact]
-        public void Battery_shows_volts_and_charging()
+        public void No_temperature_leaves_it_out()
         {
-            Assert.Equal("13.90 V, charging", Part(Beat(battery: "13900", charging: true), "13.90").Text);
+            Assert.Null(Describe(Beat(temperature: null)).Temperature);
+        }
+
+        [Theory]
+        [InlineData("13150", "13.15 V")]
+        [InlineData("13.15", "13.15 V")]
+        [InlineData(" 12990 ", "12.99 V")]
+        [InlineData("13.9", "13.90 V")]
+        public void Battery_shows_volts_whether_sent_as_millivolts_or_volts(string battery, string text)
+        {
+            Assert.Equal(new StatusPart(text), Describe(Beat(battery: battery)).Battery);
+        }
+
+        [Fact]
+        public void Charging_is_marked_with_an_arrow()
+        {
+            Assert.Equal(new StatusPart("13.90 V ↑"), Describe(Beat(battery: "13900", charging: true)).Battery);
         }
 
         [Theory]
         [InlineData("0")]
         [InlineData("")]
         [InlineData("n/a")]
-        public void No_battery_monitor_leaves_battery_out(string battery)
+        public void No_battery_monitor_leaves_it_out(string battery)
         {
-            Assert.DoesNotContain(Describe(Beat(battery: battery)), p => p.Text.EndsWith(" V") || p.Text.Contains("charging"));
+            Assert.Null(Describe(Beat(battery: battery)).Battery);
         }
 
         [Fact]
         public void Disconnected_readers_and_upload_errors_warn()
         {
-            var beat = Beat(connected: 1, total: 2, reading: false, uploadErrors: 3);
+            ReaderStatus status = Describe(Beat(connected: 1, total: 2, reading: false, uploadErrors: 3));
 
-            Assert.Equal(new StatusPart("1/2 readers connected", StatusLevel.Warning), Part(beat, "1/2"));
-            Assert.Equal(new StatusPart("Not reading"), Part(beat, "Not reading"));
-            Assert.Equal(new StatusPart("3 upload errors", StatusLevel.Warning), Part(beat, "3 upload"));
-            Assert.Equal("1 upload error", Part(Beat(uploadErrors: 1), "1 upload").Text);
+            Assert.Equal(new StatusPart("1/2", StatusLevel.Warning), status.Readers);
+            Assert.Equal(new StatusPart("Not reading"), status.Reading);
+            Assert.Equal(new StatusPart("3 upload errors", StatusLevel.Warning), status.UploadErrors);
+            Assert.Equal(new StatusPart("1 upload error", StatusLevel.Warning), Describe(Beat(uploadErrors: 1)).UploadErrors);
         }
 
         [Fact]
-        public void A_device_without_readers_or_details_shows_only_what_it_sent()
+        public void A_device_that_sent_little_still_has_every_field()
         {
-            var parts = Describe(Beat(device: "Finish", battery: "", connected: 0, total: 0, uptime: 0, hash: ""));
+            ReaderStatus status = Describe(Beat(device: "Finish", battery: "", connected: 0, total: 0, uptime: 0, hash: ""));
 
             // The device name matches the reader name, so it isn't repeated.
-            Assert.Equal(["Seen just now"], parts.Select(p => p.Text));
+            Assert.Null(status.Device);
+            Assert.Null(status.Temperature);
+            Assert.Null(status.Battery);
+            Assert.Equal(new StatusPart("0/0", StatusLevel.Muted), status.Readers);
+            Assert.Equal(new StatusPart("Not reading", StatusLevel.Muted), status.Reading);
+            Assert.Equal(new StatusPart("Up --", StatusLevel.Muted), status.Uptime);
+            Assert.Equal(new StatusPart("--", StatusLevel.Muted), status.Version);
         }
 
         [Theory]

@@ -28,12 +28,16 @@ namespace Chronokeep.Test.Timing
             return window;
         }
 
+        /// <summary>Runs with the name of each method called on the window, on the calling thread, after it's recorded.</summary>
+        public Action<string>? OnCall { get; set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             lock (Calls)
             {
                 Calls.Add(targetMethod?.Name ?? "");
             }
+            OnCall?.Invoke(targetMethod?.Name ?? "");
             if (targetMethod?.Name == nameof(IMainWindow.NotifyAlarm))
             {
                 Alarms.Add(((string)args![0]!, (string)args[1]!));

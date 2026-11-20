@@ -125,6 +125,57 @@ namespace Chronokeep.Test.Network
             }
         }
 
+        /// <summary>
+        /// What the Timing page sees when told the download changed: it asks whether it's running from the UI
+        /// thread and waits for the answer, so this asks from another thread the same way.
+        /// </summary>
+        private List<RemoteReadsController.RemoteStatus> StatusSeenOnUpdate()
+        {
+            List<RemoteReadsController.RemoteStatus> seen = [];
+            window.OnCall = name =>
+            {
+                if (name != nameof(Chronokeep.Interfaces.UI.IMainWindow.UpdateTimingFromController)) return;
+                // Its own thread, not Task.Run: a task waited on can run inline on this thread, which may hold the lock.
+                RemoteReadsController.RemoteStatus status = RemoteReadsController.RemoteStatus.UNKNOWN;
+                Thread asker = new(() => status = RemoteReadsController.IsRunning());
+                asker.Start();
+                asker.Join();
+                lock (seen) seen.Add(status);
+            };
+            return seen;
+        }
+
+        [Fact]
+        public void Stopping_TellsTheWindowItStopped()
+        {
+            List<RemoteReadsController.RemoteStatus> seen = StatusSeenOnUpdate();
+            Start();
+            Assert.True(WaitFor(() => ReadRequests() >= 1, 10));
+            Stop();
+
+            Assert.True(WaitFor(() => { lock (seen) return seen.LastOrDefault() == RemoteReadsController.RemoteStatus.STOPPED; }, 5),
+                $"the window was last told: {string.Join(", ", seen)}");
+        }
+
+        [Fact]
+        public void An_error_in_the_loop_stops_it_and_tells_the_window()
+        {
+            List<RemoteReadsController.RemoteStatus> seen = StatusSeenOnUpdate();
+            // With no current event the loop can't look up its readers and throws.
+            Db.SetCurrentEvent(-1);
+            Start();
+
+            Assert.True(WaitFor(() => { lock (seen) return seen.LastOrDefault() == RemoteReadsController.RemoteStatus.STOPPED && seen.Count >= 2; }, 10),
+                $"the window was last told: {string.Join(", ", seen)}");
+            Assert.Equal(RemoteReadsController.RemoteStatus.STOPPED, RemoteReadsController.IsRunning());
+
+            // And it can be started again afterwards.
+            Db.SetCurrentEvent(theEvent.Identifier);
+            Start();
+            Assert.True(WaitFor(() => ReadRequests() >= 1, 10), "the restarted controller never asked for reads");
+            Stop();
+        }
+
         [Fact]
         public void Restarting_StillDownloadsReads()
         {

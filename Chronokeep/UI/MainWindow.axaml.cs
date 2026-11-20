@@ -92,96 +92,71 @@ namespace Chronokeep.UI
 
         private static bool WindowIsLoaded = false;
 
-        public MainWindow()
+        public MainWindow() : this(null) { }
+
+        /// <param name="loaded">The program's database, already opened (see <see cref="ProgramDatabase"/>).
+        /// When null the window opens it itself, holding up the UI thread while it does.</param>
+        internal MainWindow(MemStore.MemStore? loaded)
         {
             InitializeComponent();
             ChronokeepInitialize();
             MWindow = this;
 
-
             // On Windows the app checks that no other copy is running before this window is made
             // (see SingleInstance), so this window never has to close itself before it's shown.
             if (!App.IsWindows)
             {
-                Process[] processes = Process.GetProcesses();
-                Process currentProcess = Process.GetCurrentProcess();
-
-                foreach (Process proc in processes)
+                if (SingleInstance.AnotherProcessRunning())
                 {
-                    if (currentProcess.ProcessName == proc.ProcessName && currentProcess.Id != proc.Id)
+                    ParticipantsButton.IsEnabled = false;
+                    ChipsButton.IsEnabled = false;
+                    DistancesButton.IsEnabled = false;
+                    LocationsButton.IsEnabled = false;
+                    SegmentsButton.IsEnabled = false;
+                    AgeGroupsButton.IsEnabled = false;
+                    TimingButton.IsEnabled = false;
+                    AnnouncerButton.IsEnabled = false;
+                    AboutButton.IsEnabled = false;
+                    SettingsButton.IsEnabled = false;
+                    DashboardButton.IsEnabled = false;
+
+                    ParticipantsButton.Opacity = 0.2;
+                    ChipsButton.Opacity = 0.2;
+                    DistancesButton.Opacity = 0.2;
+                    LocationsButton.Opacity = 0.2;
+                    SegmentsButton.Opacity = 0.2;
+                    AgeGroupsButton.Opacity = 0.2;
+                    TimingButton.Opacity = 0.2;
+                    AnnouncerButton.Opacity = 0.2;
+                    AboutButton.Opacity = 0.2;
+                    SettingsButton.Opacity = 0.2;
+                    DashboardButton.Opacity = 0.2;
+                    MinWidth = 0;
+                    MinHeight = 0;
+                    Height = 0;
+                    Width = 0;
+                    return;
+                }
+            }
+            if (loaded == null)
+            {
+                ProgramDatabase.Opened opened = ProgramDatabase.Open();
+                if (opened.Error != null)
+                {
+                    DialogBox.Show(opened.Error);
+                    try
                     {
-                        ParticipantsButton.IsEnabled = false;
-                        ChipsButton.IsEnabled = false;
-                        DistancesButton.IsEnabled = false;
-                        LocationsButton.IsEnabled = false;
-                        SegmentsButton.IsEnabled = false;
-                        AgeGroupsButton.IsEnabled = false;
-                        TimingButton.IsEnabled = false;
-                        AnnouncerButton.IsEnabled = false;
-                        AboutButton.IsEnabled = false;
-                        SettingsButton.IsEnabled = false;
-                        DashboardButton.IsEnabled = false;
-
-                        ParticipantsButton.Opacity = 0.2;
-                        ChipsButton.Opacity = 0.2;
-                        DistancesButton.Opacity = 0.2;
-                        LocationsButton.Opacity = 0.2;
-                        SegmentsButton.Opacity = 0.2;
-                        AgeGroupsButton.Opacity = 0.2;
-                        TimingButton.Opacity = 0.2;
-                        AnnouncerButton.Opacity = 0.2;
-                        AboutButton.Opacity = 0.2;
-                        SettingsButton.Opacity = 0.2;
-                        DashboardButton.Opacity = 0.2;
-                        MinWidth = 0;
-                        MinHeight = 0;
-                        Height = 0;
-                        Width = 0;
-                        return;
+                        Close();
                     }
+                    catch (Exception e)
+                    {
+                        Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
+                    }
+                    return;
                 }
+                loaded = opened.Database!;
             }
-            string dirPath = ProgramFolders.Data;
-            string path = Path.Combine(dirPath, DATABASE_FILE_NAME);
-            Log.D("UI.MainWindow", "Looking for database file.");
-            if (!ProgramFolders.CreateFolder(dirPath) || !ProgramFolders.CanWrite(dirPath))
-            {
-                DialogBox.Show(ProgramFolders.FolderProblemMessage(dirPath));
-                try
-                {
-                    Close();
-                }
-                catch (Exception e)
-                {
-                    Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
-                }
-                return;
-            }
-            if (!File.Exists(path))
-            {
-                Log.D("UI.MainWindow", "Creating database file.");
-                SQLiteConnection.CreateFile(path);
-                ProgramFolders.ShareFile(path);
-            }
-            database = MemStore.MemStore.GetMemStore(new SqLiteInterface(path));
-            try
-            {
-                database.Initialize();
-            }
-            catch (InvalidDatabaseVersion db)
-            {
-                DialogBox.Show($"Database version greater than the max known by this client. Please update the client. Database version {db.FoundVersion}. Max version for this client {db.MaxVersion}");
-                try
-                {
-                    Close();
-                }
-                catch (Exception e)
-                {
-                    Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
-                }
-                return;
-            }
-            Constants.Settings.SetupSettings(database);
+            database = loaded;
 
             // Ensure Global values are set up.
             Globals.SetupValues(database);

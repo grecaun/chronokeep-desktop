@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 
 namespace Chronokeep.Helpers
@@ -41,6 +42,23 @@ namespace Chronokeep.Helpers
 
         /// <summary>True if this is the only copy running (or already claimed it); false if another copy has it.</summary>
         public static bool Claim() => Claim(Name);
+
+        /// <summary>
+        /// True if another process with this program's name is running. Used where <see cref="Claim()"/>
+        /// isn't (off Windows).
+        /// </summary>
+        public static bool AnotherProcessRunning()
+        {
+            using Process current = Process.GetCurrentProcess();
+            foreach (Process proc in Process.GetProcesses())
+            {
+                using (proc)
+                {
+                    if (proc.ProcessName == current.ProcessName && proc.Id != current.Id) return true;
+                }
+            }
+            return false;
+        }
 
         internal static bool Claim(string name)
         {
