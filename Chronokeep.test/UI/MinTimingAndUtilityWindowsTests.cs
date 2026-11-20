@@ -97,6 +97,22 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task The_web_server_failure_message_shows_the_setup_command()
+        {
+            AllowDialogs();
+
+            Chronokeep.UI.MainWindow.ShowHttpServerSetupHelp();
+
+            DialogBox message = await WaitForDialog("Unable to start the web server");
+            TextBox copy = Find<TextBox>(message, "CopyBox");
+            Assert.Equal(OperatingSystem.IsWindows(), copy.IsVisible);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Equal(Chronokeep.Network.HttpServer.SetupCommand, copy.Text);
+            }
+        }
+
+        [AvaloniaFact]
         public async Task Timing_page_web_settings_opens_it_with_the_main_window()
         {
             AddEvent(makeCurrent: true);

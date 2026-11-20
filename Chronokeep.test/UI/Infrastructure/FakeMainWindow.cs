@@ -94,8 +94,9 @@ namespace Chronokeep.Test.UI.Infrastructure
         public void NotifyAlarm(string bib, string chip) { }
 
         // Announcer related calls.
-        public bool AnnouncerOpen() => false;
-        public void StopAnnouncer() { }
+        // Like the app, the announcer runs exactly when the web server does.
+        public bool AnnouncerOpen() => HttpServerRunning;
+        public void StopAnnouncer() => StopHttpServer();
 
         // API System related calls.
         public int StartApiControllerCalls { get; private set; }

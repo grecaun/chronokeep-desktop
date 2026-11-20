@@ -62,7 +62,6 @@ namespace Chronokeep.UI
         
         // Network objects
         private HttpServer? httpServer;
-        private const int HttpServerPort = 6933;
 
         // Zero Conf/Registration objects.
         private Thread? zConfThread;
@@ -273,11 +272,11 @@ namespace Chronokeep.UI
             }
             try
             {
-                StopAnnouncer();
+                StopWebAndAnnouncer();
             }
             catch
             {
-                Log.D("UI.MainWindow", "Error stopping announcer.");    
+                Log.D("UI.MainWindow", "Error stopping announcer and web server.");    
             }
             try
             {
@@ -845,6 +844,9 @@ namespace Chronokeep.UI
             DashboardButton.IsChecked = currentPage is DashboardPage;
             TimingButton.IsChecked = currentPage is TimingPage;
             AnnouncerButton.IsChecked = AnnouncerOpen();
+            // Starting the announcer starts the web server, and stopping the web server stops the announcer,
+            // so the Timing page's web address has to follow along.
+            (currentPage as TimingPage)?.UpdateWebServerStatus();
             ParticipantsButton.IsChecked = currentPage is ParticipantsPage;
             ChipsButton.IsChecked = currentPage is ChipAssignmentPage;
             LocationsButton.IsChecked = currentPage is LocationsPage;
@@ -960,36 +962,17 @@ namespace Chronokeep.UI
             AnnouncerButton.IsEnabled = false;
             try
             {
-                bool serverStarted = await Task.Run(() =>
+                bool running = HttpServerActive();
+                WebStart result = await Task.Run(() =>
                 {
-                    if (AnnouncerOpen())
+                    if (running)
                     {
-                        StopAnnouncer();
-                        return true;
+                        StopWebAndAnnouncer();
+                        return WebStart.Started;
                     }
-                    // The announcer is a page on the web server, so any computer or tablet on the network can show it.
-                    if (httpServer == null)
-                    {
-                        try
-                        {
-                            StartHttpServer();
-                        }
-                        catch
-                        {
-                            return false;
-                        }
-                    }
-                    if (!AnnouncerWorker.Start(database!))
-                    {
-                        Dispatcher.UIThread.Post(() => DialogBox.AsyncShow("Something went wrong trying to start the announcer."));
-                    }
-                    return true;
+                    return StartWebAndAnnouncer();
                 });
-                if (!serverStarted)
-                {
-                    StopHttpServer();
-                    DialogBox.AsyncShow(HttpServer.SetupMessage, HttpServer.SetupCommand);
-                }
+                ShowWebStartProblem(result);
             }
             catch (Exception ex)
             {
@@ -1012,20 +995,83 @@ namespace Chronokeep.UI
             httpServer?.UpdateInformation();
         }
 
-        public void StartHttpServer()
+        // The web server and the announcer are one thing: the announcer is a page on the web server, so any
+        // computer or tablet on the network can show it. Starting or stopping either starts or stops both.
+        private enum WebStart { Started, ServerFailed, AnnouncerFailed }
+
+        // Doesn't touch the UI, so it can run off the UI thread.
+        private WebStart StartWebAndAnnouncer()
         {
-            httpServer?.Stop();
-            httpServer = new HttpServer(database!, HttpServerPort);
+            StopWebAndAnnouncer();
+            try
+            {
+                httpServer = new HttpServer(database!, HttpServer.DefaultPort);
+            }
+            catch (Exception ex)
+            {
+                Log.E("UI.MainWindow", $"Unable to start the web server. {ex.Message}");
+                return WebStart.ServerFailed;
+            }
+            if (!AnnouncerWorker.Start(database!))
+            {
+                StopWebAndAnnouncer();
+                return WebStart.AnnouncerFailed;
+            }
+            return WebStart.Started;
         }
 
-        public void StopHttpServer()
+        // Doesn't touch the UI, so it can run off the UI thread or while closing.
+        private void StopWebAndAnnouncer()
         {
-            // httpServer is null if starting it failed (for example, no URL reservation on Windows).
+            // httpServer is null if it isn't running or starting it failed (for example, no URL reservation on Windows).
             httpServer?.Stop();
             httpServer = null;
-            // The announcer page lives on the web server.
-            StopAnnouncer();
+            AnnouncerWorker.Shutdown();
+            AnnouncerWorker.Notify();
+        }
+
+        private static void ShowWebStartProblem(WebStart result)
+        {
+            if (result == WebStart.ServerFailed)
+            {
+                ShowHttpServerSetupHelp();
+            }
+            else if (result == WebStart.AnnouncerFailed)
+            {
+                DialogBox.AsyncShow("Something went wrong trying to start the announcer, so the web server wasn't started either.");
+            }
+        }
+
+        // Starts the web server and the announcer. Throws if the web server can't listen, so the caller can explain how to fix it.
+        public void StartHttpServer()
+        {
+            WebStart result = StartWebAndAnnouncer();
             UpdateStatus();
+            if (result == WebStart.ServerFailed)
+            {
+                throw new InvalidOperationException("Unable to start the web server.");
+            }
+            ShowWebStartProblem(result);
+        }
+
+        // Stops the web server and the announcer.
+        public void StopHttpServer()
+        {
+            StopWebAndAnnouncer();
+            UpdateStatus();
+        }
+
+        // Explains why the web server didn't start, with the command that fixes it where there is one.
+        public static void ShowHttpServerSetupHelp()
+        {
+            if (HttpServer.SetupCommand is string command)
+            {
+                DialogBox.AsyncShow(HttpServer.SetupMessage, command);
+            }
+            else
+            {
+                DialogBox.AsyncShow(HttpServer.SetupMessage);
+            }
         }
 
         public bool HttpServerActive()
@@ -1033,15 +1079,16 @@ namespace Chronokeep.UI
             return httpServer != null;
         }
 
+        // The announcer runs exactly when the web server does.
         public bool AnnouncerOpen()
         {
-            return AnnouncerWorker.Running();
+            return HttpServerActive();
         }
 
+        // Stops the announcer and the web server it's a page on.
         public void StopAnnouncer()
         {
-            AnnouncerWorker.Shutdown();
-            AnnouncerWorker.Notify();
+            StopHttpServer();
         }
 
         public bool InDidNotStartMode()

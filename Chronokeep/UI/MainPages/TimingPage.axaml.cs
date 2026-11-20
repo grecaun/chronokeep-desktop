@@ -131,7 +131,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         timer.Interval = new TimeSpan(0, 0, 0, 0, 100);
 
         // The web server's address on the network, so other computers and tablets can reach it, or this computer's own.
-        string webAddress = $"http://{LanAddress() ?? "localhost"}:{6933}";
+        string webAddress = $"http://{LanAddress() ?? "localhost"}:{Network.HttpServer.DefaultPort}";
         WebBlock.Text = webAddress;
         WebButton.NavigateUri = new Uri(webAddress);
         // Check for default IP address to give to our reader boxes for connections
@@ -279,17 +279,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             DnfButton.Content = "Add Finished";
         }
 
-        // Check if our web server is active and update the button
-        if (mWindow.HttpServerActive())
-        {
-            HttpServerButton.Content = "Stop Web";
-            WebPanel.IsVisible = true;
-        }
-        else
-        {
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
-        }
+        UpdateWebServerStatus();
         if (theEvent.ApiId > 0 && theEvent.ApiEventId.Length > 1)
         {
             ApiPanel.IsVisible = true;
@@ -494,16 +484,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         {
             stats.Add(s);
         }
-        if (mWindow.HttpServerActive())
-        {
-            HttpServerButton.Content = "Stop Web";
-            WebPanel.IsVisible = true;
-        }
-        else
-        {
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
-        }
+        UpdateWebServerStatus();
         if (theEvent.ApiId > 0 && theEvent.ApiEventId.Length > 1)
         {
             ApiPanel.IsVisible = true;
@@ -1584,28 +1565,33 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void HTMLServerButton_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "HTMLServerButton_Click");
-        if (HttpServerButton.Content!.ToString()!.Equals("Start Web", StringComparison.OrdinalIgnoreCase))
+        // Starting or stopping the web server starts or stops the announcer with it.
+        if (!mWindow.HttpServerActive())
         {
             try
             {
                 mWindow.StartHttpServer();
-                HttpServerButton.Content = "Stop Web";
-                WebPanel.IsVisible = true;
             }
             catch
             {
                 mWindow.StopHttpServer();
-                HttpServerButton.Content = "Start Web";
-                DialogBox.AsyncShow(Network.HttpServer.SetupMessage, Network.HttpServer.SetupCommand);
-                WebPanel.IsVisible = false;
+                MainWindow.ShowHttpServerSetupHelp();
             }
         }
         else
         {
             mWindow.StopHttpServer();
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
         }
+        UpdateWebServerStatus();
+    }
+
+    // Shows whether the web server is running, with its address when it is. The main window calls this too,
+    // since the announcer button starts and stops the web server from outside this page.
+    public void UpdateWebServerStatus()
+    {
+        bool running = mWindow.HttpServerActive();
+        HttpServerButton.Content = running ? "Stop Web" : "Start Web";
+        WebPanel.IsVisible = running;
     }
 
     private void WebSettings_Click(object? sender, RoutedEventArgs e)

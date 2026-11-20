@@ -172,4 +172,26 @@ namespace Chronokeep.Test.Network
             Assert.Contains("Zed", after);
         }
     }
+
+    /// <summary>The command that lets the web server listen on Windows and opens the firewall for it.</summary>
+    public class HttpServerSetupCommandTests
+    {
+        [Fact]
+        public void Reserves_the_prefix_the_server_listens_on_and_opens_that_port()
+        {
+            string command = HttpServer.SetupCommandFor(8123);
+
+            Assert.Contains($"netsh http add urlacl url={HttpServer.Prefix("*", 8123)} user=everyone", command);
+            Assert.Contains("url=http://*:8123/ ", command);
+            Assert.Contains("netsh advfirewall firewall add rule", command);
+            Assert.Contains("localport=8123", command);
+        }
+
+        [Fact]
+        public void Is_only_offered_on_windows_for_the_apps_port()
+        {
+            Assert.Equal(OperatingSystem.IsWindows() ? HttpServer.SetupCommandFor(HttpServer.DefaultPort) : null, HttpServer.SetupCommand);
+            Assert.Equal(6933, HttpServer.DefaultPort);
+        }
+    }
 }

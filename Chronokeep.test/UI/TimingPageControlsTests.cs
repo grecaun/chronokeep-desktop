@@ -391,6 +391,48 @@ namespace Chronokeep.Test.UI
             Assert.False(Find<StackPanel>(page, "WebPanel").IsVisible);
         }
 
+        [AvaloniaFact]
+        public async Task Web_server_started_elsewhere_shows_its_address_without_reloading()
+        {
+            Seed();
+            TimingPage page = OpenPage();
+            await Settle();
+            Assert.False(Find<StackPanel>(page, "WebPanel").IsVisible);
+
+            // Starting the announcer from the main window starts the web server.
+            MainWindow.HttpServerRunning = true;
+            page.UpdateWebServerStatus();
+
+            Assert.Equal("Stop Web", ContentText(Find<Button>(page, "HttpServerButton")));
+            Assert.True(Find<StackPanel>(page, "WebPanel").IsVisible);
+
+            // Stopping the announcer stops the web server too.
+            MainWindow.StopAnnouncer();
+            page.UpdateWebServerStatus();
+
+            Assert.Equal("Start Web", ContentText(Find<Button>(page, "HttpServerButton")));
+            Assert.False(Find<StackPanel>(page, "WebPanel").IsVisible);
+        }
+
+        [AvaloniaFact]
+        public async Task Web_button_follows_the_server_when_the_announcer_changed_it()
+        {
+            Seed();
+            TimingPage page = OpenPage();
+            await Settle();
+            Button web = Find<Button>(page, "HttpServerButton");
+            Click(web);
+
+            // The announcer was stopped from the main window, which stopped the web server, but the page wasn't told.
+            MainWindow.HttpServerRunning = false;
+            Click(web);
+
+            Assert.Equal(2, MainWindow.StartHttpServerCalls);
+            Assert.Equal(0, MainWindow.StopHttpServerCalls);
+            Assert.Equal("Stop Web", ContentText(web));
+            Assert.True(Find<StackPanel>(page, "WebPanel").IsVisible);
+        }
+
         // ---- Exports ----
 
         [AvaloniaFact]
