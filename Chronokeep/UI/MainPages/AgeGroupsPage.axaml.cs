@@ -70,7 +70,8 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         DistancesBox.Items.Clear();
         List<Distance> distances = database.GetDistances(theEvent.Identifier);
         distances.Sort();
-        foreach (Distance d in distances)
+        // Linked distances use the age groups of the distance they're linked to.
+        foreach (Distance d in distances.Where(x => Constants.Timing.DISTANCE_NO_LINKED_ID == x.LinkedDistance))
         {
             DistancesBox.Items.Add(new ComboBoxItem()
             {

@@ -72,7 +72,7 @@ namespace Chronokeep.Timing.Routines
 
             // Get some variables to check if we need to sound an alarm.
             // Get a time value to check to ensure the chip read isn't too far in the past.
-            DateTime before = DateTime.Now.AddMinutes(-5);
+            DateTime before = RaceClock.Now.AddMinutes(-5);
             (Dictionary<string, Alarm> bibAlarms, Dictionary<string, Alarm> chipAlarms) = Alarm.GetAlarmDictionaries();
 
             foreach (ChipRead read in allChipReads)
@@ -204,10 +204,14 @@ namespace Chronokeep.Timing.Routines
             foreach (string bib in bibReadPairs.Keys)
             {
                 Participant? part = dictionary.ParticipantBibDictionary.GetValueOrDefault(bib);
-                if (part != null)
+                // Someone has started once they've got a start or a lap.
+                void SetStarted()
                 {
-                    part.Status = Constants.Timing.EVENTSPECIFIC_STARTED;
-                    updateParticipants.Add(part);
+                    if (part is { Status: Constants.Timing.EVENTSPECIFIC_UNKNOWN })
+                    {
+                        part.Status = Constants.Timing.EVENTSPECIFIC_STARTED;
+                        updateParticipants.Add(part);
+                    }
                 }
                 Distance? d = part != null ?
                     dictionary.DistanceDictionary[part.EventSpecific.DistanceIdentifier] :
@@ -229,6 +233,24 @@ namespace Chronokeep.Timing.Routines
                 bool finished = false;
                 foreach (ChipRead read in bibReadPairs[bib])
                 {
+                    // Check if this is a 'dnf' read.  If it is we set the flag to the previous finish time and
+                    // IGNORE ANY SUBSEQUENT READS. PERIOD.
+                    if (Constants.Timing.CHIPREAD_STATUS_DNF == read.Status)
+                    {
+                        finished = true;
+                        if (part != null)
+                        {
+                            part.Status = Constants.Timing.EVENTSPECIFIC_FINISHED;
+                            updateParticipants.Add(part);
+                        }
+                        continue;
+                    }
+                    // Check if we've marked the person as finished;
+                    if (finished)
+                    {
+                        read.Status = Constants.Timing.CHIPREAD_STATUS_OVERMAX;
+                        continue;
+                    }
                     // pre-start
                     if (read.TimeSeconds < startSeconds || (read.TimeSeconds == startSeconds && read.TimeMilliseconds < startMilliseconds))
                     {
@@ -288,6 +310,7 @@ namespace Chronokeep.Timing.Routines
                                 );
                             startTimes[startResult.Identifier] = startResult;
                             newResults.Add(startResult);
+                            SetStarted();
                             read.Status = Constants.Timing.CHIPREAD_STATUS_STARTTIME;
                         }
                         // Possible reads at this point:
@@ -316,19 +339,18 @@ namespace Chronokeep.Timing.Routines
                                 minSeconds = bLastReads.Read.TimeSeconds + occursWithin;
                                 minMilliseconds = bLastReads.Read.TimeMilliseconds;
                             }
-                            // Check if this is a 'dnf' read.  If it is we set the flag to the previous finish time and
-                            // IGNORE ANY SUBSEQUENT READS. PERIOD.
-                            if (Constants.Timing.CHIPREAD_STATUS_DNF == read.Status)
+                            // The first lap has to be outside of the ignore period after they started.
+                            else if (Constants.Timing.LOCATION_FINISH == read.LocationId)
                             {
-                                finished = true;
-                            }
-                            // Check if we've marked the person as finished;
-                            if (finished)
-                            {
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_DNF == read.Status ? read.Status : Constants.Timing.CHIPREAD_STATUS_OVERMAX;
+                                if (bibStartReadDictionary.TryGetValue(bib, out ChipRead? startRead))
+                                {
+                                    minSeconds = startRead.TimeSeconds;
+                                    minMilliseconds = startRead.TimeMilliseconds;
+                                }
+                                minSeconds += occursWithin;
                             }
                             // Check if we're in the ignore within period.
-                            else if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds < minMilliseconds))
+                            if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds < minMilliseconds))
                             {
                                 read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
                             }
@@ -339,8 +361,13 @@ namespace Chronokeep.Timing.Routines
                                 // Check for linked distance and set distanceId to the linked distance, or to the actual distance id.
                                 // Segments are based on the linked distance.
                                 int distanceId = d == null ? 0 : d.LinkedDistance > 0 ? d.LinkedDistance : d.Identifier;
+                                // The finish is always a lap, even if there's a segment there.
+                                if (Constants.Timing.LOCATION_FINISH == read.LocationId)
+                                {
+                                    segId = Constants.Timing.SEGMENT_FINISH;
+                                }
                                 // Check for Distance specific segments (Occurrence is always 1 for time based)
-                                if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, 1), out Segment? oSeg))
+                                else if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, 1), out Segment? oSeg))
                                 {
                                     segId = oSeg.Identifier;
                                 }
@@ -348,10 +375,6 @@ namespace Chronokeep.Timing.Routines
                                 else if (d != null && dictionary.SegmentDictionary.TryGetValue((distanceId, read.LocationId, 1), out Segment? tSeg))
                                 {
                                     segId = tSeg.Identifier;
-                                }
-                                else if (Constants.Timing.LOCATION_FINISH == read.LocationId)
-                                {
-                                    segId = Constants.Timing.SEGMENT_FINISH;
                                 }
                                 string identifier = TimeResult.BibToIdentifier(bib);
                                 // Create a result for the start value
@@ -396,6 +419,7 @@ namespace Chronokeep.Timing.Routines
                                     Constants.Timing.TIMERESULT_STATUS_NONE,
                                     part == null ? "" : part.EventSpecific.Division
                                     ));
+                                SetStarted();
                                 read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                             }
                         }
@@ -418,6 +442,19 @@ namespace Chronokeep.Timing.Routines
                 bool finished = false;
                 foreach (ChipRead read in chipReadPairs[chip])
                 {
+                    // Check if this is a 'dnf' read.  If it is we set the flag to the previous finish time and
+                    // IGNORE ANY SUBSEQUENT READS. PERIOD.
+                    if (Constants.Timing.CHIPREAD_STATUS_DNF == read.Status)
+                    {
+                        finished = true;
+                        continue;
+                    }
+                    // Check if we've marked the person as finished;
+                    if (finished)
+                    {
+                        read.Status = Constants.Timing.CHIPREAD_STATUS_OVERMAX;
+                        continue;
+                    }
                     // pre-start
                     if (read.TimeSeconds < startSeconds || (read.TimeSeconds == startSeconds && read.TimeMilliseconds < startMilliseconds))
                     {
@@ -505,19 +542,18 @@ namespace Chronokeep.Timing.Routines
                                 minSeconds = cLastReads.Read.TimeSeconds + occursWithin;
                                 minMilliseconds = cLastReads.Read.TimeMilliseconds;
                             }
-                            // Check if this is a 'dnf' read.  If it is we set the flag to the previous finish time and
-                            // IGNORE ANY SUBSEQUENT READS. PERIOD.
-                            if (Constants.Timing.CHIPREAD_STATUS_DNF == read.Status)
+                            // The first lap has to be outside of the ignore period after they started.
+                            else if (Constants.Timing.LOCATION_FINISH == read.LocationId)
                             {
-                                finished = true;
-                            }
-                            // Check if we've marked the person as finished;
-                            if (finished)
-                            {
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_DNF == read.Status ? read.Status : Constants.Timing.CHIPREAD_STATUS_OVERMAX;
+                                if (chipStartReadDictionary.TryGetValue(chip, out ChipRead? startRead))
+                                {
+                                    minSeconds = startRead.TimeSeconds;
+                                    minMilliseconds = startRead.TimeMilliseconds;
+                                }
+                                minSeconds += occursWithin;
                             }
                             // Check if we're in the ignore within period.
-                            else if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds < minMilliseconds))
+                            if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds < minMilliseconds))
                             {
                                 read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
                             }
@@ -525,14 +561,15 @@ namespace Chronokeep.Timing.Routines
                             {
                                 chipLastReadDictionary[(chip, read.LocationId)] = (read, occurrence);
                                 int segId = Constants.Timing.SEGMENT_NONE;
-                                // Check for Distance specific segments (Occurrence is always 1 for time based)
-                                if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, 1), out Segment? oSeg))
-                                {
-                                    segId = oSeg.Identifier;
-                                }
-                                else if (Constants.Timing.LOCATION_FINISH == read.LocationId)
+                                // The finish is always a lap, even if there's a segment there.
+                                if (Constants.Timing.LOCATION_FINISH == read.LocationId)
                                 {
                                     segId = Constants.Timing.SEGMENT_FINISH;
+                                }
+                                // Check for Distance specific segments (Occurrence is always 1 for time based)
+                                else if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, 1), out Segment? oSeg))
+                                {
+                                    segId = oSeg.Identifier;
                                 }
                                 string identifier = TimeResult.ChipToIdentifier(chip);
                                 // Create a result for the start value
@@ -691,6 +728,8 @@ namespace Chronokeep.Timing.Routines
                 raceResults[(startTime.Identifier, 0)] = startTime;
             }
             List<TimeResult> laps = database.GetSegmentTimes(theEvent.Identifier, Constants.Timing.SEGMENT_FINISH);
+            // DNSs aren't laps.
+            laps.RemoveAll(x => x.IsDns());
             laps.Sort((x1, x2) => x1.Identifier.Equals(x2.Identifier) ? x1.Occurrence.CompareTo(x2.Occurrence) : string.Compare(x1.Identifier, x2.Identifier, StringComparison.Ordinal));
             foreach (TimeResult currentLap in laps)
             {
@@ -723,19 +762,14 @@ namespace Chronokeep.Timing.Routines
         public static List<TimeResult> ProcessPlacements(Event theEvent, IdbInterface database, TimingDictionary dictionary)
         {
             List<TimeResult> output = [];
-            // Create a dictionary so we can check if placements have changed. (place, location, occurrence, distance)
-            Dictionary<(int, int, int, string), TimeResult> placementDictionary = [];
+            List<TimeResult> allResults = database.GetTimingResults(theEvent.Identifier);
+            // Keep track of the places everyone has so we can check if they've changed.
+            SavedPlaces savedPlaces = new(allResults);
             // Get a list of all segments
             List<Segment> segments = database.GetSegments(theEvent.Identifier);
             Dictionary<int, List<TimeResult>> segmentDictionary = [];
-            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+            foreach (TimeResult result in allResults)
             {
-                // We probably have unprocessed results in there, so only worry about results with a place set.
-                // Make sure we're checking based on segmentId as well.
-                if (result.Place > 0)
-                {
-                    placementDictionary[(result.Place, result.LocationId, result.Occurrence, result.DistanceName)] = result;
-                }
                 if (!segmentDictionary.TryGetValue(result.SegmentId, out List<TimeResult>? oSegResults))
                 {
                     oSegResults = [];
@@ -758,19 +792,7 @@ namespace Chronokeep.Timing.Routines
                 output.AddRange(ProcessSegmentPlacements(theEvent, finSegResults, dictionary));
             }
             // Check if we should be re-uploading results because placements have changed.
-            List<TimeResult> reUpload = [];
-            Log.D("Timing.TimingWorker", "Checking for outdated placements.");
-            foreach (TimeResult result in output)
-            {
-                if (!placementDictionary.TryGetValue(
-                        (result.Place, result.LocationId, result.Occurrence, result.DistanceName),
-                        out TimeResult? plResult) || plResult.Bib == result.Bib) continue;
-                Log.D("Timing.TimingWorker", $"Outdated placement found. {result.ParticipantName} && {plResult.ParticipantName}");
-                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
-                plResult.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
-                reUpload.Add(result);
-                reUpload.Add(plResult);
-            }
+            List<TimeResult> reUpload = savedPlaces.MarkChanged();
             database.AddTimingResults(output);
             database.SetUploadedTimingResults(reUpload);
             return output;
@@ -812,13 +834,17 @@ namespace Chronokeep.Timing.Routines
             }
             // Get Dictionaries for storing the last known place (division, age group, gender, overall)
             // The key is as follows: (Distance ID, Division)
-            Dictionary<(int, string), int> divisionPlaceDictionary = [];
+            Dictionary<(int, string), Places> divisionPlaceDictionary = [];
             // The key is as follows: (Distance ID, Age Group ID, int - Gender)
-            Dictionary<(int, int, string), int> ageGroupPlaceDictionary = [];
+            Dictionary<(int, int, string), Places> ageGroupPlaceDictionary = [];
             // The key is as follows: (Distance ID, Gender)
-            Dictionary<(int, string), int> genderPlaceDictionary = [];
+            Dictionary<(int, string), Places> genderPlaceDictionary = [];
             // The key is as follows: (Distance ID)
-            Dictionary<int, int> placeDictionary = [];
+            Dictionary<int, Places> placeDictionary = [];
+            // People are tied if they've done the same number of laps in identical times, and have the same rank priority.
+            int Rank(TimeResult result) => dictionary.LinkedDistanceDictionary.TryGetValue(result.RealDistanceName, out (Distance, int) linked) ? linked.Item2 : 0;
+            bool Tied(TimeResult one, TimeResult two) => one.Occurrence == two.Occurrence && Rank(one) == Rank(two)
+                && (RankingType.Clock == theEvent.RankedBy ? Places.SameClock(one, two) : Places.SameChip(one, two));
             List<TimeResult> topResults = [.. personLastResult.Values];
             topResults.Sort((x1, x2) =>
             {
@@ -886,30 +912,22 @@ namespace Chronokeep.Timing.Routines
                 }
                 // Since Results were sorted before we started, let's assume that the first item
                 // is the fastest/best and if we can't find the key, add one starting at 0
-                int pl = placeDictionary.GetValueOrDefault(distanceId, 0);
-                result.Place = ++pl;
-                placeDictionary[distanceId] = pl;
+                result.Place = Places.Next(placeDictionary, distanceId, result, Tied);
                 string gender = person.Gender.ToLower();
                 if (gender.Length < 1)
                 {
                     gender = "not specified";
                 }
-                int ageGroupId = person.EventSpecific.AgeGroupId;
-                int genderPl = genderPlaceDictionary.GetValueOrDefault((distanceId, gender), 0);
-                result.GenderPlace = ++genderPl;
-                genderPlaceDictionary[(distanceId, gender)] = genderPl;
+                int ageGroupId = dictionary.GetAgeGroupId(theEvent, person, distanceId);
+                result.GenderPlace = Places.Next(genderPlaceDictionary, (distanceId, gender), result, Tied);
                 if (ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
                 {
-                    int agPl = ageGroupPlaceDictionary.GetValueOrDefault((distanceId, ageGroupId, gender), 0);
-                    result.AgePlace = ++agPl;
-                    ageGroupPlaceDictionary[(distanceId, ageGroupId, gender)] = agPl;
+                    result.AgePlace = Places.Next(ageGroupPlaceDictionary, (distanceId, ageGroupId, gender), result, Tied);
                 }
                 string division = person.EventSpecific.Division.ToLower();
                 if (division.Length > 0)
                 {
-                    int divPl = divisionPlaceDictionary.GetValueOrDefault((distanceId, division), 0);
-                    result.DivisionPlace = ++divPl;
-                    divisionPlaceDictionary[(distanceId, division)] = divPl;
+                    result.DivisionPlace = Places.Next(divisionPlaceDictionary, (distanceId, division), result, Tied);
                 }
                 foreach (TimeResult otherResult in personResults[result.EventSpecificId])
                 {

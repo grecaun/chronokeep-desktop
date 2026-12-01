@@ -45,7 +45,8 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             Finish = result.SegmentId == Constants.Timing.SEGMENT_FINISH;
             Type = result.Type;
             Anonymous = result.Anonymous;
-            LocalTime = start.AddSeconds(result.Seconds).AddMilliseconds(result.Milliseconds).ToLocalTime().ToString("o");
+            // Added in UTC, so a clock change during the race doesn't move the time.
+            LocalTime = start.ToUniversalTime().AddSeconds(result.Seconds).AddMilliseconds(result.Milliseconds).ToLocalTime().ToString("o");
             Division = result.Division;
             DivisionRanking = result.DivisionPlace;
             if (result.Status == Constants.Timing.TIMERESULT_STATUS_DNF)

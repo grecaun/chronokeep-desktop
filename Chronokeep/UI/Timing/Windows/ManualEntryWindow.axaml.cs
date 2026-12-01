@@ -26,6 +26,7 @@ using Chronokeep.Objects;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Chronokeep.UI.Timing.Windows;
 
@@ -122,10 +123,23 @@ public partial class ManualEntryWindow : ChronokeepWindow
         return locations == null ? new ManualEntryWindow(window, database) : new ManualEntryWindow(window, database, locations);
     }
 
+    /// <summary>
+    /// Finds the bib someone is registered with, since it might have been typed in a different case.
+    /// </summary>
+    /// <param name="typed">The bib that was typed.</param>
+    /// <returns>The bib as it was registered, or the bib that was typed if nobody has it.</returns>
+    private string MatchBib(string typed)
+    {
+        List<string> bibs = [.. database.GetParticipants(theEvent!.Identifier).Select(x => x.Bib)];
+        return bibs.Find(x => x == typed)
+            ?? bibs.Find(x => x.Equals(typed, StringComparison.OrdinalIgnoreCase))
+            ?? typed;
+    }
+
     private void AddDnf()
     {
         Log.D("UI.Timing.ManualEntryWindow", "DNF entry detected.");
-        string bib = BibBox.Text!.Trim();
+        string bib = MatchBib(BibBox.Text!.Trim());
         if (string.IsNullOrEmpty(bib))
         {
             DialogBox.AsyncShow("Invalid bib value given.");
@@ -140,7 +154,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
         long milliseconds = Convert.ToInt32(timeVal.Substring(9, 3));
         if (hours == minutes && minutes == seconds && seconds == milliseconds && milliseconds == 0)
         {
-            time = DateTime.Now;
+            time = RaceClock.Now;
         }
         else
         {
@@ -198,7 +212,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     private void AddEntry()
     {
         Log.D("UI.Timing.ManualEntryWindow", "Manual entry detected.");
-        string bib = BibBox.Text?.Trim() ?? "";
+        string bib = MatchBib(BibBox.Text?.Trim() ?? "");
         if (bib.Length < 1)
         {
             DialogBox.AsyncShow("Invalid bib value given.");

@@ -170,6 +170,27 @@ namespace Chronokeep.Test.UI
 
         private DateTime RaceDay(Event e) => DateTime.Parse(e.Date).Date;
 
+        [AvaloniaTheory]
+        [InlineData("a12", "A12")]
+        [InlineData("A12", "A12")]
+        [InlineData("b7", "b7")]
+        [InlineData("B7", "B7")]
+        [InlineData("zz9", "zz9")]
+        public void Bibs_are_matched_however_they_are_typed(string typed, string expected)
+        {
+            (Event e, Distance fiveK, _) = SeedRace();
+            AddParticipant(e.Identifier, fiveK, "A12", first: "Letters");
+            AddParticipant(e.Identifier, fiveK, "B7", first: "Upper");
+            AddParticipant(e.Identifier, fiveK, "b7", first: "Lower");
+            foreach (bool dnf in new[] { false, true })
+            {
+                ManualEntryWindow window = OpenManualEntry(e, dnf);
+                Enter(window, typed, dnf ? "00:46:00.000" : "00:45:00.000");
+            }
+
+            Assert.Equal([expected, expected], Db.GetChipReads(e.Identifier).Select(r => r.Bib));
+        }
+
         [AvaloniaFact]
         public void Net_time_adds_the_runners_wave_offset_to_the_race_start()
         {

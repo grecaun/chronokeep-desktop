@@ -269,7 +269,8 @@ public partial class DistancePart : UserControl
         CertPanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType && parent == null;
         IntervalBlock.IsVisible = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType;
         MaxTimePanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType;
-        OccurrencePanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType;
+        // Linked distances use the occurrence of the distance they're linked to.
+        OccurrencePanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType && parent == null;
         if (theEvent.EventType == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)
         {
             AddSubButton.IsEnabled = false;

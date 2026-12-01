@@ -30,6 +30,18 @@ namespace Chronokeep.MemStore
          * Participant Functions
          */
 
+        // People in a linked distance use the age groups of the distance it's linked to.
+        private static int AgeGroupDistance(Participant person)
+        {
+            int output = person.EventSpecific.DistanceIdentifier;
+            if (distances.TryGetValue(output, out Distance? distance) && distance.LinkedDistance > 0
+                && ageGroups.ContainsKey(distance.LinkedDistance))
+            {
+                output = distance.LinkedDistance;
+            }
+            return output;
+        }
+
         public Participant? AddParticipant(Participant person)
         {
             Log.D("MemStore", "AddParticipant");
@@ -52,7 +64,7 @@ namespace Chronokeep.MemStore
                     else
                     {
                         if (currentAgeGroups.TryGetValue(
-                            (person.EventSpecific.DistanceIdentifier, person.GetAge(theEvent.Date)),
+                            (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
                             out AgeGroup? ageGroup))
                         {
                             person.EventSpecific.AgeGroupId = ageGroup.GroupId;
@@ -130,7 +142,7 @@ namespace Chronokeep.MemStore
                         else
                         {
                             if (!currentAgeGroups.TryGetValue(
-                                    (person.EventSpecific.DistanceIdentifier, person.GetAge(theEvent.Date)),
+                                    (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
                                     out AgeGroup? ageGroup)) continue;
                             person.EventSpecific.AgeGroupId = ageGroup.GroupId;
                             person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
@@ -565,7 +577,7 @@ namespace Chronokeep.MemStore
                     else
                     {
                         if (currentAgeGroups.TryGetValue(
-                                (person.EventSpecific.DistanceIdentifier, person.GetAge(theEvent.Date)),
+                                (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
                                 out AgeGroup? ageGroup))
                         {
                             person.EventSpecific.AgeGroupId = ageGroup.GroupId;
@@ -653,7 +665,7 @@ namespace Chronokeep.MemStore
                         else
                         {
                             if (!currentAgeGroups.TryGetValue(
-                                    (person.EventSpecific.DistanceIdentifier, person.GetAge(theEvent.Date)),
+                                    (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
                                     out AgeGroup? ageGroup)) continue;
                             person.EventSpecific.AgeGroupId = ageGroup.GroupId;
                             person.EventSpecific.AgeGroupName = ageGroup.PrettyName();

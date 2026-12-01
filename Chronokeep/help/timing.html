@@ -160,7 +160,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>The Ipico Lite only connects and disconnects. The clock, rewind and settings buttons don't work with it. If a reader disconnects unexpectedly you will be told.</p>
                         <hr>
                         <h3 class="text-center">Reader Time</h3>
-                        <p>To set a reader's time choose Now, or choose the other option and fill in a date and time, then click Set Time. Set all connected readers sets every connected reader at once. Get Time shows the reader's time next to your computer's time. Check this before every race.</p>
+                        <p>To set a reader's time choose Now, or choose the other option and fill in a date and time, then click Set Time. Set all connected readers sets every connected reader at once. Get Time shows the reader's time next to your computer's time. Check this before every race. If daylight saving starts or ends during a race, don't set a reader's time until it's over.</p>
                         <div class="row justify-content-center">
                             <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-set-time">
                                 <img class="img-fluid" alt="set time window" src="images/Set-Time.png">
@@ -202,7 +202,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>When a reader reports a problem, such as a low battery or high temperature, a button with a number on it appears. The number is how many messages you haven't seen. Click it to view them.</p>
                         <hr>
                         <h3 class="text-center">Remote Readers</h3>
-                        <p>If you have a Remote API set up you will see a switch and, when the Readers section is open, a Remote Readers button. Click Remote Readers to list the readers on each API. Switch on the ones you want, set the location of each, and click Close to save. Then turn on the switch on the Timing page to download reads as they come in. How often it checks is the Download Interval on the <a href="settings.html">Settings</a> page.</p>
+                        <p>If you have a Remote API set up you will see a switch and, when the Readers section is open, a Remote Readers button. Click Remote Readers to list the readers on each API. Switch on the ones you want, set the location of each, and click Close to save. Then turn on the switch on the Timing page to download reads as they come in. If reads arrive after later ones have been scored, everything is scored again. If that changes results that were uploaded, they are cleared from the website and uploaded again. How often it checks is the Download Interval on the <a href="settings.html">Settings</a> page.</p>
                         <p>You can also download or delete one reader's reads for a period of time from this window.</p>
                         <hr>
                         <h3 class="text-center">Starting the Race</h3>
@@ -265,7 +265,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <hr>
                         <h3 class="text-center">Results List</h3>
                         <p>Search finds people by name or bib. The boxes below it filter and sort what you see. Hide Unknown leaves out bibs and chips that don't belong to a participant. If you've added locations there's also a box to show just one of them. Double click a line to edit that participant, or add one if it's unknown.</p>
-                        <p>Pl is the overall place, GP the gender place, AP the age group place and DP the division place. Occ is how many times they've crossed the location.</p>
+                        <p>Pl is the overall place, GP the gender place, AP the age group place and DP the division place. Occ is how many times they've crossed the location. People with identical times share a place, so two people tied for 1st are followed by 3rd.</p>
                         <hr>
                         <h3 class="text-center">Stats</h3>
                         <p>Stats shows how many runners are in each state: DNS (Did Not Start), DNF (Did Not Finish), Fin (Finished), Act (Active) and Tot (Total runners). Everyone without a read counts as DNS, so that number is high before the start. The switch lists every linked distance on its own instead of counting it with its main distance. Double click a line to see who is in each state and when and where active runners were last seen. Participants removed in Runsignup aren't counted.</p>

@@ -413,7 +413,8 @@ namespace Chronokeep.Timing
             // Participants so we can check their Distance.
             Dictionary.ParticipantBibDictionary.Clear();
             Dictionary.ParticipantEventSpecificDictionary.Clear();
-            foreach (Participant part in database.GetParticipants(theEvent.Identifier))
+            // Someone removed from registration may still hold a bib that's been given to someone else.
+            foreach (Participant part in database.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
             {
                 if (!Dictionary.ParticipantBibDictionary.TryAdd(part.Bib, part))
                 {
@@ -455,7 +456,11 @@ namespace Chronokeep.Timing
                 }
                 Dictionary.DistanceStartDict[d.Identifier] = (startSeconds, startMilliseconds);
                 Dictionary.DistanceEndDict[d.Identifier] = (startSeconds + d.EndSeconds, startMilliseconds);
-                Dictionary.DistanceEndDict[0] = (startSeconds + d.EndSeconds, startMilliseconds);
+                // We don't know what distance an unknown chip is in, so it can be timed until the last one ends.
+                if (Dictionary.DistanceEndDict[0].Seconds < startSeconds + d.EndSeconds)
+                {
+                    Dictionary.DistanceEndDict[0] = (startSeconds + d.EndSeconds, startMilliseconds);
+                }
             }
             // Set up bibToChipDictionary so we can link bibs to chips
             Dictionary.ChipToBibDictionary.Clear();
@@ -507,6 +512,17 @@ namespace Chronokeep.Timing
                     Dictionary.MainDistances.Add(d);
                 }
             }
+            Dictionary.AgeGroups.Clear();
+            foreach (AgeGroup group in database.GetAgeGroups(theEvent.Identifier))
+            {
+                if (!Dictionary.AgeGroups.TryGetValue(group.DistanceId, out List<AgeGroup>? groups))
+                {
+                    groups = [];
+                    Dictionary.AgeGroups[group.DistanceId] = groups;
+                }
+                groups.Add(group);
+            }
+            RaceClock.Set(theEvent);
             Dictionary.Apis.Clear();
             foreach (ApiObject api in database.GetAllApi())
             {
@@ -529,7 +545,14 @@ namespace Chronokeep.Timing
                 }
                 if (distanceCount == segments.Count)
                 {
-                    segments.Sort((x1, x2) => x1.CumulativeDistance.CompareTo(x2.CumulativeDistance));
+                    // A segment without a unit is assumed to have the same one as the others.
+                    double assumed = segments.Select(x => Constants.Distances.Meters(x.DistanceUnit)).FirstOrDefault(x => x > 0, 1);
+                    foreach (Segment segment in segments)
+                    {
+                        double meters = Constants.Distances.Meters(segment.DistanceUnit);
+                        segment.SortDistance = segment.CumulativeDistance * (meters > 0 ? meters : assumed);
+                    }
+                    segments.Sort((x1, x2) => x1.SortDistance.CompareTo(x2.SortDistance));
                 }
                 else
                 {
@@ -624,8 +647,17 @@ namespace Chronokeep.Timing
                         {
                             RecalculateDns(theEvent);
                         }
+                        // Check if something has changed what we've already scored.
+                        Dictionary<(int, int, int, string), string>? uploaded = null;
+                        if (Rescore.Needed(theEvent, database, Dictionary))
+                        {
+                            Log.D("Timing.TimingWorker", "Scoring everything again.");
+                            uploaded = Rescore.GetUploaded(theEvent, database);
+                            database.ResetTimingResultsEvent(theEvent.Identifier);
+                            RecalculateDictionaries(theEvent);
+                        }
                         // Process chip reads first.
-                        if (database.UnprocessedReadsExist(theEvent.Identifier))
+                        if (database.UnprocessedReadsExist(theEvent.Identifier) || Rescore.Unscored(theEvent, database, Dictionary))
                         {
                             Log.D("Timing.TimingWorker", "Unprocessed reads exist.");
     #if DEBUG
@@ -688,6 +720,16 @@ namespace Chronokeep.Timing
     #endif
                             window.NetworkUpdateResults();
                         }
+                        // If we scored everything again and it changed what's been uploaded, clear it all and upload again.
+                        if (uploaded != null)
+                        {
+                            touched = true;
+                            if (!Rescore.KeepUploaded(theEvent, database, uploaded))
+                            {
+                                Rescore.ClearWebsite(theEvent, database);
+                            }
+                            window.NetworkClearResults();
+                        }
                         if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType) // && SMS set up && SMS enabled on event
                         {
                             // Build list of potential SMS Alerts to send out.
@@ -696,7 +738,7 @@ namespace Chronokeep.Timing
                             // If null, db lookup failed, so soft fail here.
                             {
                                 DateTime now = DateTime.Now;
-                                DateTime fifteenPrior = now.AddMinutes(-15);
+                                DateTime fifteenPrior = RaceClock.Now.AddMinutes(-15);
                                 // Changing alerts hashset to locally based and pulled from the database each time we try to send alerts
                                 HashSet<(int, int)> alertsSent = [.. alerts];
                                 // Check the finish results for results we can send SMS messages for.

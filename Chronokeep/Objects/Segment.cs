@@ -34,6 +34,9 @@ namespace Chronokeep.Objects
         string ml)
         : IEquatable<Segment>, IComparable<Segment>
     {
+        /// <summary>How far the segment is in meters, for putting segments with different units in order.</summary>
+        public double SortDistance { get; set; }
+
         public Segment(Segment seg) : this(
             -1,
             seg.EventId,

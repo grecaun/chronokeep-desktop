@@ -27,6 +27,22 @@ namespace Chronokeep.Constants
         public const int KILOMETERS = 101;
         public const int METERS = 102;
 
+        /// <summary>
+        /// The number of meters in a unit, or 0 if the unit isn't known.
+        /// </summary>
+        public static double Meters(int unit)
+        {
+            return unit switch
+            {
+                MILES => 1609.344,
+                YARDS => 0.9144,
+                FEET => 0.3048,
+                KILOMETERS => 1000,
+                METERS => 1,
+                _ => 0,
+            };
+        }
+
         public static string DistanceString(int dist)
         {
             return dist switch

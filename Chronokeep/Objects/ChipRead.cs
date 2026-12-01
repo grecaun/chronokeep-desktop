@@ -28,7 +28,7 @@ namespace Chronokeep.Objects
         public int LocationId { get; set; }
         public string ChipNumber { get; set; }
         public long Seconds { get; }
-        public int Milliseconds { get; }
+        public int Milliseconds { get; internal set; }
         public long TimeSeconds { get; set; }
         public int TimeMilliseconds { get; set; }
         public int Antenna { get; }

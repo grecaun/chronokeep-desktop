@@ -65,6 +65,32 @@ namespace Chronokeep.Timing.API
         }
 
         /// <summary>
+        /// Gets when the clock time of each distance is counted from.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="distances">Every distance in the event.</param>
+        /// <param name="start">When the event started.</param>
+        /// <returns>The start time of each distance by name.</returns>
+        internal static Dictionary<string, DateTime> GetStartTimes(Event theEvent, List<Distance> distances, DateTime start)
+        {
+            Dictionary<string, DateTime> output = [];
+            foreach (Distance d in distances)
+            {
+                Distance counted = d;
+                // Late starts are counted from when the distance they're linked to started.
+                if (Constants.Timing.DISTANCE_TYPE_LATE == d.Type)
+                {
+                    counted = distances.Find(x => x.Identifier == d.LinkedDistance) ?? d;
+                }
+                // The start offset of a backyard ultra is its interval.
+                output[d.Name] = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+                    ? start
+                    : start.AddSeconds(counted.StartOffsetSeconds).AddMilliseconds(counted.StartOffsetMilliseconds);
+            }
+            return output;
+        }
+
+        /// <summary>
         /// Uploads results in batches. <paramref name="progress"/> is told how many of the results have
         /// been worked through after each batch, out of results.Count.
         /// </summary>
@@ -80,11 +106,11 @@ namespace Chronokeep.Timing.API
             )
         {
             DateTime start = DateTime.SpecifyKind(EventDates.Parse(theEvent.Date), DateTimeKind.Local).AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
-            Dictionary<string, DateTime> waveStartTimes = [];
+            List<Distance> distances = database.GetDistances(theEvent.Identifier);
+            Dictionary<string, DateTime> waveStartTimes = GetStartTimes(theEvent, distances, start);
             HashSet<string> uploadDistances = [];
-            foreach (Distance d in database.GetDistances(theEvent.Identifier))
+            foreach (Distance d in distances)
             {
-                waveStartTimes[d.Name] = start.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
                 if (d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID })
                 {
                     uploadDistances.Add(d.Name);

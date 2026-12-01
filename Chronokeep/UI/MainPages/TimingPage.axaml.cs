@@ -564,7 +564,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     private void Timer_Tick(object? sender, EventArgs e)
     {
-        long unixElapsed = (DateTime.Now.Ticks / TimeSpan.TicksPerMillisecond) - (startTime.Ticks / TimeSpan.TicksPerMillisecond);
+        long unixElapsed = (RaceClock.Now.Ticks / TimeSpan.TicksPerMillisecond) - (startTime.Ticks / TimeSpan.TicksPerMillisecond);
         if (waveTimes.TryGetValue(selectedWave, out (long seconds, int milliseconds) value))
         {
             unixElapsed -= value.seconds * 1000;

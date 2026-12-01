@@ -49,6 +49,25 @@ namespace Chronokeep.Timing.Routines
         }
 
         /// <summary>
+        /// Checks if a read is too soon after a person started the hour to be them finishing it.
+        /// </summary>
+        /// <param name="read">The read to check.</param>
+        /// <param name="start">The person's start for the hour, or null if they don't have one.</param>
+        /// <param name="hourSeconds">The seconds value of the start of the hour.</param>
+        /// <param name="hourMilliseconds">The milliseconds value of the start of the hour.</param>
+        /// <param name="ignoreWithin">The number of seconds after the start to ignore.</param>
+        private static bool IsTooSoon(ChipRead read, TimeResult? start, long hourSeconds, int hourMilliseconds, int ignoreWithin)
+        {
+            if (start != null)
+            {
+                hourSeconds = Constants.Timing.RfidDateToEpoch(start.SystemTime);
+                hourMilliseconds = start.SystemTime.Millisecond;
+            }
+            hourSeconds += ignoreWithin;
+            return read.TimeSeconds < hourSeconds || (read.TimeSeconds == hourSeconds && read.TimeMilliseconds < hourMilliseconds);
+        }
+
+        /// <summary>
         /// Finds the first hour a person did not complete. This is the hour a DNF belongs to.
         /// </summary>
         /// <param name="results">The start and finish of each hour for every person.</param>
@@ -84,22 +103,30 @@ namespace Chronokeep.Timing.Routines
             Log.D("Timing.Routines.BackyardUltraRoutine", "Processing chip reads for a backyard ultra.");
             int interval = DEFAULT_INTERVAL;
             int maxIntervals = DEFAULT_MAX_INTERVALS;
-            if (dictionary.DistanceDictionary.Count == 1)
+            // There should only be one distance. If there's more use the first with an interval set.
+            Distance? loop = dictionary.DistanceDictionary.Values.OrderBy(x => x.Identifier).FirstOrDefault(x => x.StartOffsetSeconds > 0)
+                ?? dictionary.DistanceDictionary.Values.OrderBy(x => x.Identifier).FirstOrDefault();
+            if (loop != null)
             {
-                foreach (Distance dist in dictionary.DistanceDictionary.Values)
+                if (loop.StartOffsetSeconds > 0)
                 {
-                    if (dist.StartOffsetSeconds > 0)
-                    {
-                        interval = dist.StartOffsetSeconds;
-                    }
-                    if (dist.EndSeconds > 0)
-                    {
-                        maxIntervals = dist.EndSeconds / interval;
-                    }
+                    interval = loop.StartOffsetSeconds;
+                }
+                if (loop.EndSeconds > 0)
+                {
+                    maxIntervals = loop.EndSeconds / interval;
                 }
             }
+            // Don't let the ignore period get in the way of every finish.
+            int finishIgnore = theEvent.FinishIgnoreWithin < interval ? theEvent.FinishIgnoreWithin : 0;
             Log.D("Timing.Routines.BackyardUltraRoutine", $"Interval - {interval} // MaxIntervals - {maxIntervals}");
             // Pre-process information we'll need to fully process chip reads
+            // The occurrence each read was scored as, since it's not always possible to work it out again.
+            Dictionary<int, int> savedOccurrences = [];
+            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+            {
+                savedOccurrences[result.ReadId] = result.Occurrence;
+            }
             // Create a dictionary for hour starts and ends. (hour, identifier)
             Dictionary<(int, string), (TimeResult? start, TimeResult? end)> backyardResultDictionary = [];
             // The initial start times will always be hour 0 start times.
@@ -220,7 +247,7 @@ namespace Chronokeep.Timing.Routines
 
             // Get some variables to check if we need to sound an alarm.
             // Get a time value to check to ensure the chip read isn't too far in the past.
-            DateTime before = DateTime.Now.AddMinutes(-5);
+            DateTime before = RaceClock.Now.AddMinutes(-5);
             (Dictionary<string, Alarm> bibAlarms, Dictionary<string, Alarm> chipAlarms) = Alarm.GetAlarmDictionaries();
 
             // Sort chip reads into proper piles.
@@ -297,7 +324,7 @@ namespace Chronokeep.Timing.Routines
                         // Check if it's a read we've used for a finish read.
                         case Constants.Timing.CHIPREAD_STATUS_USED:
                         {
-                            bibLastReadDictionary[(read.Bib, read.LocationId)] = (read, (hour * 2) + 1);
+                            bibLastReadDictionary[(read.Bib, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, (hour * 2) + 1));
                             // Check if we know the last hour they finished, if we do not know it, or we do, and it's before this hour
                             // then update the hour value
                             // Reads from other locations are used too, but they don't finish the loop.
@@ -357,7 +384,7 @@ namespace Chronokeep.Timing.Routines
                         // Otherwise check the status and everything as we did for Bib reads.
                         case Constants.Timing.CHIPREAD_STATUS_USED:
                         {
-                            chipLastReadDictionary[(read.ChipNumber, read.LocationId)] = (read, (hour * 2) + 1);
+                            chipLastReadDictionary[(read.ChipNumber, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, (hour * 2) + 1));
                             // Check if we know the last hour they finished, if we do not know it, or we do, and it's before this hour
                             // then update the hour value
                             // Reads from other locations are used too, but they don't finish the loop.
@@ -537,6 +564,7 @@ namespace Chronokeep.Timing.Routines
                                         part.Status = Constants.Timing.EVENTSPECIFIC_DNF;
                                         updateParticipants.Add(part);
                                     }
+                                    dnfHourDictionary[TimeResult.BibToIdentifier(bib)] = lastHour + 1;
                                     if (startResult != null)
                                     {
                                         toRemove.Add(startResult);
@@ -556,7 +584,8 @@ namespace Chronokeep.Timing.Routines
                                     hourRes = (null, null);
                                 }
                                 // Check if this person has already finished in this hour.
-                                if (hourRes.end != null)
+                                // Also check that it's not from too soon after they started the loop.
+                                if (hourRes.end != null || IsTooSoon(read, hourRes.start, startSeconds + (hour * (long)interval), startMilliseconds, finishIgnore))
                                 {
                                     read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
                                 }
@@ -652,7 +681,7 @@ namespace Chronokeep.Timing.Routines
                             // Possible reads at this point:
                             //      Start location reads not within a start window...
                             //      Reads at any other location
-                            else if (Constants.Timing.LOCATION_FINISH != read.LocationId)
+                            else if (Constants.Timing.LOCATION_FINISH != read.LocationId && Constants.Timing.LOCATION_START != read.LocationId)
                             {
                                 // find the hour results and check if they've already finished.
                                 if (backyardResultDictionary.TryGetValue((hour, TimeResult.BibToIdentifier(bib)), out (TimeResult? start, TimeResult? end) hourRes)
@@ -880,7 +909,12 @@ namespace Chronokeep.Timing.Routines
                             else if (Constants.Timing.LOCATION_FINISH == read.LocationId)
                             {
                                 // find the hour results && check if this person has already finished in this hour.
-                                if (backyardResultDictionary.TryGetValue((hour, TimeResult.ChipToIdentifier(chip)), out (TimeResult? start, TimeResult? end) oByRes) && oByRes.end != null)
+                                if (!backyardResultDictionary.TryGetValue((hour, TimeResult.ChipToIdentifier(chip)), out (TimeResult? start, TimeResult? end) oByRes))
+                                {
+                                    oByRes = (null, null);
+                                }
+                                // Also check that it's not from too soon after they started the loop.
+                                if (oByRes.end != null || IsTooSoon(read, oByRes.start, startSeconds + (hour * (long)interval), startMilliseconds, finishIgnore))
                                 {
                                     read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
                                 }
@@ -957,7 +991,7 @@ namespace Chronokeep.Timing.Routines
                                     }
                                 }
                             }
-                            else if (Constants.Timing.LOCATION_FINISH != read.LocationId)
+                            else if (Constants.Timing.LOCATION_FINISH != read.LocationId && Constants.Timing.LOCATION_START != read.LocationId)
                             {
                                 // find the hour results && check if this person has already finished in this hour.
                                 if (backyardResultDictionary.TryGetValue((hour, TimeResult.ChipToIdentifier(chip)), out (TimeResult? start, TimeResult? end) oByRes) && oByRes.end != null)
@@ -1223,12 +1257,8 @@ namespace Chronokeep.Timing.Routines
             // Get results to process.
             List<TimeResult> output = database.GetTimingResults(theEvent.Identifier);
             Dictionary<string, TimeResult> lastResult = [];
-            // Create a dictionary so we can check if placements have changed. (place, location, occurrence, distance)
-            Dictionary<(int, int, int, string), TimeResult> placementDictionary = [];
-            foreach (TimeResult result in output.Where(result => result.Place > 0))
-            {
-                placementDictionary[(result.Place, result.LocationId, result.Occurrence, result.DistanceName)] = result;
-            }
+            // Keep track of the places everyone has so we can check if they've changed.
+            SavedPlaces savedPlaces = new(output);
             // This should sort so lower occurrences are first.
             output.Sort(TimeResult.CompareByOccurrence);
             foreach (TimeResult res in output.Where(res => Constants.Timing.SEGMENT_FINISH == res.SegmentId && !res.IsDnf()))
@@ -1254,12 +1284,15 @@ namespace Chronokeep.Timing.Routines
             }
             // Get Dictionaries for storing the last known place (age group, gender)
             // The key is as follows: Division
-            Dictionary<string, int> divisionPlaceDictionary = [];
+            Dictionary<string, Places> divisionPlaceDictionary = [];
             // The key is as follows: (Age Group ID, Gender)
-            Dictionary<(int, string), int> ageGroupPlaceDictionary = [];
+            Dictionary<(int, string), Places> ageGroupPlaceDictionary = [];
             // The key is as follows: Gender
-            Dictionary<string, int> genderPlaceDictionary = [];
-            int place = 0;
+            Dictionary<string, Places> genderPlaceDictionary = [];
+            Places places = new();
+            // People are tied if they've done the same number of loops in identical times.
+            bool Tied(TimeResult one, TimeResult two) => one.Occurrence == two.Occurrence
+                && (RankingType.Clock == theEvent.RankedBy ? Places.SameClock(one, two) : Places.SameChip(one, two));
             // Use the sorted list of results to calculate placements
             foreach (TimeResult result in lastResultList)
             {
@@ -1279,22 +1312,16 @@ namespace Chronokeep.Timing.Routines
                 {
                     gender = "not specified";
                 }
-                result.Place = ++place;
-                int genderPl = genderPlaceDictionary.GetValueOrDefault(gender, 0);
-                result.GenderPlace = ++genderPl;
-                genderPlaceDictionary[gender] = genderPl;
+                result.Place = places.Next(result, Tied);
+                result.GenderPlace = Places.Next(genderPlaceDictionary, gender, result, Tied);
                 int ageGroupId = person.EventSpecific.AgeGroupId;
                 if (ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
                 {
-                    int agePl = ageGroupPlaceDictionary.GetValueOrDefault((ageGroupId, gender), 0);
-                    result.AgePlace = ++agePl;
-                    ageGroupPlaceDictionary[(ageGroupId, gender)] = agePl;
+                    result.AgePlace = Places.Next(ageGroupPlaceDictionary, (ageGroupId, gender), result, Tied);
                 }
                 string division = person.EventSpecific.Division.ToLower();
                 if (division.Length <= 0) continue;
-                int divPl = divisionPlaceDictionary.GetValueOrDefault(division, 0);
-                result.DivisionPlace = ++divPl;
-                divisionPlaceDictionary[division] = divPl;
+                result.DivisionPlace = Places.Next(divisionPlaceDictionary, division, result, Tied);
             }
             // Update every result we're outputting with calculated places.
             foreach (TimeResult result in output)
@@ -1313,19 +1340,7 @@ namespace Chronokeep.Timing.Routines
                 }
             }
             // Check if we should be re-uploading results because placements have changed.
-            List<TimeResult> reUpload = [];
-            Log.D("Timing.Routines.DistanceRoutine", "Checking for outdated placements.");
-            foreach (TimeResult result in output)
-            {
-                if (!placementDictionary.TryGetValue(
-                        (result.Place, result.LocationId, result.Occurrence, result.DistanceName),
-                        out TimeResult? plRes) || plRes.Bib == result.Bib) continue;
-                Log.D("Timing.Routines.DistanceRoutine", $"Outdated placement found. {result.ParticipantName} && {plRes.ParticipantName}");
-                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
-                plRes.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
-                reUpload.Add(result);
-                reUpload.Add(plRes);
-            }
+            List<TimeResult> reUpload = savedPlaces.MarkChanged();
             database.AddTimingResults(output);
             database.SetUploadedTimingResults(reUpload);
             return output;

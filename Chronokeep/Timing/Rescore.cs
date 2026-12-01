@@ -1,0 +1,308 @@
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+using Chronokeep.Database;
+using Chronokeep.Helpers;
+using Chronokeep.Network.API;
+using Chronokeep.Objects;
+using Chronokeep.Timing.API;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Chronokeep.Timing
+{
+    /// <summary>
+    /// Scoring works through reads in the order they happened. When something arrives that changes what has
+    /// already been scored, such as a late read from a remote reader, everything has to be scored again.
+    /// </summary>
+    internal static class Rescore
+    {
+        private const int CLEAR_ATTEMPTS = 10;
+        private const int CLEAR_WAIT_SECONDS = 30;
+        private static readonly Lock ClearLock = new();
+        private static bool clearing;
+        private static bool clearAgain;
+
+        /// <summary>
+        /// Checks if the event needs to be scored again from the start.
+        /// </summary>
+        public static bool Needed(Event theEvent, IdbInterface database, TimingDictionary dictionary)
+        {
+            List<ChipRead> reads = database.GetUsefulChipReads(theEvent.Identifier);
+            Dictionary<string, DateTime> lastScored = [];
+            foreach (ChipRead read in reads)
+            {
+                if (read.Status is not (Constants.Timing.CHIPREAD_STATUS_USED or Constants.Timing.CHIPREAD_STATUS_STARTTIME or Constants.Timing.CHIPREAD_STATUS_AUTO_DNF)) continue;
+                string person = Identifier(read);
+                if (!lastScored.TryGetValue(person, out DateTime last) || last < read.Time)
+                {
+                    lastScored[person] = read.Time;
+                }
+            }
+            Dictionary<string, ChipRead> dnfs = [];
+            HashSet<string> dnss = [];
+            foreach (ChipRead read in reads)
+            {
+                string person = Identifier(read);
+                if (person.Length < 1) continue;
+                switch (read.Status)
+                {
+                    // A read from before one that's already been scored, unless it's from before their start.
+                    case Constants.Timing.CHIPREAD_STATUS_NONE:
+                        if (lastScored.TryGetValue(person, out DateTime last) && read.Time < last
+                            && !dictionary.DnsBibs.Contains(read.Bib) && !IsBeforeStart(read, dictionary))
+                        {
+                            Log.D("Timing.Rescore", "Late read found.");
+                            return true;
+                        }
+                        break;
+                    case Constants.Timing.CHIPREAD_STATUS_DNF:
+                        dnfs[person] = read;
+                        break;
+                    case Constants.Timing.CHIPREAD_STATUS_DNS:
+                        if (dictionary.DnsBibs.Contains(read.Bib) || dictionary.DnsChips.Contains(read.ChipNumber))
+                        {
+                            dnss.Add(person);
+                        }
+                        break;
+                }
+            }
+            if (dnfs.Count < 1 && dnss.Count < 1) return false;
+            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+            {
+                // Someone who did not start can't have any other result.
+                if (dnss.Contains(result.UnknownId) && !result.IsDns())
+                {
+                    Log.D("Timing.Rescore", "DNS found for someone already scored.");
+                    return true;
+                }
+                // Someone who did not finish can't have a finish, or anything from after they dropped.
+                if (dnfs.TryGetValue(result.UnknownId, out ChipRead? dnf)
+                    && !result.IsDnf() && Constants.Timing.SEGMENT_START != result.SegmentId
+                    && (result.SystemTime > dnf.Time || (result.Finish && Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)))
+                {
+                    Log.D("Timing.Rescore", "DNF found for someone already scored.");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Checks if there are DNF or DNS entries that haven't been scored. They're never marked as unprocessed, so
+        /// otherwise they'd wait for the next read.
+        /// </summary>
+        public static bool Unscored(Event theEvent, IdbInterface database, TimingDictionary dictionary)
+        {
+            List<ChipRead> entries = [.. database.GetUsefulChipReads(theEvent.Identifier)
+                .Where(x => x.Status is Constants.Timing.CHIPREAD_STATUS_DNF or Constants.Timing.CHIPREAD_STATUS_DNS)];
+            if (entries.Count < 1) return false;
+            HashSet<string> scored = [.. database.GetTimingResults(theEvent.Identifier).Where(x => x.IsDnf() || x.IsDns()).Select(x => x.UnknownId)];
+            // Time based events don't have DNF results, but the participant is finished. Someone in a backyard ultra
+            // who completed every loop doesn't have one either, but they have started.
+            Dictionary<string, int> statuses = [];
+            foreach (Participant person in database.GetParticipants(theEvent.Identifier).OrderByDescending(x => x.EventSpecific.IsRemoved))
+            {
+                statuses[person.Bib] = person.Status;
+            }
+            foreach (ChipRead entry in entries.Where(x => !scored.Contains(Identifier(x))))
+            {
+                int status = statuses.GetValueOrDefault(entry.Bib, -1);
+                bool dns = Constants.Timing.CHIPREAD_STATUS_DNS == entry.Status;
+                // DNS takes over from DNF.
+                if (dns ? dictionary.DnsBibs.Contains(entry.Bib) || dictionary.DnsChips.Contains(entry.ChipNumber)
+                    : Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType ? Identifier(entry).Length > 0
+                    : Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? status is Constants.Timing.EVENTSPECIFIC_UNKNOWN or Constants.Timing.EVENTSPECIFIC_STARTED
+                    : Constants.Timing.EVENTSPECIFIC_UNKNOWN == status)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static string Identifier(ChipRead read)
+        {
+            string output = "";
+            if (Constants.Timing.CHIPREAD_DUMMYBIB != read.Bib)
+            {
+                output = TimeResult.BibToIdentifier(read.Bib);
+            }
+            else if (Constants.Timing.CHIPREAD_DUMMYCHIP != read.ChipNumber)
+            {
+                output = TimeResult.ChipToIdentifier(read.ChipNumber);
+            }
+            return output;
+        }
+
+        private static bool IsBeforeStart(ChipRead read, TimingDictionary dictionary)
+        {
+            (long Seconds, int Milliseconds) start = dictionary.DistanceStartDict[0];
+            if (dictionary.ParticipantBibDictionary.TryGetValue(read.Bib, out Participant? person)
+                && dictionary.DistanceStartDict.TryGetValue(person.EventSpecific.DistanceIdentifier, out (long Seconds, int Milliseconds) distanceStart))
+            {
+                start = distanceStart;
+            }
+            return read.TimeSeconds < start.Seconds || (read.TimeSeconds == start.Seconds && read.TimeMilliseconds < start.Milliseconds);
+        }
+
+        private static (int, int, int, string) Key(TimeResult result) => (result.EventSpecificId, result.LocationId, result.Occurrence, result.UnknownId);
+
+        private static string Values(TimeResult result) =>
+            $"{result.SegmentId} {result.Time} {result.ChipTime} {result.LapTime} {result.Place} {result.GenderPlace} {result.AgePlace} {result.DivisionPlace} {result.IsDnf()} {result.IsDns()}";
+
+        /// <summary>
+        /// Gets what has been uploaded, to compare with after scoring the event again.
+        /// </summary>
+        public static Dictionary<(int, int, int, string), string> GetUploaded(Event theEvent, IdbInterface database)
+        {
+            Dictionary<(int, int, int, string), string> output = [];
+            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier).Where(x => x.IsUploaded()))
+            {
+                output[Key(result)] = Values(result);
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Keeps the uploaded results marked as uploaded if scoring the event again didn't change any of them.
+        /// </summary>
+        /// <param name="theEvent">The event that was scored again.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="uploaded">What had been uploaded before it was.</param>
+        /// <returns>True if nothing uploaded changed. Otherwise the website has to be cleared.</returns>
+        public static bool KeepUploaded(Event theEvent, IdbInterface database, Dictionary<(int, int, int, string), string> uploaded)
+        {
+            List<TimeResult> same = [.. database.GetTimingResults(theEvent.Identifier)
+                .Where(x => uploaded.TryGetValue(Key(x), out string? old) && Values(x) == old)];
+            if (same.Count != uploaded.Count) return false;
+            foreach (TimeResult result in same)
+            {
+                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
+            }
+            database.SetUploadedTimingResults(same);
+            return true;
+        }
+
+        /// <summary>
+        /// Clears the event's uploaded results so they can all be uploaded again. Uploads wait until it's done,
+        /// but scoring doesn't.
+        /// </summary>
+        public static void ClearWebsite(Event theEvent, IdbInterface database)
+        {
+            if (theEvent.ApiEventId.Split(',').Length != 2 || null == database.GetApi(theEvent.ApiId)) return;
+            lock (ClearLock)
+            {
+                clearAgain = true;
+                if (clearing) return;
+                clearing = true;
+            }
+            _ = Task.Run(() => ClearLoop(theEvent, database));
+        }
+
+        private static async Task ClearLoop(Event theEvent, IdbInterface database)
+        {
+            try
+            {
+                while (true)
+                {
+                    lock (ClearLock)
+                    {
+                        if (!clearAgain)
+                        {
+                            clearing = false;
+                            return;
+                        }
+                        clearAgain = false;
+                    }
+                    await Clear(theEvent, database, TimeSpan.FromSeconds(CLEAR_WAIT_SECONDS));
+                }
+            }
+            catch (Exception e)
+            {
+                Log.E("Timing.Rescore", $"Error clearing uploaded results. {e.Message}");
+                lock (ClearLock)
+                {
+                    clearing = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Stops uploads, deletes the event's uploaded results, marks them all as not uploaded, and starts uploads again.
+        /// </summary>
+        /// <param name="theEvent">The event to clear.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="wait">How long to wait before trying again if the API can't be reached.</param>
+        /// <returns>True if the results were deleted.</returns>
+        internal static async Task<bool> Clear(Event theEvent, IdbInterface database, TimeSpan wait)
+        {
+            bool output = false;
+            while (!ApiController.SetUploadableFalse(3000)) { }
+            try
+            {
+                for (int i = 0; i < CLEAR_ATTEMPTS && !output; i++)
+                {
+                    // An upload that's already going would put old results back.
+                    while (ApiController.IsUploading())
+                    {
+                        await Task.Delay(100);
+                    }
+                    ApiObject? api = database.GetApi(theEvent.ApiId);
+                    string[] eventIds = theEvent.ApiEventId.Split(',');
+                    if (null == api || eventIds.Length != 2) break;
+                    try
+                    {
+                        if (theEvent.UploadSpecific)
+                        {
+                            foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID }))
+                            {
+                                await ApiHandlers.DeleteDistanceResults(api, eventIds[0], eventIds[1], d.Name);
+                            }
+                        }
+                        else
+                        {
+                            await ApiHandlers.DeleteResults(api, eventIds[0], eventIds[1]);
+                        }
+                        output = true;
+                    }
+                    catch (Exception e)
+                    {
+                        Log.E("Timing.Rescore", $"Unable to clear uploaded results. {e.Message}");
+                        await Task.Delay(wait);
+                    }
+                }
+                // Everything still has to go up again, even if what was there couldn't be deleted.
+                List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+                foreach (TimeResult result in results)
+                {
+                    result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+                }
+                database.SetUploadedTimingResults(results);
+            }
+            finally
+            {
+                while (!ApiController.SetUploadableTrue(3000)) { }
+            }
+            return output;
+        }
+    }
+}

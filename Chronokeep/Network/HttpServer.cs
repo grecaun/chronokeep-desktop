@@ -142,7 +142,7 @@ namespace Chronokeep.Network
                 NumberAgeGroupParticipants.Clear();
                 participantDictionary.Clear();
                 participantBibDictionary.Clear();
-                foreach (Participant p in database.GetParticipants(theEvent.Identifier))
+                foreach (Participant p in database.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
                 {
                     participantDictionary[p.Identifier.ToString()] = p;
                     participantBibDictionary.TryAdd(p.Bib, p);
@@ -538,7 +538,7 @@ namespace Chronokeep.Network
                     AnnouncerWorker.GetList(),
                     database!.GetTimingResults(ev.Identifier),
                     byBib.GetValueOrDefault,
-                    DateTime.Now.AddSeconds(-1 * Globals.AnnouncerWindow),
+                    RaceClock.Now.AddSeconds(-1 * Globals.AnnouncerWindow),
                     Globals.SeenWindow,
                     includeUnknown
                     ).Select(a => new

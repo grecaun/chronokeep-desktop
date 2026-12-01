@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,7 +38,7 @@ namespace Chronokeep.Objects
 
         public static Event? TheEvent { get; set; }
         // Read times are this computer's local time, though the RFID epoch they're counted from is marked UTC.
-        public DateTime When => DateTime.SpecifyKind(Constants.Timing.RfidEpochToDate(seconds), DateTimeKind.Local);
+        public DateTime When => RaceClock.ToUtc(Constants.Timing.RfidEpochToDate(seconds)).ToLocalTime();
         public string Distance => person?.Distance ?? "";
         public string Bib { get; } = bib;
         // Anonymous runners keep their bib, distance and age, but nothing that names them or where they're from.

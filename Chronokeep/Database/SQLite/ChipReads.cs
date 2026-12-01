@@ -27,8 +27,51 @@ namespace Chronokeep.Database.SQLite
 {
     internal static class ChipReads
     {
+        /// <summary>
+        /// Reads are told apart by their chip, bib and time, which isn't enough for manual entries. Someone can be
+        /// entered at two places, or entered and marked as DNF, at the same time. The time they're told apart by isn't
+        /// the one they're scored with, so change that until it's different.
+        /// </summary>
+        private static void SeparateManualEntry(ChipRead read, SQLiteConnection connection)
+        {
+            while (true)
+            {
+                SQLiteCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT location_id, read_status FROM chipreads WHERE event_id=@event AND read_chipnumber=@chip " +
+                    "AND read_bib=@bib AND read_seconds=@sec AND read_milliseconds=@milli;";
+                command.Parameters.AddRange(
+                [
+                    new SQLiteParameter("@event", read.EventId),
+                    new SQLiteParameter("@chip", read.ChipNumber),
+                    new SQLiteParameter("@bib", read.ReadBib),
+                    new SQLiteParameter("@sec", read.Seconds),
+                    new SQLiteParameter("@milli", read.Milliseconds)
+                ]);
+                bool different = false;
+                using (SQLiteDataReader reader = command.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        different = Convert.ToInt32(reader["location_id"]) != read.LocationId
+                            || Kind(Convert.ToInt32(reader["read_status"])) != Kind(read.Status);
+                    }
+                }
+                if (!different) return;
+                read.Milliseconds += 1000;
+            }
+        }
+
+        private static int Kind(int status)
+        {
+            return status is Constants.Timing.CHIPREAD_STATUS_DNF or Constants.Timing.CHIPREAD_STATUS_DNS ? status : Constants.Timing.CHIPREAD_STATUS_NONE;
+        }
+
         internal static int AddChipRead(ChipRead read, SQLiteConnection connection)
         {
+            if (Constants.Timing.CHIPREAD_TYPE_MANUAL == read.Type)
+            {
+                SeparateManualEntry(read, connection);
+            }
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "INSERT INTO chipreads (event_id, read_status, location_id, read_chipnumber, read_seconds, " +
                 "read_milliseconds, read_antenna, read_reader, read_box, read_logindex, read_rssi, read_isrewind, read_readertime, " +

@@ -57,6 +57,32 @@ namespace Chronokeep.Timing
         public readonly HashSet<string> DnsChips = [];
         public readonly HashSet<string> DnsBibs = [];
         public int DnsEntryCount = 0;
+
+        // Age groups by distance, only used when each distance has its own.
+        public readonly Dictionary<int, List<AgeGroup>> AgeGroups = [];
+
+        /// <summary>
+        /// Gets the age group to rank a person in. When each distance has its own age groups, people in a linked
+        /// distance are ranked in the age groups of the distance it's linked to.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="person">The person to rank.</param>
+        /// <param name="mainDistance">The distance they're being ranked in.</param>
+        public int GetAgeGroupId(Event theEvent, Participant person, int mainDistance)
+        {
+            int output = person.EventSpecific.AgeGroupId;
+            if (!theEvent.CommonAgeGroups && mainDistance != person.EventSpecific.DistanceIdentifier
+                && AgeGroups.TryGetValue(mainDistance, out List<AgeGroup>? groups))
+            {
+                int age = person.GetAge(theEvent.Date);
+                AgeGroup? group = groups.Find(x => x.StartAge <= age && age <= x.EndAge);
+                if (group != null)
+                {
+                    output = group.GroupId;
+                }
+            }
+            return output;
+        }
     }
 }
 

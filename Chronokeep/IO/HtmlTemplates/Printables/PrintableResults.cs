@@ -45,18 +45,20 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             }
             // remove all segments that are not finish segments
             results.RemoveAll(x => Constants.Timing.SEGMENT_FINISH != x.SegmentId);
+            // remove everyone who didn't start or was removed from registration
+            results.RemoveAll(x => x.IsDns() || x.Removed);
             return results;
         }
 
         /// <summary>
-        /// For time based events, keeps only each person's last result.
+        /// For time based events and backyard ultras, keeps only each person's last result. A DNF is only kept if it's all they have.
         /// </summary>
         /// <param name="results">The finish results.</param>
         /// <param name="theEvent">The event the results are for.</param>
         /// <returns>The results to print.</returns>
         private static List<TimeResult> LastResults(List<TimeResult> results, Event theEvent)
         {
-            if (Constants.Timing.EVENT_TYPE_TIME != theEvent.EventType)
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
             {
                 return results;
             }
@@ -67,7 +69,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                 (int, string) person = (individual.EventSpecificId, individual.Bib);
                 if (lastResult.TryGetValue(person, out TimeResult? oLastRes))
                 {
-                    if (oLastRes.Occurrence < individual.Occurrence)
+                    if (oLastRes.IsDnf() == individual.IsDnf() ? oLastRes.Occurrence < individual.Occurrence : oLastRes.IsDnf())
                     {
                         lastResult[person] = individual;
                     }
@@ -282,6 +284,8 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             results = FinishResults(results, distances);
             // Remove all DNF results.
             results.RemoveAll(x => Constants.Timing.TIMERESULT_STATUS_DNF == x.Status);
+            // Nobody without a place can win anything.
+            results.RemoveAll(x => x.GenderPlace < 1);
             results = LastResults(results, theEvent);
             results.Sort(TimeResult.CompareByDistancePlace);
             // This dictionary stores the list of results with the key being the distance and the header for the grouping (Overall, Age Group, Custom)
@@ -289,6 +293,14 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             // This dictionary keeps track of the number of individuals in an age group so we can choose to not print age group awards
             // and still exclude them from the results.
             Dictionary<(string, string), int> ageGroupCounter = [];
+            // The last winner of each age group, since anyone tied with them wins too.
+            Dictionary<(string, string), TimeResult> lastAgeGroupWinner = [];
+            bool WinsAgeGroup(TimeResult result, string ageGroup, int count)
+            {
+                return count < options.NumAgeGroups
+                    || (count > 0 && lastAgeGroupWinner.TryGetValue((result.DistanceName, ageGroup), out TimeResult? last)
+                        && result.AgePlace > 0 && last.AgePlace == result.AgePlace);
+            }
             foreach (TimeResult result in results)
             {
                 // Gather the gender and modify it to what we want for use in results.
@@ -325,7 +337,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     {
                         string ageGroup = $"{gender} {result.AgeGroupName}";
                         int oAgCount = ageGroupCounter.GetValueOrDefault((result.DistanceName, ageGroup), 0);
-                        if (oAgCount < options.NumAgeGroups)
+                        if (WinsAgeGroup(result, ageGroup, oAgCount))
                         {
                             if (options.PrintAgeGroups)
                             {
@@ -337,6 +349,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                                 oResList.Add(result);
                             }
                             ageGroupCounter[(result.DistanceName, ageGroup)] = oAgCount + 1;
+                        lastAgeGroupWinner[(result.DistanceName, ageGroup)] = result;
                             addedToAgeGroupResults = true;
                         }
                     }
@@ -365,13 +378,14 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     }
                     // We're doing it this way so we can exclude people from custom if we want even if we don't print the age group.
                     int oAgCount = ageGroupCounter.GetValueOrDefault((result.DistanceName, ageGroup), 0);
-                    if (oAgCount < options.NumAgeGroups)
+                    if (WinsAgeGroup(result, ageGroup, oAgCount))
                     {
                         if (options.PrintAgeGroups)
                         {
                             oResList.Add(result);
                         }
                         ageGroupCounter[(result.DistanceName, ageGroup)] = oAgCount + 1;
+                        lastAgeGroupWinner[(result.DistanceName, ageGroup)] = result;
                         addedToAgeGroupResults = true;
                     }
                     // Check for custom groups.
@@ -441,8 +455,9 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     customResults = [];
                     distResultsDict[customGroup] = customResults;
                 }
-                // only add to the results if we're under the number of results we can print
-                if (customResults.Count < options.NumCustom)
+                // only add to the results if we're under the number of results we can print, or they're tied with the last one
+                if (customResults.Count < options.NumCustom
+                    || (customResults.Count > 0 && result.Place > 0 && customResults[^1].Place == result.Place))
                 {
                     customResults.Add(result);
                 }

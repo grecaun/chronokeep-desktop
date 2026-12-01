@@ -160,6 +160,90 @@ namespace Chronokeep.Test.Timing
             Assert.True(WaitFor(() => Results().Count == 1), "Scoring stopped for good after one failed pass.");
             Assert.True(thread!.IsAlive);
         }
+
+        private void SetupUploaded(Chronokeep.Test.Network.FakeApiServer server)
+        {
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
+            SetupEvent(TimingConstants.EVENT_TYPE_TIME, e => e.CommonStartFinish = true);
+            int api = Db.AddApi(new ApiObject(0, Chronokeep.Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Test", "token", ""));
+            TheEvent.ApiId = api;
+            TheEvent.ApiEventId = "race,2026";
+            Db.UpdateEvent(TheEvent);
+            var d = AddRaceDistance(configure: x => x.EndSeconds = 86400);
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 5);
+            ReadAt(Chip("1"), 4000);
+            StartWorker();
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => LapsFor("1").Count == 1 && LapsFor("1")[0].Place == 1), "The first lap wasn't scored.");
+            List<TimeResult> all = Results();
+            all.ForEach(r => r.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
+            Db.SetUploadedTimingResults(all);
+        }
+
+        [Fact]
+        public void A_late_read_scores_everything_again_and_clears_the_website()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            SetupUploaded(server);
+
+            ReadAt(Chip("1"), 2000);
+            TimingWorker.ResetDictionaries();
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => LapsFor("1").Count == 2), "The late lap wasn't scored.");
+            Assert.True(WaitFor(() => server.Requests.Any(r => r.Path == "results/delete")), "The website wasn't cleared.");
+            Assert.True(WaitFor(() => Results().All(r => !r.IsUploaded())), "Results weren't marked to be uploaded again.");
+            Assert.True(WaitFor(() => Chronokeep.Timing.API.ApiController.GetUploadable(3000)), "Uploads weren't started again.");
+            Assert.Equal(1, server.Requests.Count(r => r.Path == "results/delete"));
+        }
+
+        [Fact]
+        public void A_late_read_that_changes_nothing_leaves_the_website_alone()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            SetupUploaded(server);
+
+            ChipRead late = ReadAt(Chip("1"), 30);      // inside the ignore period after their start
+            late = Db.GetChipReads(TheEvent.Identifier).Single(r => r.ReadId == late.ReadId);
+            TheEvent.StartWindow = 10;
+            Db.UpdateEvent(TheEvent);
+            Db.SetStartOptions(TheEvent);
+            TimingWorker.ResetDictionaries();
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => ReadById(late.ReadId).Status == TimingConstants.CHIPREAD_STATUS_WITHINIGN), "The late read wasn't scored.");
+            Thread.Sleep(400);
+            Assert.DoesNotContain(server.Requests, r => r.Path == "results/delete");
+            Assert.All(Results(), r => Assert.True(r.IsUploaded()));
+        }
+
+        [Fact]
+        public async Task Clearing_the_website_tries_again_until_it_works()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            SetupUploaded(server);
+            int tries = 0;
+            server.Responder = _ => ++tries < 3 ? (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""") : (System.Net.HttpStatusCode.OK, """{"count":0}""");
+
+            Assert.True(await Chronokeep.Timing.Rescore.Clear(Db.GetCurrentEvent()!, Db, TimeSpan.FromMilliseconds(10)));
+
+            Assert.Equal(3, tries);
+            Assert.True(Chronokeep.Timing.API.ApiController.GetUploadable(3000));
+        }
+
+        [Fact]
+        public async Task Clearing_the_website_gives_up_and_lets_uploads_start_again()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            SetupUploaded(server);
+            server.Responder = _ => (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""");
+
+            Assert.False(await Chronokeep.Timing.Rescore.Clear(Db.GetCurrentEvent()!, Db, TimeSpan.FromMilliseconds(5)));
+
+            Assert.True(Chronokeep.Timing.API.ApiController.GetUploadable(3000));
+            Assert.All(Results(), r => Assert.False(r.IsUploaded()));
+        }
     }
 
     /// <summary>A database that throws the first time one method is called, then works normally.</summary>

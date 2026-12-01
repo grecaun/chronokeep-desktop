@@ -145,12 +145,12 @@ namespace Chronokeep.Constants
 
         public static DateTime UtcToLocalDate(long seconds, int milliseconds)
         {
-            return UnixEpochToDate(seconds).ToLocalTime().AddMilliseconds(milliseconds);
+            return Helpers.RaceClock.ToLocal(UnixEpochToDate(seconds)).AddMilliseconds(milliseconds);
         }
 
         public static long UtcSecondsToRfidSeconds(long seconds)
         {
-            return RfidDateToEpoch(UnixEpochToDate(seconds).ToLocalTime());
+            return RfidDateToEpoch(Helpers.RaceClock.ToLocal(UnixEpochToDate(seconds)));
         }
 
         public static readonly Dictionary<int, string> EVENTSPECIFIC_STATUS_NAMES = new()

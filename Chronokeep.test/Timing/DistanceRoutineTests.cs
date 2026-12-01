@@ -583,7 +583,7 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void Tied_times_still_get_one_place_each()
+        public void Tied_times_share_a_place()
         {
             SetupEvent();
             var d = AddRaceDistance();
@@ -596,7 +596,7 @@ namespace Chronokeep.Test.Timing
 
             ProcessDistance();
 
-            Assert.Equal([1, 2], new[] { FinishFor("1").Place, FinishFor("2").Place }.Order());
+            Assert.Equal([1, 1], new[] { FinishFor("1").Place, FinishFor("2").Place }.Order());
             Assert.Equal(3, FinishFor("3").Place);
         }
 

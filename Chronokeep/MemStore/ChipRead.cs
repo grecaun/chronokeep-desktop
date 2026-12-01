@@ -48,7 +48,7 @@ namespace Chronokeep.MemStore
                     read.ChipBib = chipToBibAssociations.TryGetValue(read.ChipNumber, out BibChipAssociation? ba) ? ba.Bib : Constants.Timing.CHIPREAD_DUMMYBIB;
                     read.LocationName = locations.TryGetValue(read.LocationId, out TimingLocation? loc) ? loc.Name : "";
                     Dictionary<string, Participant> partDictionary = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         partDictionary[part.Bib] = part;
                     }
@@ -82,7 +82,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     Dictionary<string, Participant> partDictionary = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         partDictionary[part.Bib] = part;
                     }

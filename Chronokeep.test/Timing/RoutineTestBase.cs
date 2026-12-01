@@ -135,11 +135,24 @@ namespace Chronokeep.Test.Timing
             return dictionary;
         }
 
+        /// <summary>Starts a pass as TimingWorker does, resetting the event if what was scored has to be scored again.</summary>
+        private TimingDictionary DictionaryForPass()
+        {
+            TimingDictionary dictionary = BuildDictionary();
+            if (Rescore.Needed(TheEvent, Db, dictionary))
+            {
+                Db.ResetTimingResultsEvent(TheEvent.Identifier);
+                dictionary = BuildDictionary();
+                Assert.False(Rescore.Needed(TheEvent, Db, dictionary), "Resetting the event didn't stop it needing to be scored again.");
+            }
+            return dictionary;
+        }
+
         /// <summary>Runs one TimingWorker pass: process reads, then placements.</summary>
         internal void ProcessDistance()
         {
-            TimingDictionary dictionary = BuildDictionary();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier))
+            TimingDictionary dictionary = DictionaryForPass();
+            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
             {
                 Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
             }
@@ -152,8 +165,8 @@ namespace Chronokeep.Test.Timing
         /// <summary>Runs one TimingWorker pass for a time-based event.</summary>
         internal void ProcessTime()
         {
-            TimingDictionary dictionary = BuildDictionary();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier))
+            TimingDictionary dictionary = DictionaryForPass();
+            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
             {
                 Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
             }
@@ -167,8 +180,8 @@ namespace Chronokeep.Test.Timing
         /// <summary>Runs one TimingWorker pass for a backyard ultra.</summary>
         internal void ProcessBackyard()
         {
-            TimingDictionary dictionary = BuildDictionary();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier))
+            TimingDictionary dictionary = DictionaryForPass();
+            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
             {
                 Chronokeep.Timing.Routines.BackyardUltraRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
             }
