@@ -40,9 +40,17 @@ namespace Chronokeep.Timing.Remote
         private static bool updateReaders = true;
 
         private const int SLEEP_SECONDS = 30;
+        // Reads can get to the API after ones that were read later, so some time before the last one is asked for again.
+        private const int OVERLAP_SECONDS = 300;
+        // The whole day is asked for every so often, for reads that took longer than that.
+        private const int FULL_DOWNLOAD_MINUTES = 10;
 
         public int Errors { get; private set; }
+        // These are UTC.
         private readonly Dictionary<RemoteReader, DateTime> lastReaderTime = [];
+        private readonly Dictionary<RemoteReader, DateTime> lastFullDownload = [];
+        // Reads already saved. They're asked for more than once, and one deleted since then shouldn't come back.
+        private readonly HashSet<(int, string, int, string, string, long, int)> savedReads = [];
         private readonly Dictionary<RemoteReader, long> remoteNotificationDictionary = [];
 
         public enum RemoteStatus { UNKNOWN, RUNNING, STOPPED }
@@ -70,6 +78,10 @@ namespace Chronokeep.Timing.Remote
                 Log.D("API.RemoteReadsController", "Shutting down API Auto Upload.");
                 keepAlive = false;
                 Waiter.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                Log.D("API.RemoteReadsController", "Already told to shut down.");
             }
             finally
             {
@@ -114,6 +126,7 @@ namespace Chronokeep.Timing.Remote
                 RemoteReadersNotifier.GetRemoteReadersNotifier().Subscribe(this);
                 while (true)
                 {
+                    bool apiError = false;
                     // check if we need to update our list of readers
                     if (RemRLock.TryEnter(3000))
                     {
@@ -132,6 +145,12 @@ namespace Chronokeep.Timing.Remote
                                 updateReaders = false;
                             }
                         }
+                        catch (Exception ex)
+                        {
+                            // Try again the next time through.
+                            Log.E("API.RemoteReadsController", $"Unable to update readers - {ex.Message}");
+                            apiError = true;
+                        }
                         finally
                         {
                             RemRLock.Exit();
@@ -142,7 +161,6 @@ namespace Chronokeep.Timing.Remote
                     // Start will start out at the start of the current day for each reader
                     // It will be changed based upon the last time value a reader sent us
                     DateTime end = new(now.Year, now.Month, now.Day, 23, 59, 59);
-                    bool apiError = false;
                     bool announcerNotify = false;
                     foreach (RemoteReader reader in readers)
                     {
@@ -153,15 +171,21 @@ namespace Chronokeep.Timing.Remote
                         // make sure we know how to check the api
                         if (!apiDictionary.TryGetValue(reader.ApiiDentifier, out ApiObject? api)) continue;
                         // reset start to the start of the day each loop
-                        DateTime dateTime = new(now.Year, now.Month, now.Day, 0, 0, 0);
-                        DateTime start = dateTime;
+                        DateTime start = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Local).ToUniversalTime();
+                        bool fullDownload = true;
                         if (lastReaderTime.TryGetValue(reader, out DateTime lastTime))
                         {
-                            // query 1 second before just in case the reader didn't send us everything they had
-                            // due to great timing on our part
-                            start = lastTime.AddSeconds(-1);
+                            // The last read can be from before midnight.
+                            DateTime overlap = lastTime.AddSeconds(-1 * OVERLAP_SECONDS);
+                            fullDownload = !lastFullDownload.TryGetValue(reader, out DateTime lastFull)
+                                || DateTime.UtcNow - lastFull >= TimeSpan.FromMinutes(FULL_DOWNLOAD_MINUTES);
+                            if (!fullDownload || overlap < start)
+                            {
+                                start = overlap;
+                            }
                         }
                         List<ChipRead> reads = [];
+                        bool downloadError = false;
                         try
                         {
                             (reads, RemoteNotification? note) = await api.GetReads(reader, start, end);
@@ -176,19 +200,45 @@ namespace Chronokeep.Timing.Remote
                         {
                             Log.E("API.RemoteReadsController", $"Unable to handle API response - {ex.Message}");
                             apiError = true;
+                            downloadError = true;
+                        }
+                        // Save them before remembering them, so they're downloaded again if they couldn't be saved.
+                        List<ChipRead> newReads = [];
+                        try
+                        {
+                            newReads.AddRange(RemoveIgnored(reads, database).Where(read => !savedReads.Contains(Key(reader, read))));
+                            if (newReads.Count > 0)
+                            {
+                                // Nothing comes back if the database was busy.
+                                if (database.AddChipReads(newReads).Count < newReads.Count)
+                                {
+                                    throw new Exception("the database was busy");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.E("API.RemoteReadsController", $"Unable to save reads - {ex.Message}");
+                            apiError = true;
+                            continue;
+                        }
+                        foreach (ChipRead read in newReads)
+                        {
+                            savedReads.Add(Key(reader, read));
                         }
                         foreach (ChipRead read in reads)
                         {
                             // we want to keep track of the last reader the reader recorded so we don't request
                             // a time period we've already requested.
-                            if (lastReaderTime.TryGetValue(reader, out DateTime lTime) && lTime >= read.Time)
+                            DateTime readTime = RaceClock.ToUtc(read.Time);
+                            if (lastReaderTime.TryGetValue(reader, out DateTime lTime) && lTime >= readTime)
                                 continue;
-                            // read.Time is local wall-clock time but labeled UTC; mark it local so the
-                            // next request's start converts to UTC correctly.
-                            lTime = DateTime.SpecifyKind(read.Time, DateTimeKind.Local);
-                            lastReaderTime[reader] = lTime;
+                            lastReaderTime[reader] = readTime;
                         }
-                        database.AddChipReads(reads);
+                        if (fullDownload && !downloadError)
+                        {
+                            lastFullDownload[reader] = DateTime.UtcNow;
+                        }
                     }
                     if (announcerNotify)
                     {
@@ -250,8 +300,27 @@ namespace Chronokeep.Timing.Remote
             catch (Exception)
             {
                 Log.D("API.RemoteReadsController", "Error running remote read fetcher.");
+                // Show that it stopped, so it can be started again.
+                lock (RemRLock)
+                {
+                    running = false;
+                }
+                RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
+                mainWindow.UpdateTimingFromController();
             }
         }
+
+        /// <summary>
+        /// Leaves out the reads of ignored chips.
+        /// </summary>
+        public static List<ChipRead> RemoveIgnored(List<ChipRead> reads, IdbInterface database)
+        {
+            HashSet<string> ignoredChips = [.. database.GetBibChips(-1).Select(x => x.Chip)];
+            return [.. reads.Where(x => !ignoredChips.Contains(x.ChipNumber))];
+        }
+
+        private static (int, string, int, string, string, long, int) Key(RemoteReader reader, ChipRead read)
+            => (reader.ApiiDentifier, reader.Name, reader.LocationId, read.ChipNumber, read.ReadBib, read.Seconds, read.Milliseconds);
 
         public void NotifyRemoteReadersChange()
         {

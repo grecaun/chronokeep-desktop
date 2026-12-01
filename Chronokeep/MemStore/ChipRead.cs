@@ -430,7 +430,7 @@ namespace Chronokeep.MemStore
                 if (!memStoreLock.TryEnter(LockTimeout)) return output;
                 try
                 {
-                    if (chipReads.Values.Any(read => Constants.Timing.CHIPREAD_STATUS_NONE == read.Status))
+                    if (chipReads.Values.Any(read => Constants.Timing.CHIPREAD_STATUS_NONE == read.Status && Constants.Timing.LOCATION_ANNOUNCER != read.LocationId))
                     {
                         output = true;
                     }

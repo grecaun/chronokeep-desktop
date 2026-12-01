@@ -92,14 +92,14 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public void NextRequest_StartsJustBeforeTheLastRead()
+        public void NextRequest_StartsFiveMinutesBeforeTheLastRead()
         {
             Start();
             Assert.True(WaitFor(() => ReadRequests() >= 2, 10));
             Stop();
 
             var second = JsonDocument.Parse(server.Requests.Where(r => r.Path == "reads").ElementAt(1).Body).RootElement;
-            Assert.Equal(firstRead + 10 - 1, second.GetProperty("start").GetInt64());
+            Assert.Equal(firstRead + 10 - 300, second.GetProperty("start").GetInt64());
         }
 
         [Fact]

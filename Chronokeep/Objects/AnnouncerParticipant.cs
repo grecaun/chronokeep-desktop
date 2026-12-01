@@ -27,9 +27,11 @@ namespace Chronokeep.Objects
     /// One row in the announcer list: a runner seen at the announcer location or crossing the finish line.
     /// The person is null when the bib isn't registered to anyone.
     /// </summary>
-    public class AnnouncerParticipant(string bib, Participant? person, long seconds)
+    public class AnnouncerParticipant(string bib, Participant? person, long seconds, long shown = 0)
     {
         private readonly long seconds = seconds;
+        // When the read got here. Remote reads take a while, so they're listed from then instead of when they were read.
+        private readonly long shown = shown;
         private readonly Participant? person = person;
         // The finish result when this pass includes the runner finishing.
         private TimeResult? finish;
@@ -61,7 +63,7 @@ namespace Chronokeep.Objects
         /// Combines the announcer-location rows with the finishers into one list, newest first. Each runner's
         /// sightings are grouped into passes: a sighting within repeatMinutes of the start of their last pass
         /// is part of it, and a repeatMinutes of 0 means a runner only ever has one pass. Each pass shows once,
-        /// at the time the runner was first seen, and only passes starting at or after the cutoff are listed.
+        /// at the time the runner was first seen, and only passes starting or showing up after the cutoff are listed.
         /// </summary>
         public static List<AnnouncerParticipant> Merge(
             IEnumerable<AnnouncerParticipant> announced,
@@ -89,7 +91,7 @@ namespace Chronokeep.Objects
                         pass.finish ??= seen.finish;
                         continue;
                     }
-                    bool recent = seen.seconds >= cutoffSeconds;
+                    bool recent = Math.Max(seen.seconds, seen.shown) >= cutoffSeconds;
                     if (recent) person ??= findParticipant(sightings.Key);
                     pass = new AnnouncerParticipant(sightings.Key, person, seen.seconds) { finish = seen.finish };
                     if (recent && (includeUnknown || person != null))

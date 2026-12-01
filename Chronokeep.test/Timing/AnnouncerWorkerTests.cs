@@ -59,11 +59,11 @@ namespace Chronokeep.Test.Timing
             for (int i = 0; i < chips.Length; i++)
             {
                 Db.AddChipRead(new ChipRead(theEvent.Identifier, TimingConstants.LOCATION_ANNOUNCER, chips[i],
-                    DateTime.Today.AddHours(8).AddSeconds(Static<IList>("Participants").Count * 10 + i)));
+                    DateTime.Now.AddSeconds(-30 + Db.GetChipReads(theEvent.Identifier).Count)));
             }
             var reads = Db.GetAnnouncerChipReads(theEvent.Identifier);
             return (bool)typeof(AnnouncerWorker).GetMethod("ProcessReads", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(worker, [reads, byBib])!;
+                .Invoke(worker, [reads, byBib, false])!;
         }
 
         private List<ChipRead> Reads() => Db.GetChipReadsSafemode(theEvent.Identifier);

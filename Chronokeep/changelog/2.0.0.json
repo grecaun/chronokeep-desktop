@@ -242,6 +242,14 @@
     "Fixed an issue where unknown chips got the wrong occurrence in distance events, and stopped being timed when the last distance in the list ended in time based events.",
     "Fixed an issue in backyard ultras where a start location read outside the start window, or a read after an automatic DNF, was listed as a result.",
     "Fixed an issue where manual entries had to match the case of the bib.",
-    "Fixed an issue where DNF and DNS entries weren't scored until another read came in."
+    "Fixed an issue where DNF and DNS entries weren't scored until another read came in.",
+    "Runners read at the announcer location stay on the announcer page for the whole visibility window, starting when their read gets to Chronokeep. Reads from remote readers could be listed for only a few seconds, or not at all. Reads that are too late to be listed aren't announced.",
+    "Fixed an issue where an old read of a runner, such as from setting up a remote reader, recalculating results, or turning the announcer off and on, could keep them from being announced when they came by.",
+    "Fixed an issue where the announcer could announce the person who was removed in Runsignup instead of the new holder of their bib.",
+    "Fixed an issue where reads at the announcer location were treated as unprocessed when the announcer was off.",
+    "Fixed an issue where downloading remote reads stopped, and couldn't be started again, if reads couldn't be saved once.",
+    "Fixed an issue where remote reads were missed if they were uploaded after ones that were read later.",
+    "Fixed an issue where reads of ignored chips were downloaded from remote readers.",
+    "Fixed an issue where one remote read that wasn't a bib or a chip kept every read of that reader from being downloaded."
   ]
 }

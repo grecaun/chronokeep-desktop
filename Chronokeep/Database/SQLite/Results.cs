@@ -353,7 +353,8 @@ namespace Chronokeep.Database.SQLite
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "DELETE FROM time_results WHERE event_id=@event;" +
                 "UPDATE chipreads SET read_status=@status WHERE event_id=@event AND read_status!=@ignore " +
-                "AND read_status!=@dnf AND read_status!=@dnf_ignore AND read_status!=@dns AND read_status!=@dns_ignore;" +
+                "AND read_status!=@dnf AND read_status!=@dnf_ignore AND read_status!=@dns AND read_status!=@dns_ignore " +
+                "AND location_id!=@announcer;" +
                 "UPDATE eventspecific SET eventspecific_status=@estatus WHERE event_id=@event;";
             command.Parameters.AddRange(
             [
@@ -364,6 +365,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@dnf_ignore", Constants.Timing.CHIPREAD_STATUS_DNF_IGNORE),
                 new SQLiteParameter("@dns", Constants.Timing.CHIPREAD_STATUS_DNS),
                 new SQLiteParameter("@dns_ignore", Constants.Timing.CHIPREAD_STATUS_DNS_IGNORE),
+                new SQLiteParameter("@announcer", Constants.Timing.LOCATION_ANNOUNCER),
                 new SQLiteParameter("@estatus") { Value = Constants.Timing.EVENTSPECIFIC_UNKNOWN }
             ]);
             command.ExecuteNonQuery();

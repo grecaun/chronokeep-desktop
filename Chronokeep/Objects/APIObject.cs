@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using Chronokeep.Network.Remote;
 using Chronokeep.Objects.ChronokeepRemote;
 using System;
@@ -68,7 +69,16 @@ namespace Chronokeep.Objects
                     Constants.Timing.UnixDateToEpoch(end.ToUniversalTime())
                 );
             List<ChipRead> output = [];
-            output.AddRange(result.Reads?.Select(read => read.ConvertToChipRead(reader.EventId, reader.LocationId)) ?? []);
+            foreach (RemoteRead read in result.Reads ?? [])
+            {
+                // Without knowing if it's a bib or a chip there's nobody to give the read to.
+                if (IdentType.unknown == read.IdentType)
+                {
+                    Log.E("Objects.ApiObject", $"Remote read of {read.Identifier} isn't a bib or a chip.");
+                    continue;
+                }
+                output.Add(read.ConvertToChipRead(reader.EventId, reader.LocationId));
+            }
             return (output, result.Notification);
         }
 

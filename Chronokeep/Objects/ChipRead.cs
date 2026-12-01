@@ -26,6 +26,8 @@ namespace Chronokeep.Objects
         public int EventId { get; set; }
         public int Status { get; set; }
         public int LocationId { get; set; }
+        /// <summary>Entered in Chronokeep. Readers send reads that are manual too, but those can be sent more than once.</summary>
+        public bool IsEntered { get; }
         public string ChipNumber { get; set; }
         public long Seconds { get; }
         public int Milliseconds { get; internal set; }
@@ -269,6 +271,7 @@ namespace Chronokeep.Objects
             TimeSeconds = Constants.Timing.RfidDateToEpoch(time);
             TimeMilliseconds = time.Millisecond;
             Type = Constants.Timing.CHIPREAD_TYPE_MANUAL;
+            IsEntered = true;
             EventId = eventId;
             Status = status;
             LocationId = locationId;
@@ -470,7 +473,9 @@ namespace Chronokeep.Objects
 
         public bool CanBeReset()
         {
-            return Constants.Timing.CHIPREAD_STATUS_IGNORE != Status
+            // Announcer reads aren't scored, and resetting them would announce them again.
+            return Constants.Timing.LOCATION_ANNOUNCER != LocationId
+                && Constants.Timing.CHIPREAD_STATUS_IGNORE != Status
                 && Constants.Timing.CHIPREAD_STATUS_DNS != Status
                 && Constants.Timing.CHIPREAD_STATUS_DNS_IGNORE != Status
                 && Constants.Timing.CHIPREAD_STATUS_DNF != Status

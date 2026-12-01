@@ -16,6 +16,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using System;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Chronokeep.Objects.ChronokeepRemote
@@ -57,18 +59,52 @@ namespace Chronokeep.Objects.ChronokeepRemote
         }
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    /// <summary>
+    /// Reads a name as an enum, and anything it doesn't know as the last value. One read we don't understand would
+    /// otherwise keep every other read from being downloaded.
+    /// </summary>
+    public class RemoteEnumConverter<T> : JsonConverter<T> where T : struct, Enum
+    {
+        public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            T output = Enum.GetValues<T>()[^1];
+            if (JsonTokenType.String == reader.TokenType)
+            {
+                string? value = reader.GetString();
+                foreach (T known in Enum.GetValues<T>())
+                {
+                    if (string.Equals(value, known.ToString(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        output = known;
+                    }
+                }
+            }
+            else
+            {
+                reader.Skip();
+            }
+            return output;
+        }
+
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue(value.ToString());
+        }
+    }
+
+    [JsonConverter(typeof(RemoteEnumConverter<IdentType>))]
     public enum IdentType
     {
         bib,
         chip,
+        unknown,
     }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(RemoteEnumConverter<ReadType>))]
     public enum ReadType
     {
         reader,
         manual,
+        unknown,
     }
 }
-

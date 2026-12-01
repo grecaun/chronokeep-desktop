@@ -68,7 +68,7 @@ namespace Chronokeep.Database.SQLite
 
         internal static int AddChipRead(ChipRead read, SQLiteConnection connection)
         {
-            if (Constants.Timing.CHIPREAD_TYPE_MANUAL == read.Type)
+            if (read.IsEntered)
             {
                 SeparateManualEntry(read, connection);
             }
@@ -386,11 +386,12 @@ namespace Chronokeep.Database.SQLite
         internal static long UnprocessedReadsExist(int eventId, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT COUNT(1) FROM chipreads WHERE event_id=@event AND read_status=@status;";
+            command.CommandText = "SELECT COUNT(1) FROM chipreads WHERE event_id=@event AND read_status=@status AND location_id!=@announcer;";
             command.Parameters.AddRange(
             [
                 new SQLiteParameter("@event", eventId),
-                new SQLiteParameter("@status") { Value = Constants.Timing.CHIPREAD_STATUS_NONE }
+                new SQLiteParameter("@status") { Value = Constants.Timing.CHIPREAD_STATUS_NONE },
+                new SQLiteParameter("@announcer", Constants.Timing.LOCATION_ANNOUNCER)
             ]);
             SQLiteDataReader reader = command.ExecuteReader();
             reader.Read();

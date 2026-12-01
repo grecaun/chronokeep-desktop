@@ -149,23 +149,37 @@ namespace Chronokeep.Timing.Announcer
             }
         }
 
-        private bool ProcessReads(List<ChipRead> announcerReads, Dictionary<string, Participant> participantBibDictionary)
+        /// <summary>
+        /// Adds the runners in the given reads to the list, and marks the reads so they're only processed once.
+        /// </summary>
+        /// <param name="alreadyUsed">True if the reads were announced before the worker started.</param>
+        private bool ProcessReads(List<ChipRead> announcerReads, Dictionary<string, Participant> participantBibDictionary, bool alreadyUsed)
         {
             Log.D("Timing.Announcer.AnnouncerWorker", "Processing chip reads.");
             List<AnnouncerParticipant> found = [];
-            DateTime timeRightNow = DateTime.Now;
-            foreach (ChipRead read in announcerReads)
+            DateTime timeRightNow = RaceClock.Now;
+            DateTime delayed = timeRightNow.AddSeconds(-1 * Constants.Timing.ANNOUNCER_MAX_DELAY);
+            DateTime window = timeRightNow.AddSeconds(-1 * Globals.AnnouncerWindow);
+            // A remote reader can give us the whole day, so reads too old to be listed aren't announced.
+            DateTime oldest = delayed < window ? delayed : window;
+            foreach (ChipRead read in announcerReads.OrderBy(x => x.Seconds).ThenBy(x => x.Milliseconds))
             {
+                DateTime seen = Constants.Timing.RfidEpochToDate(read.Seconds);
                 // Check to ensure we know the bib of this person. Bibs nobody is registered with are kept too,
                 // the announcer window decides whether to show them.
                 // Only work if we've not seen the bib before, or not in SeenWindow minutes (SeenWindow of 0 means only show once).
                 if (read.Bib != Constants.Timing.CHIPREAD_DUMMYBIB
+                    && (alreadyUsed || seen >= oldest)
                     && (!BibSeen.TryGetValue(read.Bib, out DateTime lastSeen)
-                        || (Globals.SeenWindow != 0 && lastSeen.AddMinutes(Globals.SeenWindow).CompareTo(timeRightNow) < 0)))
+                        || (Globals.SeenWindow != 0 && Math.Abs((seen - lastSeen).TotalMinutes) >= Globals.SeenWindow)))
                 {
-                    // Set rather than Add: a runner seen again after the seen window is already in the dictionary.
-                    BibSeen[read.Bib] = timeRightNow;
-                    found.Add(new AnnouncerParticipant(read.Bib, participantBibDictionary.GetValueOrDefault(read.Bib), read.Seconds));
+                    // Reads from a remote reader can arrive out of order.
+                    if (lastSeen < seen)
+                    {
+                        BibSeen[read.Bib] = seen;
+                    }
+                    long shown = !alreadyUsed && seen >= delayed ? Constants.Timing.RfidDateToEpoch(timeRightNow) : 0;
+                    found.Add(new AnnouncerParticipant(read.Bib, participantBibDictionary.GetValueOrDefault(read.Bib), read.Seconds, shown));
                     // Mark this chipread as USED
                     read.Status = Constants.Timing.CHIPREAD_STATUS_ANNOUNCER_USED;
                 }
@@ -185,15 +199,23 @@ namespace Chronokeep.Timing.Announcer
             return found.Count > 0;
         }
 
+        /// <summary>
+        /// Gets the current holder of every bib. Someone removed is only used if nobody else has their bib.
+        /// </summary>
+        private Dictionary<string, Participant> GetParticipantsByBib(int eventId)
+        {
+            Dictionary<string, Participant> output = [];
+            foreach (Participant part in database.GetParticipants(eventId).OrderByDescending(x => x.EventSpecific.IsRemoved))
+            {
+                output[part.Bib] = part;
+            }
+            return output;
+        }
+
         public void Run()
         {
-            // Get the event we're looking at and fill the participant bib dictionary.
+            // Get the event we're looking at.
             Event theEvent = database.GetCurrentEvent()!;
-            Dictionary<string, Participant> participantBibDictionary = [];
-            foreach (Participant part in database.GetParticipants(theEvent.Identifier).Where(part => !participantBibDictionary.TryAdd(part.Bib, part)))
-            {
-                Log.D("Timing.Announcer.AnnouncerWorker", $"Multiples of a Bib found in participants set. {part.Bib}");
-            }
             // Start from nothing; a previous run may have been for another event.
             lock (AnLock)
             {
@@ -202,7 +224,7 @@ namespace Chronokeep.Timing.Announcer
                 BibSeen.Clear();
             }
             // Process any announcer reads that we've already used so we don't announce them later.
-            ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), participantBibDictionary);
+            ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), true);
             // Loop while waiting for work.
             while (true)
             {
@@ -236,7 +258,7 @@ namespace Chronokeep.Timing.Announcer
                     // Ensure the event exists.
                     if (theEvent.Identifier == -1) continue;
                     // The announcer page asks for the list itself, so there's nothing to tell once the reads are processed.
-                    ProcessReads(database.GetAnnouncerChipReads(theEvent.Identifier), participantBibDictionary);
+                    ProcessReads(database.GetAnnouncerChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), false);
                 }
                 catch (Exception e)
                 {

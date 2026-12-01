@@ -23,6 +23,8 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepRemote;
+using Chronokeep.Timing.Announcer;
+using Chronokeep.Timing.Remote;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -136,7 +138,11 @@ public partial class ReaderListItem : UserControl
                 reader.EventId = theEvent.Identifier;
                 reader.LocationId = LocationBox.SelectedItem == null ? Constants.Timing.LOCATION_FINISH : Convert.ToInt32(((ComboBoxItem)LocationBox.SelectedItem).Tag);
                 (List<ChipRead> reads, RemoteNotification _) = await api.GetReads(reader, startDate, endDate);
-                database.AddChipReads(reads);
+                database.AddChipReads(RemoteReadsController.RemoveIgnored(reads, database));
+                if (Constants.Timing.LOCATION_ANNOUNCER == reader.LocationId)
+                {
+                    AnnouncerWorker.Notify();
+                }
                 mWindow.UpdateTimingFromController();
                 DialogBox.AsyncShow("Rewind complete.");
             }

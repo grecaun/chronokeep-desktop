@@ -26,6 +26,8 @@ namespace Chronokeep.Constants
         public const int LOCATION_START = -1;
         public const int LOCATION_FINISH = -2;
         public const int LOCATION_ANNOUNCER = -3;
+        // How many seconds late an announcer read can be and still be new, since remote reads have to be uploaded and downloaded first.
+        public const int ANNOUNCER_MAX_DELAY = 120;
         public const int LOCATION_DUMMY = -12;
 
         public const int SEGMENT_FINISH = -1;
