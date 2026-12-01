@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Settings</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,69 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Settings</h1>
+                        <hr>
+                        <p>These settings are for the program and apply to every event. Click Save to keep changes.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-settings">
+                                <img class="img-fluid" alt="settings page" src="images/Settings.png">
+                            </a>
+                            <div class="modal fade" id="img-settings" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="settings page" src="images/Settings.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">General</h3>
+                        <ul class="px-5">
+                            <li>Company Name - The name of your company.</li>
+                            <li>Contact Email - Filled in for you when creating an event on a results API.</li>
+                            <li>Default Timing System - The type new readers are set to on the Timing page.</li>
+                            <li>Theme Color - System, Light or Dark. System is only followed on Windows.</li>
+                            <li>Export Directory - The folder that opens when saving or choosing a file.</li>
+                            <li>Alarm Sound - The sound used for alarms set to Default. Click Play to hear it.</li>
+                            <li>Program Identifier - Added to each participant's identifier so that they aren't matched to the wrong person on another computer, such as when two computers time one race and each uploads different distances. You shouldn't ever need to click Regenerate.</li>
+                            <li>Registration Server Name - The name the Registration app sees.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Result API Settings</h3>
+                        <ul class="px-5">
+                            <li>Upload Interval - How many seconds between automatic uploads.</li>
+                            <li>Download Interval - How many seconds between downloads of remote reads.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Announcer Settings</h3>
+                        <ul class="px-5">
+                            <li>Visibility Window - How many seconds runners stay on the announcer page.</li>
+                            <li>Repeat Window - How many minutes before a runner can be listed on the announcer page again. At 0 each runner only shows once.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Twilio Settings</h3>
+                        <p>Twilio is used for text messages sent to people who have subscribed on the results website. Input the account SID, auth token and phone number from your Twilio account.</p>
+                        <hr>
+                        <h3 class="text-center">Mailgun Settings</h3>
+                        <p>Mailgun is used for certificate emails. Input the name and email address the emails are from, and the API key and domain from your Mailgun account.</p>
+                        <hr>
+                        <h3 class="text-center">Switches</h3>
+                        <ul class="px-5">
+                            <li>Auto-save changes - Saves what you've changed when you leave a page.</li>
+                            <li>Do not prompt before exit - Closes Chronokeep without asking, even when something is running.</li>
+                            <li>Check for updates - Looks for a new version when Chronokeep starts.</li>
+                            <li>Show changelog after update - Shows what's new the first time you open a new version.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Resetting the Database</h3>
+                        <p>Reset Database deletes all of your data. Rebuild Database deletes all of your data along with the tables and creates them again. Neither can be undone, and they delete every event, not just the open one. Back up anything you want to keep with Save Event on the <a href="dashboard.html">Dashboard</a> first.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

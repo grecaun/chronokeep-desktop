@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Distances</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,64 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Distances</h1>
+                        <hr>
+                        <p>Every participant is in a distance. Set up one for each race in the event.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-distances-distance">
+                                <img class="img-fluid" alt="distance based distances page" src="images/Distances-Distance.png">
+                            </a>
+                            <div class="modal fade" id="img-distances-distance" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="distance based distances page" src="images/Distances-Distance.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-distances-time">
+                                <img class="img-fluid" alt="time based distances page" src="images/Distances-Time.png">
+                            </a>
+                            <div class="modal fade" id="img-distances-time" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="time based distances page" src="images/Distances-Time.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="px-5">
+                            <li>Name - What the distance is called.</li>
+                            <li>Copy From - Copies the settings of another distance.</li>
+                            <li>Distance - The length and unit. In time based events and Backyard Ultras this is the length of a lap.</li>
+                            <li>Occurrence - Which crossing of the finish line is the finish. If runners finish the second time they cross it, choose 2. The choices come from Max Occurrences on the <a href="locations.html">Locations</a> page. Only for distance events.</li>
+                            <li>Max Time - How long the event goes on for (12:00:00 for 12 hours). Only for time based events and Backyard Ultras.</li>
+                            <li>Wave - Distances that start together share a wave number. Distances that don't need different wave numbers.</li>
+                            <li>Start - How long before or after the start of the race the distance starts. Click the + or - to change which.</li>
+                            <li>Certification - The course certification number. Only for distance events.</li>
+                            <li>Upload Results - Whether results for this distance are uploaded. Only shown when Upload Results for Select Distances? is on.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Backyard Ultras</h3>
+                        <p>A Backyard Ultra has a single distance. Start is replaced by Interval, the time allowed for each loop, which is an hour if you leave it at zero. Max Time limits how many loops there can be.</p>
+                        <hr>
+                        <h3 class="text-center">Linked Distances</h3>
+                        <p>Add Linked adds a distance that is ranked together with the main one. Use these for early starts or people dropping to another distance. A linked distance has its own name, wave, start and occurrence, as well as:</p>
+                        <ul class="px-5">
+                            <li>Rank Priority - How runners are sorted for ranking. Everyone in 0 is ranked above everyone in 1, who are ranked above everyone in 2. The main distance is 0.</li>
+                            <li>Type - Shown next to the place in results. E for Early Start, L for Late Start, D for Drop, U for Unranked and V for Virtual. Late Start is always rank priority 0, and the clock time is counted from the main distance's start.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Saving</h3>
+                        <p>Click Update to save or Reset to undo changes you haven't saved. Removing a distance also removes its linked distances, and you'll be asked first if it has participants. If the event is linked to a results API, Upload sends the distance information to it and Delete Uploaded removes it.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

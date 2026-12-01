@@ -4,6 +4,7 @@
     "UI framework changed from WPF-UI to Avalonia to enable cross platform compatibility.",
     "Changed when the program checks for conflicting participant information. It now happens whenever a participant change is detected while on the participants page, or when the participant page is loaded.",
     "Added a link to the help documents folder to the about page.",
+    "Finished the help documents. Every page is now written, Getting Started has been updated, and the pictures show the current version of the program.",
     "Updated the links on the about page removing the links to no longer used packages and adding the new packages that are used.",
     "Added the ability to link chips in reverse order, that is bibs can count down while chips count up.",
     "DNF entries can now be listed as having a location attached to keep track of where a runner dropped.",
@@ -200,6 +201,12 @@
     "Anonymous runners show as Anonymous on the announcer page, without their city, state or comments.",
     "Fixed an issue where switching an event between Man/Woman and Male/Female relabeled its participants but results kept showing the old gender until they were processed again.",
     "Requests to the results and remote APIs, Runsignup, Chronoclocks, and the update check now ask the server to close the connection once it has replied, so servers aren't left holding connections open, especially on spotty connections.",
-    "Fixed an issue where emails sent from the Timing page weren't waited for, so a runner was marked as emailed even when the email failed and wasn't sent again. Failed emails are now logged and sent again the next time."
+    "Fixed an issue where emails sent from the Timing page weren't waited for, so a runner was marked as emailed even when the email failed and wasn't sent again. Failed emails are now logged and sent again the next time.",
+    "Fixed an issue where saving ranges with the chip tool didn't recalculate results when leaving the chips page.",
+    "Fixed an issue on macOS and Linux where saving a log with more than one location saved the files with the wrong names in the wrong folder.",
+    "Results and awards can now be saved as a PDF on macOS when WeasyPrint is installed.",
+    "Fixed an issue where the System theme was reversed in safe mode.",
+    "Fixed an issue where message boxes weren't suppressed when the Windows installer removed an older version.",
+    "Fixed several spelling mistakes."
   ]
 }

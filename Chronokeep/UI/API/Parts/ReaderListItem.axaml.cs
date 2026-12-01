@@ -155,7 +155,7 @@ public partial class ReaderListItem : UserControl
     {
         Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "Delete clicked.");
         DialogBox.AsyncShow(
-            "Warning!\n\nThis will delete every read uploaded to the remote api. That data cannot be recoverred once deleted.",
+            "Warning!\n\nThis will delete every read uploaded to the remote api. That data cannot be recovered once deleted.",
             "Delete",
             "Cancel",
             async void () => await DeleteRemoteReads());

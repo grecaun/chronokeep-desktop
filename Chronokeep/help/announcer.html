@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Announcer</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,53 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Announcer</h1>
+                        <hr>
+                        <p>The announcer is a web page that lists runners as they are read at the announcer location and as they finish. Any phone, tablet or computer on your network can open it.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-8 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-announcer">
+                                <img class="img-fluid" alt="announcer web page" src="images/Announcer.png">
+                            </a>
+                            <div class="modal fade" id="img-announcer" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="announcer web page" src="images/Announcer.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Getting Started</h3>
+                        <ul class="px-5">
+                            <li>Click Announcer in the navigation bar. This starts the web server if it isn't already running.</li>
+                            <li>Go to the Timing page. The address of the web server is displayed in the More section.</li>
+                            <li>On the announcer's device, open that address with /announcer on the end, such as http://192.168.1.10:6933/announcer.</li>
+                            <li>Set the location of any reader placed before the finish line to Announcer. You don't need one if you only want to announce finishers.</li>
+                        </ul>
+                        <p>Click Announcer again to turn it off. Stopping the web server also turns off the announcer.</p>
+                        <hr>
+                        <h3 class="text-center">What You See</h3>
+                        <p>The newest runner is at the top. Ago is how long since they were first seen. Time is blank until they finish. A runner read at the announcer location who then finishes is only listed once. Anonymous runners show as Anonymous, without their city, state or comments.</p>
+                        <p>How long runners stay on the list is the Visibility Window, and how long before someone can be listed again is the Repeat Window. Both are on the <a href="settings.html">Settings</a> page. With a Repeat Window of 0 each runner only shows once.</p>
+                        <hr>
+                        <h3 class="text-center">Page Settings</h3>
+                        <p>These are kept separately on each device.</p>
+                        <ul class="px-5">
+                            <li>Theme - The three buttons at the top match the device, or always use light or dark.</li>
+                            <li>Full screen - Fills the screen and keeps it from dimming or locking. On iPhones it only keeps the screen awake.</li>
+                            <li>Text size - Makes the text larger or smaller.</li>
+                            <li>Show unknown runners - Lists bibs that were read but that nobody is registered with.</li>
+                            <li>Columns - Chooses what is displayed.</li>
+                            <li>Show distance clocks - Shows a running clock for each distance along the bottom. You can pick which ones.</li>
+                        </ul>
+                        <p>If the page says it can't reach Chronokeep, check that the announcer is still on and that the device is on the same network.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

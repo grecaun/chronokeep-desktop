@@ -1,3 +1,5 @@
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -279,6 +281,23 @@ namespace Chronokeep.Test.UI
         private static List<ReaderPart> Rows(TimingPage page) =>
             [.. Find<ListBox>(page, "ReadersBox").Items.Cast<ReaderPart>()];
 
+        /// <summary>
+        /// What blank rows start with: the network part of this computer's wired address, such as
+        /// 192.168.1.0, or 0.0.0.0 without a wired network. The page uses the last address found.
+        /// </summary>
+        private static string BlankAddress()
+        {
+            UnicastIPAddressInformation? wired = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(a => a.NetworkInterfaceType == NetworkInterfaceType.Ethernet
+                    && a.OperationalStatus == OperationalStatus.Up
+                    && a.GetIPProperties().GatewayAddresses.Count > 0)
+                .SelectMany(a => a.GetIPProperties().UnicastAddresses)
+                .LastOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+            if (wired == null) return "0.0.0.0";
+            byte[] mask = wired.IPv4Mask.GetAddressBytes();
+            return string.Join('.', wired.Address.GetAddressBytes().Select((part, i) => part & mask[i]));
+        }
+
         [AvaloniaFact]
         public void Starts_with_blank_rows_of_the_default_reader_type()
         {
@@ -286,7 +305,8 @@ namespace Chronokeep.Test.UI
 
             List<ReaderPart> rows = Rows(page);
             Assert.Equal(4, rows.Count);
-            Assert.All(rows, r => Assert.Equal("0.0.0.0", r.Reader.IpAddress));
+            string blank = BlankAddress();
+            Assert.All(rows, r => Assert.Equal(blank, r.Reader.IpAddress));
             Assert.All(rows, r => Assert.Equal(Readers.DEFAULT_TIMING_SYSTEM, r.Reader.Type));
         }
 
@@ -315,7 +335,7 @@ namespace Chronokeep.Test.UI
             page.UpdateView();
 
             Assert.Equal(5, Rows(page).Count);
-            Assert.Equal("0.0.0.0", Rows(page)[^1].Reader.IpAddress);
+            Assert.Equal(BlankAddress(), Rows(page)[^1].Reader.IpAddress);
         }
 
         [AvaloniaFact]

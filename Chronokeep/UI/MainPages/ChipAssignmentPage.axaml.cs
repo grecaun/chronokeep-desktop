@@ -369,15 +369,23 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
         }
     }
 
-    private void UseTool_Click(object? sender, RoutedEventArgs? e)
+    private async void UseTool_Click(object? sender, RoutedEventArgs? e)
     {
-        Log.D("UI.MainPages.ChipAssignmentPage", "Use Tool clicked.");
-        ChipTool chipTool = ChipTool.NewWindow(mWindow, database);
-        mWindow.AddWindow(chipTool);
-        chipTool.ShowDialog((Window)mWindow);
-        if (chipTool.ImportComplete)
+        try
         {
-            bibsChanged = true;
+            Log.D("UI.MainPages.ChipAssignmentPage", "Use Tool clicked.");
+            ChipTool chipTool = ChipTool.NewWindow(mWindow, database);
+            mWindow.AddWindow(chipTool);
+            // ImportComplete isn't set until the tool closes, so wait for it.
+            await chipTool.ShowDialog((Window)mWindow);
+            if (chipTool.ImportComplete)
+            {
+                bibsChanged = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.ChipAssignmentPage", $"Error using the chip tool. {ex.Message}");
         }
     }
 

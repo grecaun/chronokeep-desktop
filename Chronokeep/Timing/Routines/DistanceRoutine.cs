@@ -447,7 +447,7 @@ namespace Chronokeep.Timing.Routines
                                 bibLastReadDictionary[(bib, read.LocationId)] = (read, occurrence);
                                 // Find if there's a segment associated with this combination
                                 int segId = Constants.Timing.SEGMENT_NONE;
-                                // With linked distances we want to ensure we use the Finish Occurence and Segments from the linked
+                                // With linked distances we want to ensure we use the Finish Occurrence and Segments from the linked
                                 // distance instead of the actual distance since those aren't set.
                                 int distanceId = d?.Identifier ?? 0, distanceFinOcc = d?.FinishOccurrence ?? 0;
                                 if (d is { LinkedDistance: > 0 })
@@ -465,7 +465,7 @@ namespace Chronokeep.Timing.Routines
                                 {
                                     segId = dSeg.Identifier;
                                 }
-                                // then check if it's the finish occurence. obviously this doesn't work if we can't find the distance
+                                // then check if it's the finish occurrence. obviously this doesn't work if we can't find the distance
                                 else if (d != null && occurrence == distanceFinOcc && Constants.Timing.LOCATION_FINISH == read.LocationId)
                                 {
                                     segId = Constants.Timing.SEGMENT_FINISH;

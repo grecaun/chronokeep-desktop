@@ -78,7 +78,7 @@ namespace Chronokeep.Constants
 
         /// <summary>
         /// How a reason reads to a person: "Transferred", "Deferred", "Bib Changed". A reason
-        /// Chronokeep doesn't know yet is shown with its first letter capitalised.
+        /// Chronokeep doesn't know yet is shown with its first letter capitalized.
         /// </summary>
         public static string Label(string reason)
         {

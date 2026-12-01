@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Chips</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,71 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Chips</h1>
+                        <hr>
+                        <p>This page links chips to bibs. The bibs and chips already linked are listed on the right.</p>
+                        <p>Chip Type sets how chip numbers are written. Choose Dec if your chips are base 10 (0-9) and Hex if they're base 16 (0-9 and A-F). Set this before doing anything else on this page.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-chips">
+                                <img class="img-fluid" alt="chips page" src="images/Chips.png">
+                            </a>
+                            <div class="modal fade" id="img-chips" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="chips page" src="images/Chips.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Assigning Chips</h3>
+                        <ul class="px-5">
+                            <li>Assign Single - Input a bib and a chip and press Enter or click Save Single. Bib numbers move up by one for you.</li>
+                            <li>Assign Range - Input the first and last bib and the first chip. The last chip is worked out for you. If the first bib is higher than the last, bibs count down while chips count up. Only works with numerical bibs.</li>
+                            <li>Import - Gets bibs and chips from a CSV or Excel file. Pick the Bib and Chip columns. Switch off First Row Contains Headers if the first row is a bib and chip. If a chip is already linked to a different bib you'll be asked before it's replaced.</li>
+                            <li>Use Tool - Lets you input several ranges and save them all at once. Chips in this tool are always base 10.</li>
+                            <li>Copy from - Copies the chips from another event. Useful if you reuse bibs.</li>
+                            <li>Export - Saves the bibs and chips to a CSV or Excel file.</li>
+                        </ul>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-import-chips">
+                                <img class="img-fluid" alt="import chips window" src="images/Import-Chips.png">
+                            </a>
+                            <div class="modal fade" id="img-import-chips" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="import chips window" src="images/Import-Chips.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-5 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-bib-chip-tool">
+                                <img class="img-fluid" alt="bib chip tool window" src="images/Bib-Chip-Tool.png">
+                            </a>
+                            <div class="modal fade" id="img-bib-chip-tool" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="bib chip tool window" src="images/Bib-Chip-Tool.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Removing Chips</h3>
+                        <p>Delete Selected removes the pairs you've selected. Delete All removes all of them after asking you.</p>
+                        <hr>
+                        <h3 class="text-center">Ignored Chips</h3>
+                        <p>Reads from ignored chips are thrown away. Use this for chips that shouldn't ever be timed, such as one stuck in your equipment. Input the chip under Add Ignored Chip and click Save Ignored. The list is shared by every event.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

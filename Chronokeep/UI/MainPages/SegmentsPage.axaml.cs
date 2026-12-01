@@ -215,7 +215,7 @@ public partial class SegmentsPage : UserControl, IMainPage
             }
             if (occurrenceError)
             {
-                DialogBox.AsyncShow($"Your finish lines has one or more segments beyond the maximum number it supports ({theEvent!.FinishMaxOccurrences - 1}).  These will not be added. Update locations and max occurrences to fix this.");
+                DialogBox.AsyncShow($"Your finish line has one or more segments beyond the maximum number it supports ({theEvent!.FinishMaxOccurrences - 1}).  These will not be added. Update locations and max occurrences to fix this.");
             }
         }
         if (!updateTimingWorker) return;

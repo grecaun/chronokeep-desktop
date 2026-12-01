@@ -1015,8 +1015,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                     data.AddRange(locationReadDict[key].Select(read => (object[])[read.Status, read.ChipNumber, read.Seconds, read.Milliseconds, read.TimeSeconds, read.TimeMilliseconds, read.Antenna, read.Reader, read.Box, read.LogId, read.Rssi, read.IsRewind, read.ReaderTime, read.StartTime, read.ReadBib, read.Type]));
                     CsvExporter exporter = new();
                     exporter.SetData(headers, data);
-                    string outFileName =
-                        $"{Path.GetDirectoryName(file.TryGetLocalPath()!)}\\{FileSaveRegex().Replace(key.ToLower(), "")}-{file.Name}";
+                    string outFileName = LocationLogPath(file.TryGetLocalPath()!, key);
                     Log.D("UI.MainPages.TimingPage", $"Saving file to: {outFileName}");
                     exporter.ExportData(outFileName);
                 }
@@ -1027,6 +1026,18 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         {
             Log.D("UI.MainPages.TimingPage", "Error saving log.");
         }
+    }
+
+    /// <summary>
+    /// Where a location's chip reads are saved when a log has more than one location.
+    /// </summary>
+    /// <param name="chosenPath">The file picked in the save window.</param>
+    /// <param name="locationName">The location the reads are from.</param>
+    /// <returns>A file in the same folder with the location's name added to the front of the file's name.</returns>
+    internal static string LocationLogPath(string chosenPath, string locationName)
+    {
+        string location = FileSaveRegex().Replace(locationName.ToLower(), "");
+        return Path.Combine(Path.GetDirectoryName(chosenPath) ?? "", $"{location}-{Path.GetFileName(chosenPath)}");
     }
 
     private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)

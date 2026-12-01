@@ -188,7 +188,7 @@ public partial class ExportResults : ChronokeepWindow
         // Key is BIB -- Using BIB here instead of event specific because we want to know about unknown runners.
         Dictionary<string, List<TimeResult>> resultDictionary = [];
         Dictionary<string, bool> outputDictionary = [];
-        // (Bib, Occurence) - for Time Based Race exporting.
+        // (Bib, Occurrence) - for Time Based Race exporting.
         Dictionary<(string, int), TimeResult> occurrenceResultDictionary = [];
         int maxLaps = 0;
         foreach (TimeResult result in results)

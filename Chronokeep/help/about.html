@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - About</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,48 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">About</h1>
+                        <hr>
+                        <p>This page shows which version of Chronokeep you have.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-about">
+                                <img class="img-fluid" alt="about page" src="images/About.png">
+                            </a>
+                            <div class="modal fade" id="img-about" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="about page" src="images/About.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="px-5">
+                            <li>License - Shows the license. Chronokeep is licensed under the AGPLv3.</li>
+                            <li>Check for Updates - Looks for a new version. If there is one you can back up your database, then download and install it. Downloads are checked before they can be installed. On Linux you will be asked for an administrator password.</li>
+                            <li>View Changelog - Lists the changes and fixes in each version.</li>
+                            <li>Links - The project website and the latest release.</li>
+                            <li>Data - Opens the folder with the database.</li>
+                            <li>Logs - Opens the folder with the error logs. Include these when reporting a problem.</li>
+                            <li>Help Docs - Opens these pages.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Where Your Data Is</h3>
+                        <ul class="px-5">
+                            <li>Windows - Public Documents\Chronokeep</li>
+                            <li>macOS - /Users/Shared/Chronokeep</li>
+                            <li>Linux - /var/lib/chronokeep</li>
+                        </ul>
+                        <p>On Linux an administrator needs to create the folder first. Chronokeep explains how if it's missing.</p>
+                        <hr>
+                        <h3 class="text-center">Safe Mode</h3>
+                        <p>If Chronokeep won't open properly, start it from a command prompt with the word safe after it, such as Chronokeep.exe safe. Safe mode only has what you need to record reads: opening or creating an event, connecting to readers, and the raw data. Open Chronokeep normally afterwards and the reads will be there to score.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

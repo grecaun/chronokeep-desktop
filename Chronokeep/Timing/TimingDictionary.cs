@@ -36,7 +36,7 @@ namespace Chronokeep.Timing
         public readonly Dictionary<int, Distance> DistanceDictionary = [];
         public readonly Dictionary<string, Distance> DistanceNameDictionary = [];
 
-        // Link bibs and chip reads for adding occurence to bib based dnf entry.
+        // Link bibs and chip reads for adding occurrence to bib based dnf entry.
         // We changed the database to allow multiple chips per bib.
         public readonly Dictionary<string, List<string>> BibToChipDictionary = [];
         public readonly Dictionary<string, string> ChipToBibDictionary = [];

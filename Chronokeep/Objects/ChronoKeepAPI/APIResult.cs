@@ -38,7 +38,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             ChipMilliseconds = result.ChipMilliseconds;
             Segment = result.SegmentName;
             Location = result.LocationName;
-            Occurence = result.Occurrence;
+            Occurrence = result.Occurrence;
             Ranking = result.Place;
             AgeRanking = result.AgePlace;
             GenderRanking = result.GenderPlace;
@@ -112,7 +112,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
         [JsonPropertyName("location")]
         public string Location { get; set; }
         [JsonPropertyName("occurence")]
-        public int Occurence { get; set; }
+        public int Occurrence { get; set; }
         [JsonPropertyName("ranking")]
         public int Ranking { get; set; }
         [JsonPropertyName("age_ranking")]

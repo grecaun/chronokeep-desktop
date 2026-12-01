@@ -391,7 +391,7 @@ namespace Chronokeep.Timing.Routines
                             if ((Constants.Timing.LOCATION_START == read.LocationId || (Constants.Timing.LOCATION_FINISH == read.LocationId && theEvent.CommonStartFinish))
                                 && (secondsNoHour < theEvent.StartWindow || (secondsNoHour == theEvent.StartWindow && millisecondsDiff == 0)))
                             {
-                                // check for a stored start chip read with the correct occurence (hour start)
+                                // check for a stored start chip read with the correct occurrence (hour start)
                                 if (bibLastReadDictionary.TryGetValue((bib, read.LocationId), out (ChipRead Read, int Occurrence) oLastRead) && oLastRead.Occurrence == (hour * 2))
                                 {
                                     oLastRead.Read.Status = Constants.Timing.CHIPREAD_STATUS_UNUSEDSTART;
@@ -429,7 +429,7 @@ namespace Chronokeep.Timing.Routines
                                         part == null ? Constants.Timing.TIMERESULT_DUMMYPERSON : part.EventSpecific.Identifier,
                                         read.LocationId,
                                         Constants.Timing.SEGMENT_START,
-                                        hour * 2, // start reads are always set at their hour * 2 for occurence (0, 2, 4, 6, etc.)
+                                        hour * 2, // start reads are always set at their hour * 2 for occurrence (0, 2, 4, 6, etc.)
                                         secondsDiff,
                                         millisecondsDiff,
                                         TimeResult.BibToIdentifier(bib),
@@ -734,7 +734,7 @@ namespace Chronokeep.Timing.Routines
                             if ((Constants.Timing.LOCATION_START == read.LocationId || (Constants.Timing.LOCATION_FINISH == read.LocationId && theEvent.CommonStartFinish))
                                 && (secondsNoHour < theEvent.StartWindow || (secondsNoHour == theEvent.StartWindow && millisecondsDiff == 0)))
                             {
-                                // check for a stored start chip read with the correct occurence (hour start)
+                                // check for a stored start chip read with the correct occurrence (hour start)
                                 if (chipLastReadDictionary.TryGetValue((chip, read.LocationId), out (ChipRead Read, int Occurrence) oLastRead) && oLastRead.Occurrence == (hour * 2))
                                 {
                                     oLastRead.Read.Status = Constants.Timing.CHIPREAD_STATUS_UNUSEDSTART;
@@ -768,7 +768,7 @@ namespace Chronokeep.Timing.Routines
                                         Constants.Timing.TIMERESULT_DUMMYPERSON,
                                         read.LocationId,
                                         Constants.Timing.SEGMENT_START,
-                                        hour * 2, // start reads are always set at their hour * 2 for occurence (0, 2, 4, 6, etc.)
+                                        hour * 2, // start reads are always set at their hour * 2 for occurrence (0, 2, 4, 6, etc.)
                                         secondsDiff,
                                         millisecondsDiff,
                                         TimeResult.ChipToIdentifier(chip),

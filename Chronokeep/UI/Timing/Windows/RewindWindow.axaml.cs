@@ -103,7 +103,7 @@ public partial class RewindWindow : ChronokeepWindow
             // Read the choice here: controls can't be read from the background task.
             int reader = Reader1.IsChecked == true ? 1 : 2;
             DialogBox.AsyncShow(
-                "This process can take up to 3 minutes to complete. There is no guarantee that other processes will work properly while this is occuring. Are you sure you wish to proceed?",
+                "This process can take up to 3 minutes to complete. There is no guarantee that other processes will work properly while this is occurring. Are you sure you wish to proceed?",
                 "Yes",
                 "No",
                 async void () =>

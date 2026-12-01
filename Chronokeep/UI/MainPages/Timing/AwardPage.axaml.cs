@@ -31,7 +31,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -226,32 +225,11 @@ public partial class AwardPage : UserControl, ISubPage
             try
             {
                 string htmlString = GetPrintableAwards(divsToPrint, options);
-                string weasyName;
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                string? weasyName = WeasyPrint.Find();
+                if (null == weasyName)
                 {
-                    // weasyprint.exe ships in the program's folder, which isn't always the current folder.
-                    weasyName = Path.Combine(AppContext.BaseDirectory, "weasyprint.exe");
-                }
-                else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                {
-                    weasyName = "weasyprint";
-                    using Process testWeasy = new();
-                    testWeasy.StartInfo.FileName = "which";
-                    testWeasy.StartInfo.Arguments = weasyName;
-                    testWeasy.Start();
-                    await testWeasy.WaitForExitAsync();
-                    int exitVal = testWeasy.ExitCode;
-                    testWeasy.Close();
-                    if (exitVal != 0)
-                    {
-                        DialogBox.AsyncShow("This function requires Weasyprint to function. Please install it and try again.",
-                            "https://doc.courtbouillon.org/weasyprint/stable/first_steps.html");
-                        return;
-                    }
-                }
-                else
-                {
-                    DialogBox.AsyncShow("Operating System detected does not support this function currently.");
+                    DialogBox.AsyncShow("This function requires WeasyPrint to function. Please install it and try again.",
+                        "https://doc.courtbouillon.org/weasyprint/stable/first_steps.html");
                     return;
                 }
                 // Write HTML to a temp file.

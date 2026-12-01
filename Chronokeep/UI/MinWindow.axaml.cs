@@ -171,7 +171,7 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
     {
         Application.Current?.RequestedThemeVariant = theme switch
             {
-                Settings.THEME_SYSTEM => Utils.GetSystemTheme() == 1 ? ThemeVariant.Dark : ThemeVariant.Light,
+                Settings.THEME_SYSTEM => 0 == Utils.GetSystemTheme() ? ThemeVariant.Dark : ThemeVariant.Light,
                 Settings.THEME_DARK => ThemeVariant.Dark,
                 _ => ThemeVariant.Light,
             };

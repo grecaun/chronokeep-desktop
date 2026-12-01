@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Timing</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,281 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Timing</h1>
+                        <hr>
+                        <p>The Timing page is where you run the race. Readers are at the top, results are below them, and the buttons are on the right.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-timing-default">
+                                <img class="img-fluid" alt="timing page" src="images/Timing-Default.png">
+                            </a>
+                            <div class="modal fade" id="img-timing-default" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="timing page" src="images/Timing-Default.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Readers</h3>
+                        <p>Each line is a reader. From left to right you have:</p>
+                        <ul class="px-5">
+                            <li>Type - RFID Timing Systems (RFID Ultra), Ipico Elite Reader, Ipico Lite Reader or Chronokeep Portal.</li>
+                            <li>IP Address and Port - Where the reader is on the network. The port is filled in when you choose the type.</li>
+                            <li>Location - Where the reader is on the course. Reads from a reader set to Announcer are only used for the announcer.</li>
+                            <li>Clock - Opens the window for checking and setting the reader's time.</li>
+                            <li>Rewind - Asks the reader to send reads again for a period of time.</li>
+                            <li>Settings - Opens the reader's settings. Only RFID Ultra and Chronokeep Portal readers have settings.</li>
+                            <li>Bell - Starts or stops the reader reading. Green is reading, red is stopped and violet means only some of the Portal's readers are reading.</li>
+                            <li>Play/Stop - Connects to or disconnects from the reader.</li>
+                            <li>Trash - Removes a saved reader.</li>
+                        </ul>
+                        <p>The Ipico Lite only connects and disconnects. The clock, rewind and settings buttons don't work with it. If a reader disconnects unexpectedly you will be told.</p>
+                        <hr>
+                        <h3 class="text-center">Reader Time</h3>
+                        <p>To set a reader's time choose Now, or choose the other option and fill in a date and time, then click Set Time. Set all connected readers sets every connected reader at once. Get Time shows the reader's time next to your computer's time. Check this before every race.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-set-time">
+                                <img class="img-fluid" alt="set time window" src="images/Set-Time.png">
+                            </a>
+                            <div class="modal fade" id="img-set-time" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="set time window" src="images/Set-Time.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-rewind">
+                                <img class="img-fluid" alt="rewind window" src="images/Rewind.png">
+                            </a>
+                            <div class="modal fade" id="img-rewind" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="rewind window" src="images/Rewind.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Rewind</h3>
+                        <p>Use Rewind when reads are missing, such as after losing the connection to a reader. Pick the period to replay and click Rewind. Yesterday, Today and Tomorrow fill in a whole day. Ipico readers also ask for reader 1 or 2, and can take up to 3 minutes. The window stays open until an Ipico rewind is done.</p>
+                        <hr>
+                        <h3 class="text-center">Reader Settings</h3>
+                        <ul class="px-5">
+                            <li>RFID Ultra - Ultra ID, chip type, gating mode and interval, beeper, time zone, setting the time from GPS, and starting or stopping reading. Each setting has its own save button.</li>
+                            <li>Chronokeep Portal - Name, read window, chip type, sounds and voice, screen type, the Portal's own readers, its API keys for uploading reads, and Ntfy notifications. Click Save Settings to keep changes. This is also where you clear the reads stored on the Portal, or update, restart, stop or shut down the Portal.</li>
+                        </ul>
+                        <p>Clear Reads deletes every read on the Portal and can't be undone.</p>
+                        <hr>
+                        <h3 class="text-center">Reader Messages</h3>
+                        <p>When a reader reports a problem, such as a low battery or high temperature, a button with a number on it appears. The number is how many messages you haven't seen. Click it to view them.</p>
+                        <hr>
+                        <h3 class="text-center">Remote Readers</h3>
+                        <p>If you have a Remote API set up you will see a switch and, when the Readers section is open, a Remote Readers button. Click Remote Readers to list the readers on each API. Switch on the ones you want, set the location of each, and click Close to save. Then turn on the switch on the Timing page to download reads as they come in. How often it checks is the Download Interval on the <a href="settings.html">Settings</a> page.</p>
+                        <p>You can also download or delete one reader's reads for a period of time from this window.</p>
+                        <hr>
+                        <h3 class="text-center">Starting the Race</h3>
+                        <p>Start Race sets the start time to now. If you have Chronoclocks that are switched on they start counting too. To change the start time, type in the Start Time box and press Enter. To clear it and go back to an unstarted race, press Ctrl+Enter in the box.</p>
+                        <p>If you have more than one wave, the box under the running clock chooses which distance the clock is based on.</p>
+                        <p>Set Wave Times changes when each wave starts. Net Time is the time before or after the start of the race, and the + or - button chooses which. Time of Day is the actual time the wave started.</p>
+                        <p>The clock button next to Start Race controls Chronoclock displays. Add a clock, give it a name and address, and you can start or stop it, set its time, change its brightness, or lock it.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-wave-times">
+                                <img class="img-fluid" alt="set wave times window" src="images/Wave-Times.png">
+                            </a>
+                            <div class="modal fade" id="img-wave-times" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="set wave times window" src="images/Wave-Times.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Manual Entry and DNF</h3>
+                        <p>Manual Entry records a time for a bib at any location. Net Time is the time since the runner's distance started, Clock Time is the time since the race started, and Time of Day is the actual time. Press Enter or click Add to save and move on to the next bib. Results update when you close the window.</p>
+                        <p>Add DNF marks someone as Did Not Finish, along with the location they dropped at. If you leave the time empty the current time is used. In time based events this button is Add Finished, and marks a person as done.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-manual-entry">
+                                <img class="img-fluid" alt="manual entry window" src="images/Manual-Entry.png">
+                            </a>
+                            <div class="modal fade" id="img-manual-entry" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="manual entry window" src="images/Manual-Entry.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Alarms</h3>
+                        <p>Alarms play a sound when a bib or chip is read. Click Add Alarm, input a bib or a chip, and pick a sound. Default uses the Alarm Sound from the Settings page. An alarm goes off once, then turns itself off. Switch Active back on to use it again. If you fill in both, only the bib is used.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-alarms">
+                                <img class="img-fluid" alt="alarms page" src="images/Alarms.png">
+                            </a>
+                            <div class="modal fade" id="img-alarms" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="alarms page" src="images/Alarms.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Logs</h3>
+                        <p>Load Log imports chip reads from a file. Chronokeep works out what kind of log it is and you pick the location the reads are for. If it doesn't recognize the log, pick CUSTOM and choose the columns holding the chip and the time. Save Log saves the chip reads to a CSV file. If there are reads from more than one location you get a file for each one.</p>
+                        <hr>
+                        <h3 class="text-center">Results List</h3>
+                        <p>Search finds people by name or bib. The boxes below it filter and sort what you see. Hide Unknown leaves out bibs and chips that don't belong to a participant. If you've added locations there's also a box to show just one of them. Double click a line to edit that participant, or add one if it's unknown.</p>
+                        <p>Pl is the overall place, GP the gender place, AP the age group place and DP the division place. Occ is how many times they've crossed the location.</p>
+                        <hr>
+                        <h3 class="text-center">Stats</h3>
+                        <p>Stats shows how many runners are in each state: DNS (Did Not Start), DNF (Did Not Finish), Fin (Finished), Act (Active) and Tot (Total runners). Everyone without a read counts as DNS, so that number is high before the start. The switch lists every linked distance on its own instead of counting it with its main distance. Double click a line to see who is in each state and when and where active runners were last seen. Participants removed in Runsignup aren't counted.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-stats-page">
+                                <img class="img-fluid" alt="distance stats page" src="images/Stats-Page.png">
+                            </a>
+                            <div class="modal fade" id="img-stats-page" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="distance stats page" src="images/Stats-Page.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">More</h3>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-timing-page-buttons">
+                                <img class="img-fluid" alt="timing page buttons" src="images/Timing-Page-Buttons.png">
+                            </a>
+                            <div class="modal fade" id="img-timing-page-buttons" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="timing page buttons" src="images/Timing-Page-Buttons.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="px-5">
+                            <li>Recalculate - Works out every result again from the chip reads. It also clears uploaded results if the event is linked.</li>
+                            <li>Auto Upload - Uploads results periodically. While it's on, the button says Stop Uploads and Manual Upload is disabled. A number on the button is the count of upload errors.</li>
+                            <li>Manual Upload - Uploads results that haven't been uploaded yet.</li>
+                            <li>Send Emails - Emails finishers their certificate. Each person is only emailed once. Needs the Mailgun settings on the Settings page.</li>
+                            <li>Modify SMS - Chooses which waves text messages are sent for. Needs the Twilio settings on the Settings page.</li>
+                            <li>Start DNS Mode - While it's on, every chip read by a connected reader is recorded as DNS. Use it to quickly mark bibs that might be brought near the finish line, so stray reads of them don't count as starts or finishes. Turn it off once they've been read.</li>
+                            <li>Start Web - Starts a local web server for displaying results. See below.</li>
+                            <li>Raw Data - Shows the chip reads. See below.</li>
+                            <li>Print - Saves results as a PDF. See below.</li>
+                            <li>Awards - Saves awards as a PDF. See below.</li>
+                            <li>Create HTML - Saves the results as a web page file.</li>
+                        </ul>
+                        <p>Auto Upload and Manual Upload only show when the event is linked to a results API.</p>
+                        <hr>
+                        <h3 class="text-center">Raw Data</h3>
+                        <p>This page lists every chip read and manual entry. Select one or more and use the buttons at the bottom.</p>
+                        <ul class="px-5">
+                            <li>Ignored / Manual - Switches that show only ignored reads or only manual entries.</li>
+                            <li>Delete - Deletes the reads.</li>
+                            <li>Set Ignored - Leaves the reads out of the results, or puts ignored ones back.</li>
+                            <li>Set DNS / Set DNF - Marks the reads as Did Not Start or Did Not Finish. Click again to undo it.</li>
+                            <li>Edit - Adds or subtracts time from the reads. Use this when a reader's clock was wrong.</li>
+                            <li>Disable Chip - Adds the chip to the ignored chips list so future reads of it are thrown away. You can remove it from the list on the <a href="chips.html">Chips</a> page.</li>
+                        </ul>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-raw-reads">
+                                <img class="img-fluid" alt="raw data page" src="images/Raw-Reads.png">
+                            </a>
+                            <div class="modal fade" id="img-raw-reads" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="raw data page" src="images/Raw-Reads.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Print and Awards</h3>
+                        <p>For Print, select the distances and whether to rank by overall, gender or age group, then click Save. For Awards, choose which awards to print and how many people get each. Custom awards cover an age range you name yourself. Winners of one kind of award can be excluded from the others.</p>
+                        <p>Both use WeasyPrint to make the PDF. It comes with Chronokeep on Windows. On macOS and Linux you need to install it.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-print-results">
+                                <img class="img-fluid" alt="print page" src="images/Print-Results.png">
+                            </a>
+                            <div class="modal fade" id="img-print-results" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="print page" src="images/Print-Results.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-awards">
+                                <img class="img-fluid" alt="awards page" src="images/Awards.png">
+                            </a>
+                            <div class="modal fade" id="img-awards" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="awards page" src="images/Awards.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Web Server</h3>
+                        <p>Once the server is started the address is displayed below the buttons. Anyone on your local network can open it to see results and print certificates. The gear button next to the address changes the margins and scale for printing. The <a href="announcer.html">Announcer</a> uses this server too.</p>
+                        <p>If it can't start on Windows you will be shown a command. Run it in an elevated command prompt, then try again. It only needs to be done once.</p>
+                        <hr>
+                        <h3 class="text-center">Export</h3>
+                        <ul class="px-5">
+                            <li>Results - Exports results with the columns you choose.</li>
+                            <li>Boston - Exports results in the format for Boston Marathon qualifiers.</li>
+                            <li>Abbott - Exports results for the Abbott World Marathon Majors.</li>
+                            <li>UltraSignup - Exports results for uploading to UltraSignup.</li>
+                            <li>RunSignup - Exports results for uploading to RunSignup.</li>
+                        </ul>
+                        <p>The last four don't work with time based events or Backyard Ultras. In a Boston export, replace INSERT EVENT CERTIFICATION HERE with the certification number. Exports are CSV files unless you pick Excel when saving.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-export">
+                                <img class="img-fluid" alt="export results window" src="images/Export.png">
+                            </a>
+                            <div class="modal fade" id="img-export" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="export results window" src="images/Export.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Participants</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,124 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Participants</h1>
+                        <hr>
+                        <p>This page lists everyone in the event. View limits the list to one distance, Sort By changes the order, and Search finds people. Double click someone to edit them.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-participants">
+                                <img class="img-fluid" alt="participants page" src="images/Participants.png">
+                            </a>
+                            <div class="modal fade" id="img-participants" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="participants page" src="images/Participants.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Import</h3>
+                        <p>Import adds participants from a CSV or Excel file. Match each column in the file to a field. Chronokeep fills in the ones it recognizes. A first or last name is required. Bib, distance and birthday or age are optional, but without an age or birthday people can't be put in age groups. If only an age is given the birthday is set to January 1st.</p>
+                        <p>Any value in the column you set as Anonymous makes that person anonymous. If you have an Excel file with more than one sheet, pick the sheet first.</p>
+                        <p>Next, link the distances in the file to ones in the event. Auto matches the name, or creates the distance if it doesn't exist.</p>
+                        <p>People already in the event with the same bib and distance aren't added again. If someone was entered without a bib and the file has one, the bib is added to them.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-import-first">
+                                <img class="img-fluid" alt="import participants window headers" src="images/Import-First.png">
+                            </a>
+                            <div class="modal fade" id="img-import-first" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="import participants window headers" src="images/Import-First.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-import-distances">
+                                <img class="img-fluid" alt="import participants window distances" src="images/Import-Distances.png">
+                            </a>
+                            <div class="modal fade" id="img-import-distances" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="import participants window distances" src="images/Import-Distances.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Conflicts</h3>
+                        <p>A conflict is the same bib on different people, or the same person with a different bib or distance. People in a conflict are tinted amber, and a Conflicts button appears with the number of conflicts. Click it to see them listed together, then modify or remove whichever entry is wrong.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-imports-conflicts">
+                                <img class="img-fluid" alt="participant conflicts window" src="images/Imports-Conflicts.png">
+                            </a>
+                            <div class="modal fade" id="img-imports-conflicts" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="participant conflicts window" src="images/Imports-Conflicts.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Add, Modify and Remove</h3>
+                        <p>Add and Modify open the participant window. Private makes the person anonymous in results. If you select several people and click Modify you can move them all to a different distance at once. Remove takes the selected people out of the event without asking first.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-modify-participant-default">
+                                <img class="img-fluid" alt="modify participant window" src="images/Modify-Participant-Default.png">
+                            </a>
+                            <div class="modal fade" id="img-modify-participant-default" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="modify participant window" src="images/Modify-Participant-Default.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-modify-multiple-participant">
+                                <img class="img-fluid" alt="modify multiple participants window" src="images/Modify-Multiple-Participant.png">
+                            </a>
+                            <div class="modal fade" id="img-modify-multiple-participant" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="modify multiple participants window" src="images/Modify-Multiple-Participant.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">API Commands</h3>
+                        <p>These only show when the event is linked to a results API.</p>
+                        <ul class="px-5">
+                            <li>Upload - Uploads participants and chips. Use it to share entries between computers.</li>
+                            <li>Download - Downloads participants from the API. Distances it doesn't recognize are added.</li>
+                            <li>Delete Uploaded - Deletes the participants and chips on the API. Nothing is deleted from your computer.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Runsignup</h3>
+                        <p>Download gets participants, their apparel and their chips from the Runsignup race the event is linked to. Link it from the <a href="dashboard.html">Dashboard</a>. Hover over the count afterwards for details.</p>
+                        <p>People who have been removed in Runsignup are tinted red, and hovering over them shows why. They aren't counted on the Timing page, take no place and aren't uploaded. To put someone back in the race, open them and switch off the switch beside their distance. Later downloads won't remove them again.</p>
+                        <hr>
+                        <h3 class="text-center">Bibs</h3>
+                        <p>Bibs counts how many people in each distance have a bib and how many don't. It shows up when someone is without a bib, or has been removed but still holds one. The switch lists every linked distance on its own.</p>
+                        <hr>
+                        <h3 class="text-center">Export</h3>
+                        <p>Saves everyone in the event to a CSV or Excel file.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

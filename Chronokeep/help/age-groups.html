@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Age Groups</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,41 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Age Groups</h1>
+                        <hr>
+                        <p>Age groups rank people by age and gender. Runners are put in a group based on their age on the day of the event. If Common Age Groups for Distances is off on the <a href="dashboard.html">Dashboard</a>, pick the distance at the top.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-age-groups">
+                                <img class="img-fluid" alt="age groups page" src="images/Age-Groups.png">
+                            </a>
+                            <div class="modal fade" id="img-age-groups" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="age groups page" src="images/Age-Groups.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Pre-programmed Groups</h3>
+                        <p>Choose a set from the box on the right and click Change. This replaces the groups you have.</p>
+                        <ul class="px-5">
+                            <li>10 Years - 0-9, 10-19, and so on up to 90-99.</li>
+                            <li>5 Years - 0-4, 5-9, and so on up to 95-99.</li>
+                            <li>Under 40, Masters, Grand Masters - 0-39, 40-59 and 60-99.</li>
+                            <li>Abbott WMM - 0-19, then every five years up to 75-79, then 80-99.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center">Your Own Groups</h3>
+                        <p>Click Add Group, input the start and end ages, and click Save. Groups can't overlap. If there's a gap between two groups, or below the first one, a group is added to fill it. Anyone older than the last group is put in the last group.</p>
+                        <p>Reset undoes changes you haven't saved. Changing the groups recalculates results, and clears uploaded results if the event is linked. Custom age ranges for awards are set up on the Awards page instead. See <a href="timing.html">Timing</a>.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

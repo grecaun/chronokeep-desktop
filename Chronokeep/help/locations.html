@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Locations</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,47 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Locations</h1>
+                        <hr>
+                        <p>Locations are the places on the course where chips are read. Start and Finish are always there. Add a location for each other place you have a reader.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-locations-distance">
+                                <img class="img-fluid" alt="distance based locations page" src="images/Locations-Distance.png">
+                            </a>
+                            <div class="modal fade" id="img-locations-distance" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="distance based locations page" src="images/Locations-Distance.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-locations-time">
+                                <img class="img-fluid" alt="time based locations page" src="images/Locations-Time.png">
+                            </a>
+                            <div class="modal fade" id="img-locations-time" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="time based locations page" src="images/Locations-Time.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="px-5">
+                            <li>Name - What the location is called. Start and Finish can't be renamed.</li>
+                            <li>Max Occurrences - The most times any runner will cross the location. If one distance crosses it 3 times and another crosses it once, set this to 3. Only for distance events and Backyard Ultras.</li>
+                            <li>Start Window - The period after the start where reads at the start count as start times, and not finish or segment times.</li>
+                            <li>Ignore Within - How long after a read to ignore other reads of the same runner at the location. New locations start at 10 minutes. Make sure it's shorter than your fastest runner will take to come back around.</li>
+                        </ul>
+                        <p>Click Update to save or Reset to undo changes you haven't saved. Changing anything other than a name recalculates results, and clears uploaded results if the event is linked.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

@@ -20,14 +20,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel='stylesheet' href='css/bootstrap.min.css'>
         <link rel='stylesheet' href='css/style.css'>
         <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
-        <title>Chronokeep - Getting Started</title>
+        <title>Chronokeep - Dashboard</title>
     </head>
     <body>
         <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
-            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="#"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
             <ul class="navbar-nav flex-row d-md-none">
                 <li class="nav-item text-nowrap">
                     <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,10 +126,200 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </div>
                 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                     <div class="chrono-container container-fluid">
-                        <h1>This documentation is a work in progress. This page is not yet completed.</h1>
+                        <h1 class="text-center">Dashboard</h1>
+                        <hr>
+                        <p>The Dashboard is where you create, open and set up events. The rest of the pages are disabled until an event is open.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-md-5 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-dashboard-empty">
+                                <img class="img-fluid" alt="empty dashboard" src="images/Dashboard-Empty.png">
+                            </a>
+                            <div class="modal fade" id="img-dashboard-empty" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="empty dashboard" src="images/Dashboard-Empty.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-md-5 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-dashboard">
+                                <img class="img-fluid" alt="dashboard with an event being edited" src="images/Dashboard.png">
+                            </a>
+                            <div class="modal fade" id="img-dashboard" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="dashboard with an event being edited" src="images/Dashboard.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Events</h3>
+                        <ul class="px-5">
+                            <li>New Event - Creates an event. Input a name, a year code and a date. Copy from old event brings over the distances, age groups, segments, locations and event settings from an event you already have. If you don't copy an event you start with one distance called Default Distance.</li>
+                            <li>Import Event - Adds every event found in a file made with Save Event, then opens the last one.</li>
+                            <li>Save Event - Saves the open event and everything in it to a file. Use this to move an event to another computer. Links to a results API or Runsignup are not saved, so link the event again after importing it.</li>
+                            <li>Change Event - Opens a different event. You can also delete events from this window.</li>
+                            <li>Delete Event - Deletes the open event. This cannot be undone.</li>
+                        </ul>
+                        <p>If readers, uploads, the announcer or registration are running you will be asked to stop them before changing events.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-new-event">
+                                <img class="img-fluid" alt="new event window" src="images/New-Event.png">
+                            </a>
+                            <div class="modal fade" id="img-new-event" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="new event window" src="images/New-Event.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-change-event">
+                                <img class="img-fluid" alt="change event window" src="images/Change-Event.png">
+                            </a>
+                            <div class="modal fade" id="img-change-event" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="change event window" src="images/Change-Event.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Event Settings</h3>
+                        <p>Click Edit to change the settings, then Save to keep the changes or Cancel to throw them away.</p>
+                        <ul class="px-5">
+                            <li>Common Age Groups for Distances - On, every distance uses the same age groups. Off, each distance has its own. Changing this removes the age groups you have set up.</li>
+                            <li>Common Start/Finish Location - On, the start and finish share one location. Off, they are two separate locations.</li>
+                            <li>Distance Specific Segments - On, each distance has its own segments. Off, every distance uses the same ones. Changing this removes the segments you have set up.</li>
+                            <li>Display Participant Placements - Shows places in the results.</li>
+                            <li>Upload Results for Select Distances? - Adds an Upload Results switch to each distance on the <a href="distances.html">Distances</a> page. Only results for distances with it switched on are uploaded.</li>
+                            <li>Event Type - Distance is for events where everyone covers a set distance (Marathon, 5k, etc). Time is for events where everyone goes as far as they can in a set time, such as a 12 hour event. Backyard Ultra is for events where each runner must complete a loop every interval until there is only one runner left. Support for Backyard Ultras is in a beta state.</li>
+                            <li>Ranking Type - Clock ranks by the time since the distance started. Chip ranks by the time since the runner crossed the start. Mixed keeps the top three by clock time and ranks everyone after them by chip time. In a Backyard Ultra the choices are Elapsed and Cumulative.</li>
+                            <li>Gender Type - Man / Woman or Male / Female. Changing this updates the participants and their results.</li>
+                        </ul>
+                        <p>A Backyard Ultra always uses common age groups, a common start/finish and common segments.</p>
+                        <hr>
+                        <h3 class="text-center">Manage API</h3>
+                        <p>APIs are the servers Chronokeep sends information to and gets information from. Click Add API, fill in the fields and click Update. Test checks that the API can be reached with the values typed in.</p>
+                        <ul class="px-5">
+                            <li>Results - The Chronokeep hosted results website. Only needs an API key.</li>
+                            <li>Results (SH) - A self-hosted results API. Needs the API URL and key. API Web URL is the address of the website that displays the results.</li>
+                            <li>Remote - The Chronokeep hosted remote API, for reads from readers out on the course.</li>
+                            <li>Remote (SH) - A self-hosted remote API. Needs the API URL and key.</li>
+                            <li>Runsignup - Downloads participants from Runsignup. Needs an API key and secret.</li>
+                        </ul>
+                        <div class="row justify-content-center">
+                            <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-manage-api">
+                                <img class="img-fluid" alt="manage api page" src="images/Manage-API.png">
+                            </a>
+                            <div class="modal fade" id="img-manage-api" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="manage api page" src="images/Manage-API.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Link to API Event</h3>
+                        <p>Linking the event lets you upload results and participants. First select the API. Next pick the event to link to, or New Event to create one. Last pick the year, or New Year to create one, and click Finish. The slug of a new event is what it's called in the website's address. Restrict Access means only API keys from the account that owns the event can get its results. Without it any API key can. Chronokeep picks out the event and year for you when the names match.</p>
+                        <p>Once linked the button changes to Event Linked. Click it to edit the event or year on the website, or to unlink it.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-link-api-1">
+                                <img class="img-fluid" alt="link api window 1" src="images/Link-API-1.png">
+                            </a>
+                            <div class="modal fade" id="img-link-api-1" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="link api window 1" src="images/Link-API-1.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-link-api-2">
+                                <img class="img-fluid" alt="link api window 2" src="images/Link-API-2.png">
+                            </a>
+                            <div class="modal fade" id="img-link-api-2" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="link api window 2" src="images/Link-API-2.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-link-api-3">
+                                <img class="img-fluid" alt="link api window 3" src="images/Link-API-3.png">
+                            </a>
+                            <div class="modal fade" id="img-link-api-3" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="link api window 3" src="images/Link-API-3.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Link to Runsignup</h3>
+                        <p>Add a Runsignup API on the Manage API page first. The link window then has four steps.</p>
+                        <ul class="px-5">
+                            <li>Select the Runsignup API to use.</li>
+                            <li>Select the race. If one matches the name and date of your event it will already be picked. You can also type the race id.</li>
+                            <li>Select the distance for each Runsignup event. Create new adds a distance and Skip ignores the event. Only the events nearest your event's date are shown.</li>
+                            <li>Select the questions and fields to copy into Comments, which can be shown on the announcer page. The preview shows what you'll get. If you pick nothing, downloads leave comments alone.</li>
+                        </ul>
+                        <p>Once linked, use the Runsignup Download button on the <a href="participants.html">Participants</a> page. The button on the Dashboard changes to Edit Runsignup Link, which is also where you unlink it.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-link-runsignup">
+                                <img class="img-fluid" alt="link to runsignup window" src="images/Link-Runsignup.png">
+                            </a>
+                            <div class="modal fade" id="img-link-runsignup" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="link to runsignup window" src="images/Link-Runsignup.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Chip Tester</h3>
+                        <p>The Chip Tester reads chips using a UHF RFID desk reader plugged into the computer. Select the serial port and click Connect. Every chip read is listed. Show Info Window opens a second window that shows who a chip belongs to in large text, which you can put on a screen facing the runners.</p>
+                        <div class="row justify-content-center">
+                            <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-chip-tester">
+                                <img class="img-fluid" alt="chip tester window" src="images/Chip-Tester.png">
+                            </a>
+                            <div class="modal fade" id="img-chip-tester" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-body row justify-content-center">
+                                            <img class="img-fluid" alt="chip tester window" src="images/Chip-Tester.png">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <h3 class="text-center">Start Registration</h3>
+                        <p>Starts the server that the Chronokeep Registration app connects to over your local network. The app can look up, add and change participants. The name it shows up under is the Registration Server Name on the <a href="settings.html">Settings</a> page.</p>
                     </div>
                 </main>
             </div>
         </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
     </body>
 </html>

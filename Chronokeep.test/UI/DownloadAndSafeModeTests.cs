@@ -210,6 +210,25 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void System_theme_matches_the_computers_theme()
+        {
+            MinWindow safe = Open();
+            Avalonia.Styling.ThemeVariant? before = Avalonia.Application.Current!.RequestedThemeVariant;
+            try
+            {
+                safe.UpdateTheme(Constants.Settings.THEME_SYSTEM);
+
+                // Windows stores 0 when apps use the dark theme.
+                Assert.Equal(Utils.GetSystemTheme() == 0 ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light,
+                    Avalonia.Application.Current!.RequestedThemeVariant);
+            }
+            finally
+            {
+                Avalonia.Application.Current!.RequestedThemeVariant = before;
+            }
+        }
+
+        [AvaloniaFact]
         public void Shows_the_event_date_written_out()
         {
             SqLiteInterface db = new(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME));

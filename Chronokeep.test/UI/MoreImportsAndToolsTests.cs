@@ -7,6 +7,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.ChipAssignment;
 using Chronokeep.UI.ChipAssignment.Parts;
 using Chronokeep.UI.Import;
+using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing;
 using Chronokeep.UI.Timing.Import;
@@ -156,6 +157,37 @@ namespace Chronokeep.Test.UI
             Assert.Equal([("1", "1001"), ("2", "1002"), ("3", "1003")], Chips(e));
             Assert.True(tool.ImportComplete);
             Assert.False(tool.IsVisible);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("SaveButton", 1)]
+        [InlineData("CancelButton", 0)]
+        public async Task Using_the_chip_tool_recalculates_results_only_when_saved(string button, int recalculations)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            ShowMainWindow();
+            ChipAssignmentPage page = new(MainWindow, Db);
+            Host(page);
+            await Settle();
+
+            Click(Find<Button>(page, "UseTool"));
+            ChipTool tool = AddedWindow<ChipTool>();
+            SetRange(Assert.Single(Ranges(tool)), 1, 3, 1001);
+            Click(Find<Button>(tool, button));
+            await Settle();
+            page.Closing();
+
+            Assert.Equal(recalculations, MainWindow.NotifyTimingWorkerCalls);
+            Assert.Equal(recalculations * 3, Chips(e).Count);
+        }
+
+        [AvaloniaFact]
+        public void Log_files_for_each_location_stay_in_the_chosen_folder()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "logs");
+
+            Assert.Equal(Path.Combine(folder, "startfinish-2026 Race Log.csv"),
+                TimingPage.LocationLogPath(Path.Combine(folder, "2026 Race Log.csv"), "Start/Finish"));
         }
 
         [AvaloniaFact]
