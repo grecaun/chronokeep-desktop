@@ -233,6 +233,134 @@ namespace Chronokeep.Test.Timing
         }
     }
 
+    /// <summary>DNS set on a manual entry, which has a bib but no chip.</summary>
+    public class ManualDnsTests : RoutineTestBase
+    {
+        private void Process()
+        {
+            if (TimingConstants.EVENT_TYPE_TIME == TheEvent.EventType) ProcessTime();
+            else if (TimingConstants.EVENT_TYPE_BACKYARD_ULTRA == TheEvent.EventType) ProcessBackyard();
+            else ProcessDistance();
+        }
+
+        private Distance Setup(int type)
+        {
+            SetupEvent(type, e => e.CommonStartFinish = true);
+            return AddRaceDistance(configure: x => x.EndSeconds = TimingConstants.EVENT_TYPE_DISTANCE == type ? 0 : 86400);
+        }
+
+        [Theory]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE)]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME)]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA)]
+        public void Manual_entry_marks_the_bib_dns_and_ignores_its_chip(int type)
+        {
+            var d = Setup(type);
+            AddRunner(d, "1");
+            AddRunner(d, "2", first: "Other");
+            ManualAt("1", 30, TimingConstants.CHIPREAD_STATUS_DNS);
+            var stray = ReadAt(Chip("1"), 1500);
+            ReadAt(Chip("2"), 1500);
+
+            Process();
+
+            Assert.Equal(TimingConstants.EVENTSPECIFIC_DNS, Runner("1").Status);
+            Assert.Equal(TimingConstants.TIMERESULT_STATUS_DNS, FinishFor("1").Status);
+            Assert.Equal(TimingConstants.CHIPREAD_STATUS_AFTER_DNS, ReadById(stray.ReadId).Status);
+            Assert.NotEqual(TimingConstants.TIMERESULT_STATUS_DNS, FinishFor("2").Status);
+        }
+
+        [Theory]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, false)]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, false)]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, false)]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, true)]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, true)]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, true)]
+        public void Dns_runners_take_no_place(int type, bool chipRead)
+        {
+            var d = Setup(type);
+            AddRunner(d, "1", division: "Open");
+            AddRunner(d, "2", first: "Other", division: "Open");
+            if (chipRead)
+            {
+                ChipRead dns = ReadAt(Chip("1"), 30);
+                dns.Status = TimingConstants.CHIPREAD_STATUS_DNS;
+                Db.SetChipReadStatus(dns);
+            }
+            else ManualAt("1", 30, TimingConstants.CHIPREAD_STATUS_DNS);
+            ReadAt(Chip("2"), 1500);
+
+            Process();
+
+            TimeResult didNotStart = FinishFor("1"), finisher = FinishFor("2");
+            Assert.Equal(TimingConstants.TIMERESULT_STATUS_DNS, didNotStart.Status);
+            Assert.Equal((-1, -1, -1), (didNotStart.Place, didNotStart.GenderPlace, didNotStart.DivisionPlace));
+            Assert.Equal((1, 1, 1), (finisher.Place, finisher.GenderPlace, finisher.DivisionPlace));
+        }
+
+        [Fact]
+        public void Manual_entry_works_for_a_bib_without_a_chip()
+        {
+            var d = Setup(TimingConstants.EVENT_TYPE_DISTANCE);
+            AddParticipant(TheEvent.Identifier, d, "7", first: "Chipless");
+            AddRunner(d, "2", first: "Other");
+            ManualAt("7", 30, TimingConstants.CHIPREAD_STATUS_DNS);
+            ReadAt(Chip("2"), 1500);
+
+            Process();
+
+            Assert.Equal(TimingConstants.EVENTSPECIFIC_DNS, Runner("7").Status);
+        }
+
+        [Fact]
+        public void Blank_chip_of_a_manual_entry_is_not_a_dns_chip()
+        {
+            var d = Setup(TimingConstants.EVENT_TYPE_DISTANCE);
+            AddRunner(d, "1");
+            ManualAt("1", 30, TimingConstants.CHIPREAD_STATUS_DNS);
+
+            var dictionary = BuildDictionary();
+
+            Assert.Equal(["1"], dictionary.DnsBibs);
+            Assert.Empty(dictionary.DnsChips);
+        }
+
+        [Fact]
+        public void Taking_dns_back_off_scores_the_bib_again()
+        {
+            var d = Setup(TimingConstants.EVENT_TYPE_DISTANCE);
+            AddRunner(d, "1");
+            var dns = ManualAt("1", -30, TimingConstants.CHIPREAD_STATUS_DNS);
+            ReadAt(Chip("1"), 1500);
+            Process();
+
+            // Same as Set DNS on the raw data page: change the status, reset results, reprocess.
+            dns.Status = TimingConstants.CHIPREAD_STATUS_NONE;
+            Db.SetChipReadStatuses([dns]);
+            Db.ResetTimingResultsEvent(TheEvent.Identifier);
+            Process();
+
+            Assert.NotEqual(TimingConstants.TIMERESULT_STATUS_DNS, FinishFor("1").Status);
+        }
+
+        [Fact]
+        public void Backyard_dns_after_the_last_interval_still_counts()
+        {
+            SetupEvent(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, e => e.CommonStartFinish = true);
+            var d = AddRaceDistance(configure: x => x.EndSeconds = 7200);
+            AddRunner(d, "1");
+            AddRunner(d, "2", first: "Other");
+            var dns = ManualAt("1", 20000, TimingConstants.CHIPREAD_STATUS_DNS);
+            ReadAt(Chip("2"), 1500);
+
+            Process();
+
+            Assert.Equal(TimingConstants.CHIPREAD_STATUS_DNS, ReadById(dns.ReadId).Status);
+            Assert.Equal(TimingConstants.EVENTSPECIFIC_DNS, Runner("1").Status);
+        }
+    }
+
     public class TimingDictionaryTests : RoutineTestBase
     {
         [Fact]

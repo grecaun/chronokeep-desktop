@@ -784,6 +784,12 @@ namespace Chronokeep.Timing.Routines
             Dictionary<int, TimeResult> personLastResult = [];
             foreach (TimeResult result in segmentResults)
             {
+                // DNSs keep their results but they aren't laps, so they take no place.
+                if (result.IsDns())
+                {
+                    result.ClearPlaces();
+                    continue;
+                }
                 // If we don't have a Top Result for the person, or the result we have
                 // is lesser than the one we're looking at, set it to the best
                 if (!personLastResult.TryGetValue(result.EventSpecificId, out TimeResult? pLastRes) || pLastRes.Occurrence < result.Occurrence)

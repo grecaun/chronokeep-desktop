@@ -552,6 +552,15 @@ namespace Chronokeep.Timing
             List<ChipRead> dnsReads = database.GetDnsChipReads(theEvent.Identifier);
             foreach (ChipRead read in dnsReads)
             {
+                // Manual entries have a bib instead of a chip.
+                if (Constants.Timing.CHIPREAD_TYPE_MANUAL == read.Type)
+                {
+                    if (Constants.Timing.CHIPREAD_DUMMYBIB != read.Bib)
+                    {
+                        Dictionary.DnsBibs.Add(read.Bib);
+                    }
+                    continue;
+                }
                 Dictionary.DnsChips.Add(read.ChipNumber);
                 if (Dictionary.ChipToBibDictionary.TryGetValue(read.ChipNumber, out string? oBib))
                 {

@@ -192,6 +192,199 @@ namespace Chronokeep.Test.Timing
             Assert.Equal(3, dnf.Occurrence);
         }
 
+        private int[] DnfLoops(string bib) =>
+            [.. FinishesFor(bib).Where(f => f.Status == TimingConstants.TIMERESULT_STATUS_DNF).Select(f => (f.Occurrence + 1) / 2)];
+
+        private int[] CompletedLoops(string bib) =>
+            [.. FinishesFor(bib).Where(f => f.Status != TimingConstants.TIMERESULT_STATUS_DNF).Select(f => (f.Occurrence + 1) / 2)];
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DnfEnteredAfterFinishingTheHoursLoop_IsOnTheNextLoop(bool scoredBeforeTheDnf)
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            foreach (int h in new[] { 0, 1, 2 }) Loop("1", h, 2400);
+            if (scoredBeforeTheDnf) ProcessBackyard();
+
+            ManualAt("1", (2 * Hour) + 3000, TimingConstants.CHIPREAD_STATUS_DNF);
+            if (scoredBeforeTheDnf) Db.ResetTimingResultsEvent(TheEvent.Identifier);
+            ProcessBackyard();
+
+            Assert.Equal([1, 2, 3], CompletedLoops("1"));
+            Assert.Equal([4], DnfLoops("1"));
+            Assert.Equal("2:40:00.000", FinishesFor("1")[2].Time);
+            Assert.Equal(TimingConstants.EVENTSPECIFIC_DNF, Runner("1").Status);
+        }
+
+        [Fact]
+        public void DnfEnteredHoursLater_IsOnTheFirstLoopNotCompleted()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            Loop("1", 0, 2400);
+            Loop("1", 1, 2400);
+            ManualAt("1", (6 * Hour) + 100, TimingConstants.CHIPREAD_STATUS_DNF);
+
+            ProcessBackyard();
+
+            Assert.Equal([1, 2], CompletedLoops("1"));
+            Assert.Equal([3], DnfLoops("1"));
+        }
+
+        [Fact]
+        public void DnfWithoutALoop_IsOnTheFirstLoop()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 5);
+            ManualAt("1", (3 * Hour) + 100, TimingConstants.CHIPREAD_STATUS_DNF);
+
+            ProcessBackyard();
+
+            Assert.Empty(CompletedLoops("1"));
+            Assert.Equal([1], DnfLoops("1"));
+        }
+
+        [Fact]
+        public void ReadsAfterADnfInTheSameHour_AreIgnored()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            Loop("1", 0, 2400);
+            ReadAt(Chip("1"), Hour + 5);
+            ManualAt("1", Hour + 1200, TimingConstants.CHIPREAD_STATUS_DNF);
+            var walkedIn = ReadAt(Chip("1"), Hour + 3000);
+
+            ProcessBackyard();
+
+            Assert.Equal([1], CompletedLoops("1"));
+            Assert.Equal([2], DnfLoops("1"));
+            Assert.Equal(TimingConstants.CHIPREAD_STATUS_OVERMAX, ReadById(walkedIn.ReadId).Status);
+        }
+
+        [Fact]
+        public void DnfRunner_IsRankedByTheLoopsTheyCompleted()
+        {
+            var d = Setup();
+            AddRunner(d, "1", first: "Three");
+            AddRunner(d, "2", first: "Two");
+            foreach (int h in new[] { 0, 1, 2 }) Loop("1", h, 2400);
+            foreach (int h in new[] { 0, 1 }) Loop("2", h, 2000);
+            ManualAt("1", (2 * Hour) + 3000, TimingConstants.CHIPREAD_STATUS_DNF);
+            ManualAt("2", (2 * Hour) + 100, TimingConstants.CHIPREAD_STATUS_DNF);
+
+            ProcessBackyard();
+
+            Assert.All(FinishesFor("1"), f => Assert.Equal(1, f.Place));
+            Assert.All(FinishesFor("2"), f => Assert.Equal(2, f.Place));
+        }
+
+        [Fact]
+        public void UnknownChip_DnfAfterFinishingTheHoursLoop_IsOnTheNextLoop()
+        {
+            Setup();
+            ReadAt("NOBODY", 5);
+            ReadAt("NOBODY", 2400);
+            ChipRead dnf = ReadAt("NOBODY", 3000);
+            dnf.Status = TimingConstants.CHIPREAD_STATUS_DNF;
+            Db.SetChipReadStatus(dnf);
+
+            ProcessBackyard();
+
+            var finishes = Results().Where(r => r.SegmentId == TimingConstants.SEGMENT_FINISH).OrderBy(r => r.Occurrence).ToList();
+            Assert.Equal([1, 3], finishes.Select(f => f.Occurrence));
+            Assert.Equal([false, true], finishes.Select(f => f.IsDnf()));
+        }
+
+        [Theory]
+        [InlineData("1")]
+        [InlineData("NOBODY")]
+        public void AutoDnf_StaysOnOneLoopWhenScoredAgain(string who)
+        {
+            var d = Setup();
+            if (who == "1") AddRunner(d, "1");
+            AddRunner(d, "2", first: "Other");
+            string chip = who == "1" ? Chip("1") : who;
+            ReadAt(chip, 5);
+            ReadAt(chip, 2400);
+            ReadAt(chip, (2 * Hour) + 1000);        // missed the second loop
+            ProcessBackyard();
+            Loop("2", 0, 2400);
+            ProcessBackyard();
+
+            var dnf = Assert.Single(Results(), r => r.IsDnf());
+            Assert.Equal(3, dnf.Occurrence);
+        }
+
+        [Fact]
+        public void DnfResult_IsNotUploadedAgainByLaterPasses()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            AddRunner(d, "2", first: "Other");
+            Loop("1", 0, 2400);
+            ManualAt("1", 3000, TimingConstants.CHIPREAD_STATUS_DNF);
+            ProcessBackyard();
+            TimeResult dnf = Assert.Single(Results(), r => r.IsDnf());
+            dnf.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE;
+            Db.SetUploadedTimingResults([dnf]);
+
+            ReadAt(Chip("2"), Hour + 200);
+            ProcessBackyard();
+
+            Assert.True(Assert.Single(Results(), r => r.IsDnf() && r.Bib == "1").IsUploaded());
+        }
+
+        [Fact]
+        public void AidStationRead_IsNotAFinishedLoopWhenScoredAgain()
+        {
+            var d = Setup();
+            int aid = Db.AddTimingLocation(new TimingLocation(TheEvent.Identifier, "Aid"));
+            aid = Db.GetTimingLocations(TheEvent.Identifier).Single().Identifier;
+            AddRunner(d, "1");
+            Loop("1", 0, 2400);
+            ReadAt(Chip("1"), Hour + 5);
+            ReadAt(Chip("1"), Hour + 1500, aid);    // seen out on the second loop, but never finishes it
+            ProcessBackyard();
+            ReadAt(Chip("1"), (2 * Hour) + 5);
+            ProcessBackyard();
+
+            Assert.Equal([1], CompletedLoops("1"));
+            Assert.Equal([2], DnfLoops("1"));
+        }
+
+        [Fact]
+        public void DnfEnteredAfterTheLastInterval_StillCounts()
+        {
+            var d = Setup(configureDistance: x => x.EndSeconds = 3 * Hour);
+            AddRunner(d, "1");
+            Loop("1", 0, 2400);
+            var dnf = ManualAt("1", (5 * Hour) + 100, TimingConstants.CHIPREAD_STATUS_DNF);
+
+            ProcessBackyard();
+
+            Assert.Equal(TimingConstants.CHIPREAD_STATUS_DNF, ReadById(dnf.ReadId).Status);
+            Assert.Equal([2], DnfLoops("1"));
+        }
+
+        [Fact]
+        public void DnfForSomeoneWhoCompletedEveryLoop_IsNotOnALoopThatDoesNotExist()
+        {
+            var d = Setup(configureDistance: x => x.EndSeconds = 2 * Hour);
+            AddRunner(d, "1");
+            Loop("1", 0, 2400);
+            Loop("1", 1, 2400);
+            ManualAt("1", Hour + 3000, TimingConstants.CHIPREAD_STATUS_DNF);
+
+            ProcessBackyard();
+
+            Assert.Equal([1, 2], CompletedLoops("1"));
+            Assert.Empty(DnfLoops("1"));
+            Assert.NotEqual(TimingConstants.EVENTSPECIFIC_DNF, Runner("1").Status);
+        }
+
         [Fact]
         public void FinishingTwoLoopsButNotThird_IsDnfOnLoopThree()
         {

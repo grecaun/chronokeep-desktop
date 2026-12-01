@@ -572,6 +572,22 @@ namespace Chronokeep.Objects
             return Status == Constants.Timing.TIMERESULT_STATUS_DNF;
         }
 
+        public bool IsDns()
+        {
+            return Constants.Timing.TIMERESULT_STATUS_DNS == Status;
+        }
+
+        /// <summary>
+        /// Takes away every place the result may have had.
+        /// </summary>
+        public void ClearPlaces()
+        {
+            Place = Constants.Timing.TIMERESULT_DUMMYPLACE;
+            AgePlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+            GenderPlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+            DivisionPlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+        }
+
         public static int CompareByGunTime(TimeResult one, TimeResult two)
         {
             return one.Seconds == two.Seconds ? one.Milliseconds.CompareTo(two.Milliseconds) : one.Seconds.CompareTo(two.Seconds);

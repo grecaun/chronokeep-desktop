@@ -207,6 +207,18 @@
     "Results and awards can now be saved as a PDF on macOS when WeasyPrint is installed.",
     "Fixed an issue where the System theme was reversed in safe mode.",
     "Fixed an issue where message boxes weren't suppressed when the Windows installer removed an older version.",
-    "Fixed several spelling mistakes."
+    "Fixed several spelling mistakes.",
+    "Time based events and backyard ultras can now be exported for RunSignup, with the laps, distance and pace of each runner.",
+    "Time based events can now be exported for UltraSignup.",
+    "UltraSignup exports of time based events and backyard ultras include the time used to break ties. Every UltraSignup export warns about missing genders, ages and lap lengths.",
+    "Fixed an issue where UltraSignup exports of backyard ultras gave runners credit for the loop they didn't finish.",
+    "Fixed an issue where UltraSignup exports left the place blank and wrote DNF or DNS as the time of people who didn't finish, which UltraSignup expects to be 0, and listed DNS runners as finishers.",
+    "Fixed an issue where exporting one distance for UltraSignup or RunSignup failed when the file or a folder it was in had another dot in its name.",
+    "DNS can now be set on a manual entry. It marks the bib as DNS and ignores reads of its chip.",
+    "Fixed an issue in backyard ultras where a DNF was put on the hour it was entered, taking away that hour's loop if the runner had finished it. It's now on the first hour they did not complete.",
+    "Fixed an issue in backyard ultras where a runner who missed a loop could be given a second DNF the next time reads were processed.",
+    "Fixed an issue in backyard ultras where being read at another location could count as finishing the loop the next time reads were processed.",
+    "Fixed an issue in backyard ultras where DNF and DNS entries after the last interval were ignored.",
+    "Fixed an issue where a DNS runner took a place in the results, and was ranked ahead of finishers in distance and time based events."
   ]
 }

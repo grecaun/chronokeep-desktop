@@ -227,7 +227,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <hr>
                         <h3 class="text-center">Manual Entry and DNF</h3>
                         <p>Manual Entry records a time for a bib at any location. Net Time is the time since the runner's distance started, Clock Time is the time since the race started, and Time of Day is the actual time. Press Enter or click Add to save and move on to the next bib. Results update when you close the window.</p>
-                        <p>Add DNF marks someone as Did Not Finish, along with the location they dropped at. If you leave the time empty the current time is used. In time based events this button is Add Finished, and marks a person as done.</p>
+                        <p>Add DNF marks someone as Did Not Finish, along with the location they dropped at. If you leave the time empty the current time is used. In a Backyard Ultra the DNF is put on the first loop they did not complete, and reads after it are ignored. In time based events this button is Add Finished, and marks a person as done.</p>
                         <div class="row justify-content-center">
                             <a class="col-sm-4 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-manual-entry">
                                 <img class="img-fluid" alt="manual entry window" src="images/Manual-Entry.png">
@@ -320,7 +320,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Ignored / Manual - Switches that show only ignored reads or only manual entries.</li>
                             <li>Delete - Deletes the reads.</li>
                             <li>Set Ignored - Leaves the reads out of the results, or puts ignored ones back.</li>
-                            <li>Set DNS / Set DNF - Marks the reads as Did Not Start or Did Not Finish. Click again to undo it.</li>
+                            <li>Set DNS / Set DNF - Marks the reads as Did Not Start or Did Not Finish. Click again to undo it. To mark a bib that hasn't been read as DNS, add a manual entry for it first.</li>
                             <li>Edit - Adds or subtracts time from the reads. Use this when a reader's clock was wrong.</li>
                             <li>Disable Chip - Adds the chip to the ignored chips list so future reads of it are thrown away. You can remove it from the list on the <a href="chips.html">Chips</a> page.</li>
                         </ul>
@@ -381,7 +381,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>UltraSignup - Exports results for uploading to UltraSignup.</li>
                             <li>RunSignup - Exports results for uploading to RunSignup.</li>
                         </ul>
-                        <p>The last four don't work with time based events or Backyard Ultras. In a Boston export, replace INSERT EVENT CERTIFICATION HERE with the certification number. Exports are CSV files unless you pick Excel when saving.</p>
+                        <p>Boston and Abbott don't work with time based events or Backyard Ultras. UltraSignup and RunSignup do, using the laps each runner completed. Set the length of a lap on the <a href="distances.html">Distances</a> page first. When uploading to RunSignup choose Use Import Heading for laps and distance, and match avg pace to Average Pace. In a Boston export, replace INSERT EVENT CERTIFICATION HERE with the certification number. Exports are CSV files unless you pick Excel when saving.</p>
                         <div class="row justify-content-center">
                             <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-export">
                                 <img class="img-fluid" alt="export results window" src="images/Export.png">

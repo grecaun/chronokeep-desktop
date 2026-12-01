@@ -276,6 +276,150 @@ namespace Chronokeep.Test.UI
             AssertGendersAreMfx(csv, 0, "gender");
         }
 
+        /// <summary>A lap event with a runner who dropped after two laps, one with none, one DNS, and one without a gender or age.</summary>
+        private void SeedLaps(int type, double lap = 4)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            e.EventType = type;
+            Db.UpdateEvent(e);
+            Distance d = AddDistance(e.Identifier, "Laps");
+            d.DistanceValue = lap;
+            d.DistanceUnit = Constants.Distances.MILES;
+            Db.UpdateDistance(d);
+            bool backyard = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == type;
+            Participant Add(string bib, string first) => AddParticipant(e.Identifier, d, bib, first: first, gender: "Woman");
+            TimeResult Result(Participant p, int segment, int occurrence, long clock, long chip, int place, int status = Constants.Timing.TIMERESULT_STATUS_NONE) =>
+                new(e.Identifier, Constants.Timing.TIMERESULT_DUMMYREAD, p.EventSpecific.Identifier, Constants.Timing.LOCATION_FINISH,
+                    segment, occurrence, clock, 0, "", chip, 0, DateTime.Now, p.Bib, status, "") { Place = place };
+            Participant ran = Add("1", "Ran"), none = Add("2", "None"), dns = Add("3", "Dns");
+            Participant blank = AddParticipant(e.Identifier, d, "4", first: "Blank", birthday: "", gender: "");
+            int Finish(int laps) => backyard ? (laps * 2) - 1 : laps;
+            const int finish = Constants.Timing.SEGMENT_FINISH;
+            List<TimeResult> results = [
+                Result(ran, finish, Finish(1), 2400, 2400, 1),
+                Result(ran, finish, Finish(2), 93600, 4800, 1),
+                Result(none, Constants.Timing.SEGMENT_START, 0, 5, 0, 0),
+                Result(dns, finish, 0, 0, 0, 5, Constants.Timing.TIMERESULT_STATUS_DNS),
+                Result(blank, finish, Finish(1), 2500, 2500, 2),
+            ];
+            if (backyard) results.Add(Result(ran, finish, Finish(3), 0, 0, 1, Constants.Timing.TIMERESULT_STATUS_DNF));
+            Db.AddTimingResults(results);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(Constants.Timing.EVENT_TYPE_TIME)]
+        [InlineData(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)]
+        public void UltraSignup_export_of_a_lap_event_follows_its_format(int type)
+        {
+            SeedLaps(type);
+            string path = OutputPath("ultrasignup-laps.csv");
+
+            ExportDistanceResults export = OpenExport(OutputType.UltraSignup);
+            export.SaveUltraSignupInternal("Laps", path);
+
+            List<string[]> csv = ReadCsv(path);
+            Assert.Equal(["place", "distance", "distance_time", "first", "last", "gender", "age", "dob", "bib", "city", "state", "status"], csv[0]);
+            (string, string, string, string) Values(string bib)
+            {
+                Dictionary<string, string> row = Row(csv, 0, r => r["bib"] == bib);
+                return (row["place"], row["distance"], row["distance_time"], row["status"]);
+            }
+            Assert.Equal(("1", "8", "26:00:00", "1"), Values("1"));
+            Assert.Equal(("0", "0", "0", "2"), Values("2"));
+            Assert.Equal(("0", "0", "0", "3"), Values("3"));
+            Assert.DoesNotContain(csv, r => r.Contains("DNF") || r.Contains("DNS"));
+            string warning = export.UltraSignupWarning(["Laps"]);
+            Assert.EndsWith("Check these bibs: 4", warning);
+            Assert.DoesNotContain("length of a lap", warning);
+        }
+
+        [AvaloniaFact]
+        public void UltraSignup_warns_when_the_length_of_a_lap_is_missing()
+        {
+            SeedLaps(Constants.Timing.EVENT_TYPE_TIME, 0);
+
+            Assert.Contains("length of a lap", OpenExport(OutputType.UltraSignup).UltraSignupWarning(["Laps"]));
+        }
+
+        [AvaloniaFact]
+        public void UltraSignup_export_of_a_distance_event_has_no_dnf_or_dns_text()
+        {
+            Event e = SeedResults();
+            Distance fiveK = Db.GetDistances(e.Identifier).Single(x => x.Name == "5K");
+            Participant dns = AddParticipant(e.Identifier, fiveK, "5", first: "Dee", last: "Ness", gender: "Female");
+            // Results scored before DNS stopped taking a place can still have one, which can't be in the file.
+            Db.AddTimingResults([new TimeResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYREAD, dns.EventSpecific.Identifier,
+                Constants.Timing.LOCATION_FINISH, Constants.Timing.SEGMENT_FINISH, 1, 0, 0, "", 0, 0, DateTime.Now, "5",
+                Constants.Timing.TIMERESULT_STATUS_DNS, "") { Place = 3 }]);
+            string path = OutputPath("ultrasignup-distance.csv");
+
+            OpenExport(OutputType.UltraSignup).SaveUltraSignupInternal("5K", path);
+
+            List<string[]> csv = ReadCsv(path);
+            (string, string, string) Values(string bib)
+            {
+                Dictionary<string, string> row = Row(csv, 0, r => r["bib"] == bib);
+                return (row["place"], row["time"], row["status"]);
+            }
+            Assert.Equal(("1", "0:25:00.000", "1"), Values("1"));
+            Assert.Equal(("0", "0", "2"), Values("2"));
+            Assert.Equal(("0", "0", "3"), Values("5"));
+            Assert.DoesNotContain(csv, r => r.Contains("DNF") || r.Contains("DNS"));
+        }
+
+        [AvaloniaFact]
+        public void UltraSignup_warns_about_a_missing_gender_or_age_in_distance_events()
+        {
+            Event e = SeedResults();
+            Distance fiveK = Db.GetDistances(e.Identifier).Single(x => x.Name == "5K");
+            Participant blank = AddParticipant(e.Identifier, fiveK, "6", first: "Blank", birthday: "", gender: "Female");
+            AddParticipant(e.Identifier, fiveK, "8", first: "NoResult", birthday: "", gender: "Female");
+            Db.AddTimingResults([new TimeResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYREAD, blank.EventSpecific.Identifier,
+                Constants.Timing.LOCATION_FINISH, Constants.Timing.SEGMENT_FINISH, 1, 1700, 0, "", 1700, 0, DateTime.Now, "6",
+                Constants.Timing.TIMERESULT_STATUS_NONE, "") { Place = 4 }]);
+
+            Assert.EndsWith("Check these bibs: 6", OpenExport(OutputType.UltraSignup).UltraSignupWarning(["5K"]));
+        }
+
+        [AvaloniaFact]
+        public void UltraSignup_does_not_warn_when_nothing_is_missing()
+        {
+            SeedResults();
+
+            Assert.Equal("", OpenExport(OutputType.UltraSignup).UltraSignupWarning(["5K"]));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(Constants.Timing.EVENT_TYPE_TIME, "195:00")]
+        [InlineData(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA, "10:00")]
+        public void RunSignup_export_of_a_lap_event_has_laps_distance_and_pace(int type, string pace)
+        {
+            SeedLaps(type);
+            string path = OutputPath("runsignup-laps.csv");
+
+            OpenExport(OutputType.RunSignup).SaveRunSignupInternal("Laps", path);
+
+            List<string[]> csv = ReadCsv(path);
+            Assert.Equal(["place", "clock time", "chip time", "first", "last", "gender", "age", "bib", "city", "state", "laps", "distance", "avg pace"], csv[0]);
+            Assert.Equal(["1", "4", "2", "3"], csv.Skip(1).Select(r => r[7]));
+            Dictionary<string, string> ran = Row(csv, 0, r => r["bib"] == "1");
+            Assert.Equal(("1", "26:00:00.000", "1:20:00.000", "2", "8", pace),
+                (ran["place"], ran["clock time"], ran["chip time"], ran["laps"], ran["distance"], ran["avg pace"]));
+            Dictionary<string, string> none = Row(csv, 0, r => r["bib"] == "2");
+            Assert.Equal(("", "DNF", "DNF", "0", "0", ""),
+                (none["place"], none["clock time"], none["chip time"], none["laps"], none["distance"], none["avg pace"]));
+            Assert.Equal("DNS", Row(csv, 0, r => r["bib"] == "3")["clock time"]);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("/exports/v2.0/St. Mary.csv", "/exports/v2.0/St. Mary.csv")]
+        [InlineData("/exports/Race.CSV", "/exports/Race.CSV")]
+        [InlineData("/exports/v2.0/St. Mary", "/exports/v2.0/St. Mary.csv")]
+        public void Export_file_names_can_have_dots_in_them(string chosen, string expected)
+        {
+            Assert.Equal(expected, ExportDistanceResults.CsvFileName(chosen));
+        }
+
         [AvaloniaFact]
         public void Abbott_export_writes_month_day_year_birthdates_and_m_f_or_x()
         {

@@ -28,7 +28,6 @@ using Chronokeep.Objects;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -82,6 +81,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 break;
             case OutputType.RunSignup:
                 Title = "Export RunSignup Results";
+                supported = true;
                 break;
             case OutputType.Abbott:
                 Title = "Export AbbottWMM Results";
@@ -235,7 +235,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
                     Path.Combine(filePath, $"{fileName} {distance.Name}{extension}")
                 );
             }
-            DialogBox.AsyncShow("Files saved.");
+            DialogBox.AsyncShow($"Files saved.{UltraSignupWarning([.. distanceDictionary.Values.Select(d => d.Name)])}");
         }
         catch (Exception)
         {
@@ -652,18 +652,9 @@ public partial class ExportDistanceResults : ChronokeepWindow
             });
             if (file is null) return;
             string filename = file.TryGetLocalPath()!;
-            string[] fileSplit = filename.Split('.');
-            if (fileSplit.Length != 2)
-            {
-                DialogBox.AsyncShow("Filename appears to be invalid.");
-                return;
-            }
-            if (!fileSplit[1].Equals("csv"))
-            {
-                filename = $"{fileSplit[0]}.csv";
-            }
+            filename = CsvFileName(filename);
             SaveUltraSignupInternal(distance, filename);
-            DialogBox.AsyncShow("File saved.");
+            DialogBox.AsyncShow($"File saved.{UltraSignupWarning([distance])}");
         }
         catch (Exception)
         {
@@ -694,16 +685,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             });
             if (file is null) return;
             string filename = file.TryGetLocalPath()!;
-            string[] fileSplit = filename.Split('.');
-            if (fileSplit.Length != 2)
-            {
-                DialogBox.AsyncShow("Filename appears to be invalid.");
-                return;
-            }
-            if (!fileSplit[1].Equals("csv"))
-            {
-                filename = $"{fileSplit[0]}.csv";
-            }
+            filename = CsvFileName(filename);
             SaveRunSignupInternal(distance, filename);
             DialogBox.AsyncShow("File saved.");
         }
@@ -713,8 +695,203 @@ public partial class ExportDistanceResults : ChronokeepWindow
         }
     }
 
+    /// <summary>
+    /// Makes sure a file name ends with .csv. Any other dots in the path are left alone.
+    /// </summary>
+    /// <param name="fileName">The file picked in the save window.</param>
+    /// <returns>The file name ending with .csv.</returns>
+    internal static string CsvFileName(string fileName)
+    {
+        string output = fileName;
+        if (!output.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            output = $"{output}.csv";
+        }
+        return output;
+    }
+
+    /// <summary>
+    /// If the event is one where people are ranked by how many laps they complete.
+    /// </summary>
+    private bool IsLapEvent()
+    {
+        return theEvent!.EventType is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME;
+    }
+
+    private List<LapResult> GetLapResults(string distance)
+    {
+        List<LapResult> output = [];
+        Distance? lapDistance = database.GetDistances(theEvent!.Identifier).FirstOrDefault(d => distance == d.Name);
+        if (lapDistance != null)
+        {
+            output = LapResult.GetResults(theEvent, lapDistance, database.GetParticipants(theEvent.Identifier), database.GetTimingResults(theEvent.Identifier));
+        }
+        return output;
+    }
+
+    /// <summary>
+    /// Describes anything in the exported files that UltraSignup won't accept.
+    /// </summary>
+    /// <param name="distances">The names of the distances that were exported.</param>
+    /// <returns>A message to add to the end of another, or nothing if there are no problems.</returns>
+    internal string UltraSignupWarning(List<string> distances)
+    {
+        string output = "";
+        HashSet<string> people = [];
+        bool noLength = false;
+        // UltraSignup refuses the whole file for an empty gender, or an age that's empty, 0 or 1.
+        bool Refused(string gender, string ageString) =>
+            GenderCode(gender).Length < 1 || !int.TryParse(ageString, out int age) || age < 2;
+        if (IsLapEvent())
+        {
+            foreach (LapResult result in distances.SelectMany(GetLapResults))
+            {
+                noLength = noLength || (result.Laps > 0 && result.Covered <= 0);
+                if (Refused(result.Person.Gender, result.Person.Age(theEvent!.Date)))
+                {
+                    people.Add(result.Person.Bib);
+                }
+            }
+        }
+        else
+        {
+            foreach (TimeResult result in database.GetTimingResults(theEvent!.Identifier)
+                .Where(x => x.Finish && distances.Contains(x.DistanceName)
+                    && Constants.Timing.EVENTSPECIFIC_UNKNOWN != x.EventSpecificId
+                    && Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId))
+            {
+                if (Refused(result.Gender, result.Age(theEvent.Date).ToString()))
+                {
+                    people.Add(result.Bib);
+                }
+            }
+        }
+        if (noLength)
+        {
+            output += "\n\nThe length of a lap isn't set on the Distances page, so every distance is 0.";
+        }
+        if (people.Count > 0)
+        {
+            output += $"\n\nUltraSignup won't accept the file until everyone has a gender and an age. Check these bibs: {string.Join(", ", people)}";
+        }
+        return output;
+    }
+
+    /// <summary>
+    /// Saves a time based event or backyard ultra for UltraSignup. Their format only allows the columns here, and
+    /// numbers for the distance and time. Non-finishers have 0 for both, along with their place.
+    /// </summary>
+    private void SaveUltraSignupLaps(string distance, string fileName)
+    {
+        string[] headers =
+        [
+            "place",
+            "distance",
+            "distance_time",
+            "first",
+            "last",
+            "gender",
+            "age",
+            "dob",
+            "bib",
+            "city",
+            "state",
+            "status"
+        ];
+        List<object[]> data = [];
+        foreach (LapResult result in GetLapResults(distance))
+        {
+            // 1 = Finished, 2 = DNF, 3 = DNS, 4 = Unofficial Finish
+            int status = 1;
+            if (result.DidNotStart)
+            {
+                status = 3;
+            }
+            else if (0 == result.Laps)
+            {
+                status = 2;
+            }
+            else if (result.Unofficial)
+            {
+                status = 4;
+            }
+            data.Add(
+            [
+                result.Place,
+                result.CoveredString,
+                result.RankedTime,
+                result.Person.FirstName,
+                result.Person.LastName,
+                GenderCode(result.Person.Gender),
+                result.Person.Age(theEvent!.Date),
+                Birthdates.ToMonthDayYear(result.Person.Birthdate),
+                result.Person.Bib,
+                result.Person.City,
+                result.Person.State,
+                status
+            ]);
+        }
+        CsvExporter exporter = new();
+        exporter.SetData(headers, data);
+        exporter.ExportData(fileName);
+    }
+
+    /// <summary>
+    /// Saves a time based event or backyard ultra for RunSignup. Laps and distance aren't RunSignup's own columns
+    /// so they're added using the import heading. The pace is included so RunSignup doesn't work out its own
+    /// from the length of the event.
+    /// </summary>
+    private void SaveRunSignupLaps(string distance, string fileName)
+    {
+        string[] headers =
+        [
+            "place",
+            "clock time",
+            "chip time",
+            "first",
+            "last",
+            "gender",
+            "age",
+            "bib",
+            "city",
+            "state",
+            "laps",
+            "distance",
+            "avg pace"
+        ];
+        List<object[]> data = [];
+        foreach (LapResult result in GetLapResults(distance))
+        {
+            string noLaps = result.DidNotStart ? "DNS" : "DNF";
+            data.Add(
+            [
+                result.Place > 0 ? result.Place.ToString() : "",
+                result.LastLap?.Time ?? noLaps,
+                result.LastLap?.ChipTime ?? noLaps,
+                result.Person.FirstName,
+                result.Person.LastName,
+                GenderCode(result.Person.Gender),
+                result.Person.Age(theEvent!.Date),
+                result.Person.Bib,
+                result.Person.City,
+                result.Person.State,
+                result.Laps,
+                result.Laps > 0 && result.Covered <= 0 ? "" : result.CoveredString,
+                result.Pace
+            ]);
+        }
+        CsvExporter exporter = new();
+        exporter.SetData(headers, data);
+        exporter.ExportData(fileName);
+    }
+
     internal void SaveUltraSignupInternal(string distance, string fileName)
     {
+        if (IsLapEvent())
+        {
+            SaveUltraSignupLaps(distance, fileName);
+            return;
+        }
         string[] headers =
         [
             "place",
@@ -736,33 +913,27 @@ public partial class ExportDistanceResults : ChronokeepWindow
         }
         List<object[]> data = [];
         List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
-        if (theEvent.EventType is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME)
-        {
-            headers[1] = "distance";
-            Dictionary<string, TimeResult> finalResult = [];
-            foreach (TimeResult result in results)
-            {
-                if (!finalResult.TryGetValue(result.Identifier, out TimeResult? other))
-                {
-                    other = result;
-                    finalResult[result.Identifier] = result;
-                }
-                if (other.Occurrence < result.Occurrence && result.Finish)
-                {
-                    finalResult[result.Identifier] = result;
-                }
-            }
-            results.RemoveAll(x => !finalResult.ContainsValue(x));
-        }
         foreach (TimeResult result in results)
         {
             if (Constants.Timing.SEGMENT_FINISH != result.SegmentId ||
                 !participantDictionary.TryGetValue(result.Bib, out Participant? yPart) ||
                 (result.DistanceName != distance)) continue;
+            // 1 = Finished, 2 = DNF, 3 = DNS, 4 = Unofficial Finish
+            // Only numbers and times are allowed for the place and time, so they're 0 without a finish.
             int status = 1;
+            string place = result.Place > 0 ? result.Place.ToString() : "0";
+            string time = result.ChipTime;
             if (Constants.Timing.TIMERESULT_STATUS_DNF == result.Status)
             {
                 status = 2;
+                place = "0";
+                time = "0";
+            }
+            else if (Constants.Timing.TIMERESULT_STATUS_DNS == result.Status)
+            {
+                status = 3;
+                place = "0";
+                time = "0";
             }
             else if (Constants.Timing.DISTANCE_TYPE_UNOFFICIAL == result.Type)
             {
@@ -770,8 +941,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
             object[] newLine =
             [
-                result.Place > 0 ? result.Place.ToString() : "",
-                result.ChipTime,
+                place,
+                time,
                 result.First,
                 result.Last,
                 GenderCode(result.Gender),
@@ -782,31 +953,6 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 yPart.State,
                 status
             ];
-            if (theEvent.EventType is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME)
-            {
-                Dictionary<string, Distance> distances = [];
-                foreach (Distance dist in database.GetDistances(theEvent.Identifier))
-                {
-                    distances[dist.Name] = dist;
-                }
-                int hour = (result.Occurrence / 2) + 1;
-                if (result.LinkedDistanceName.Length > 0
-                    && distances.TryGetValue(result.LinkedDistanceName, out Distance? localLinked)
-                    && localLinked.DistanceValue > 0)
-                {
-                    newLine[1] = (localLinked.DistanceValue * hour).ToString(CultureInfo.InvariantCulture);
-                }
-                else if (result.DistanceName.Length > 0
-                         && distances.TryGetValue(result.DistanceName, out Distance? localDist)
-                         && localDist.DistanceValue > 0)
-                {
-                    newLine[1] = (localDist.DistanceValue * hour).ToString(CultureInfo.InvariantCulture);
-                }
-                else
-                {
-                    newLine[1] = "0";
-                }
-            }
             data.Add(newLine);
         }
         CsvExporter exporter = new();
@@ -816,6 +962,11 @@ public partial class ExportDistanceResults : ChronokeepWindow
 
     internal void SaveRunSignupInternal(string distance, string fileName)
     {
+        if (IsLapEvent())
+        {
+            SaveRunSignupLaps(distance, fileName);
+            return;
+        }
         string[] headers =
         [
             "place",

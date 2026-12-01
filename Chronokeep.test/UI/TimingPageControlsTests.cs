@@ -426,8 +426,6 @@ namespace Chronokeep.Test.UI
         [AvaloniaTheory]
         [InlineData("BostonExportButton")]
         [InlineData("AbbottExportButton")]
-        [InlineData("UltraSignupExportButton")]
-        [InlineData("RunSignupExportButton")]
         public async Task Distance_exports_refuse_time_based_events(string button)
         {
             Seed(TimingConstants.EVENT_TYPE_TIME);
@@ -439,6 +437,23 @@ namespace Chronokeep.Test.UI
 
             Assert.Empty(MainWindow.AddedWindows.OfType<ExportDistanceResults>());
             Assert.Empty(MainWindow.OwnedWindows.OfType<ExportDistanceResults>());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("UltraSignupExportButton", TimingConstants.EVENT_TYPE_TIME)]
+        [InlineData("RunSignupExportButton", TimingConstants.EVENT_TYPE_TIME)]
+        [InlineData("UltraSignupExportButton", TimingConstants.EVENT_TYPE_BACKYARD_ULTRA)]
+        [InlineData("RunSignupExportButton", TimingConstants.EVENT_TYPE_BACKYARD_ULTRA)]
+        public async Task Lap_exports_open_for_lap_events(string button, int eventType)
+        {
+            Seed(eventType);
+            ShowMainWindow();
+            TimingPage page = OpenPage();
+            await Settle();
+
+            Click(Find<Button>(page, button));
+
+            AddedWindow<ExportDistanceResults>().Close();
         }
 
         // ---- Recalculate ----

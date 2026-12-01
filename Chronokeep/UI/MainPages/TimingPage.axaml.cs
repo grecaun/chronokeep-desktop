@@ -1559,11 +1559,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void Export_US_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Export UltraSignup Clicked.");
-        if (theEvent!.EventType == Constants.Timing.EVENT_TYPE_TIME)
-        {
-            DialogBox.AsyncShow("Exporting time based events not supported.");
-            return;
-        }
         ExportDistanceResults exportUs = new(mWindow, database, OutputType.UltraSignup);
         if (exportUs.SetupError()) return;
         mWindow.AddWindow(exportUs);
@@ -1573,11 +1568,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void Export_RunSignup_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Export RunSignup Clicked.");
-        if (theEvent!.EventType == Constants.Timing.EVENT_TYPE_TIME)
-        {
-            DialogBox.AsyncShow("Exporting time based events not supported.");
-            return;
-        }
         ExportDistanceResults exportRunSignup = new(mWindow, database, OutputType.RunSignup);
         if (exportRunSignup.SetupError()) return;
         mWindow.AddWindow(exportRunSignup);
