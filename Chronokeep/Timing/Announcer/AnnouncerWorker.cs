@@ -215,16 +215,36 @@ namespace Chronokeep.Timing.Announcer
         public void Run()
         {
             // Get the event we're looking at.
-            Event theEvent = database.GetCurrentEvent()!;
-            // Start from nothing; a previous run may have been for another event.
-            lock (AnLock)
+            Event? theEvent = null;
+            try
             {
-                Participants.Clear();
-                version++;
-                BibSeen.Clear();
+                theEvent = database.GetCurrentEvent();
+                // Start from nothing; a previous run may have been for another event.
+                lock (AnLock)
+                {
+                    Participants.Clear();
+                    version++;
+                    BibSeen.Clear();
+                }
+                // Process any announcer reads that we've already used so we don't announce them later.
+                if (theEvent != null)
+                {
+                    ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), true);
+                }
             }
-            // Process any announcer reads that we've already used so we don't announce them later.
-            ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), true);
+            catch (Exception e)
+            {
+                Log.E("Timing.Announcer.AnnouncerWorker", $"Error starting the announcer. {e.Message}");
+            }
+            if (theEvent == null)
+            {
+                lock (AnLock)
+                {
+                    quittingTime = true;
+                }
+                Log.E("Timing.Announcer.AnnouncerWorker", "No event to announce.");
+                return;
+            }
             // Loop while waiting for work.
             while (true)
             {
@@ -249,7 +269,7 @@ namespace Chronokeep.Timing.Announcer
                     if (!notified) continue;
                     Log.D("Timing.Announcer.AnnouncerWorker", "New chip reads found!");
                     // Quit if the event changed; the announcer page is started again for the new one.
-                    if (database.GetCurrentEvent()!.Identifier != theEvent.Identifier)
+                    if (database.GetCurrentEvent()?.Identifier != theEvent.Identifier)
                     {
                         quittingTime = true;
                         Log.D("Timing.Announcer.AnnouncerWorker", "The event changed while the announcer was running.");

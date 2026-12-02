@@ -167,16 +167,27 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             oldDistances[distance.Identifier] = distance;
         }
+        List<string> notRenamed = [];
         foreach (DistancePart listDiv in DistancesBox.Items.Cast<DistancePart>())
         {
             listDiv.UpdateDistance();
             int divId = listDiv.GetDistance().Identifier;
+            string typedName = listDiv.GetDistance().Name;
             if (oldDistances.TryGetValue(divId, out Distance? oDist) && ResultsChange(oDist, listDiv.GetDistance()))
             {
                 distancesChanged.Add(divId);
                 updateTimingWorker = true;
             }
             database.UpdateDistance(listDiv.GetDistance());
+            // A name another distance already has isn't saved.
+            if (typedName != listDiv.GetDistance().Name)
+            {
+                notRenamed.Add(typedName);
+            }
+        }
+        if (notRenamed.Count > 0)
+        {
+            DialogBox.AsyncShow($"Another distance is already named {string.Join(", ", notRenamed)}, so those changes weren't saved.");
         }
     }
 

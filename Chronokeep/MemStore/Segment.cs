@@ -293,6 +293,12 @@ namespace Chronokeep.MemStore
         {
             Log.D("MemStore", "UpdateSegment");
             database.UpdateSegment(seg);
+            // A location and occurrence another segment of the distance already has isn't saved, so keep what was saved.
+            Segment? saved = database.GetSegments(seg.EventId).Find(x => x.Identifier == seg.Identifier);
+            if (saved != null)
+            {
+                seg.CopyFrom(saved);
+            }
             try
             {
                 memStoreLock.Enter();
@@ -319,6 +325,18 @@ namespace Chronokeep.MemStore
         {
             Log.D("MemStore", "UpdateSegments");
             database.UpdateSegments(segs);
+            // A location and occurrence another segment of the distance already has isn't saved, so keep what was saved.
+            foreach (IGrouping<int, Segment> eventSegments in segs.GroupBy(x => x.EventId))
+            {
+                Dictionary<int, Segment> saved = database.GetSegments(eventSegments.Key).ToDictionary(x => x.Identifier);
+                foreach (Segment s in eventSegments)
+                {
+                    if (saved.TryGetValue(s.Identifier, out Segment? savedSeg))
+                    {
+                        s.CopyFrom(savedSeg);
+                    }
+                }
+            }
             try
             {
                 memStoreLock.Enter();

@@ -45,6 +45,7 @@ using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -582,7 +583,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     private void StartTimeChanged()
     {
-        UpdateStartTime();
+        if (!UpdateStartTime()) return;
         long oldStartSeconds = theEvent!.StartSeconds;
         int oldStartMilliseconds = theEvent.StartMilliseconds;
         theEvent.StartSeconds = (startTime.Hour * 3600) + (startTime.Minute * 60) + startTime.Second;
@@ -596,20 +597,31 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         mWindow.NotifyTimingWorker();
     }
 
-    private void UpdateStartTime()
+    /// <summary>
+    /// Reads the start time typed in the box and starts the clock. Returns false, and puts back the start
+    /// time that was saved, if what was typed isn't a time of day (such as 25:00:00.000).
+    /// </summary>
+    private bool UpdateStartTime()
     {
+        string startTimeValue = StartTime.Text!.Replace('_', '0');
+        if (!DateTime.TryParseExact(startTimeValue, "HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime timeOfDay))
+        {
+            Log.D("UI.MainPages.TimingPage", $"Start time {startTimeValue} isn't a time of day.");
+            StartTime.Text = theEvent is { StartSeconds: >= 0 } ? Constants.Timing.ToTimeOfDay(theEvent.StartSeconds, theEvent.StartMilliseconds) : "";
+            DialogBox.AsyncShow("The start time isn't a valid time of day.");
+            return false;
+        }
         if (!timerStarted)
         {
             timerStarted = true;
             timer.Start();
         }
-        string startTimeValue = StartTime.Text!.Replace('_', '0');
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsVisible = waves.Count > 1;
         StartTime.Text = startTimeValue;
-        Log.D("UI.MainPages.TimingPage", $"Start time is {startTimeValue}");
-        startTime = DateTime.ParseExact($"{startTimeValue}{EventDates.Parse(theEvent!.Date):ddMMyyyy}", "HH:mm:ss.fffddMMyyyy", null);
+        startTime = EventDates.Parse(theEvent!.Date).Add(timeOfDay.TimeOfDay);
         Log.D("UI.MainPages.TimingPage", $"Start time is {startTime:yyyy-MM-dd HH:mm:ss.fff}");
+        return true;
     }
 
     public void NewMessage()

@@ -37,15 +37,24 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@max", tl.MaxOccurrences),
                 new SQLiteParameter("@ignore", tl.IgnoreWithin) ]);
             command.ExecuteNonQuery();
-            long outVal = connection.LastInsertRowId;
-            return (int)outVal;
+            // A name that's already used isn't added, so look the location up by its name to get the one saved.
+            command.CommandText = "SELECT location_id FROM timing_locations WHERE event_id=@event AND location_name=@name;";
+            SQLiteDataReader reader = command.ExecuteReader();
+            int output = -1;
+            if (reader.Read())
+            {
+                output = Convert.ToInt32(reader["location_id"]);
+            }
+            reader.Close();
+            return output;
         }
 
         internal static void RemoveTimingLocation(int identifier, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
-            command.CommandText = "DELETE FROM timing_locations WHERE location_id=@id";
+            // Segments at the location go with it.
+            command.CommandText = "DELETE FROM segments WHERE location_id=@id; DELETE FROM timing_locations WHERE location_id=@id";
             command.Parameters.AddRange([
                     new SQLiteParameter("@id", identifier) ]);
             command.ExecuteNonQuery();

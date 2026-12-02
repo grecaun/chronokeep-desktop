@@ -23,6 +23,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -85,6 +86,7 @@ public partial class LocationsPage : UserControl, IMainPage
 
     private void UpdateDatabase()
     {
+        List<string> notRenamed = [];
         foreach (LocationPart? locItem in LocationsBox.Items.Cast<LocationPart?>())
         {
             // Each row reports what the user changed, so an unchanged page never recalculates or clears results.
@@ -108,7 +110,14 @@ public partial class LocationsPage : UserControl, IMainPage
                 default:
                 {
                     if (!changed) continue;
+                    string typedName = locItem.MyLocation.Name;
                     database.UpdateTimingLocation(locItem.MyLocation);
+                    // A name another location already has isn't saved.
+                    if (typedName != locItem.MyLocation.Name)
+                    {
+                        notRenamed.Add(typedName);
+                        continue;
+                    }
                     // A rename is saved, but only occurrence or ignore changes need results recalculated.
                     if (!timingChanged) continue;
                     break;
@@ -116,6 +125,10 @@ public partial class LocationsPage : UserControl, IMainPage
             }
 
             updateTimingWorker = true;
+        }
+        if (notRenamed.Count > 0)
+        {
+            DialogBox.AsyncShow($"Another location is already named {string.Join(", ", notRenamed)}, so those changes weren't saved.");
         }
     }
 

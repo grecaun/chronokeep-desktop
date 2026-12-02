@@ -352,7 +352,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
         List<object[]> data = [];
         List<Participant> participants = database.GetParticipants(theEvent!.Identifier);
         Dictionary<string, Participant> participantDictionary = [];
-        foreach (Participant person in participants)
+        // Someone removed may still hold a bib given to someone else, so the person in the race is put in last.
+        foreach (Participant person in participants.OrderByDescending(x => x.EventSpecific.IsRemoved))
         {
             participantDictionary[person.Bib] = person;
         }
@@ -582,7 +583,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
         data.Add([.. tmp]);
         List<Participant> participants = database.GetParticipants(theEvent.Identifier);
         Dictionary<string, Participant> participantDictionary = [];
-        foreach (Participant person in participants)
+        // Someone removed may still hold a bib given to someone else, so the person in the race is put in last.
+        foreach (Participant person in participants.OrderByDescending(x => x.EventSpecific.IsRemoved))
         {
             participantDictionary[person.Bib] = person;
         }
@@ -907,7 +909,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 "status"
         ];
         Dictionary<string, Participant> participantDictionary = [];
-        foreach (Participant person in database.GetParticipants(theEvent!.Identifier))
+        // Someone removed may still hold a bib given to someone else, so the person in the race is put in last.
+        foreach (Participant person in database.GetParticipants(theEvent!.Identifier).OrderByDescending(x => x.EventSpecific.IsRemoved))
         {
             participantDictionary[person.Bib] = person;
         }
@@ -981,7 +984,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
             "state"
         ];
         Dictionary<string, Participant> participantDictionary = [];
-        foreach (Participant person in database.GetParticipants(theEvent!.Identifier))
+        // Someone removed may still hold a bib given to someone else, so the person in the race is put in last.
+        foreach (Participant person in database.GetParticipants(theEvent!.Identifier).OrderByDescending(x => x.EventSpecific.IsRemoved))
         {
             participantDictionary[person.Bib] = person;
         }

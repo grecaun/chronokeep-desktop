@@ -120,7 +120,8 @@ namespace Chronokeep.MemStore
                     }
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    // The person in the race is put in last so they win a bib someone removed still holds.
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
                         {
@@ -181,7 +182,8 @@ namespace Chronokeep.MemStore
                     }
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    // The person in the race is put in last so they win a bib someone removed still holds.
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
                         {
@@ -601,7 +603,8 @@ namespace Chronokeep.MemStore
                     CacheParticipant(person);
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    // The person in the race is put in last so they win a bib someone removed still holds.
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
                         {
@@ -661,7 +664,8 @@ namespace Chronokeep.MemStore
                     }
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
+                    // The person in the race is put in last so they win a bib someone removed still holds.
+                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
                     {
                         if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
                         {

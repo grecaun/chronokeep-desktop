@@ -162,7 +162,7 @@ public partial class ApiPage3 : UserControl
                     EventYearResponse addResponse = await ApiHandlers.AddEventYear(api, slug, new ApiEventYear
                     {
                         Year = YearBox.Text!,
-                        DateTime = DateBox.SelectedDate?.ToString("yyyy/MM/dd HH:mm:ss zzz") ?? DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss zzz"),
+                        DateTime = DateBox.SelectedDate?.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
                         Live = LiveBox.IsChecked == true,
                         DaysAllowed = Convert.ToInt32(DaysAllowedSlider.Value),
                         RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!).Equals("Chip", StringComparison.OrdinalIgnoreCase) ? "chip" : "gun",

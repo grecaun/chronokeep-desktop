@@ -218,6 +218,11 @@ public partial class AgeGroupsPage : UserControl, IMainPage
             }
         }
         ageGroups.Sort();
+        // Only the oldest group is the last one; one that was last before may not be anymore.
+        foreach (AgeGroup group in ageGroups)
+        {
+            group.LastGroup = false;
+        }
         bool conflict = false;
         AgeGroup? previous = null;
         foreach (AgeGroup current in ageGroups)

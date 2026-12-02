@@ -41,7 +41,8 @@ namespace Chronokeep.Helpers
         public static void Set(Event? theEvent)
         {
             DateTime? output = null;
-            if (theEvent != null && (theEvent.StartSeconds > 0 || theEvent.StartMilliseconds > 0)
+            // -1 is a race that hasn't started, 0 is one that started at midnight.
+            if (theEvent != null && theEvent.StartSeconds >= 0
                 && EventDates.TryParse(theEvent.Date, out DateTime date))
             {
                 output = date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);

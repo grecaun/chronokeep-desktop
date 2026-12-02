@@ -40,7 +40,8 @@ namespace Chronokeep.MemStore
                 try
                 {
                     tp.Identifier = output;
-                    if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0)
+                    // A name already in use returns the location that has it, which keeps its own values.
+                    if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0 && !locations.ContainsKey(tp.Identifier))
                     {
                         locations[tp.Identifier] = tp.Clone();
                     }
@@ -158,6 +159,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     locations.Remove(tp.Identifier);
+                    RemoveCachedSegmentsAt(tp.Identifier);
                 }
                 finally
                 {
@@ -181,6 +183,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     locations.Remove(identifier);
+                    RemoveCachedSegmentsAt(identifier);
                 }
                 finally
                 {
@@ -196,8 +199,14 @@ namespace Chronokeep.MemStore
 
         public void UpdateTimingLocation(TimingLocation tp)
         {
-            Log.D("MemStore", "RemoveTimingLocation");
+            Log.D("MemStore", "UpdateTimingLocation");
             database.UpdateTimingLocation(tp);
+            // A name another location already has isn't saved, so keep what was saved.
+            TimingLocation? saved = database.GetTimingLocations(tp.EventIdentifier).Find(x => x.Identifier == tp.Identifier);
+            if (saved != null)
+            {
+                tp.CopyFrom(saved);
+            }
             try
             {
                 memStoreLock.Enter();
@@ -219,6 +228,14 @@ namespace Chronokeep.MemStore
                 throw new ChronokeepLockException($"memStoreLock {e.Message}");
             }
         }
+
+        // Segments at a location are deleted with it. Caller must hold memStoreLock.
+        private static void RemoveCachedSegmentsAt(int locationId)
+        {
+            foreach (int id in segments.Values.Where(seg => seg.LocationId == locationId).Select(seg => seg.Identifier).ToList())
+            {
+                segments.Remove(id);
+            }
+        }
     }
 }
-

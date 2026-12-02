@@ -104,7 +104,17 @@ namespace Chronokeep
 
         [STAThread]
         static void Main(string[] args)
-            => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        {
+            // Write a crash log for anything that would close the program, on any thread.
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception ex)
+                {
+                    CaptureException(ex);
+                }
+            };
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
 
         public static AppBuilder BuildAvaloniaApp()
             => AppBuilder.Configure<App>()
@@ -115,23 +125,37 @@ namespace Chronokeep
                 })
                 .LogToTrace();
 
-        private static void CaptureException(Exception ex)
+        /// <summary>
+        /// Writes a crash log (the error and where it happened) to the logs folder and sends it to Sentry.
+        /// Returns the path of the log written, or "" if it couldn't be written.
+        /// </summary>
+        internal static string CaptureException(Exception ex)
         {
-            string logDirPath = ProgramFolders.Logs;
-            if (ProgramFolders.CreateFolder(logDirPath))
+            string output = "";
+            try
             {
-                string date = DateTime.Now.ToString("yyyyMMdd");
-                string logPath = Path.Combine(logDirPath, $"{date}_crash_0.txt");
-                int ix = 0;
-                while (File.Exists(logPath))
+                string logDirPath = ProgramFolders.Logs;
+                if (ProgramFolders.CreateFolder(logDirPath))
                 {
-                    ix++;
-                    logPath = Path.Combine(logDirPath, $"{date}_crash_{ix}.txt");
+                    string date = DateTime.Now.ToString("yyyyMMdd");
+                    string logPath = Path.Combine(logDirPath, $"{date}_crash_0.txt");
+                    int ix = 0;
+                    while (File.Exists(logPath))
+                    {
+                        ix++;
+                        logPath = Path.Combine(logDirPath, $"{date}_crash_{ix}.txt");
+                    }
+                    File.WriteAllText(logPath, ex.ToString());
+                    ProgramFolders.ShareFile(logPath);
+                    output = logPath;
                 }
-                File.WriteAllText(logPath, ex.StackTrace);
-                ProgramFolders.ShareFile(logPath);
+            }
+            catch (Exception e)
+            {
+                Log.E("App", $"Unable to write the crash log. {e.Message}");
             }
             SentrySdk.CaptureException(ex);
+            return output;
         }
     }
 

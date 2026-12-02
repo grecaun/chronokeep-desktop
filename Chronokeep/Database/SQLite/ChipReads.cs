@@ -321,7 +321,8 @@ namespace Chronokeep.Database.SQLite
             }
             List<ChipRead> output = [];
             Dictionary<string, Participant> partDictionary = [];
-            foreach (Participant p in Participants.GetParticipants(theEvent.Identifier, connection).Where(p => p.Bib.Length > 0))
+            // The person in the race is put in last so they win a bib someone removed still holds.
+            foreach (Participant p in Participants.GetParticipants(theEvent.Identifier, connection).Where(p => p.Bib.Length > 0).OrderByDescending(p => p.EventSpecific.IsRemoved))
             {
                 partDictionary[p.Bib] = p;
             }

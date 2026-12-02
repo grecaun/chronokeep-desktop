@@ -169,8 +169,22 @@ public partial class SegmentsPage : UserControl, IMainPage
         }
         if (upSegments.Count > 0)
         {
+            List<(int, int)> typed = [.. upSegments.Select(x => (x.LocationId, x.Occurrence))];
             database.UpdateSegments(upSegments);
             updateTimingWorker = true;
+            // A location and occurrence another segment of the distance already has isn't saved.
+            List<string> notMoved = [];
+            for (int i = 0; i < upSegments.Count; i++)
+            {
+                if (typed[i] != (upSegments[i].LocationId, upSegments[i].Occurrence))
+                {
+                    notMoved.Add(upSegments[i].Name);
+                }
+            }
+            if (notMoved.Count > 0)
+            {
+                DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't changed: {string.Join(", ", notMoved)}.");
+            }
         }
     }
 

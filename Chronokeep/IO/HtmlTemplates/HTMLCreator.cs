@@ -21,6 +21,7 @@ using Chronokeep.Objects;
 using DocumentFormat.OpenXml.Wordprocessing;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Chronokeep.IO.HtmlTemplates
 {
@@ -82,12 +83,13 @@ namespace Chronokeep.IO.HtmlTemplates
 
         private static string ScaledTextOne()
         {
-            return $"{(Scale * 2):F1}";
+            // CSS always uses a period for decimals, whatever the computer uses.
+            return (Scale * 2).ToString("F1", CultureInfo.InvariantCulture);
         }
 
         private static string ScaledTextTwo()
         {
-            return $"{Scale:F1}";
+            return Scale.ToString("F1", CultureInfo.InvariantCulture);
         }
 
         private static int ScaledImageHeight()

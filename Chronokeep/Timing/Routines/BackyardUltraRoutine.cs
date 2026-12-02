@@ -630,7 +630,7 @@ namespace Chronokeep.Timing.Routines
                                         backyardResultDictionary[(hour, TimeResult.BibToIdentifier(bib))] = hourRes;
                                         // This is a finish time, so update the last loop finish time IF out last value was the value before this
                                         // (or this is the first value)
-                                        if ((lastFin == null && hour == 0) || lastFin!.Occurrence + 1 == (hour * 2))
+                                        if ((null == lastFin && 0 == hour) || (null != lastFin && lastFin.Occurrence + 1 == (hour * 2)))
                                         {
                                             bibLastLoopFinishDictionary[bib] = newResult;
                                         }
@@ -958,7 +958,7 @@ namespace Chronokeep.Timing.Routines
                                         backyardResultDictionary[(hour, TimeResult.ChipToIdentifier(chip))] = oByRes;
                                         // This is a finish time, so update the last loop finish time IF out last value was before this one
                                         // (or this is the first value)
-                                        if ((lastFin == null && hour == 0) || lastFin!.Occurrence + 1 == (hour * 2))
+                                        if ((null == lastFin && 0 == hour) || (null != lastFin && lastFin.Occurrence + 1 == (hour * 2)))
                                         {
                                             chipLastLoopFinishDictionary[chip] = newResult;
                                         }

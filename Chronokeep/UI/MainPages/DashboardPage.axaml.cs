@@ -868,6 +868,14 @@ public partial class DashboardPage : UserControl, IMainPage
                 theEvent.EventType = Constants.Timing.EVENT_TYPE_DISTANCE;
             }
             Log.D("UI.DashboardPage", "Updating database.");
+            string typedName = theEvent.Name;
+            string typedDate = theEvent.Date;
+            database.UpdateEvent(theEvent);
+            // A name and date another event already has isn't saved.
+            if (typedName != theEvent.Name || typedDate != theEvent.Date)
+            {
+                DialogBox.AsyncShow($"There's already an event named {typedName} on {EventDates.Display(typedDate)}, so the changes weren't saved.");
+            }
             // If distance specific segments are being enabled/disabled then reset all segments
             // so no residual segments stay around.
             if (oldEvent.DistanceSpecificSegments != theEvent.DistanceSpecificSegments)
@@ -875,7 +883,6 @@ public partial class DashboardPage : UserControl, IMainPage
                 Log.D("UI.DashboardPage", "Distance Specific Segments value has changed.");
                 database.ResetSegments(theEvent.Identifier);
             }
-            database.UpdateEvent(theEvent);
             bool ageGroupsChanged = oldEvent.CommonAgeGroups != theEvent.CommonAgeGroups;
             if (ageGroupsChanged)
             {

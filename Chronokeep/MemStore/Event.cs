@@ -243,6 +243,11 @@ namespace Chronokeep.MemStore
         {
             Log.D("MemStore", "UpdateEvent");
             database.UpdateEvent(anEvent);
+            // A name and date another event already has isn't saved, so keep what was saved.
+            if (database.GetEvent(anEvent.Identifier) is Event saved)
+            {
+                anEvent.CopyAll(saved);
+            }
             try
             {
                 memStoreLock.Enter();

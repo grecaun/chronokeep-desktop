@@ -117,7 +117,7 @@ public partial class ClockPart : UserControl
             CountDatePicker.SelectedDate = countupdown;
             ChangeCountTimeBox(countupdown.ToString("HH:mm:ss"));
         }
-        else if (theEvent.StartSeconds > 0 || theEvent.StartMilliseconds > 0)
+        else if (theEvent.StartSeconds >= 0)
         {
             CountDatePicker.SelectedDate = EventDates.Parse(theEvent.Date);
             // The time box takes exactly HH:mm:ss, so pad the hour for starts before 10:00.

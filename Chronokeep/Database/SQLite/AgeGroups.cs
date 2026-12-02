@@ -28,10 +28,11 @@ namespace Chronokeep.Database.SQLite
         internal static int AddAgeGroup(AgeGroup group, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO age_groups (event_id, distance_id, start_age, end_age, custom_name)" +
-                " VALUES (@event, @distance, @start, @end, @custom);";
+            command.CommandText = "INSERT INTO age_groups (event_id, distance_id, start_age, end_age, custom_name, last_group)" +
+                " VALUES (@event, @distance, @start, @end, @custom, @last);";
             command.Parameters.AddRange(
             [
+                new SQLiteParameter("@last", group.LastGroup ? Constants.Timing.AGEGROUPS_LASTGROUP_TRUE : Constants.Timing.AGEGROUPS_LASTGROUP_FALSE),
                 new SQLiteParameter("@event", group.EventId),
                 new SQLiteParameter("@distance", group.DistanceId),
                 new SQLiteParameter("@start", group.StartAge),
@@ -48,9 +49,10 @@ namespace Chronokeep.Database.SQLite
             using SQLiteTransaction transaction = connection.BeginTransaction();
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "UPDATE age_groups SET event_id=@event, distance_id=@distance, " +
-                "start_age=@start, end_age=@end, custom_name=@custom WHERE group_id=@group;";
+                "start_age=@start, end_age=@end, custom_name=@custom, last_group=@last WHERE group_id=@group;";
             command.Parameters.AddRange(
             [
+                new SQLiteParameter("@last", group.LastGroup ? Constants.Timing.AGEGROUPS_LASTGROUP_TRUE : Constants.Timing.AGEGROUPS_LASTGROUP_FALSE),
                 new SQLiteParameter("@event", group.EventId),
                 new SQLiteParameter("@distance", group.DistanceId),
                 new SQLiteParameter("@start", group.StartAge),

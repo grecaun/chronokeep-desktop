@@ -167,9 +167,11 @@ public partial class SegmentPart : UserControl
         {
             maxOccurrences = 1;
         }
+        // The location just picked, which isn't saved to the segment yet.
+        int locationId = Location.SelectedItem != null && int.TryParse((string)((ComboBoxItem)Location.SelectedItem).Tag!, out int selectedId) ? selectedId : MySegment.LocationId;
         int start = 1;
-        if ((theEvent.CommonStartFinish && MySegment.LocationId == Constants.Timing.LOCATION_FINISH)
-            || MySegment.LocationId == Constants.Timing.LOCATION_START)
+        if ((theEvent.CommonStartFinish && Constants.Timing.LOCATION_FINISH == locationId)
+            || Constants.Timing.LOCATION_START == locationId)
         {
             start = 0;
         }

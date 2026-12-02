@@ -254,6 +254,11 @@ namespace Chronokeep.MemStore
         {
             Log.D("MemStore", "UpdateDistance");
             database.UpdateDistance(dist);
+            // A name another distance already has isn't saved, so keep what was saved.
+            if (database.GetDistance(dist.Identifier) is Distance saved)
+            {
+                dist.Update(saved);
+            }
             try
             {
                 memStoreLock.Enter();

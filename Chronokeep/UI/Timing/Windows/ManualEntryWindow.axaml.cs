@@ -190,13 +190,14 @@ public partial class ManualEntryWindow : ChronokeepWindow
                 (int seconds, int milliseconds) startOffset = GetStartOffset(bib);
                 time = EventDates.Parse(theEvent!.Date);
                 milliseconds += theEvent.StartMilliseconds + startOffset.milliseconds;
-                seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds + startOffset.seconds;
+                // -1 is a race that hasn't started yet, which is counted from midnight.
+                seconds += (minutes * 60) + (hours * 3600) + Math.Max(0, theEvent.StartSeconds) + startOffset.seconds;
             }
             else if (ClockTimeButton.IsChecked == true)
             {
                 time = EventDates.Parse(theEvent!.Date);
                 milliseconds += theEvent.StartMilliseconds;
-                seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds;
+                seconds += (minutes * 60) + (hours * 3600) + Math.Max(0, theEvent.StartSeconds);
             }
             else
             {
@@ -243,13 +244,14 @@ public partial class ManualEntryWindow : ChronokeepWindow
             (int seconds, int milliseconds) startOffset = GetStartOffset(bib);
             time = EventDates.Parse(theEvent!.Date);
             milliseconds += theEvent.StartMilliseconds + startOffset.milliseconds;
-            seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds + startOffset.seconds;
+            // -1 is a race that hasn't started yet, which is counted from midnight.
+            seconds += (minutes * 60) + (hours * 3600) + Math.Max(0, theEvent.StartSeconds) + startOffset.seconds;
         }
         else if (ClockTimeButton.IsChecked == true)
         {
             time = EventDates.Parse(theEvent!.Date);
             milliseconds += theEvent.StartMilliseconds;
-            seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds;
+            seconds += (minutes * 60) + (hours * 3600) + Math.Max(0, theEvent.StartSeconds);
         }
         else
         {

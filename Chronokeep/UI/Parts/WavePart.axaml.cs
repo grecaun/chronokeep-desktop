@@ -36,7 +36,8 @@ public partial class WavePart : UserControl
     {
         InitializeComponent();
         Wave = num;
-        PlusWave = startSeconds >= 0;
+        // An offset under a second can be negative with zero seconds.
+        PlusWave = startSeconds >= 0 && startMilliseconds >= 0;
         PlusIcon.IsVisible = PlusWave;
         MinusIcon.IsVisible = !PlusWave;
         startSeconds = Math.Abs(startSeconds);
