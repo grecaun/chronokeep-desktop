@@ -27,6 +27,7 @@ namespace Chronokeep.Database
     {
         // Database Functions
         void Initialize();
+        void Vacuum();
         void ResetDatabase();
         void HardResetDatabase();
 

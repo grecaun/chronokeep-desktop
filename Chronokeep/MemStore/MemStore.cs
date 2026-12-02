@@ -390,6 +390,11 @@ namespace Chronokeep.MemStore
             }
         }
 
+        public void Vacuum()
+        {
+            database.Vacuum();
+        }
+
         public void ResetDatabase()
         {
             Log.D("MemStore", "ResetDatabase");

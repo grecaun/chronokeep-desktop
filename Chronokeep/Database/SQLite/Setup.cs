@@ -76,6 +76,10 @@ namespace Chronokeep.Database.SQLite
             else
             {
                 Log.D("SQLite.Setup", "Tables haven't been created. Doing so now.");
+                // Auto vacuum has to be set before any tables are made. Incremental lets Vacuum give the
+                // space back on startup instead of moving pages around every time something is deleted.
+                command = new SQLiteCommand("PRAGMA auto_vacuum = INCREMENTAL;", connection);
+                command.ExecuteNonQuery();
                 command = new SQLiteCommand("PRAGMA foreign_keys = ON;", connection); // Ensure Foreign key constraints work.
                 command.ExecuteNonQuery();
                 queries.Add("CREATE TABLE IF NOT EXISTS bib_chip_assoc (" +
@@ -381,6 +385,47 @@ namespace Chronokeep.Database.SQLite
             else if (maxVers > version)
             {
                 Update.UpdateClient(version, maxVers);
+            }
+        }
+
+        /// <summary>
+        /// Gives the space left by deleted data back to the computer. A database made before auto vacuum
+        /// was turned on gets a full vacuum once to turn it on, after that only the free pages are removed.
+        /// </summary>
+        internal static void Vacuum(string connectionInfo)
+        {
+            try
+            {
+                using SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3");
+                connection.Open();
+                using SQLiteCommand command = new("PRAGMA auto_vacuum;", connection);
+                long mode = Convert.ToInt64(command.ExecuteScalar());
+                // 2 is incremental.
+                if (2 != mode)
+                {
+                    Log.D("SQLite.Setup", "Turning on auto vacuum.");
+                    command.CommandText = "PRAGMA auto_vacuum = INCREMENTAL;";
+                    command.ExecuteNonQuery();
+                    command.CommandText = "VACUUM;";
+                    command.ExecuteNonQuery();
+                }
+                else
+                {
+                    command.CommandText = "PRAGMA freelist_count;";
+                    long freePages = Convert.ToInt64(command.ExecuteScalar());
+                    Log.D("SQLite.Setup", $"Removing {freePages} free pages.");
+                    if (0 < freePages)
+                    {
+                        command.CommandText = "PRAGMA incremental_vacuum;";
+                        command.ExecuteNonQuery();
+                    }
+                }
+                connection.Close();
+            }
+            catch (Exception e)
+            {
+                // Not being able to vacuum (not enough disk space for a full vacuum, for example) shouldn't stop the program.
+                Log.E("SQLite.Setup", $"Unable to vacuum the database. {e.Message}");
             }
         }
     }

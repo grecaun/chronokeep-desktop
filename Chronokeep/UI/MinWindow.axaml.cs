@@ -88,6 +88,7 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
             Close();
             return;
         }
+        database.Vacuum();
         Settings.SetupSettings(database);
 
         timingController = new TimingController(this, database);

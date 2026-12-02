@@ -181,6 +181,7 @@ namespace Chronokeep.UI
                 }
                 return;
             }
+            database.Vacuum();
             Constants.Settings.SetupSettings(database);
 
             // Ensure Global values are set up.

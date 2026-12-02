@@ -32,8 +32,8 @@ namespace Chronokeep.Database
     internal class SqLiteInterface(string info) : IdbInterface
     {
         /**
-         * HIGHEST LOCK ID = 177
-         * NEXT AVAILABLE   = 178
+         * HIGHEST LOCK ID = 178
+         * NEXT AVAILABLE   = 179
          */
         private const int Version = 76;
         public const int MINIMUM_COMPATIBLE_VERSION = 63;
@@ -48,6 +48,23 @@ namespace Chronokeep.Database
             try
             {
                 Setup.Initialize(Version, info);
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+        }
+
+        /// <summary>
+        /// Gives the space left by deleted data back to the computer. Meant to be run on startup.
+        /// </summary>
+        public void Vacuum()
+        {
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 178");
+            dbLock.Enter();
+            try
+            {
+                Setup.Vacuum(info);
             }
             finally
             {
