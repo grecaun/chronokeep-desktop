@@ -4,6 +4,7 @@ using Chronokeep.Test.Database;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text.Json;
 using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.Network
@@ -61,16 +62,150 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public async Task ResultsPage_ListsFinishers()
+        public async Task ResultsPage_IsThePageThatFetchesTheResults()
         {
             foreach (string path in new[] { "", "results.htm", "results.html" })
             {
                 var (status, body, type) = await Get(path);
                 Assert.Equal(HttpStatusCode.OK, status);
                 Assert.Equal("text/html", type);
-                Assert.Contains("Jane", body);
-                Assert.Contains("Bob", body);
+                Assert.Contains("js/results.js", body);
+                Assert.Contains("css/results.css", body);
             }
+        }
+
+        private async Task<JsonElement> ResultsData()
+        {
+            var (status, body, type) = await Get("results/data");
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Equal("application/json", type);
+            return JsonDocument.Parse(body).RootElement;
+        }
+
+        private static List<JsonElement> Results(JsonElement data, string distance) =>
+            [.. data.GetProperty("results").GetProperty(distance).EnumerateArray()];
+
+        [Fact]
+        public async Task ResultsData_HasTheEventAndEachFinisherTheWayTheResultsApiSendsThem()
+        {
+            JsonElement data = await ResultsData();
+
+            JsonElement ev = data.GetProperty("event");
+            Assert.Equal(theEvent.Name, ev.GetProperty("name").GetString());
+            Assert.Equal(theEvent.LongDate, ev.GetProperty("date").GetString());
+            Assert.Equal("distance", ev.GetProperty("type").GetString());
+            Assert.Equal("gun", ev.GetProperty("ranking").GetString());
+            JsonElement jane = Results(data, "5K").Single(r => r.GetProperty("bib").GetString() == "12");
+            Assert.Equal("Jane", jane.GetProperty("first").GetString());
+            Assert.Equal(1512, jane.GetProperty("seconds").GetInt32());
+            Assert.Equal(1500, jane.GetProperty("chip_seconds").GetInt32());
+            Assert.True(jane.GetProperty("finish").GetBoolean());
+            Assert.Equal(["12", "13", "14"], Results(data, "5K").Select(r => r.GetProperty("bib").GetString()).Order());
+            foreach (string field in new[] { "person_id", "last", "age", "gender", "age_group", "distance", "milliseconds", "chip_milliseconds",
+                "segment", "location", "occurence", "ranking", "age_ranking", "gender_ranking", "type", "anonymous", "local_time" })
+            {
+                Assert.True(jane.TryGetProperty(field, out _), $"{field} is missing");
+            }
+        }
+
+        [Fact]
+        public async Task ResultsData_LeavesOutUnknownAndRemovedRunners()
+        {
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, TimingConstants.TIMERESULT_DUMMYPERSON,
+                TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1700, 0, "chip-9", 1700, 0, DateTime.Now, "", TimingConstants.TIMERESULT_STATUS_PROCESSED, ""));
+            Participant bob = Db.GetParticipantBib(theEvent.Identifier, "14")!;
+            bob.EventSpecific.Removed = $"{Chronokeep.Constants.Registration.REMOVED_PREFIX}Refunded";
+            Db.UpdateParticipant(bob);
+            server.UpdateInformation();
+
+            JsonElement data = await ResultsData();
+
+            Assert.Equal(["12", "13"], Results(data, "5K").Select(r => r.GetProperty("bib").GetString()).Order());
+        }
+
+        [Fact]
+        public async Task ResultsData_HasCourseCertifications()
+        {
+            Distance fiveK = Db.GetDistances(theEvent.Identifier).Single();
+            fiveK.Certification = "OR-26-001";
+            Db.UpdateDistance(fiveK);
+            server.UpdateInformation();
+
+            JsonElement data = await ResultsData();
+
+            Assert.Equal("OR-26-001", data.GetProperty("certifications").GetProperty("5K").GetString());
+        }
+
+        [Fact]
+        public async Task ResultsData_LeavesOutBackyardUltraDnfs()
+        {
+            theEvent.EventType = TimingConstants.EVENT_TYPE_BACKYARD_ULTRA;
+            Db.UpdateEvent(theEvent);
+            Participant ann = Db.GetParticipantBib(theEvent.Identifier, "13")!;
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, ann.EventSpecific.Identifier,
+                TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 3, 0, 0, "", 0, 0, DateTime.Now, "13", TimingConstants.TIMERESULT_STATUS_DNF, ""));
+            server.UpdateInformation();
+
+            JsonElement data = await ResultsData();
+
+            Assert.Equal("backyardultra", data.GetProperty("event").GetProperty("type").GetString());
+            Assert.DoesNotContain(Results(data, "5K"), r => r.GetProperty("type").GetInt32() == TimingConstants.API_TYPE_DNF);
+        }
+
+        /// <summary>Reads the next event's name from a results stream.</summary>
+        private static async Task<string> NextEvent(StreamReader stream)
+        {
+            string? line;
+            while ((line = await stream.ReadLineAsync()) != null)
+            {
+                if (line.StartsWith("event: ", StringComparison.Ordinal))
+                {
+                    return line["event: ".Length..];
+                }
+            }
+            return "";
+        }
+
+        [Fact]
+        public async Task ResultsStream_SaysWhenTheResultsChange()
+        {
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+            using StreamReader stream = new(await response.Content.ReadAsStreamAsync());
+            Assert.Equal("ready", await NextEvent(stream));
+
+            server.UpdateInformation();
+
+            Assert.Equal("results", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+
+        [Fact]
+        public async Task ResultsStream_PingsWhenNothingChanges()
+        {
+            TimeSpan previous = HttpServer.StreamPingInterval;
+            HttpServer.StreamPingInterval = TimeSpan.FromMilliseconds(200);
+            try
+            {
+                using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
+                using StreamReader stream = new(await response.Content.ReadAsStreamAsync());
+                Assert.Equal("ready", await NextEvent(stream));
+
+                Assert.Equal("ping", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5)));
+            }
+            finally
+            {
+                HttpServer.StreamPingInterval = previous;
+            }
+        }
+
+        [Fact]
+        public async Task ResultsStream_DoesntHoldUpOtherPages()
+        {
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
+
+            var (status, _, _) = await Get("results/data");
+
+            Assert.Equal(HttpStatusCode.OK, status);
         }
 
         [Fact]
@@ -131,6 +266,13 @@ namespace Chronokeep.Test.Network
             var (jsStatus, _, jsType) = await Get("js/bootstrap.bundle.min.js");
             Assert.Equal(HttpStatusCode.OK, jsStatus);
             Assert.Equal("text/javascript", jsType);
+            foreach ((string path, string type) in new[] { ("css/results.css", "text/css"), ("js/results.js", "text/javascript"),
+                ("images/logo.png", "image/png"), ("fonts/Roboto_Condensed-Regular.ttf", "font/ttf") })
+            {
+                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}");
+                Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+                Assert.Equal(type, file.Content.Headers.ContentType?.MediaType);
+            }
         }
 
         [Fact]
@@ -162,13 +304,13 @@ namespace Chronokeep.Test.Network
         [Fact]
         public async Task UpdateInformation_RefreshesResults()
         {
-            var (_, before, _) = await Get("");
+            var (_, before, _) = await Get("results/data");
             Assert.DoesNotContain("Zed", before);
 
             AddRunner(Db.GetDistances(theEvent.Identifier).Single(), "15", "Zed", "M");
             server.UpdateInformation();
 
-            var (_, after, _) = await Get("");
+            var (_, after, _) = await Get("results/data");
             Assert.Contains("Zed", after);
         }
     }

@@ -20,6 +20,8 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Timing.API;
 using Chronokeep.Timing.Announcer;
 using System;
 using System.Collections.Generic;
@@ -30,6 +32,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Chronokeep.Network
 {
@@ -50,7 +53,15 @@ namespace Chronokeep.Network
         private readonly Dictionary<string, TimeResult> finishDictionary = [];
         private readonly Dictionary<string, List<TimeResult>> participantResults = [];
 
-        private byte[]? resultsCache;
+        // The results page's data, built once each time the results change.
+        private byte[]? resultsDataCache;
+        // When each distance's clock time is counted from, by name, for the time of each read on the results page.
+        private Dictionary<string, DateTime> resultsStartTimes = [];
+        // Goes up each time the results change. Open results pages are told when it does, so they fetch them again.
+        private long resultsGeneration;
+        private TaskCompletionSource resultsChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        // How often an open results page is sent something when nothing has changed, so it knows it's still connected.
+        internal static TimeSpan StreamPingInterval { get; set; } = TimeSpan.FromSeconds(30);
         private byte[]? printSelectCache;
         private readonly Dictionary<string, byte[]> participantCache = [];
         private readonly Dictionary<string, byte[]> printableCache = [];
@@ -134,8 +145,10 @@ namespace Chronokeep.Network
                 finishResults.AddRange(finishDictionary.Values);
                 finishResults.RemoveAll(r => string.IsNullOrEmpty(r.Bib));
                 finishResults.RemoveAll(r => r.DistanceName.Length < 1);
+                DateTime raceStart = DateTime.SpecifyKind(started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : DateTime.Today, DateTimeKind.Local);
+                resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
                 // clear response caches whenever we update information
-                resultsCache = null;
+                resultsDataCache = null;
                 announcerCache.Clear();
                 announcerGeneration++;
                 printSelectCache = null;
@@ -182,6 +195,9 @@ namespace Chronokeep.Network
             {
                 infoLock.Exit();
             }
+            // Tell open results pages to fetch the results again.
+            Interlocked.Increment(ref resultsGeneration);
+            Interlocked.Exchange(ref resultsChanged, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
         }
 
         // Events with laps print the last one that was completed.
@@ -198,6 +214,8 @@ namespace Chronokeep.Network
         public void Stop()
         {
             keepAlive = false;
+            // Lets open results streams finish.
+            resultsChanged.TrySetResult();
             listener?.Stop();
         }
 
@@ -273,35 +291,28 @@ namespace Chronokeep.Network
             }
             else if (string.IsNullOrEmpty(filename) || filename.Equals("results.htm", StringComparison.OrdinalIgnoreCase) || filename.Equals("results.html", StringComparison.OrdinalIgnoreCase))
             {
+                // The page fetches the results itself (results/data) and fetches them again when they change (results/stream).
+                using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.results.html");
+                if (stream != null)
+                {
+                    answer = true;
+                    message = new byte[stream.Length];
+                    stream.ReadExactly(message);
+                    context.Response.ContentType = "text/html";
+                }
+            }
+            else if (filename.Equals("results/data", StringComparison.OrdinalIgnoreCase))
+            {
                 answer = true;
-                // Serve up HtmlResultsTemplate
-                if (!infoLock.TryEnter(3000))
-                {
-                    Log.D("Network.HttpServer", "Unable to get lock for outputting results page.");
-                    message = Encoding.Default.GetBytes("");
-                }
-                else
-                {
-                    try
-                    {
-                        if (resultsCache == null)
-                        {
-                            HtmlResultsTemplate results = new(
-                                theEvent!,
-                                finishResults,
-                                true
-                                );
-                            resultsCache = Encoding.Default.GetBytes(results.TransformText());
-                        }
-                        message = resultsCache;
-                        context.Response.ContentType = "text/html";
-                        Log.D("Network.HttpServer", "Results html");
-                    }
-                    finally
-                    {
-                        infoLock.Exit();
-                    }
-                }
+                message = ResultsData();
+                context.Response.ContentType = "application/json";
+                context.Response.Headers["Cache-Control"] = "no-store";
+            }
+            else if (filename.Equals("results/stream", StringComparison.OrdinalIgnoreCase))
+            {
+                // The stream stays open, so it's sent on its own and isn't answered below.
+                StartResultsStream(context.Response);
+                return;
             }
             else if (filename.StartsWith("css/", StringComparison.OrdinalIgnoreCase)
                 || filename.StartsWith("js/", StringComparison.OrdinalIgnoreCase)
@@ -497,6 +508,137 @@ namespace Chronokeep.Network
             {
                 Log.E("Network.HttpServer", $"Error attempting to write response.\n{ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// The results page's data: the event, and every result by distance, written the way the results API sends them
+        /// so the page works the same as Chronokeep's results website.
+        /// </summary>
+        private byte[] ResultsData()
+        {
+            byte[]? output;
+            lock (infoLock)
+            {
+                output = resultsDataCache;
+                if (output == null)
+                {
+                    Event? ev = theEvent;
+                    Dictionary<string, List<ApiResult>> results = [];
+                    Dictionary<string, string> certifications = [];
+                    if (ev != null)
+                    {
+                        foreach (TimeResult result in participantResults.Values.SelectMany(r => r))
+                        {
+                            // Unknown runners aren't shown, and backyard ultras make a DNF for each hour, which the website leaves out too.
+                            if (Constants.Timing.CHIPREAD_DUMMYBIB == result.Bib
+                                || result.DistanceName.Length < 1
+                                || (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == ev.EventType && Constants.Timing.TIMERESULT_STATUS_DNF == result.Status))
+                            {
+                                continue;
+                            }
+                            if (!results.TryGetValue(result.DistanceName, out List<ApiResult>? distanceResults))
+                            {
+                                distanceResults = [];
+                                results[result.DistanceName] = distanceResults;
+                            }
+                            DateTime start = resultsStartTimes.GetValueOrDefault(result.RealDistanceName, resultsStartTimes.GetValueOrDefault(result.DistanceName));
+                            distanceResults.Add(new ApiResult(ev, result, start, ""));
+                        }
+                        foreach (Distance d in distanceDictionary.Values.Where(d => d.Certification.Length > 0))
+                        {
+                            certifications[d.Name] = d.Certification;
+                        }
+                    }
+                    object data = new
+                    {
+                        @event = ev == null ? null : new
+                        {
+                            name = ev.Name,
+                            year = ev.YearCode,
+                            date = ev.LongDate,
+                            type = Constants.Timing.EVENT_TYPE_TIME == ev.EventType ? "time"
+                                : Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == ev.EventType ? "backyardultra"
+                                : "distance",
+                            ranking = RankingType.Chip == ev.RankedBy ? "chip" : RankingType.Mixed == ev.RankedBy ? "mixed" : "gun",
+                        },
+                        certifications,
+                        results = results.OrderBy(r => r.Key, StringComparer.Ordinal).ToDictionary(r => r.Key, r => r.Value),
+                    };
+                    output = JsonSerializer.SerializeToUtf8Bytes(data);
+                    resultsDataCache = output;
+                }
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Starts telling a results page when the results change. It's sent "ready" first, then "results" each time they
+        /// change and "ping" when nothing has for a while, the same as Chronokeep's results website. The page keeps it open,
+        /// so it's sent on its own task rather than the one taking requests.
+        /// </summary>
+        private void StartResultsStream(HttpListenerResponse response)
+        {
+            response.StatusCode = (int)HttpStatusCode.OK;
+            response.ContentType = "text/event-stream";
+            response.Headers["Cache-Control"] = "no-store";
+            response.SendChunked = true;
+            _ = Task.Run(() => StreamResults(response));
+        }
+
+        private async Task StreamResults(HttpListenerResponse response)
+        {
+            try
+            {
+                Stream output = response.OutputStream;
+                long seen = Interlocked.Read(ref resultsGeneration);
+                await WriteStreamEvent(output, "ready");
+                while (keepAlive)
+                {
+                    // Taken before checking for a change, so a change made in between still wakes it.
+                    Task changed = Volatile.Read(ref resultsChanged).Task;
+                    if (Interlocked.Read(ref resultsGeneration) == seen)
+                    {
+                        await Task.WhenAny(changed, Task.Delay(StreamPingInterval));
+                    }
+                    if (!keepAlive)
+                    {
+                        break;
+                    }
+                    long now = Interlocked.Read(ref resultsGeneration);
+                    if (now != seen)
+                    {
+                        seen = now;
+                        await WriteStreamEvent(output, "results");
+                    }
+                    else
+                    {
+                        await WriteStreamEvent(output, "ping");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // The page was closed or the server stopped.
+                Log.D("Network.HttpServer", $"Results stream ended. {ex.Message}");
+            }
+            finally
+            {
+                try
+                {
+                    response.Abort();
+                }
+                catch (Exception)
+                {
+                    // Already closed.
+                }
+            }
+        }
+
+        private static async Task WriteStreamEvent(Stream output, string name)
+        {
+            byte[] message = Encoding.UTF8.GetBytes($"event: {name}\ndata: {{}}\n\n");
+            await output.WriteAsync(message);
+            await output.FlushAsync();
         }
 
         /// <summary>

@@ -1,0 +1,340 @@
+/*
+ * Chronokeep Desktop - Race Scoring Software
+ * Copyright (C) 2026 James Sentinella
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * The results page's styles, taken from Chronokeep's results website (chronokeep-web, src/style.css) so the two
+ * look the same. The font comes with Chronokeep rather than from Google, so the page works without the internet.
+ */
+@font-face {
+  font-family: 'Roboto Condensed';
+  src: url('../fonts/Roboto_Condensed-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.text-important {
+  font-family: 'Roboto Condensed', sans-serif;
+}
+.table {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+.ck-spinner {
+  width: 4rem;
+  height: 4rem;
+}
+.col-sm {
+  width: 55px;
+}
+.col-md {
+  max-width: 55px;
+}
+.col-lg {
+  max-width: 200px;
+  min-width: 120px;
+}
+.col-xl {
+  max-width: 400px;
+  min-width: 240px;
+}
+.lg-max-width {
+  max-width: 1000px;
+}
+.md-max-width {
+  max-width: 750px;
+}
+.table-distance-header {
+  font-size: 1.5rem;
+  border-bottom-color: currentColor;
+}
+ul.nav a:hover, a.nav-link:hover, button.nav-link:hover, a.list-group-item:hover {
+  color:rgb(225, 36, 22) !important;
+}
+a.active:hover, button.nav-link.active:hover {
+  color:rgba(0,0,0,.9) !important;
+}
+.logo {
+  max-width: 40px;
+}
+.hidden {
+  display: none;
+}
+.row {
+  --bs-gutter-x: 0;
+}
+.chronokeep-certification {
+  font-size: 13px;
+  text-decoration: none !important;
+  color: rgba(var(--bs-secondary-rgb),var(--bs-text-opacity)) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-weight: normal;
+}
+/* The website's sort menu is a react-select control, which this plain select is drawn to look like. */
+.results-sort {
+  min-height: 38px;
+  border-color: hsl(0, 0%, 80%);
+  border-radius: 4px;
+}
+@media (max-width: 450px) {
+  .col-xl {
+    max-width: fit-content;
+    min-width: 120px;
+  }
+}
+@media (max-width: 575px) {
+  .overflow-hidden-sm {
+    display: none;
+  }
+}
+@media (max-width: 991px) {
+  .overflow-hidden-lg {
+    display: none;
+  }
+}
+/* Live results badge, pinned to the bottom right. */
+.live-status {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+}
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid #dee2e6;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #5c6c7d;
+  font-size: 13px;
+}
+.live-label {
+  font-weight: 600;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgb(225, 36, 22);
+  animation: live-pulse 2s ease-in-out infinite;
+}
+.live-badge-button {
+  cursor: pointer;
+  font-family: inherit;
+  line-height: inherit;
+}
+.live-badge-button:hover {
+  border-color: #adb5bd;
+  color: #3d4955;
+}
+.live-badge-button:focus-visible {
+  outline: 2px solid rgb(225, 36, 22);
+  outline-offset: 2px;
+}
+.live-caret {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-left: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  transform: translateY(2px) rotate(45deg);
+  transition: transform .15s ease;
+}
+.live-caret-open {
+  transform: translateY(-2px) rotate(225deg);
+}
+.live-recent {
+  width: 320px;
+  max-width: 100%;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  border: 1px solid #dee2e6;
+  border-radius: 12px;
+  background-color: #fff;
+  color: #212529;
+  font-size: 14px;
+}
+.live-recent-title {
+  position: sticky;
+  top: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid #dee2e6;
+  background-color: #fff;
+  color: #5c6c7d;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.live-recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-recent-item {
+  padding: 7px 14px;
+}
+.live-recent-item + .live-recent-item {
+  border-top: 1px solid #f1f3f5;
+}
+.live-recent-main,
+.live-recent-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.live-recent-name {
+  overflow: hidden;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-recent-name:hover {
+  text-decoration: underline;
+}
+.live-recent-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.live-recent-sub {
+  color: #5c6c7d;
+  font-size: 12px;
+}
+.live-recent-ago {
+  flex-shrink: 0;
+}
+/*
+ * A result that just changed starts with a soft tint that fades back to the row's usual color. Bootstrap colors
+ * table cells with an inset box-shadow, so only the start is given and the fade ends on whatever the cell would
+ * normally show. Lasts FRESH_FADE in results.js.
+ */
+.result-new > td {
+  animation: result-new 5s ease-in forwards;
+}
+@keyframes result-new {
+  from {
+    box-shadow: inset 0 0 0 9999px rgba(25, 135, 84, .14);
+  }
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+@media (max-width: 575px) {
+  .live-detail {
+    display: none;
+  }
+}
+/*
+ * Paging for results tables (js/results.js): small round arrows either side of a table's title and under it,
+ * in the site's slate grey with its red on hover, and a rounded button like them to show every row or go back to pages.
+ */
+.table-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.table-title-text {
+  min-width: 0;
+}
+.table-pages-header {
+  border-bottom-width: 0;
+  padding-bottom: 0 !important;
+}
+.page-arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #dee2e6;
+  border-radius: 50%;
+  background-color: #fff;
+  color: #5c6c7d;
+  font-size: 13px;
+  line-height: 1;
+}
+.page-arrow:hover:not(:disabled) {
+  border-color: #adb5bd;
+  color: rgb(225, 36, 22);
+}
+.page-arrow:focus-visible {
+  outline: 2px solid rgb(225, 36, 22);
+  outline-offset: 2px;
+}
+.page-arrow:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.results-paging {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 2px;
+  color: #5c6c7d;
+  font-size: 14px;
+}
+.results-paging-pages {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.results-paging-page {
+  font-variant-numeric: tabular-nums;
+}
+.results-paging-toggle {
+  padding: 3px 14px;
+  border: 1px solid #dee2e6;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #5c6c7d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.results-paging-toggle:hover {
+  border-color: #adb5bd;
+  color: rgb(225, 36, 22);
+}
+.results-paging-toggle:focus-visible {
+  outline: 2px solid rgb(225, 36, 22);
+  outline-offset: 2px;
+}

@@ -185,10 +185,11 @@ namespace Chronokeep.Test.Network
 
             await Serve(async (client, _) =>
             {
-                string page = await client.GetStringAsync("", TestContext.Current.CancellationToken);
-                Assert.DoesNotContain("Gone", page);
-                Assert.DoesNotContain("<b>Eve", page);
-                Assert.Contains("&lt;b&gt;Eve", page);
+                // The page fetches its results and writes names as text, so they're shown as typed.
+                using System.Text.Json.JsonDocument data = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("results/data", TestContext.Current.CancellationToken));
+                List<System.Text.Json.JsonElement> results = [.. data.RootElement.GetProperty("results").EnumerateObject().SelectMany(d => d.Value.EnumerateArray())];
+                Assert.DoesNotContain(results, r => r.GetProperty("bib").GetString() == "2");
+                Assert.Equal("<b>Eve</b>", results.Single(r => r.GetProperty("bib").GetString() == "1").GetProperty("first").GetString());
                 Assert.DoesNotContain("Gone", await client.GetStringAsync("part/2", TestContext.Current.CancellationToken));
             });
         }
