@@ -62,6 +62,51 @@ namespace Chronokeep.Test.Logic
             int segment = TimingConstants.SEGMENT_FINISH, int occurrence = 1, int eventSpecificId = -1)
             => PrintableData.R(bib, name, gender, distance, place, genderPlace, age, ageGroupId, ageGroupName, status, segment, occurrence, eventSpecificId);
 
+        /// <summary>Women 41-47 in the regular 40-49 group, and a man of 44.</summary>
+        private static List<TimeResult> FortiesField() =>
+        [
+            R("1", "W41 A", place: 1, genderPlace: 1, age: 41, ageGroupId: 5, ageGroupName: "40-49"),
+            R("2", "W42 B", place: 2, genderPlace: 2, age: 42, ageGroupId: 5, ageGroupName: "40-49"),
+            R("3", "W43 C", place: 3, genderPlace: 3, age: 43, ageGroupId: 5, ageGroupName: "40-49"),
+            R("4", "W44 D", place: 4, genderPlace: 4, age: 44, ageGroupId: 5, ageGroupName: "40-49"),
+            R("5", "M44 E", gender: "Man", place: 5, genderPlace: 1, age: 44, ageGroupId: 5, ageGroupName: "40-49"),
+        ];
+
+        private static List<string> Names(Dictionary<string, Dictionary<string, List<TimeResult>>> results, string group) =>
+            [.. results["5K"][group].Select(r => r.ParticipantName)];
+
+        [Fact]
+        public void Awards_OneNamedCustomGroup_IsGivenToWomenAndMenSeparately()
+        {
+            var (groups, results) = PrintableResults.Awards(FortiesField(), PrintableData.TheEvent(), [],
+                new AwardOptions { PrintOverall = false, PrintAgeGroups = false, NumCustom = 3 }, [new AgeGroup(1, TimingConstants.AGEGROUPS_CUSTOM_DISTANCEID, 40, 59, "Masters")]);
+
+            Assert.Equal(["Men Masters", "Women Masters"], groups["5K"].Order());
+            Assert.Equal(["W41 A", "W42 B", "W43 C"], Names(results, "Women Masters"));
+            Assert.Equal(["M44 E"], Names(results, "Men Masters"));
+        }
+
+        [Fact]
+        public void Awards_AnOlderUnnamedCustomGroup_IsKeptApartFromTheAgeGroupWithTheSameAges()
+        {
+            var (groups, results) = PrintableResults.Awards(FortiesField(), PrintableData.TheEvent(), [],
+                new AwardOptions { PrintOverall = false, NumAgeGroups = 3, NumCustom = 3 }, [new AgeGroup(1, TimingConstants.AGEGROUPS_CUSTOM_DISTANCEID, 40, 49)]);
+
+            Assert.Equal(["W41 A", "W42 B", "W43 C"], Names(results, "Women 40-49"));
+            Assert.Equal(["W41 A", "W42 B", "W43 C"], Names(results, "Women 40-49 (Custom)"));
+            Assert.Contains("Women 40-49 (Custom)", groups["5K"]);
+        }
+
+        [Fact]
+        public void Awards_OlderCustomGroupsWithTheSameName_DontListAnyoneTwice()
+        {
+            var (_, results) = PrintableResults.Awards(FortiesField(), PrintableData.TheEvent(), [],
+                new AwardOptions { PrintOverall = false, PrintAgeGroups = false, NumCustom = 3 },
+                [new AgeGroup(1, TimingConstants.AGEGROUPS_CUSTOM_DISTANCEID, 40, 49, "Masters"), new AgeGroup(1, TimingConstants.AGEGROUPS_CUSTOM_DISTANCEID, 40, 59, "Masters")]);
+
+            Assert.Equal(["W41 A", "W42 B", "W43 C"], Names(results, "Women Masters"));
+        }
+
         [Fact]
         public void Overall_OnlyFinishesForKnownRunners_SortedByPlace()
         {

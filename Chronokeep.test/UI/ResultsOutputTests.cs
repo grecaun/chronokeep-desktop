@@ -153,6 +153,48 @@ namespace Chronokeep.Test.UI
             Assert.Empty(CustomGroups(e));
         }
 
+        [AvaloniaFact]
+        public async Task Awards_custom_groups_need_a_name()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            AwardPage page = OpenAwards(e, out _);
+
+            AddCustomGroup(page, "40", "99", "   ");
+
+            await WaitForDialog("Give the custom age group a name.");
+            Assert.Empty(CustomGroups(e));
+        }
+
+        [AvaloniaFact]
+        public async Task Awards_custom_group_names_are_unique()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            AwardPage page = OpenAwards(e, out _);
+            AddCustomGroup(page, "40", "99", " Masters ");
+
+            AddCustomGroup(page, "50", "59", "masters");
+
+            await WaitForDialog("There's already a custom age group named Masters.");
+            AgeGroup masters = Assert.Single(CustomGroups(e));
+            Assert.Equal("Masters", masters.CustomName);
+        }
+
+        [AvaloniaFact]
+        public async Task Awards_custom_groups_cant_have_a_regular_age_groups_name()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            Db.AddAgeGroup(new AgeGroup(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, 40, 49));
+            AwardPage page = OpenAwards(e, out _);
+
+            AddCustomGroup(page, "40", "49", "40-49");
+
+            await WaitForDialog("40-49 is already the name of an age group.");
+            Assert.Empty(CustomGroups(e));
+        }
+
         [AvaloniaTheory]
         [InlineData("50", "200")]
         [InlineData("30", "20")]

@@ -134,7 +134,14 @@ public partial class AwardPage : UserControl, ISubPage
         {
             int start = Convert.ToInt32(StartCustom.Text);
             int end = Convert.ToInt32(EndCustom.Text);
-            string custom = CustomNameBox.Text!;
+            string custom = (CustomNameBox.Text ?? "").Trim();
+            // The name is what the award is printed as, so it must be there and can't be another group's name.
+            string? problem = CustomNameProblem(custom);
+            if (problem != null)
+            {
+                DialogBox.AsyncShow(problem);
+                return;
+            }
             // Both ages must be within 0 to 100 and in order; "||" accepted almost anything.
             if (start >= 0 && end <= 100 && start <= end)
             {
@@ -161,6 +168,39 @@ public partial class AwardPage : UserControl, ISubPage
             Log.E("UI.Timing.AwardPage", ex.Message);
             DialogBox.AsyncShow("Start or end age not specified.");
         }
+    }
+
+    /// <summary>
+    /// Why a custom age group can't have a name, or null if it can. Each custom group is printed as its name for each gender
+    /// (Women Masters, Men Masters), so the name has to be there, and can't be another custom group's or a regular age group's.
+    /// </summary>
+    private string? CustomNameProblem(string name)
+    {
+        string? output = null;
+        if (name.Length < 1)
+        {
+            output = "Give the custom age group a name.";
+        }
+        else
+        {
+            foreach (AgeGroup group in database.GetAgeGroups(theEvent!.Identifier))
+            {
+                if (Constants.Timing.AGEGROUPS_CUSTOM_DISTANCEID == group.DistanceId)
+                {
+                    if (name.Equals(group.CustomName.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        output = $"There's already a custom age group named {group.CustomName.Trim()}.";
+                        break;
+                    }
+                }
+                else if (name.Equals(group.PrettyName(), StringComparison.OrdinalIgnoreCase))
+                {
+                    output = $"{group.PrettyName()} is already the name of an age group. Give the custom age group a different name.";
+                    break;
+                }
+            }
+        }
+        return output;
     }
 
     private void DeleteCustom_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

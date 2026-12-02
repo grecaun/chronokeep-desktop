@@ -449,12 +449,17 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             foreach (AgeGroup group in customAgeGroups)
             {
                 if (age < group.StartAge || age > group.EndAge) continue;
-                string customGroup = $"{gender} {group.PrettyName()}";
+                // Custom groups need a name now. Ones made before that are printed by their ages, marked as custom
+                // so they aren't mixed in with a regular age group with the same ages.
+                string name = group.CustomName.Trim().Length > 0 ? group.CustomName.Trim() : $"{group.PrettyName()} (Custom)";
+                string customGroup = $"{gender} {name}";
                 if (!distResultsDict.TryGetValue(customGroup, out List<TimeResult>? customResults))
                 {
                     customResults = [];
                     distResultsDict[customGroup] = customResults;
                 }
+                // Older events can have two custom groups with the same name, and someone in both only wins once.
+                if (customResults.Contains(result)) continue;
                 // only add to the results if we're under the number of results we can print, or they're tied with the last one
                 if (customResults.Count < options.NumCustom
                     || (customResults.Count > 0 && result.Place > 0 && customResults[^1].Place == result.Place))
