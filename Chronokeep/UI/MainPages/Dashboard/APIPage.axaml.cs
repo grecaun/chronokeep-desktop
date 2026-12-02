@@ -22,6 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 using System.Collections.Generic;
 
 namespace Chronokeep.UI.MainPages.Dashboard;
@@ -78,11 +79,23 @@ public partial class ApiPage : UserControl, IMainPage
 
     private void UpdateResultsApi()
     {
+        bool duplicate = false;
         foreach (object? listDiv in ApiBox.Items)
         {
             if (listDiv is not ApiPart part) continue;
             part.UpdateResultsApi();
+            string url = part.TheApi.Url;
+            string token = part.TheApi.AuthToken;
             database.UpdateApi(part.TheApi);
+            // A url and key that another API already has isn't saved.
+            if (database.GetApi(part.TheApi.Identifier) is { } saved && (saved.Url != url || saved.AuthToken != token))
+            {
+                duplicate = true;
+            }
+        }
+        if (duplicate)
+        {
+            DialogBox.AsyncShow("There's already an API with the same URL and key. Those changes were not saved.");
         }
     }
 

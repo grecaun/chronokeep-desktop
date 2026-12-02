@@ -91,6 +91,10 @@ namespace Chronokeep.MemStore
                     {
                         output.AddRange(alarms);
                     }
+                    else
+                    {
+                        output.AddRange(database.GetAlarms(eventId));
+                    }
                 }
                 finally
                 {

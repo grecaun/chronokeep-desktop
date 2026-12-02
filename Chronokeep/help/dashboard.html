@@ -120,6 +120,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                         About
                                     </a>
                                 </li>
+                                <li>
+                                    <a href="changelog.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-journal-text pe-none me-w" width="16"></i>
+                                        Changelog
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -161,7 +167,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>New Event - Creates an event. Input a name, a year code and a date. Copy from old event brings over the distances, age groups, segments, locations and event settings from an event you already have. If you don't copy an event you start with one distance called Default Distance.</li>
                             <li>Import Event - Adds every event found in a file made with Save Event, then opens the last one.</li>
                             <li>Save Event - Saves the open event and everything in it to a file. Use this to move an event to another computer. Links to a results API or Runsignup are not saved, so link the event again after importing it.</li>
-                            <li>Change Event - Opens a different event. You can also delete events from this window.</li>
+                            <li>Change Event - Opens a different event. You can also delete events from this window. You will be asked to confirm, since this cannot be undone.</li>
                             <li>Delete Event - Deletes the open event. This cannot be undone.</li>
                         </ul>
                         <p>If readers, uploads, the announcer or registration are running you will be asked to stop them before changing events.</p>
@@ -193,7 +199,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         </div>
                         <hr>
                         <h3 class="text-center">Event Settings</h3>
-                        <p>Click Edit to change the settings, then Save to keep the changes or Cancel to throw them away.</p>
+                        <p>Click Edit to change the settings, then Save to keep the changes or Cancel to throw them away. Changing the date, ranking, event type, or the start/finish, age group, or segment settings recalculates results.</p>
                         <ul class="px-5">
                             <li>Common Age Groups for Distances - On, every distance uses the same age groups. Off, each distance has its own. Changing this removes the age groups you have set up.</li>
                             <li>Common Start/Finish Location - On, the start and finish share one location. Off, they are two separate locations.</li>

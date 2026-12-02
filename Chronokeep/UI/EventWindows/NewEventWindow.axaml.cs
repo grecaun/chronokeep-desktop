@@ -49,7 +49,12 @@ public partial class NewEventWindow : ChronokeepWindow
         foreach (Event e in events)
         {
             string name = $"{e.YearCode} {e.Name}";
-            eventDict.Add(name, e);
+            // Events with the same name and year can still be on different days.
+            if (eventDict.ContainsKey(name))
+            {
+                name = $"{name} ({e.Date})";
+            }
+            eventDict[name] = e;
             eventNames.Add(name);
         }
         OldEvent.ItemsSource = eventNames;

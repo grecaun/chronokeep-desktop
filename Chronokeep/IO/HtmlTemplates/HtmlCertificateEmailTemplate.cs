@@ -33,27 +33,27 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("<!doctype html>\n<html lang=\"en\">\n\t<head>\n\t\t<meta charset=\"UTF-8\">\n\t\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n\t\t<title>");
             
             #line 13 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(eventName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(eventName)));
             
             #line default
             #line hidden
             this.Write(" Results</title>\n\t</head>\n\t<body>\n\t\t<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n\t\t\t<tr>\n\t\t\t\t<td align=\"center\" style=\"padding:10px;\">\n\t\t\t\t\t<table class=\"content\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:600px;width:100%;min-width:350px;\">\n\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t<td class=\"header\" style=\"border-bottom:1px solid #6c757d; padding: 20px; text-align: center; font-size: 32px;\">\n\t\t\t\t\t\t\t\tCongratulations ");
             
             #line 22 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(participantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(participantName)));
             
             #line default
             #line hidden
             this.Write("!\n\t\t\t\t\t\t\t</td>\n\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t<td class=\"body\" style=\"padding: 20px; text-align: center; font-size: 18px; line-height: 1.6;\">\n\t\t\t\t\t\t\t\t<p style=\"margin-top:10px;\">You finished the ");
             
             #line 27 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(eventName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(eventName)));
             
             #line default
             #line hidden
             
             #line 27 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(distanceName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(distanceName)));
             
             #line default
             #line hidden
@@ -81,7 +81,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\n\t\t\t\t\t\t\t</td>\n\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t<td class=\"footer\" style=\"border-top:1px solid #6c757d; padding: 20px; text-align: center; font-size: 14px;\">\n\t\t\t\t\t\t\t\tYou're receiving this email because this email was used to sign up for the ");
             
             #line 36 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(eventName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(eventName)));
             
             #line default
             #line hidden

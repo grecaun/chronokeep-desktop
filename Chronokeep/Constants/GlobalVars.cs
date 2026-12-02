@@ -26,6 +26,7 @@ using Chronokeep.Objects.Notifications;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Twilio;
 
 namespace Chronokeep.Constants
@@ -46,7 +47,7 @@ namespace Chronokeep.Constants
         [GeneratedRegex("\\s+")]
         private static partial Regex WhiteSpace();
 
-        public static async void UpdateBannedPhones()
+        public static async Task UpdateBannedPhones()
         {
             try
             {
@@ -70,7 +71,7 @@ namespace Chronokeep.Constants
                     Log.E("Constants.Globals", "Exception getting banned phones.");
                 }
                 // attempt to upload all the new phone numbers
-                foreach (string phone in NewBannedPhones)
+                foreach (string phone in NewBannedPhones.ToList())
                 {
                     string p = GetValidPhone(phone);
                     if (p.Length <= 0) continue;
@@ -114,8 +115,11 @@ namespace Chronokeep.Constants
             }
         }
 
-        public static async void UpdateBannedEmails()
+        /// <summary>Downloads the emails we're not allowed to send to.</summary>
+        /// <returns>False if the list couldn't be downloaded.</returns>
+        public static async Task<bool> UpdateBannedEmails()
         {
+            bool output = true;
             try
             {
                 GetBannedEmailsResponse emailsResponse = await ApiHandlers.GetBannedEmails();
@@ -128,7 +132,9 @@ namespace Chronokeep.Constants
             catch
             {
                 Log.E("Constants.Globals", "Exception getting banned emails.");
+                output = false;
             }
+            return output;
         }
 
         public static string GetValidPhone(string phone)

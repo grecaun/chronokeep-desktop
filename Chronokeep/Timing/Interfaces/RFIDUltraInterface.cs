@@ -153,220 +153,228 @@ namespace Chronokeep.Timing.Interfaces
             {
                 buffer.Remove(m.Index, m.Length);
                 string message = m.Value;
-                // all incoming messages are terminated by a linefeed character (0x0A)
-                // If "0,[...]" Chip read
-                if (ChipRead().IsMatch(message))
+                // A line that can't be read doesn't take the ones around it, or the connection, down with it.
+                try
                 {
-                    // Hearing a read shows the reader is reading, so the next status check can wait.
-                    Interlocked.Exchange(ref lastActivity, Environment.TickCount64);
-                    // Only add a chip read if it isn't on the ignore list.
-                    string[] chipVals = message.Split(',');
-                    string chip = chipVals[1].Trim();
-                    if (!ignoredChips.Contains(chip))
+                    // all incoming messages are terminated by a linefeed character (0x0A)
+                    // If "0,[...]" Chip read
+                    if (ChipRead().IsMatch(message))
                     {
-                        ChipRead chipRead = new(
-                            theEvent.Identifier,
-                            locationId,
-                            chip,
-                            long.Parse(chipVals[2]),
-                            int.Parse(chipVals[3]),
-                            int.Parse(chipVals[4]),
-                            chipVals[5],
-                            int.Parse(chipVals[6]),
-                            chipVals[7],
-                            chipVals[8],
-                            chipVals[9],
-                            long.Parse(chipVals[10]),
-                            int.Parse(chipVals[11])
-                        );
-                        if (window != null && window.InDidNotStartMode())
+                        // Hearing a read shows the reader is reading, so the next status check can wait.
+                        Interlocked.Exchange(ref lastActivity, Environment.TickCount64);
+                        // Only add a chip read if it isn't on the ignore list.
+                        string[] chipVals = message.Split(',');
+                        string chip = chipVals[1].Trim();
+                        if (!ignoredChips.Contains(chip))
                         {
-                            chipRead.Status = Constants.Timing.CHIPREAD_STATUS_DNS;
+                            ChipRead chipRead = new(
+                                theEvent.Identifier,
+                                locationId,
+                                chip,
+                                long.Parse(chipVals[2]),
+                                int.Parse(chipVals[3]),
+                                int.Parse(chipVals[4]),
+                                chipVals[5],
+                                int.Parse(chipVals[6]),
+                                chipVals[7],
+                                chipVals[8],
+                                chipVals[9],
+                                long.Parse(chipVals[10]),
+                                int.Parse(chipVals[11])
+                            );
+                            if (window != null && window.InDidNotStartMode())
+                            {
+                                chipRead.Status = Constants.Timing.CHIPREAD_STATUS_DNS;
+                            }
+                            chipReads.Add(chipRead);
+                            // we don't need to do anything other than notify of a chip read
+                            output[MessageType.CHIPREAD] = [];
                         }
-                        chipReads.Add(chipRead);
-                        // we don't need to do anything other than notify of a chip read
-                        output[MessageType.CHIPREAD] = [];
                     }
-                }
-                // If "V=" then it's a voltage status.
-                else if (Voltage().IsMatch(message))
-                {
-                    double voltVal = 0;
-                    try
+                    // If "V=" then it's a voltage status.
+                    else if (Voltage().IsMatch(message))
                     {
-                        voltVal = double.Parse(message[2..], CultureInfo.InvariantCulture);
-                    }
-                    catch
-                    {
-                        if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
+                        double voltVal = 0;
+                        try
                         {
-                            errorList = [];
-                            output[MessageType.ERROR] = errorList;
+                            voltVal = double.Parse(message[2..], CultureInfo.InvariantCulture);
                         }
-                        errorList.Add("Invalid voltage value given.");
+                        catch
+                        {
+                            if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
+                            {
+                                errorList = [];
+                                output[MessageType.ERROR] = errorList;
+                            }
+                            errorList.Add("Invalid voltage value given.");
+                        }
+                        if (voltVal != 0 && voltVal < 23)
+                        {
+                            // Voltage low and normal don't require anything else.
+                            output[MessageType.VOLTAGELOW] = [];
+                        }
+                        else
+                        {
+                            // Voltage low and normal don't require anything else.
+                            output[MessageType.VOLTAGENORMAL] = [];
+                        }
                     }
-                    if (voltVal != 0 && voltVal < 23)
+                    // If "U[...]" Setting information
+                    else if (SettingInfo().IsMatch(message))
                     {
-                        // Voltage low and normal don't require anything else.
-                        output[MessageType.VOLTAGELOW] = [];
+                        Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a setting information message. {message}");
+                        settingsHolder ??= new RfidSettingsHolder();
+                        char settingId = message[1];
+                        string subMsg = message[2..^1];
+                        int tmp;
+                        switch (settingId)
+                        {
+                            case RfidUltraCodes.ULTRA_ID:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Ultra ID: {subMsg}");
+                                if (int.TryParse(subMsg, out tmp))
+                                {
+                                    settingsHolder.UltraId = tmp;
+                                }
+                                break;
+                            case RfidUltraCodes.CHIP_OUT_TYPE:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Chip out type: {message[2]}");
+                                settingsHolder.ChipType = message[2] switch
+                                {
+                                    '0' => RfidSettingsHolder.ChipTypeEnum.DEC,
+                                    '1' => RfidSettingsHolder.ChipTypeEnum.HEX,
+                                    _ => RfidSettingsHolder.ChipTypeEnum.UNKNOWN,
+                                };
+                                break;
+                            case RfidUltraCodes.GATING_MODE:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Mode: {message[2]}");
+                                settingsHolder.GatingMode = message[2] switch
+                                {
+                                    '0' => RfidSettingsHolder.GatingModeEnum.PER_READER,
+                                    '1' => RfidSettingsHolder.GatingModeEnum.PER_BOX,
+                                    '2' => RfidSettingsHolder.GatingModeEnum.FIRST_TIME_SEEN,
+                                    _ => RfidSettingsHolder.GatingModeEnum.UNKNOWN,
+                                };
+                                break;
+                            case RfidUltraCodes.GATING_INTERVAL:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Interval: {subMsg}");
+                                if (int.TryParse(subMsg, out tmp))
+                                {
+                                    settingsHolder.GatingInterval = tmp;
+                                }
+                                break;
+                            case RfidUltraCodes.WHEN_BEEP:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"When beep: {message[2]}");
+                                settingsHolder.Beep = message[2] switch
+                                {
+                                    '0' => RfidSettingsHolder.BeepEnum.ALWAYS,
+                                    '1' => RfidSettingsHolder.BeepEnum.ONLY_FIRST_SEEN,
+                                    _ => RfidSettingsHolder.BeepEnum.UNKNOWN,
+                                };
+                                break;
+                            case RfidUltraCodes.BEEPER_VOLUME:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Beeper volume: {message[2]}");
+                                settingsHolder.BeepVolume = message[2] switch
+                                {
+                                    '0' => RfidSettingsHolder.BeepVolumeEnum.OFF,
+                                    '1' => RfidSettingsHolder.BeepVolumeEnum.SOFT,
+                                    '2' => RfidSettingsHolder.BeepVolumeEnum.LOUD,
+                                    _ => RfidSettingsHolder.BeepVolumeEnum.UNKNOWN,
+                                };
+                                break;
+                            case RfidUltraCodes.AUTO_SET_GPS:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Auto set gps: {message[2]}");
+                                settingsHolder.SetFromGps = message[2] switch
+                                {
+                                    '0' => RfidSettingsHolder.GpsEnum.DONT_SET,
+                                    '1' => RfidSettingsHolder.GpsEnum.SET,
+                                    _ => RfidSettingsHolder.GpsEnum.UNKNOWN,
+                                };
+                                break;
+                            case RfidUltraCodes.TIME_ZONE:
+                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Timezone: {subMsg}");
+                                if (int.TryParse(subMsg, out tmp))
+                                {
+                                    settingsHolder.TimeZone = tmp;
+                                }
+                                break;
+                        }
+                        output[MessageType.SETTINGVALUE] = [];
+                    }
+                    // If "u[...]" setting changed
+                    else if (SettingConfirmation().IsMatch(message))
+                    {
+                        Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a settings confirmation message. {message}{BitConverter.ToString([.. message.Select(c => (byte)c)])}");
+                        // The Ultra answers each setting change with u[setting][0x02] when it was saved.
+                        if (message.Length > 2 && message[1] != '\n' && message[2] != (char)0x02)
+                        {
+                            string notSaved = $"The reader didn't save the {SettingName(message[1])} setting.";
+                            Log.E("Timing.Interfaces.RFIDUltraInterface", notSaved);
+                            if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
+                            {
+                                errorList = [];
+                                output[MessageType.ERROR] = errorList;
+                            }
+                            errorList.Add(notSaved);
+                            settingsNotSaved.Add(notSaved);
+                        }
+                        output[MessageType.SETTINGCHANGE] = [];
+                    }
+                    // If "HH:MM:SS DD-MM-YYYY" then it's a time message
+                    else if (Time().IsMatch(message))
+                    {
+                        Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a time message.");
+                        Match match = Time().Match(message);
+                        if (!output.TryGetValue(MessageType.TIME, out List<string>? timeList))
+                        {
+                            timeList = ([]);
+                            output[MessageType.TIME] = timeList;
+                        }
+
+                        timeList.Clear();
+                        DateTime timeDt = DateTime.ParseExact(match.Groups[1].Value, "H:m:s d-M-yyyy", CultureInfo.InvariantCulture);
+                        timeList.Add(timeDt.ToString("dd MMM yyyy HH:mm:ss"));
+                    }
+                    // If "S=[...]" then status
+                    else if (Status().IsMatch(message))
+                    {
+                        Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a status message.");
+                        settingsHolder ??= new RfidSettingsHolder();
+                        Match match = Status().Match(message);
+                        if (!output.TryGetValue(MessageType.STATUS, out List<string>? statusList))
+                        {
+                            statusList = ([]);
+                            output[MessageType.STATUS] = statusList;
+                        }
+                        switch (Convert.ToInt32(match.Groups[1].Value))
+                        {
+                            case 0:
+                                statusList.Add(TimingSystem.READING_STATUS_STOPPED);
+                                settingsHolder.Status = RfidSettingsHolder.StatusEnum.STOPPED;
+                                break;
+                            case 1:
+                                statusList.Add(TimingSystem.READING_STATUS_READING);
+                                settingsHolder.Status = RfidSettingsHolder.StatusEnum.STARTED;
+                                break;
+                            default:
+                                statusList.Add(TimingSystem.READING_STATUS_UNKNOWN);
+                                settingsHolder.Status = RfidSettingsHolder.StatusEnum.UNKNOWN;
+                                break;
+                        }
+                    }
+                    // If "Connected,[LastTimeSent]" that's a connection successful message.
+                    else if (Connected().IsMatch(message))
+                    {
+                        // Nothing other than connected care about for right now.
+                        output[MessageType.CONNECTED] = [];
                     }
                     else
                     {
-                        // Voltage low and normal don't require anything else.
-                        output[MessageType.VOLTAGENORMAL] = [];
+                        output[MessageType.UNKNOWN] = [];
                     }
                 }
-                // If "U[...]" Setting information
-                else if (SettingInfo().IsMatch(message))
+                catch (Exception e)
                 {
-                    Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a setting information message. {message}");
-                    settingsHolder ??= new RfidSettingsHolder();
-                    char settingId = message[1];
-                    string subMsg = message[2..^1];
-                    int tmp;
-                    switch (settingId)
-                    {
-                        case RfidUltraCodes.ULTRA_ID:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Ultra ID: {subMsg}");
-                            if (int.TryParse(subMsg, out tmp))
-                            {
-                                settingsHolder.UltraId = tmp;
-                            }
-                            break;
-                        case RfidUltraCodes.CHIP_OUT_TYPE:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Chip out type: {message[2]}");
-                            settingsHolder.ChipType = message[2] switch
-                            {
-                                '0' => RfidSettingsHolder.ChipTypeEnum.DEC,
-                                '1' => RfidSettingsHolder.ChipTypeEnum.HEX,
-                                _ => RfidSettingsHolder.ChipTypeEnum.UNKNOWN,
-                            };
-                            break;
-                        case RfidUltraCodes.GATING_MODE:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Mode: {message[2]}");
-                            settingsHolder.GatingMode = message[2] switch
-                            {
-                                '0' => RfidSettingsHolder.GatingModeEnum.PER_READER,
-                                '1' => RfidSettingsHolder.GatingModeEnum.PER_BOX,
-                                '2' => RfidSettingsHolder.GatingModeEnum.FIRST_TIME_SEEN,
-                                _ => RfidSettingsHolder.GatingModeEnum.UNKNOWN,
-                            };
-                            break;
-                        case RfidUltraCodes.GATING_INTERVAL:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Interval: {subMsg}");
-                            if (int.TryParse(subMsg, out tmp))
-                            {
-                                settingsHolder.GatingInterval = tmp;
-                            }
-                            break;
-                        case RfidUltraCodes.WHEN_BEEP:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"When beep: {message[2]}");
-                            settingsHolder.Beep = message[2] switch
-                            {
-                                '0' => RfidSettingsHolder.BeepEnum.ALWAYS,
-                                '1' => RfidSettingsHolder.BeepEnum.ONLY_FIRST_SEEN,
-                                _ => RfidSettingsHolder.BeepEnum.UNKNOWN,
-                            };
-                            break;
-                        case RfidUltraCodes.BEEPER_VOLUME:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Beeper volume: {message[2]}");
-                            settingsHolder.BeepVolume = message[2] switch
-                            {
-                                '0' => RfidSettingsHolder.BeepVolumeEnum.OFF,
-                                '1' => RfidSettingsHolder.BeepVolumeEnum.SOFT,
-                                '2' => RfidSettingsHolder.BeepVolumeEnum.LOUD,
-                                _ => RfidSettingsHolder.BeepVolumeEnum.UNKNOWN,
-                            };
-                            break;
-                        case RfidUltraCodes.AUTO_SET_GPS:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Auto set gps: {message[2]}");
-                            settingsHolder.SetFromGps = message[2] switch
-                            {
-                                '0' => RfidSettingsHolder.GpsEnum.DONT_SET,
-                                '1' => RfidSettingsHolder.GpsEnum.SET,
-                                _ => RfidSettingsHolder.GpsEnum.UNKNOWN,
-                            };
-                            break;
-                        case RfidUltraCodes.TIME_ZONE:
-                            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Timezone: {subMsg}");
-                            if (int.TryParse(subMsg, out tmp))
-                            {
-                                settingsHolder.TimeZone = tmp;
-                            }
-                            break;
-                    }
-                    output[MessageType.SETTINGVALUE] = [];
-                }
-                // If "u[...]" setting changed
-                else if (SettingConfirmation().IsMatch(message))
-                {
-                    Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a settings confirmation message. {message}{BitConverter.ToString([.. message.Select(c => (byte)c)])}");
-                    // The Ultra answers each setting change with u[setting][0x02] when it was saved.
-                    if (message.Length > 2 && message[1] != '\n' && message[2] != (char)0x02)
-                    {
-                        string notSaved = $"The reader didn't save the {SettingName(message[1])} setting.";
-                        Log.E("Timing.Interfaces.RFIDUltraInterface", notSaved);
-                        if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
-                        {
-                            errorList = [];
-                            output[MessageType.ERROR] = errorList;
-                        }
-                        errorList.Add(notSaved);
-                        settingsNotSaved.Add(notSaved);
-                    }
-                    output[MessageType.SETTINGCHANGE] = [];
-                }
-                // If "HH:MM:SS DD-MM-YYYY" then it's a time message
-                else if (Time().IsMatch(message))
-                {
-                    Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a time message.");
-                    Match match = Time().Match(message);
-                    if (!output.TryGetValue(MessageType.TIME, out List<string>? timeList))
-                    {
-                        timeList = ([]);
-                        output[MessageType.TIME] = timeList;
-                    }
-
-                    timeList.Clear();
-                    DateTime timeDt = DateTime.ParseExact(match.Groups[1].Value, "H:m:s d-M-yyyy", CultureInfo.CurrentCulture);
-                    timeList.Add(timeDt.ToString("dd MMM yyyy HH:mm:ss"));
-                }
-                // If "S=[...]" then status
-                else if (Status().IsMatch(message))
-                {
-                    Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a status message.");
-                    settingsHolder ??= new RfidSettingsHolder();
-                    Match match = Status().Match(message);
-                    if (!output.TryGetValue(MessageType.STATUS, out List<string>? statusList))
-                    {
-                        statusList = ([]);
-                        output[MessageType.STATUS] = statusList;
-                    }
-                    switch (Convert.ToInt32(match.Groups[1].Value))
-                    {
-                        case 0:
-                            statusList.Add(TimingSystem.READING_STATUS_STOPPED);
-                            settingsHolder.Status = RfidSettingsHolder.StatusEnum.STOPPED;
-                            break;
-                        case 1:
-                            statusList.Add(TimingSystem.READING_STATUS_READING);
-                            settingsHolder.Status = RfidSettingsHolder.StatusEnum.STARTED;
-                            break;
-                        default:
-                            statusList.Add(TimingSystem.READING_STATUS_UNKNOWN);
-                            settingsHolder.Status = RfidSettingsHolder.StatusEnum.UNKNOWN;
-                            break;
-                    }
-                }
-                // If "Connected,[LastTimeSent]" that's a connection successful message.
-                else if (Connected().IsMatch(message))
-                {
-                    // Nothing other than connected care about for right now.
-                    output[MessageType.CONNECTED] = [];
-                }
-                else
-                {
-                    output[MessageType.UNKNOWN] = [];
+                    Log.E("Timing.Interfaces.RFIDUltraInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
                 }
                 m = Msg().Match(buffer.ToString());
             }

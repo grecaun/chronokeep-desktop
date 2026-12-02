@@ -29,7 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 	<head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<title><#= eventName #> Results</title>
+		<title><#= System.Net.WebUtility.HtmlEncode(eventName) #> Results</title>
 	</head>
 	<body>
 		<table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -38,12 +38,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					<table class="content" border="0" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;min-width:350px;">
 						<tr>
 							<td class="header" style="border-bottom:1px solid #6c757d; padding: 20px; text-align: center; font-size: 32px;">
-								Congratulations <#= participantName #>!
+								Congratulations <#= System.Net.WebUtility.HtmlEncode(participantName) #>!
 							</td>
 						</tr>
 						<tr>
 							<td class="body" style="padding: 20px; text-align: center; font-size: 18px; line-height: 1.6;">
-								<p style="margin-top:10px;">You finished the <#= eventName #><#= distanceName #>! Well done!<br>
+								<p style="margin-top:10px;">You finished the <#= System.Net.WebUtility.HtmlEncode(eventName) #><#= System.Net.WebUtility.HtmlEncode(distanceName) #>! Well done!<br>
 								Your official finish time is <strong><#= time #></strong>.</p>
 								<p>Here's a certificate to celebrate your accomplishment.</p>
 								<img src="<#= certificateUrl #>" style="max-width:100%;border-radius:10px;">
@@ -52,7 +52,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						</tr>
 						<tr>
 							<td class="footer" style="border-top:1px solid #6c757d; padding: 20px; text-align: center; font-size: 14px;">
-								You're receiving this email because this email was used to sign up for the <#= eventName #>.<#= unsubscribe #>
+								You're receiving this email because this email was used to sign up for the <#= System.Net.WebUtility.HtmlEncode(eventName) #>.<#= unsubscribe #>
 								<br><br>This email was sent from an unmonitored mailbox.<br>Please contact the race director of the event with any questions or comments.
 							</td>
 						</tr>

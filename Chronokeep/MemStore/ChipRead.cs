@@ -54,7 +54,7 @@ namespace Chronokeep.MemStore
                     }
                     read.Name = partDictionary.TryGetValue(read.Bib, out Participant? p) ? $"{p.FirstName} {p.LastName}".Trim() : "";
                     // Do not overwrite our current chip read.
-                    if (read.ReadId > 0)
+                    if (read.ReadId > 0 && theEvent != null && read.EventId == theEvent.Identifier)
                     {
                         chipReads.TryAdd(read.ReadId, read);
                     }
@@ -98,7 +98,7 @@ namespace Chronokeep.MemStore
                         read.LocationName = locations.TryGetValue(read.LocationId, out TimingLocation? loc) ? loc.Name : "";
                         read.Name = partDictionary.TryGetValue(read.Bib, out Participant? p) ? $"{p.FirstName} {p.LastName}".Trim() : "";
                         // Do not overwrite our current chip read.
-                        if (read.ReadId > 0)
+                        if (read.ReadId > 0 && theEvent != null && read.EventId == theEvent.Identifier)
                         {
                             chipReads.TryAdd(read.ReadId, read);
                         }
@@ -224,7 +224,14 @@ namespace Chronokeep.MemStore
                 if (!memStoreLock.TryEnter(LockTimeout)) return output;
                 try
                 {
-                    output.AddRange(chipReads.Values);
+                    if (theEvent != null && theEvent.Identifier == eventId)
+                    {
+                        output.AddRange(chipReads.Values);
+                    }
+                    else
+                    {
+                        output.AddRange(database.GetChipReads(eventId));
+                    }
                 }
                 finally
                 {
@@ -248,7 +255,14 @@ namespace Chronokeep.MemStore
                 if (!memStoreLock.TryEnter(LockTimeout)) return output;
                 try
                 {
-                    output.AddRange(chipReads.Values);
+                    if (theEvent != null && theEvent.Identifier == eventId)
+                    {
+                        output.AddRange(chipReads.Values);
+                    }
+                    else
+                    {
+                        output.AddRange(database.GetChipReadsSafemode(eventId));
+                    }
                 }
                 finally
                 {

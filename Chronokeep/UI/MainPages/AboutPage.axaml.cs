@@ -84,9 +84,8 @@ public partial class AboutPage : UserControl, IMainPage
 
     private void Changelog_Click(object? sender, RoutedEventArgs e)
     {
-        ChangeLogWindow clw = ChangeLogWindow.NewWindow(mWindow, database);
-        mWindow.AddWindow(clw);
-        clw.Show();
+        Log.D("UI.MainPages.AboutPage", "Changelog clicked.");
+        HelpPages.OpenPage(HelpPages.Changelog);
     }
 
     private void OpenDataFolder_Click(object? sender, RoutedEventArgs e)

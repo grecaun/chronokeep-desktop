@@ -29,23 +29,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 	<head>
 		<link rel='stylesheet' href='css/bootstrap.min.css'>
 		<link rel='stylesheet' href='css/style.min.css'>
-		<title><#= theEvent.Name #> - <#= finish != null ? finish.PrettyParticipantName : "Unknown" #></title>
+		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> - <#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown") #></title>
 	</head>
 	<body>
 		<div>
             <div class="container-sm m-2 p-4 mx-auto">
                 <div class="p-2">
-                    <div class="text-center text-important display-4 m-0"><#= theEvent.YearCode #> <#= theEvent.Name #></div>
+                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></div>
                 </div>
                 <div class="mx-auto fit-width mt-3"><a href="/" class="btn btn-secondary">Back</a></div>
             </div>
             <div class="container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow">
                 <div class="p-2">
-                    <div class="text-center text-important display-4 m-0"><#= finish != null ? finish.PrettyParticipantName : "Unknown" #></div>
-                    <div class="text-center text-important text-secondary m-0"><#= finish == null ? "" : finish.Gender.Length < 1 || finish.Gender == "Not Specified" ? finish.Age(theEvent.Date) : $"{finish.Gender} - {finish.Age(theEvent.Date)}" #></div>
+                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown") #></div>
+                    <div class="text-center text-important text-secondary m-0"><#= finish == null ? "" : finish.Gender.Length < 1 || finish.Gender == "Not Specified" ? finish.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(finish.Gender)} - {finish.Age(theEvent.Date)}" #></div>
                 </div>
-                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= finish != null ? finish.DistanceName : "" #></div>
-                <div class="bib-box h4 m-2 p-2 mx-auto"><#= finish != null ? finish.Bib : "" #></div>
+                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.DistanceName : "") #></div>
+                <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.Bib : "") #></div>
             </div>
             <div class="row container-lg lg-max-width shadow mx-auto gx-6 gy-3 pb-3 justify-content-center align-items-center">
                 <div class="col-lg-8 p-4">
@@ -77,13 +77,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             </div>
                             <# if (finish.GenderPlace > 0) { #>
                                 <div class="col-sm-4 text-center">
-                                    <div class="h5 border-bottom"><#= rankingGender #></div>
+                                    <div class="h5 border-bottom"><#= System.Net.WebUtility.HtmlEncode(rankingGender) #></div>
                                     <div class="h5"><#= finish.GenderPlace #></div>
                                 </div>
                             <# } #>
                             <# if (finish.Gender.Length > 0 && finish.AgeGroupName.Length > 0 && finish.AgePlace > 0) { #>
                                 <div class="col-sm-4 text-center">
-                                    <div class="h5 border-bottom"><#= $"{rankingGender} {finish.AgeGroupName}" #></div>
+                                    <div class="h5 border-bottom"><#= System.Net.WebUtility.HtmlEncode($"{rankingGender} {finish.AgeGroupName}") #></div>
                                     <div class="h5"><#= finish.AgePlace #></div>
                                 </div>
                             <# } #>
@@ -108,7 +108,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <tbody>
                                 <# foreach (TimeResult r in resultList) { #>
                                     <tr key="<#= $"segment-{r.LocationId}-{r.Occurrence}" #>">
-                                        <td><#= r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName #></td>
+                                        <td><#= System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName) #></td>
                                         <td class="overflow-hidden-sm"><#= r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
                                         <td><#= r.ChipTime[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
                                     </tr>

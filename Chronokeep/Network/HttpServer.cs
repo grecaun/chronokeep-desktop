@@ -101,7 +101,8 @@ namespace Chronokeep.Network
                 finishResults.Clear();
                 finishDictionary.Clear();
                 participantResults.Clear();
-                foreach (TimeResult r in database.GetTimingResults(theEvent!.Identifier))
+                // People removed from the event aren't shown.
+                foreach (TimeResult r in database.GetTimingResults(theEvent!.Identifier).Where(r => !r.Removed))
                 {
                     if (!finishDictionary.TryGetValue(r.Bib, out TimeResult? finRes) || finRes.SystemTime.CompareTo(r.SystemTime) < 0)
                     {
@@ -118,12 +119,16 @@ namespace Chronokeep.Network
                 distanceStarts.Clear();
                 bool started = theEvent.StartSeconds >= 0 && EventDates.TryParse(theEvent.Date, out _);
                 DateTime gun = started ? EventDates.Parse(theEvent.Date).Date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds) : default;
-                foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID))
+                List<Distance> distances = database.GetDistances(theEvent.Identifier);
+                foreach (Distance d in distances.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID))
                 {
                     distanceDictionary.Add(d.Name, d);
                     if (started)
                     {
-                        distanceStarts[d.Identifier] = gun.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
+                        // The start offset of a backyard ultra is its interval.
+                        distanceStarts[d.Identifier] = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+                            ? gun
+                            : gun.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
                     }
                 }
                 finishResults.AddRange(finishDictionary.Values);
@@ -146,21 +151,26 @@ namespace Chronokeep.Network
                 {
                     participantDictionary[p.Identifier.ToString()] = p;
                     participantBibDictionary.TryAdd(p.Bib, p);
-                    if (!NumberOverallParticipants.TryGetValue(p.Distance, out int ov))
+                    if (p.EventSpecific.IsRemoved) continue;
+                    // Results are grouped by the main distance, so people in a linked distance count toward it.
+                    Distance? personDistance = distances.Find(d => d.Identifier == p.EventSpecific.DistanceIdentifier);
+                    Distance? mainDistance = distances.Find(d => d.Identifier == personDistance?.LinkedDistance) ?? personDistance;
+                    string distanceName = mainDistance?.Name ?? p.Distance;
+                    if (!NumberOverallParticipants.TryGetValue(distanceName, out int ov))
                     {
                         ov = 0;
                     }
-                    NumberOverallParticipants[p.Distance] = ov + 1;
-                    if (!NumberGenderParticipants.TryGetValue((p.Distance, p.Gender), out int gnd))
+                    NumberOverallParticipants[distanceName] = ov + 1;
+                    if (!NumberGenderParticipants.TryGetValue((distanceName, p.Gender), out int gnd))
                     {
                         gnd = 0;
                     }
-                    NumberGenderParticipants[(p.Distance, p.Gender)] = gnd + 1;
-                    if (!NumberAgeGroupParticipants.TryGetValue((p.Distance, p.Gender, p.EventSpecific.AgeGroupName), out int ag))
+                    NumberGenderParticipants[(distanceName, p.Gender)] = gnd + 1;
+                    if (!NumberAgeGroupParticipants.TryGetValue((distanceName, p.Gender, p.EventSpecific.AgeGroupName), out int ag))
                     {
                         ag = 0;
                     }
-                    NumberAgeGroupParticipants[(p.Distance, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
+                    NumberAgeGroupParticipants[(distanceName, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
                 }
                 apiDictionary.Clear();
                 foreach (ApiObject api in database.GetAllApi())
@@ -172,6 +182,17 @@ namespace Chronokeep.Network
             {
                 infoLock.Exit();
             }
+        }
+
+        // Events with laps print the last one that was completed.
+        private static TimeResult? GetPrintResult(Event theEvent, List<TimeResult> results)
+        {
+            TimeResult? output = results.Find(r => r.Finish);
+            if (Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType)
+            {
+                output = results.Where(r => r.Finish && !r.IsDnf() && !r.IsDns()).MaxBy(r => r.Occurrence);
+            }
+            return output;
         }
 
         public void Stop()
@@ -350,18 +371,22 @@ namespace Chronokeep.Network
                             if (!printableCache.TryGetValue(printable, out byte[]? partCache))
                             {
                                 partCache = [];
-                                foreach (TimeResult res in resList)
+                                TimeResult? res = GetPrintResult(theEvent!, resList);
+                                if (res != null)
                                 {
-                                    if (res.Finish)
+                                    int numberOverall = NumberOverallParticipants.GetValueOrDefault(res.DistanceName, 0);
+                                    int numberGender = NumberGenderParticipants.GetValueOrDefault((res.DistanceName, res.Gender), 0);
+                                    int numberAgeGroup = NumberAgeGroupParticipants.GetValueOrDefault((res.DistanceName, res.Gender, res.AgeGroupName), 0);
+                                    distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
+                                    // Each loop of a backyard ultra has two occurrences, the odd one is its finish.
+                                    int laps = theEvent!.EventType switch
                                     {
-                                        int numberOverall = NumberOverallParticipants.TryGetValue(res.DistanceName, out int ov) ? ov : 0;
-                                        int numberGender = NumberGenderParticipants.TryGetValue((res.DistanceName, res.Gender), out int gn) ? gn : 0;
-                                        int numberAgeGroup = NumberAgeGroupParticipants.TryGetValue((res.DistanceName, res.Gender, res.AgeGroupName), out int ag) ? ag : 0;
-                                        distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
-                                        HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d);
-                                        partCache = Encoding.Default.GetBytes(print.TransformText());
-                                        break;
-                                    }
+                                        Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
+                                        Constants.Timing.EVENT_TYPE_TIME => res.Occurrence,
+                                        _ => 1,
+                                    };
+                                    HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d, laps);
+                                    partCache = Encoding.Default.GetBytes(print.TransformText());
                                 }
                                 printableCache[printable] = partCache;
                             }

@@ -103,7 +103,7 @@ public partial class ExportResults : ChronokeepWindow
             commonHeaders.Remove("");
             // Get the maximum number of laps a person completed.
             // if greater than 0, add LAP 1...X to the list of common headers
-            int maxNumSegments1 = database.GetSegmentTimes(theEvent.Identifier, Constants.Timing.SEGMENT_FINISH).Select(result => result.Occurrence).Prepend(0).Max();
+            int maxNumSegments1 = database.GetSegmentTimes(theEvent.Identifier, Constants.Timing.SEGMENT_FINISH).Select(result => GetLap(theEvent, result)).Prepend(0).Max();
             for (int i = maxNumSegments1; i > 0; i--)
             {
                 commonHeaders.Insert(10, $"Lap {i}");
@@ -173,6 +173,26 @@ public partial class ExportResults : ChronokeepWindow
         }
     }
 
+    // Unknown runners share an event specific id, so they're told apart by their bib.
+    private static (int, string) ResultKey(int eventSpecificId, string bib) =>
+        (eventSpecificId, Constants.Timing.TIMERESULT_DUMMYPERSON == eventSpecificId ? bib : "");
+
+    // The lap a result is the finish of, or 0 if it didn't finish one. Each loop of a backyard ultra has two
+    // occurrences, an even one for its start and an odd one for its finish. DNF and DNS aren't laps.
+    private static int GetLap(Event theEvent, TimeResult result)
+    {
+        int output = 0;
+        if (result.Finish && !result.IsDnf() && !result.IsDns())
+        {
+            output = result.Occurrence;
+            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType)
+            {
+                output = result.Occurrence % 2 == 1 ? (result.Occurrence + 1) / 2 : 0;
+            }
+        }
+        return output;
+    }
+
     /// <summary>
     /// Writes the chosen columns for every participant, and for every bib with results that isn't a
     /// participant, to <paramref name="path"/>: Excel for .xls/.xlsx, CSV otherwise.
@@ -185,26 +205,35 @@ public partial class ExportResults : ChronokeepWindow
         List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
         //results.RemoveAll(x => x.EventSpecificId == Constants.Timing.TIMERESULT_DUMMYPERSON);
         results.Sort(TimeResult.CompareBySystemTime);
-        // Key is BIB -- Using BIB here instead of event specific because we want to know about unknown runners.
-        Dictionary<string, List<TimeResult>> resultDictionary = [];
-        Dictionary<string, bool> outputDictionary = [];
-        // (Bib, Occurrence) - for Time Based Race exporting.
-        Dictionary<(string, int), TimeResult> occurrenceResultDictionary = [];
+        // People are told apart by their entry, since more than one can be without a bib. Unknown runners only have a bib.
+        Dictionary<(int, string), List<TimeResult>> resultDictionary = [];
+        List<string> unknownBibs = [];
+        // (Key, Lap) - for Time Based Race exporting. The start is lap 0.
+        Dictionary<((int, string), int), TimeResult> lapResultDictionary = [];
         int maxLaps = 0;
         foreach (TimeResult result in results)
         {
-            if (!resultDictionary.TryGetValue(result.Bib, out List<TimeResult>? value))
+            (int, string) key = ResultKey(result.EventSpecificId, result.Bib);
+            if (!resultDictionary.TryGetValue(key, out List<TimeResult>? value))
             {
                 value = [];
-                resultDictionary[result.Bib] = value;
+                resultDictionary[key] = value;
+                if (Constants.Timing.TIMERESULT_DUMMYPERSON == result.EventSpecificId)
+                {
+                    unknownBibs.Add(result.Bib);
+                }
             }
             value.Add(result);
-            if (result.SegmentId == Constants.Timing.SEGMENT_FINISH)
+            if (Constants.Timing.SEGMENT_START == result.SegmentId && 0 == result.Occurrence)
             {
-                occurrenceResultDictionary[(result.Bib, result.Occurrence)] = result;
-                maxLaps = result.Occurrence > maxLaps ? result.Occurrence : maxLaps;
+                lapResultDictionary[(key, 0)] = result;
             }
-            outputDictionary[result.Bib] = false;
+            int lap = GetLap(theEvent, result);
+            if (lap > 0)
+            {
+                lapResultDictionary[(key, lap)] = result;
+                maxLaps = lap > maxLaps ? lap : maxLaps;
+            }
         }
         string[] headers = new string[headersToOutput.Count];
         foreach (string header in headersToOutput)
@@ -240,7 +269,7 @@ public partial class ExportResults : ChronokeepWindow
         // Output all known participants
         foreach (Participant participant in participants)
         {
-            outputDictionary[participant.Bib] = true;
+            (int, string) partKey = ResultKey(participant.EventSpecific.Identifier, participant.Bib);
             object[] line = new object[headersToOutput.Count];
             if (headerIndex.TryGetValue("Bib", out int bibIx))
             {
@@ -344,7 +373,7 @@ public partial class ExportResults : ChronokeepWindow
             }
             if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
             {
-                if (resultDictionary.TryGetValue(participant.EventSpecific.Bib, out List<TimeResult>? oResList))
+                if (resultDictionary.TryGetValue(partKey, out List<TimeResult>? oResList))
                 {
                     int segmentNum = 1;
                     foreach (TimeResult result in oResList)
@@ -419,14 +448,14 @@ public partial class ExportResults : ChronokeepWindow
             else // Time Based
             {
                 int finalLap = -1;
-                if (headerIndex.TryGetValue("Start", out int startIx) && occurrenceResultDictionary.TryGetValue((participant.EventSpecific.Bib, 0), out TimeResult? startRes))
+                if (headerIndex.TryGetValue("Start", out int startIx) && lapResultDictionary.TryGetValue((partKey, 0), out TimeResult? startRes))
                 {
                     line[startIx] = startRes.Time;
                 }
                 for (int i = 1; i <= maxLaps; i++)
                 {
                     string key = $"Lap {i}";
-                    if (!occurrenceResultDictionary.TryGetValue((participant.EventSpecific.Bib, i),
+                    if (!lapResultDictionary.TryGetValue((partKey, i),
                             out TimeResult? occRes)) continue;
                     finalLap = i;
                     if (headerIndex.TryGetValue(key, out int occIx))
@@ -434,23 +463,23 @@ public partial class ExportResults : ChronokeepWindow
                         line[occIx] = occRes.LapTime;
                     }
                 }
-                if (occurrenceResultDictionary.TryGetValue((participant.EventSpecific.Bib, finalLap), out TimeResult? finalLapRes))
+                if (lapResultDictionary.TryGetValue((partKey, finalLap), out TimeResult? finalLapRes))
                 {
                     if (headerIndex.TryGetValue("Place", out int placeIx))
                     {
-                        line[placeIx] = finalLapRes.Place;
+                        line[placeIx] = finalLapRes.Place == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finalLapRes.Place;
                     }
                     if (headerIndex.TryGetValue("Age Group Place", out int agePlaceIx))
                     {
-                        line[agePlaceIx] = finalLapRes.AgePlace;
+                        line[agePlaceIx] = finalLapRes.AgePlace == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finalLapRes.AgePlace;
                     }
                     if (headerIndex.TryGetValue("Gender Place", out int genderPlaceIx))
                     {
-                        line[genderPlaceIx] = finalLapRes.GenderPlace;
+                        line[genderPlaceIx] = finalLapRes.GenderPlace == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finalLapRes.GenderPlace;
                     }
                     if (headerIndex.TryGetValue("Laps Completed", out int lapsCompletedIx))
                     {
-                        line[lapsCompletedIx] = finalLapRes.Occurrence;
+                        line[lapsCompletedIx] = finalLap;
                     }
                     if (headerIndex.TryGetValue("Elapsed Time (Clock)", out int clockElapsedIx))
                     {
@@ -465,11 +494,12 @@ public partial class ExportResults : ChronokeepWindow
             data.Add(line);
         }
         // Add data for unknown runners
-        foreach (string bib in outputDictionary.Keys)
+        foreach (string bib in unknownBibs)
         {
             // Bibs with results that aren't participants get their own line. Reads without a bib can't be
             // told apart, so they're left out. This was inverted, which dropped every unknown bib.
-            if (outputDictionary[bib] || string.IsNullOrEmpty(bib)) continue;
+            if (string.IsNullOrEmpty(bib)) continue;
+            (int, string) bibKey = ResultKey(Constants.Timing.TIMERESULT_DUMMYPERSON, bib);
             object[] line = new object[headersToOutput.Count];
             if (headerIndex.TryGetValue("Bib", out int bibIx))
             {
@@ -477,7 +507,7 @@ public partial class ExportResults : ChronokeepWindow
             }
             if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
             {
-                if (resultDictionary.TryGetValue(bib, out List<TimeResult>? resList))
+                if (resultDictionary.TryGetValue(bibKey, out List<TimeResult>? resList))
                 {
                     int segmentNum = 1;
                     foreach (TimeResult result in resList)
@@ -548,14 +578,14 @@ public partial class ExportResults : ChronokeepWindow
             else // Time Based
             {
                 int finalLap = -1;
-                if (headerIndex.TryGetValue("Start", out int startIx) && occurrenceResultDictionary.TryGetValue((bib, 0), out TimeResult? startRes))
+                if (headerIndex.TryGetValue("Start", out int startIx) && lapResultDictionary.TryGetValue((bibKey, 0), out TimeResult? startRes))
                 {
                     line[startIx] = startRes.Time;
                 }
                 for (int i = 1; i <= maxLaps; i++)
                 {
                     string key = $"Lap {i}";
-                    if (!occurrenceResultDictionary.TryGetValue((bib, i), out TimeResult? lapRes))
+                    if (!lapResultDictionary.TryGetValue((bibKey, i), out TimeResult? lapRes))
                         continue;
                     finalLap = i;
                     if (headerIndex.TryGetValue(key, out int lapTimeIx))
@@ -563,23 +593,23 @@ public partial class ExportResults : ChronokeepWindow
                         line[lapTimeIx] = lapRes.LapTime;
                     }
                 }
-                if (occurrenceResultDictionary.TryGetValue((bib, finalLap), out TimeResult? finRes))
+                if (lapResultDictionary.TryGetValue((bibKey, finalLap), out TimeResult? finRes))
                 {
                     if (headerIndex.TryGetValue("Place", out int plIx))
                     {
-                        line[plIx] = finRes.Place;
+                        line[plIx] = finRes.Place == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finRes.Place;
                     }
                     if (headerIndex.TryGetValue("Age Group Place", out int agePlaceIx))
                     {
-                        line[agePlaceIx] = finRes.AgePlace;
+                        line[agePlaceIx] = finRes.AgePlace == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finRes.AgePlace;
                     }
                     if (headerIndex.TryGetValue("Gender Place", out int genderPlaceIx))
                     {
-                        line[genderPlaceIx] = finRes.GenderPlace;
+                        line[genderPlaceIx] = finRes.GenderPlace == Constants.Timing.TIMERESULT_DUMMYPLACE ? "" : finRes.GenderPlace;
                     }
                     if (headerIndex.TryGetValue("Laps Completed", out int lapsCompletedIx))
                     {
-                        line[lapsCompletedIx] = finRes.Occurrence;
+                        line[lapsCompletedIx] = finalLap;
                     }
                     if (headerIndex.TryGetValue("Elapsed Time (Clock)", out int clockElapsedIx))
                     {

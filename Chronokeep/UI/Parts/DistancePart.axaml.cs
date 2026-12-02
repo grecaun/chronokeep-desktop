@@ -34,6 +34,7 @@ namespace Chronokeep.UI.Parts;
 public partial class DistancePart : UserControl
 {
     private bool plusWave = true;
+    private readonly bool uploadSpecific;
 
     private const string TimeFormat = "{0:D2}:{1:D2}:{2:D2}.{3:D3}";
     private const string LimitFormat = "{0:D2}:{1:D2}:{2:D2}";
@@ -55,6 +56,7 @@ public partial class DistancePart : UserControl
         otherDistances.Remove(distance);
         this.page = page;
         theDistance = distance;
+        uploadSpecific = theEvent.UploadSpecific;
         InitializeComponent();
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
         Ranking.FilterTyping(NumberValidation);
@@ -179,19 +181,18 @@ public partial class DistancePart : UserControl
         {
             Wave.Text = theDistance.Wave.ToString();
             plusWave = true;
-            if (theDistance.StartOffsetSeconds < 0)
+            // Only what's shown is made positive. The distance keeps its sign until it's saved.
+            if (theDistance.StartOffsetSeconds < 0 || theDistance.StartOffsetMilliseconds < 0)
             {
-                Log.D("UI.MainPages.DistancesPage", "Setting type to negative and making seconds/milliseconds positive for offset textbox.");
                 plusWave = false;
-                theDistance.StartOffsetSeconds *= -1;
-                theDistance.StartOffsetMilliseconds *= -1;
             }
         }
         PlusIcon.IsVisible = plusWave;
         MinusIcon.IsVisible = !plusWave;
-        StartOffset.Text = string.Format(TimeFormat, theDistance.StartOffsetSeconds / 3600,
-            theDistance.StartOffsetSeconds % 3600 / 60, theDistance.StartOffsetSeconds % 60,
-            theDistance.StartOffsetMilliseconds);
+        int offsetSeconds = Math.Abs(theDistance.StartOffsetSeconds);
+        StartOffset.Text = string.Format(TimeFormat, offsetSeconds / 3600,
+            offsetSeconds % 3600 / 60, offsetSeconds % 60,
+            Math.Abs(theDistance.StartOffsetMilliseconds));
         Certification.Text = theDistance.Certification;
         if (theEvent.UploadSpecific)
         {
@@ -296,7 +297,7 @@ public partial class DistancePart : UserControl
         double dist;
         try
         {
-            dist = Convert.ToDouble(DistanceBox.Text!);
+            dist = Convert.ToDouble(DistanceBox.Text!, CultureInfo.InvariantCulture);
         }
         catch
         {
@@ -350,13 +351,10 @@ public partial class DistancePart : UserControl
             theDistance.StartOffsetSeconds *= -1;
             theDistance.StartOffsetMilliseconds *= -1;
         }
-        if (Upload != null)
+        // The switch only shows what's saved when the event uploads specific distances.
+        if (uploadSpecific)
         {
             theDistance.Upload = Upload.IsChecked == true;
-        }
-        else
-        {
-            theDistance.Upload = true;
         }
         theDistance.Certification = Certification != null ? Certification.Text! : "";
         if (Ranking.Text != null && int.TryParse(Ranking.Text, out int rankVal))

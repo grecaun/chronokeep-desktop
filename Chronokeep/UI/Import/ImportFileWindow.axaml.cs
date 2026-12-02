@@ -215,7 +215,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                 List<Distance> distances = database.GetDistances(theEvent.Identifier);
                 foreach (Distance d in distances)
                 {
-                    divHashName[d.Name.ToLower()] = d;
+                    divHashName[d.Name.Trim().ToLower()] = d;
                     divHashId[d.Identifier] = d;
                 }
                 bool backYardUltra = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType;
@@ -226,14 +226,14 @@ public partial class ImportFileWindow : ChronokeepWindow
                     bool newDistances = false;
                     foreach (ImportDistance id in fileDistances)
                     {
-                        string nameFromFile = id.NameFromFile.ToLower();
+                        string nameFromFile = id.NameFromFile.Trim().ToLower();
                         if (id.DistanceId == -1)
                         {
                             // A file without a distance column puts everyone in the first distance on "Auto";
                             // don't create an unused "Default Distance" for it.
                             if (noDistance && distances.Count > 0) continue;
                             if (divHashName.TryGetValue(nameFromFile, out Distance? dist)) continue;
-                            dist = new Distance(id.NameFromFile, theEvent.Identifier);
+                            dist = new Distance(id.NameFromFile.Trim(), theEvent.Identifier);
                             database.AddDistance(dist);
                             dist.Identifier = database.GetDistanceId(dist);
                             divHashName[nameFromFile] = dist;
@@ -278,16 +278,16 @@ public partial class ImportFileWindow : ChronokeepWindow
                 // has no distance column), or the first distance.
                 Distance defaultDistance = distances[0];
                 if (noDistance && fileDistances.Count > 0
-                    && divHashName.TryGetValue(fileDistances[0].NameFromFile.ToLower(), out Distance? chosen))
+                    && divHashName.TryGetValue(fileDistances[0].NameFromFile.Trim().ToLower(), out Distance? chosen))
                 {
                     defaultDistance = chosen;
                 }
                 for (int counter = 0; counter < numEntries; counter++)
                 {
                     Distance thisDiv = defaultDistance;
-                    if (data.Data[counter][keys[DISTANCE]].Length > 0)
+                    if (data.Data[counter][keys[DISTANCE]].Trim().Length > 0)
                     {
-                        string distName = data.Data[counter][keys[DISTANCE]].ToLower();
+                        string distName = data.Data[counter][keys[DISTANCE]].Trim().ToLower();
                         // Always set distance to our backyard distance if we're importing for a backyard ultra event, otherwise figure out the proper distance.
                         thisDiv = backYardUltra ? backyardDistance! : divHashName[distName];
                     }
@@ -420,11 +420,13 @@ public partial class ImportFileWindow : ChronokeepWindow
             catch (Exception e)
             {
                 Log.E("IO.ImportFileWindow", $"Error processing bib conflicts. ${e}");
+                DialogBox.AsyncShow("Unable to save the participants in the file.");
             }
         }
         catch (Exception e)
         {
             Log.E("IO.ImportFileWindow", $"Error importing. ${e}");
+            DialogBox.AsyncShow("Unable to import the file.");
         }
     }
 

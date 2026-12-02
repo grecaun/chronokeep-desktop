@@ -1,121 +1,57 @@
 using Chronokeep.Objects;
-using Chronokeep.Objects.Changelog;
+
 using Chronokeep.Objects.Notifications;
 using Chronokeep.Objects.Registration;
 using Chronokeep.Test.Database;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using TimingConstants = Chronokeep.Constants.Timing;
 using RegistrationParticipant = Chronokeep.Objects.Registration.Participant;
 
 namespace Chronokeep.Test.Logic
 {
-    /// <summary>The changelog files shipped with the program, as the changelog window loads them.</summary>
-    public class ChangelogFileTests
+    /// <summary>The changelog, a help page that comes with the program.</summary>
+    public class ChangelogPageTests
     {
-        /// <summary>Chronokeep/changelog in the source tree, found by walking up from the test output folder.</summary>
-        private static string SourceFolder()
+        private static string Page() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "help", "changelog.html"));
+
+        private static List<string> Versions() => [.. Regex.Matches(Page(), "<h3 class=\"text-center\" id=\"(v[^\"]+)\">").Select(m => m.Groups[1].Value)];
+
+        [Fact]
+        public void It_comes_with_the_program_and_lists_every_version_newest_first()
         {
-            DirectoryInfo? dir = new(AppContext.BaseDirectory);
-            while (dir != null)
+            List<string> versions = Versions();
+            List<Updates.Version> parsed = [.. versions.Select(v => Updates.Version.TryParse(v, out Updates.Version version) ? version : throw new FormatException(v))];
+
+            Assert.Equal("v2.0.0", versions[0]);
+            Assert.Equal("v1.7.0", versions[^1]);
+            Assert.Equal(versions.Count, versions.Distinct().Count());
+            for (int i = 1; i < parsed.Count; i++)
             {
-                string candidate = Path.Combine(dir.FullName, "Chronokeep", "changelog");
-                if (Directory.Exists(candidate)) return candidate;
-                dir = dir.Parent;
+                Assert.True(parsed[i - 1].Newer(parsed[i]), $"{versions[i - 1]} should be above {versions[i]}");
             }
-            throw new DirectoryNotFoundException("Couldn't find Chronokeep/changelog above the test output folder.");
-        }
-
-        private static string[] Files() => Directory.GetFiles(SourceFolder());
-
-        private static Entry Load(string file) => JsonSerializer.Deserialize<Entry>(File.ReadAllText(file))!;
-
-        public static TheoryData<string> FileNames()
-        {
-            TheoryData<string> data = [];
-            foreach (string f in Files()) data.Add(Path.GetFileName(f));
-            return data;
-        }
-
-        [Theory]
-        [MemberData(nameof(FileNames))]
-        public void File_ParsesWithItsVersion(string name)
-        {
-            Entry entry = Load(Path.Combine(SourceFolder(), name));
-            Assert.Equal($"v{Path.GetFileNameWithoutExtension(name)}", entry.Version);
-            Assert.True(entry.ChangesList.Count + entry.FixesList.Count > 0, "A changelog should list at least one change or fix.");
-            Assert.All(entry.ChangesList.Concat(entry.FixesList), line => Assert.False(string.IsNullOrWhiteSpace(line)));
-            Assert.Equal(entry.ChangesList.Count, entry.ChangesList.Distinct().Count());
-            Assert.Equal(entry.FixesList.Count, entry.FixesList.Distinct().Count());
         }
 
         [Fact]
-        public void EveryFileIsJson()
+        public void Every_version_lists_something()
         {
-            // The window deserializes every file in the folder, so anything else would break it.
-            Assert.All(Files(), f => Assert.Equal(".json", Path.GetExtension(f)));
+            string[] sections = Page().Split("<h3 class=\"text-center\" id=\"v")[1..];
+
+            Assert.All(sections, s => Assert.Contains("<li>", s.Split("<hr>")[0]));
         }
 
         [Fact]
-        public void TheWindowHasAtLeastFiveToShow()
+        public void Every_help_page_links_to_it()
         {
-            // ChangeLogWindow shows the newest five with [..5].
-            Assert.True(Files().Length >= 5);
+            string help = Path.Combine(AppContext.BaseDirectory, "help");
+
+            Assert.All(Directory.GetFiles(help, "*.html"), p => Assert.Contains("href=\"changelog.html\"", File.ReadAllText(p)));
         }
 
         [Fact]
-        public void EveryFile_IsCopiedToTheBuildOutput()
+        public void The_old_changelog_files_are_gone()
         {
-            string output = Path.Combine(AppContext.BaseDirectory, "changelog");
-            Assert.Equal(
-                Files().Select(Path.GetFileName).Order(),
-                Directory.GetFiles(output).Select(Path.GetFileName).Order());
-        }
-
-        [Fact]
-        public void Files_SortNewestFirst()
-        {
-            List<Entry> entries = [.. Files().Select(Load)];
-            entries.Sort();
-            Assert.Equal("v2.0.0", entries[0].Version);
-            // 1.9.10 is newer than 1.9.9 even though it sorts lower as text.
-            Assert.True(entries.FindIndex(e => e.Version == "v1.9.10") < entries.FindIndex(e => e.Version == "v1.9.9"));
-            Assert.Equal("v1.7.0", entries[^1].Version);
-        }
-    }
-
-    public class ChangelogEntryTests
-    {
-        private static Entry E(string version) => new() { Version = version };
-
-        [Fact]
-        public void Sort_ComparesEachNumber()
-        {
-            List<Entry> entries = [E("v1.9.9"), E("v2.0.0"), E("v1.10.0"), E("v1.9.10"), E("v2.0.1")];
-            entries.Sort();
-            Assert.Equal(["v2.0.1", "v2.0.0", "v1.10.0", "v1.9.10", "v1.9.9"], entries.Select(e => e.Version));
-        }
-
-        [Fact]
-        public void Sort_UnreadableVersions_FallBackToText()
-        {
-            List<Entry> entries = [E("alpha"), E("beta")];
-            entries.Sort();
-            Assert.Equal(["beta", "alpha"], entries.Select(e => e.Version));
-        }
-
-        [Fact]
-        public void CompareTo_SomethingElse_IsMinusOne()
-        {
-            Assert.Equal(-1, E("v1.0.0").CompareTo("v1.0.0"));
-            Assert.Throws<ArgumentNullException>(() => E("v1.0.0").CompareTo(null));
-        }
-
-        [Fact]
-        public void Visibility_FollowsTheLists()
-        {
-            Entry e = new() { ChangesList = ["Something."] };
-            Assert.True(e.ChangesVisibility);
-            Assert.False(e.FixesVisibility);
+            Assert.False(Directory.Exists(Path.Combine(AppContext.BaseDirectory, "changelog")));
         }
     }
 

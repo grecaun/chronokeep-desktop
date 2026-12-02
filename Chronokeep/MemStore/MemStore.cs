@@ -90,6 +90,9 @@ namespace Chronokeep.MemStore
         // Local variables
         private readonly IdbInterface database;
 
+        /// <summary>What the cache saves to, for working with an event that isn't the current one.</summary>
+        internal IdbInterface Saved => database;
+
         private MemStore(IdbInterface database)
         {
             this.database = database;
@@ -99,6 +102,22 @@ namespace Chronokeep.MemStore
         {
             instance ??= new MemStore(database);
             return instance;
+        }
+
+        // The start, finish, and announcer come from the event's settings. Caller must hold memStoreLock.
+        private static void SetBuiltInLocations()
+        {
+            if (theEvent == null) return;
+            locations[Constants.Timing.LOCATION_ANNOUNCER] = new TimingLocation(Constants.Timing.LOCATION_ANNOUNCER, theEvent.Identifier, "Announcer", 0, 0);
+            locations[Constants.Timing.LOCATION_FINISH] = new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, theEvent.CommonStartFinish ? "Start/Finish" : "Finish", theEvent.FinishMaxOccurrences, theEvent.FinishIgnoreWithin);
+            if (theEvent.CommonStartFinish)
+            {
+                locations.Remove(Constants.Timing.LOCATION_START);
+            }
+            else
+            {
+                locations[Constants.Timing.LOCATION_START] = new TimingLocation(Constants.Timing.LOCATION_START, theEvent.Identifier, "Start", 0, theEvent.StartWindow);
+            }
         }
 
         public void LoadEvent()
@@ -122,6 +141,15 @@ namespace Chronokeep.MemStore
             timingResults.Clear();
             chipReads.Clear();
             clocks.Clear();
+            // clocks and ignored chips don't belong to an event
+            foreach (Chronoclock clock in database.GetClocks())
+            {
+                clocks[clock.Identifier] = clock;
+            }
+            foreach (BibChipAssociation assoc in database.GetBibChips(-1))
+            {
+                ignoredChips[assoc.Chip] = assoc;
+            }
             if (theEvent == null || theEvent.Identifier < 0)
             {
                 return;
@@ -133,17 +161,7 @@ namespace Chronokeep.MemStore
                 distanceNameDict[dist.Name] = dist;
             }
             // load locations
-            if (!theEvent.CommonStartFinish)
-            {
-                locations[Constants.Timing.LOCATION_ANNOUNCER] = new TimingLocation(Constants.Timing.LOCATION_ANNOUNCER, theEvent.Identifier, "Announcer", 0, 0);
-                locations[Constants.Timing.LOCATION_FINISH] = new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Finish", theEvent.FinishMaxOccurrences, theEvent.FinishIgnoreWithin);
-                locations[Constants.Timing.LOCATION_START] = new TimingLocation(Constants.Timing.LOCATION_START, theEvent.Identifier, "Start", 0, theEvent.StartWindow);
-            }
-            else
-            {
-                locations[Constants.Timing.LOCATION_ANNOUNCER] = new TimingLocation(Constants.Timing.LOCATION_ANNOUNCER, theEvent.Identifier, "Announcer", 0, 0);
-                locations[Constants.Timing.LOCATION_FINISH] = new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Start/Finish", theEvent.FinishMaxOccurrences, theEvent.FinishIgnoreWithin);
-            }
+            SetBuiltInLocations();
             foreach (TimingLocation loc in database.GetTimingLocations(theEvent.Identifier))
             {
                 locations[loc.Identifier] = loc;
@@ -168,10 +186,6 @@ namespace Chronokeep.MemStore
                     bibToChipAssociations[assoc.Bib] = chipDict;
                 }
                 chipDict[assoc.Chip] = assoc;
-            }
-            foreach (BibChipAssociation assoc in database.GetBibChips(-1))
-            {
-                ignoredChips[assoc.Chip] = assoc;
             }
             // load age groups
             foreach (AgeGroup group in database.GetAgeGroups(theEvent.Identifier))
@@ -209,11 +223,6 @@ namespace Chronokeep.MemStore
             foreach (ChipRead read in database.GetChipReads(theEvent.Identifier))
             {
                 chipReads[read.ReadId] = read;
-            }
-            // load clocks
-            foreach (Chronoclock clock in database.GetClocks())
-            {
-                clocks[clock.Identifier] = clock;
             }
         }
 
@@ -257,10 +266,13 @@ namespace Chronokeep.MemStore
             remoteReaders.Clear();
             // results
             timingResults.Clear();
+            smsSubscriptions.Clear();
+            ignoredChips.Clear();
             // chip read
             chipReads.Clear();
             clocks.Clear();
             // event
+            allEvents.Clear();
             theEvent = null;
         }
 
@@ -274,6 +286,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     ResetVariables();
+                    LoadSaved();
                 }
                 finally
                 {
@@ -287,6 +300,73 @@ namespace Chronokeep.MemStore
             }
         }
 
+        // Fills the cache with everything that's saved. Caller must hold memStoreLock.
+        private void LoadSaved()
+        {
+            // Settings 1
+            settings[Constants.Settings.SERVER_NAME] = database.GetAppSetting(Constants.Settings.SERVER_NAME)!;
+            settings[Constants.Settings.DATABASE_VERSION] = database.GetAppSetting(Constants.Settings.DATABASE_VERSION)!;
+            settings[Constants.Settings.HARDWARE_IDENTIFIER] = database.GetAppSetting(Constants.Settings.HARDWARE_IDENTIFIER)!;
+            settings[Constants.Settings.PROGRAM_VERSION] = database.GetAppSetting(Constants.Settings.PROGRAM_VERSION)!;
+            settings[Constants.Settings.AUTO_SHOW_CHANGELOG] = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!;
+            // Settings 2
+            settings[Constants.Settings.DEFAULT_EXPORT_DIR] = database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!;
+            settings[Constants.Settings.DEFAULT_TIMING_SYSTEM] = database.GetAppSetting(Constants.Settings.DEFAULT_TIMING_SYSTEM)!;
+            settings[Constants.Settings.CURRENT_EVENT] = database.GetAppSetting(Constants.Settings.CURRENT_EVENT)!;
+            settings[Constants.Settings.COMPANY_NAME] = database.GetAppSetting(Constants.Settings.COMPANY_NAME)!;
+            settings[Constants.Settings.CONTACT_EMAIL] = database.GetAppSetting(Constants.Settings.CONTACT_EMAIL)!;
+            // Settings 3
+            settings[Constants.Settings.UPDATE_ON_PAGE_CHANGE] = database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!;
+            settings[Constants.Settings.EXIT_NO_PROMPT] = database.GetAppSetting(Constants.Settings.EXIT_NO_PROMPT)!;
+            settings[Constants.Settings.DEFAULT_CHIP_TYPE] = database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!;
+            settings[Constants.Settings.LAST_USED_API_ID] = database.GetAppSetting(Constants.Settings.LAST_USED_API_ID)!;
+            settings[Constants.Settings.CHECK_UPDATES] = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!;
+            settings[Constants.Settings.CURRENT_THEME] = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
+            settings[Constants.Settings.SEEN_WINDOW] = database.GetAppSetting(Constants.Settings.SEEN_WINDOW)!;
+            // Settings 4
+            settings[Constants.Settings.UPLOAD_INTERVAL] = database.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!;
+            settings[Constants.Settings.DOWNLOAD_INTERVAL] = database.GetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL)!;
+            settings[Constants.Settings.ANNOUNCER_WINDOW] = database.GetAppSetting(Constants.Settings.ANNOUNCER_WINDOW)!;
+            settings[Constants.Settings.ALARM_SOUND] = database.GetAppSetting(Constants.Settings.ALARM_SOUND)!;
+            settings[Constants.Settings.MINIMUM_COMPATIBLE_DATABASE] = database.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!;
+            // Settings 5
+            settings[Constants.Settings.PROGRAM_UNIQUE_MODIFIER] = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
+            // Twilio
+            settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
+            settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;
+            settings[Constants.Settings.TWILIO_PHONE_NUMBER] = database.GetAppSetting(Constants.Settings.TWILIO_PHONE_NUMBER)!;
+            // Mailgun
+            settings[Constants.Settings.MAILGUN_FROM_NAME] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_NAME)!;
+            settings[Constants.Settings.MAILGUN_FROM_EMAIL] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL)!;
+            settings[Constants.Settings.MAILGUN_API_KEY] = database.GetAppSetting(Constants.Settings.MAILGUN_API_KEY)!;
+            settings[Constants.Settings.MAILGUN_API_URL] = database.GetAppSetting(Constants.Settings.MAILGUN_API_URL)!;
+            // Load apis
+            foreach (ApiObject api in database.GetAllApi())
+            {
+                apis[api.Identifier] = api;
+            }
+            // load timing systems
+            foreach (TimingSystem system in database.GetTimingSystems())
+            {
+                timingSystems[system.IpAddress.Trim()] = system;
+            }
+            // load banned phones
+            foreach (string phone in database.GetBannedPhones())
+            {
+                bannedPhones.Add(phone);
+            }
+            // load banned emails
+            foreach (string email in database.GetBannedEmails())
+            {
+                bannedEmails.Add(email);
+            }
+            // Load events
+            allEvents.Clear();
+            allEvents.AddRange(database.GetEvents());
+            // Load event data
+            LoadEvent();
+        }
+
         public void Initialize()
         {
             database.Initialize();
@@ -296,67 +376,7 @@ namespace Chronokeep.MemStore
                 if (!memStoreLock.TryEnter(LockTimeout)) return;
                 try
                 {
-                    // Settings 1
-                    settings[Constants.Settings.SERVER_NAME] = database.GetAppSetting(Constants.Settings.SERVER_NAME)!;
-                    settings[Constants.Settings.DATABASE_VERSION] = database.GetAppSetting(Constants.Settings.DATABASE_VERSION)!;
-                    settings[Constants.Settings.HARDWARE_IDENTIFIER] = database.GetAppSetting(Constants.Settings.HARDWARE_IDENTIFIER)!;
-                    settings[Constants.Settings.PROGRAM_VERSION] = database.GetAppSetting(Constants.Settings.PROGRAM_VERSION)!;
-                    settings[Constants.Settings.AUTO_SHOW_CHANGELOG] = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!;
-                    // Settings 2
-                    settings[Constants.Settings.DEFAULT_EXPORT_DIR] = database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!;
-                    settings[Constants.Settings.DEFAULT_TIMING_SYSTEM] = database.GetAppSetting(Constants.Settings.DEFAULT_TIMING_SYSTEM)!;
-                    settings[Constants.Settings.CURRENT_EVENT] = database.GetAppSetting(Constants.Settings.CURRENT_EVENT)!;
-                    settings[Constants.Settings.COMPANY_NAME] = database.GetAppSetting(Constants.Settings.COMPANY_NAME)!;
-                    settings[Constants.Settings.CONTACT_EMAIL] = database.GetAppSetting(Constants.Settings.CONTACT_EMAIL)!;
-                    // Settings 3
-                    settings[Constants.Settings.UPDATE_ON_PAGE_CHANGE] = database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!;
-                    settings[Constants.Settings.EXIT_NO_PROMPT] = database.GetAppSetting(Constants.Settings.EXIT_NO_PROMPT)!;
-                    settings[Constants.Settings.DEFAULT_CHIP_TYPE] = database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!;
-                    settings[Constants.Settings.LAST_USED_API_ID] = database.GetAppSetting(Constants.Settings.LAST_USED_API_ID)!;
-                    settings[Constants.Settings.CHECK_UPDATES] = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!;
-                    settings[Constants.Settings.CURRENT_THEME] = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
-                    // Settings 4
-                    settings[Constants.Settings.UPLOAD_INTERVAL] = database.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!;
-                    settings[Constants.Settings.DOWNLOAD_INTERVAL] = database.GetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL)!;
-                    settings[Constants.Settings.ANNOUNCER_WINDOW] = database.GetAppSetting(Constants.Settings.ANNOUNCER_WINDOW)!;
-                    settings[Constants.Settings.ALARM_SOUND] = database.GetAppSetting(Constants.Settings.ALARM_SOUND)!;
-                    settings[Constants.Settings.MINIMUM_COMPATIBLE_DATABASE] = database.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!;
-                    // Settings 5
-                    settings[Constants.Settings.PROGRAM_UNIQUE_MODIFIER] = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
-                    // Twilio
-                    settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
-                    settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;
-                    settings[Constants.Settings.TWILIO_PHONE_NUMBER] = database.GetAppSetting(Constants.Settings.TWILIO_PHONE_NUMBER)!;
-                    // Mailgun
-                    settings[Constants.Settings.MAILGUN_FROM_NAME] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_NAME)!;
-                    settings[Constants.Settings.MAILGUN_FROM_EMAIL] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL)!;
-                    settings[Constants.Settings.MAILGUN_API_KEY] = database.GetAppSetting(Constants.Settings.MAILGUN_API_KEY)!;
-                    settings[Constants.Settings.MAILGUN_API_URL] = database.GetAppSetting(Constants.Settings.MAILGUN_API_URL)!;
-                    // Load apis
-                    foreach (ApiObject api in database.GetAllApi())
-                    {
-                        apis[api.Identifier] = api;
-                    }
-                    // load timing systems
-                    foreach (TimingSystem system in database.GetTimingSystems())
-                    {
-                        timingSystems[system.IpAddress.Trim()] = system;
-                    }
-                    // load banned phones
-                    foreach (string phone in database.GetBannedPhones())
-                    {
-                        bannedPhones.Add(phone);
-                    }
-                    // load banned emails
-                    foreach (string email in database.GetBannedEmails())
-                    {
-                        bannedEmails.Add(email);
-                    }
-                    // Load events
-                    allEvents.Clear();
-                    allEvents.AddRange(database.GetEvents());
-                    // Load event data
-                    LoadEvent();
+                    LoadSaved();
                 }
                 finally
                 {
@@ -380,6 +400,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     ResetVariables();
+                    LoadSaved();
                 }
                 finally
                 {

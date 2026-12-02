@@ -113,10 +113,23 @@ public partial class ClockControl : ChronokeepWindow
 
     private void AddButton_Click(object? sender, RoutedEventArgs e)
     {
+        // Names and urls can't be used twice, so number them until there's one that isn't taken.
+        List<Chronoclock> known = database.GetClocks();
+        foreach (ClockPart part in ClockListView.Items.OfType<ClockPart>())
+        {
+            known.Add(part.GetUpdatedClock());
+        }
+        string name = "New Clock";
+        string url = "chronoclock.local";
+        for (int i = 2; known.Exists(x => x.Name == name || x.Url == url); i++)
+        {
+            name = $"New Clock {i}";
+            url = $"chronoclock{i}.local";
+        }
         Chronoclock newClock = new()
         {
-            Name = "New Clock",
-            Url = "chronoclock.local",
+            Name = name,
+            Url = url,
             Enabled = false,
         };
         newClock.Identifier = database.AddClock(newClock);

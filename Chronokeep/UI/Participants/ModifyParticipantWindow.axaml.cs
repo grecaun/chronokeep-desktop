@@ -239,6 +239,7 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         BibBox.Text = "";
         FirstBox.Text = "";
         LastBox.Text = "";
+        BirthdayBox.SelectedDate = null;
         AgeBox.Text = "";
         GenderBox.SelectedIndex = 0;
         OtherGenderBox.Text = "";
@@ -536,11 +537,12 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             {
                 newPart.EventSpecific.Version += 1;
             }
-            database.UpdateParticipant(newPart);
-            if (newPart.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)
+            // Taking a bib away changes results as much as giving one. Checked first because saving changes the person.
+            if (person.Bib != Constants.Timing.CHIPREAD_DUMMYBIB || newPart.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)
             {
                 participantChanged = true;
             }
+            database.UpdateParticipant(newPart);
             Close();
         }
     }

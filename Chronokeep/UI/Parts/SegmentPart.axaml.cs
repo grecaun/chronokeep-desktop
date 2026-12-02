@@ -134,7 +134,7 @@ public partial class SegmentPart : UserControl
             {
                 MySegment.LocationId = Constants.Timing.LOCATION_DUMMY;
             }
-            MySegment.CumulativeDistance = Convert.ToDouble(CumDistance.Text);
+            MySegment.CumulativeDistance = Convert.ToDouble(CumDistance.Text, CultureInfo.InvariantCulture);
             MySegment.DistanceUnit = DistanceUnit.SelectedIndex switch
             {
                 1 => Constants.Distances.KILOMETERS,

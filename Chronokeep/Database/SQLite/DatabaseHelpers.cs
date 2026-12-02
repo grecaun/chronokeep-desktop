@@ -27,6 +27,9 @@ namespace Chronokeep.Database.SQLite
             using SQLiteTransaction transaction = connection.BeginTransaction();
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText =
+                "DROP TABLE IF EXISTS chronoclocks;" +
+                "DROP TABLE IF EXISTS sms_subscriptions;" +
+                "DROP TABLE IF EXISTS registration_distances;" +
                 "DROP TABLE email_alert;" +
                 "DROP TABLE email_ban_list;" +
                 "DROP TABLE sms_ban_list;" +
@@ -55,6 +58,9 @@ namespace Chronokeep.Database.SQLite
             using SQLiteTransaction transaction = connection.BeginTransaction();
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText =
+                "DELETE FROM chronoclocks;" +
+                "DELETE FROM sms_subscriptions;" +
+                "DELETE FROM registration_distances;" +
                 "DELETE FROM email_alert;" +
                 "DELETE FROM email_ban_list;" +
                 "DELETE FROM sms_ban_list;" +
@@ -63,7 +69,8 @@ namespace Chronokeep.Database.SQLite
                 "DELETE FROM alarms;" +
                 "DELETE FROM timing_systems;" +
                 "DELETE FROM age_groups;" +
-                "DELETE FROM settings;" +
+                // Without the version the next start takes this for a new database and fails on tables that are already there.
+                $"DELETE FROM settings WHERE setting NOT IN ('{Constants.Settings.DATABASE_VERSION}', '{Constants.Settings.MINIMUM_COMPATIBLE_DATABASE}');" +
                 "DELETE FROM chipreads;" +
                 "DELETE FROM time_results;" +
                 "DELETE FROM segments;" +

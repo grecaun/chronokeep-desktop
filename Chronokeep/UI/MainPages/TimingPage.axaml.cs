@@ -373,6 +373,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         }
         foreach (TimingSystem sys in ourSystems)
         {
+            // Saved again from scratch, since its address may not be the one it was saved with.
+            database.RemoveTimingSystem(sys.SystemIdentifier);
             database.AddTimingSystem(sys);
         }
         timer.Stop();
@@ -819,7 +821,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             Log.D("UI.MainPages.TimingPage", "User wants to reset start time value.");
-            theEvent!.StartSeconds = 0;
+            // -1 is an event that hasn't started, 0 is one that started at midnight.
+            theEvent!.StartSeconds = -1;
             theEvent!.StartMilliseconds = 0;
             if (timerStarted)
             {
@@ -827,6 +830,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                 timer.Stop();
             }
             database.UpdateEvent(theEvent);
+            database.UpdateStart();
+            database.ResetTimingResultsEvent(theEvent.Identifier);
+            mWindow.NetworkClearResults();
+            mWindow.NotifyTimingWorker();
             StartTime.Text = "";
             ElapsedTime.Text = "00:00:00";
             StartRace.IsEnabled = true;
@@ -846,20 +853,24 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsEnabled = true;
         ElapsedRelativeToBox.IsVisible = waves.Count > 1;
-        foreach (Chronoclock clock in database.GetClocks().Where(clock => clock.Enabled))
-        {
-            try
-            {
-                _ = await clock.StartCountUp();
-            }
-            catch
-            {
-                Log.D("UI.MainPages.TimingPage", "Error starting Count Up.");
-            } // Exception may get thrown due to not waiting on the async method
-            // The clocks need to start as fast as possible, and it does not matter if the
-            // call fails (the clock is probably not connected to the same network)
-        }
+        // The clocks need to start as fast as possible, so they're all started at once, and the start is saved
+        // without waiting on them. One that can't be reached takes a while to give up.
+        List<Task> starting = [.. database.GetClocks().Where(clock => clock.Enabled).Select(StartClock)];
         StartTimeChanged();
+        await Task.WhenAll(starting);
+    }
+
+    private static async Task StartClock(Chronoclock clock)
+    {
+        try
+        {
+            _ = await clock.StartCountUp();
+        }
+        catch
+        {
+            // It does not matter if the call fails (the clock is probably not connected to the same network)
+            Log.D("UI.MainPages.TimingPage", "Error starting Count Up.");
+        }
     }
 
     private void OpenClock_Click(object? sender, RoutedEventArgs e)
@@ -1299,6 +1310,38 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         }
     }
 
+    /// <summary>Downloads the list of people who don't want emails. Tests replace it.</summary>
+    internal static Func<Task<bool>> UpdateBannedEmails { get; set; } = GlobalVars.UpdateBannedEmails;
+
+    /// <summary>
+    /// Finds the result to email each person, the last one they finished. People who did not finish, did not
+    /// start, or were removed from the event are left out.
+    /// </summary>
+    /// <param name="finishTimes">Every finish result in the event.</param>
+    /// <returns>One result for each person.</returns>
+    internal static List<TimeResult> GetEmailResults(List<TimeResult> finishTimes)
+    {
+        List<TimeResult> output = [.. finishTimes
+            .Where(x => Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId && !x.IsDnf() && !x.IsDns() && !x.Removed)
+            .GroupBy(x => x.EventSpecificId)
+            .Select(x => x.MaxBy(y => y.Occurrence)!)];
+        return output;
+    }
+
+    internal static string EmailsMessage(int sent, int failed)
+    {
+        string output = "There are no new emails to send.";
+        if (failed > 0)
+        {
+            output = $"{sent} sent, {failed} unable to be sent.";
+        }
+        else if (sent > 0)
+        {
+            output = "Emails sent.";
+        }
+        return output;
+    }
+
     private async void SendEmailsButton_Click(object? sender, RoutedEventArgs e)
     {
         try
@@ -1309,15 +1352,17 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                 return;
             }
             SendEmailsButton.Content = "Sending...";
-            await Task.Run(async () =>
+            string message = await Task.Run(async () =>
             {
+                int sent = 0;
+                int failed = 0;
                 HashSet<int> sentIDs = [];
                 List<int> idents = database.GetEmailAlerts(theEvent!.Identifier);
                 foreach (int esId in idents)
                 {
                     sentIDs.Add(esId);
                 }
-                List<TimeResult> finishTimes = database.GetFinishTimes(theEvent.Identifier);
+                List<TimeResult> finishTimes = GetEmailResults(database.GetFinishTimes(theEvent.Identifier));
                 ApiObject api = database.GetApi(theEvent.ApiId)!;
                 Dictionary<string, Participant> participantDictionary = [];
                 foreach (Participant p in database.GetParticipants(theEvent.Identifier))
@@ -1326,11 +1371,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                 }
 
                 int distances = database.GetDistances(theEvent.Identifier).Count(d => Constants.Timing.DISTANCE_NO_LINKED_ID == d.LinkedDistance);
-                GlobalVars.UpdateBannedEmails();
                 MailgunCredentials credentials = MailgunCredentials.GetCredentials(database);
                 if (!credentials.Valid())
                 {
-                    return;
+                    return "Emails not sent. Check the Mailgun settings.";
+                }
+                // Without the list we could send to people who have asked us not to.
+                if (!await UpdateBannedEmails() && GlobalVars.BannedEmails.Count < 1)
+                {
+                    return "Emails not sent. Unable to get the list of people who have unsubscribed.";
                 }
                 // One client for every email, so they share a connection, closed when it's disposed at the end.
                 using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(30) };
@@ -1364,25 +1413,31 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                         if (!response.IsSuccessStatusCode)
                         {
                             Log.E("UI.MainPages.TimingPage", $"Error sending email: {(int)response.StatusCode} {response.ReasonPhrase}");
+                            failed++;
                             continue;
                         }
                     }
                     catch (Exception ex)
                     {
                         Log.E("UI.MainPages.TimingPage", $"Error sending email: {ex.Message}");
+                        failed++;
                         continue;
                     }
                     database.AddEmailAlert(theEvent.Identifier, result.EventSpecificId);
+                    sentIDs.Add(result.EventSpecificId);
+                    sent++;
                 }
                 Log.D("UI.MainPages.TimingPage", "Async operation to send emails finished.");
+                return EmailsMessage(sent, failed);
             });
             Log.D("UI.MainPages.TimingPage", "Changing button back and sending dialog box.");
-            DialogBox.AsyncShow("Emails sent.");
+            DialogBox.AsyncShow(message);
             SendEmailsButton.Content = "Send Emails";
         }
         catch (Exception)
         {
             Log.D("UI.MainPages.TimingPage", "Error sending emails.");
+            SendEmailsButton.Content = "Send Emails";
         }
     }
 
@@ -1522,7 +1577,20 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     /// <summary>The event's finish results as a standalone web page, as Create HTML saves it.</summary>
     internal static string ResultsHtml(IdbInterface database, Event theEvent) =>
-        new HtmlResultsTemplate(theEvent, database.GetFinishTimes(theEvent.Identifier)).TransformText();
+        new HtmlResultsTemplate(theEvent, GetPageResults(theEvent, database.GetFinishTimes(theEvent.Identifier))).TransformText();
+
+    // People removed from the event aren't shown, and events with laps only show the last one of each person.
+    private static List<TimeResult> GetPageResults(Event theEvent, List<TimeResult> finishTimes)
+    {
+        List<TimeResult> output = [.. finishTimes.Where(x => !x.Removed)];
+        if (Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType)
+        {
+            output = [.. output
+                .GroupBy(x => (x.EventSpecificId, x.UnknownId))
+                .Select(x => x.MaxBy(y => y.Occurrence)!)];
+        }
+        return output;
+    }
 
     private void Export_Click(object? sender, RoutedEventArgs e)
     {

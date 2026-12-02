@@ -123,7 +123,14 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        smsSubscriptions.AddRange(subscriptions);
+                        // The database keeps one of each, so do the same here.
+                        foreach (ApiSmsSubscription sub in subscriptions)
+                        {
+                            if (!smsSubscriptions.Exists(x => x.Bib == sub.Bib && x.First == sub.First && x.Last == sub.Last && x.Phone == sub.Phone))
+                            {
+                                smsSubscriptions.Add(sub);
+                            }
+                        }
                     }
                 }
                 finally

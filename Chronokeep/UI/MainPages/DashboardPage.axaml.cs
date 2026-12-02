@@ -257,7 +257,10 @@ public partial class DashboardPage : UserControl, IMainPage
                                     {
                                         lastId = tmp;
                                     }
-                                    database.SetCurrentEvent(lastId);
+                                    if (lastId > 0)
+            {
+                database.SetCurrentEvent(lastId);
+            }
                                     UpdateView();
                                     mWindow.UpdateStatus();
                                 }
@@ -324,7 +327,17 @@ public partial class DashboardPage : UserControl, IMainPage
         newEvent.RegistrationRaceId = Constants.ApiConstants.NULL_EVENT_ID;
         newEvent.RegistrationCommentFields = "";
         newEvent.Identifier = -1;
+        // The event is added through the cache so it shows up in the list of events. Everything else goes straight
+        // from database to database. The cache only holds the current event, and its objects are the ones in use.
         saveTo.AddEvent(newEvent);
+        if (loadFrom is MemStore.MemStore loadStore)
+        {
+            loadFrom = loadStore.Saved;
+        }
+        if (saveTo is MemStore.MemStore saveStore)
+        {
+            saveTo = saveStore.Saved;
+        }
         newEvent.Identifier = saveTo.GetEventId(newEvent);
         // Only proceed if we managed to add the event, or we can find it.
         if (newEvent.Identifier <= 0) return newEvent.Identifier;
@@ -372,32 +385,35 @@ public partial class DashboardPage : UserControl, IMainPage
             item.LinkedDistance = distanceIdTranslation.GetValueOrDefault(item.LinkedDistance, Constants.Timing.DISTANCE_NO_LINKED_ID);
         }
         saveTo.AddDistances(linkedDistances);
+        foreach (Distance item in saveTo.GetDistances(newEvent.Identifier))
+        {
+            if (oldDistanceIdDictionary.TryGetValue(item.Name, out int oldDistId))
+            {
+                distanceIdTranslation[oldDistId] = item.Identifier;
+            }
+        }
         // Age groups rely only on the event, and the distance.
         // Age group id is used by EVENT_SPECIFIC
         Log.D("UI.DashboardPage", "Adding age groups.");
         List<AgeGroup> ageGroups = [];
         Dictionary<int, int> ageGroupIdTranslation = [];
-        // Key is START AGE
-        Dictionary<int, int> oldAgeGroupDictionary = [];
+        List<int> oldAgeGroupIds = [];
         foreach (AgeGroup item in loadFrom.GetAgeGroups(oldEvent.Identifier))
         {
             item.EventId = newEvent.Identifier;
-            oldAgeGroupDictionary[item.StartAge] = item.GroupId;
-            // Add the item to our list to save IFF it has a common DistanceID set to it.
-            if (item.DistanceId != Constants.Timing.COMMON_AGEGROUPS_DISTANCEID)
+            // Common and custom age groups don't belong to a distance.
+            if (item.DistanceId != Constants.Timing.COMMON_AGEGROUPS_DISTANCEID && item.DistanceId != Constants.Timing.AGEGROUPS_CUSTOM_DISTANCEID)
             {
                 if (!distanceIdTranslation.TryGetValue(item.DistanceId, out int oDistId)) continue;
                 item.DistanceId = oDistId;
             }
             ageGroups.Add(item);
+            oldAgeGroupIds.Add(item.GroupId);
         }
-        saveTo.AddAgeGroups(ageGroups);
-        foreach (AgeGroup item in saveTo.GetAgeGroups(newEvent.Identifier))
+        ageGroups = saveTo.AddAgeGroups(ageGroups);
+        for (int i = 0; i < ageGroups.Count; i++)
         {
-            if (oldAgeGroupDictionary.TryGetValue(item.StartAge, out int oAgId))
-            {
-                ageGroupIdTranslation[oAgId] = item.GroupId;
-            }
+            ageGroupIdTranslation[oldAgeGroupIds[i]] = ageGroups[i].GroupId;
         }
         // Locations are relied upon by SEGMENTS, CHIP_READS, and TIME_RESULTS
         Log.D("UI.DashboardPage", "Adding locations.");
@@ -466,37 +482,36 @@ public partial class DashboardPage : UserControl, IMainPage
         Log.D("UI.DashboardPage", "Adding participants.");
         List<Participant> participants = [];
         Dictionary<int, int> eventSpecificIdTranslation = [];
-        // Bib is the key here
-        Dictionary<string, int> oldEventSpecificDictionary = [];
+        List<int> oldEventSpecificIds = [];
         foreach (Participant item in loadFrom.GetParticipants(oldEvent.Identifier))
         {
             item.EventSpecific.EventIdentifier = newEvent.Identifier;
-            oldEventSpecificDictionary[item.EventSpecific.Bib] = item.EventSpecific.Identifier;
+
             // Only add the participant if we can translate their distance identifier.
             if (!distanceIdTranslation.TryGetValue(item.EventSpecific.DistanceIdentifier, out int oDistId)) continue;
             item.EventSpecific.DistanceIdentifier = oDistId;
             item.EventSpecific.AgeGroupId = ageGroupIdTranslation.GetValueOrDefault(item.EventSpecific.AgeGroupId, Constants.Timing.TIMERESULT_DUMMYAGEGROUP);
             participants.Add(item);
+            oldEventSpecificIds.Add(item.EventSpecific.Identifier);
         }
-        saveTo.AddParticipants(participants);
+        participants = saveTo.AddParticipants(participants);
+        // Adding someone doesn't save whether they've started or finished.
+        saveTo.UpdateParticipants(participants);
         // Translate old ID's to new ID's
-        foreach (Participant item in saveTo.GetParticipants(newEvent.Identifier))
+        for (int i = 0; i < participants.Count; i++)
         {
-            if (oldEventSpecificDictionary.TryGetValue(item.Bib, out int oEsId))
-            {
-                eventSpecificIdTranslation[oEsId] = item.EventSpecific.Identifier;
-            }
+            eventSpecificIdTranslation[oldEventSpecificIds[i]] = participants[i].EventSpecific.Identifier;
         }
+        eventSpecificIdTranslation[Constants.Timing.TIMERESULT_DUMMYPERSON] = Constants.Timing.TIMERESULT_DUMMYPERSON;
         // ChipReads depend on location_id.
         Log.D("UI.DashboardPage", "Adding ChipReads.");
         List<ChipRead> chipReads = [];
         Dictionary<int, int> readIdTranslation = [];
-        // (CHIP_NUMBER, BIB, SECONDS, MILLISECONDS) for the key
-        Dictionary<(string, string, long, int), int> oldReadDictionary = [];
+        List<int> oldReadIds = [];
         foreach (ChipRead item in loadFrom.GetChipReads(oldEvent.Identifier))
         {
             item.EventId = newEvent.Identifier;
-            oldReadDictionary[(item.ChipNumber, item.Bib, item.Seconds, item.Milliseconds)] = item.ReadId;
+
             // If the location is not a pre-set location, i.e. a custom location
             if (item.LocationId != Constants.Timing.LOCATION_START && item.LocationId != Constants.Timing.LOCATION_FINISH && item.LocationId != Constants.Timing.LOCATION_ANNOUNCER)
             {
@@ -505,15 +520,15 @@ public partial class DashboardPage : UserControl, IMainPage
             }
             // this is a known location (start, finish, or announce)
             chipReads.Add(item);
+            oldReadIds.Add(item.ReadId);
         }
-        saveTo.AddChipReads(chipReads);
-        foreach (ChipRead item in saveTo.GetChipReads(newEvent.Identifier))
+        chipReads = saveTo.AddChipReads(chipReads);
+        for (int i = 0; i < chipReads.Count; i++)
         {
-            if (oldReadDictionary.TryGetValue((item.ChipNumber, item.Bib, item.Seconds, item.Milliseconds), out int oReadId))
-            {
-                readIdTranslation[oReadId] = item.ReadId;
-            }
+            readIdTranslation[oldReadIds[i]] = chipReads[i].ReadId;
         }
+        // Results that didn't come from a read, such as DNFs.
+        readIdTranslation[Constants.Timing.TIMERESULT_DUMMYREAD] = Constants.Timing.TIMERESULT_DUMMYREAD;
         // Results rely upon read_id, location_id, and segment_id.
         Log.D("UI.DashboardPage", "Adding results.");
         List<TimeResult> results = [];
@@ -531,6 +546,8 @@ public partial class DashboardPage : UserControl, IMainPage
             item.LocationId = tLocId;
             item.SegmentId = tSegId;
             item.EventSpecificId = tEsId;
+            // The copy isn't linked to the website the results were uploaded to.
+            item.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
             results.Add(item);
         }
         saveTo.AddTimingResults(results);
@@ -663,7 +680,10 @@ public partial class DashboardPage : UserControl, IMainPage
             {
                 lastId = tmp;
             }
-            database.SetCurrentEvent(lastId);
+            if (lastId > 0)
+            {
+                database.SetCurrentEvent(lastId);
+            }
             UpdateView();
             mWindow.UpdateStatus();
         }
@@ -810,13 +830,10 @@ public partial class DashboardPage : UserControl, IMainPage
             Log.D("UI.DashboardPage", "Saving");
             EditButton.Content = Constants.DashboardLabels.WORKING;
             DisableEditableFields();
-            // If distance specific segments are being enabled/disabled then reset all segments
-            // so no residual segments stay around.
-            if (theEvent!.DistanceSpecificSegments != SegmentCheckBox.IsChecked)
-            {
-                database.ResetSegments(theEvent.Identifier);
-            }
-            theEvent.Name = EventNameTextBox.Text!;
+            // The event is the one in use everywhere, so remember what it was to know what's changed.
+            Event oldEvent = new();
+            oldEvent.CopyAll(theEvent!);
+            theEvent!.Name = EventNameTextBox.Text!;
             theEvent.YearCode = EventYearCodeTextBox.Text!;
             theEvent.Date = EventDates.From(EventDatePicker.SelectedDate ?? DateTime.Now);
             theEvent.RankedBy = RankBox.SelectedIndex switch
@@ -839,9 +856,7 @@ public partial class DashboardPage : UserControl, IMainPage
                     part.FormatData(useMaleFemale);
                 }
                 database.UpdateParticipants(participants);
-                // Results keep their own copy of each runner's gender, so build them again from the relabeled
-                // participants (the timing worker is told to below).
-                database.ResetTimingResultsEvent(theEvent.Identifier);
+                // Results keep their own copy of each runner's gender, so they're built again below.
             }
             theEvent.UseMaleFemale = useMaleFemale;
             try
@@ -853,24 +868,49 @@ public partial class DashboardPage : UserControl, IMainPage
                 theEvent.EventType = Constants.Timing.EVENT_TYPE_DISTANCE;
             }
             Log.D("UI.DashboardPage", "Updating database.");
-            // Check if we've changed the segment option
-            Event oldEvent = database.GetCurrentEvent()!;
+            // If distance specific segments are being enabled/disabled then reset all segments
+            // so no residual segments stay around.
             if (oldEvent.DistanceSpecificSegments != theEvent.DistanceSpecificSegments)
             {
                 Log.D("UI.DashboardPage", "Distance Specific Segments value has changed.");
                 database.ResetSegments(theEvent.Identifier);
             }
-            if (oldEvent.CommonAgeGroups != theEvent.CommonAgeGroups)
+            database.UpdateEvent(theEvent);
+            bool ageGroupsChanged = oldEvent.CommonAgeGroups != theEvent.CommonAgeGroups;
+            if (ageGroupsChanged)
             {
                 Log.D("UI.DashboardPage", "Common Age Groups value has changed.");
-                database.ResetAgeGroups(theEvent.Identifier);
+                // Custom groups are for awards and don't depend on this setting.
+                database.RemoveAgeGroups(database.GetAgeGroups(theEvent.Identifier).FindAll(x => Constants.Timing.AGEGROUPS_CUSTOM_DISTANCEID != x.DistanceId));
             }
-            if (oldEvent.DivisionsEnabled != theEvent.DivisionsEnabled)
+            // People's ages depend on the date.
+            if (ageGroupsChanged || oldEvent.Date != theEvent.Date)
             {
-                Log.D("UI.DashboardPage", "Divisions Enabled value has changed.");
-                database.UpdateDivisionsEnabled();
+                List<Participant> participants = database.GetParticipants(theEvent.Identifier);
+                if (ageGroupsChanged)
+                {
+                    foreach (Participant part in participants)
+                    {
+                        part.EventSpecific.AgeGroupId = Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
+                        part.EventSpecific.AgeGroupName = "";
+                    }
+                }
+                database.UpdateParticipants(participants);
             }
-            database.UpdateEvent(theEvent);
+            // Anything that changes how results are worked out starts them over.
+            if (ageGroupsChanged
+                || oldEvent.DistanceSpecificSegments != theEvent.DistanceSpecificSegments
+                || oldEvent.CommonStartFinish != theEvent.CommonStartFinish
+                || oldEvent.RankedBy != theEvent.RankedBy
+                || oldEvent.EventType != theEvent.EventType
+                || oldEvent.Date != theEvent.Date
+                || oldEvent.UseMaleFemale != theEvent.UseMaleFemale)
+            {
+                Log.D("UI.DashboardPage", "Results need to be recalculated.");
+                database.UpdateStart();
+                database.ResetTimingResultsEvent(theEvent.Identifier);
+                mWindow.NetworkClearResults();
+            }
             Log.D("UI.DashboardPage", "Updating view.");
             mWindow.NotifyTimingWorker();
             UpdateView();

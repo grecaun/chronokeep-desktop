@@ -347,7 +347,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="AutoChangelog"/>
-                    <Label VerticalAlignment="Center">Show changelog after update</Label>
+                    <Label VerticalAlignment="Center">Show what's new after update</Label>
                 </StackPanel>
             </StackPanel>
         </Grid>

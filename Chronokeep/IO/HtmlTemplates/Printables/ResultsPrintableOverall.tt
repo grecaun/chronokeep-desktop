@@ -90,7 +90,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		</style>
 	</head>
 	<body>
-		<div class='text-important table-header'><#= theEvent.YearCode #> <#= theEvent.Name #></div>
+		<div class='text-important table-header'><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></div>
 		<div class='text-important table-h3'>Overall Results</div>
 		<div class='text-important table-h4'><#= theEvent.LongDate #></div>
 		<div class='events-panel panel panel-default'>
@@ -98,7 +98,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			{ #>
 			<div>
 				<table>
-					<tr><td colspan='10' class='table-header text-important'><#= d #></td></tr>
+					<tr><td colspan='10' class='table-header text-important'><#= System.Net.WebUtility.HtmlEncode(d) #></td></tr>
 					<tr>
 						<td class="text-important table-label">Pl</td>
 						<td class="text-important table-label">Bib</td>
@@ -112,12 +112,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					{ #>
 					<tr>
 						<td><#= r.PrettyPlaceStr #></td>
-						<td><#= r.Bib #></td>
-						<td><#= r.PrettyParticipantName #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #></td>
 						<td><#= r.Gender != "Not Specified" ? r.GenderPlaceStr : "" #></td>
-						<td><#= r.Gender != "Not Specified" ? r.PrettyGender : "" #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.Gender != "Not Specified" ? r.PrettyGender : "") #></td>
 						<td><#= r.Gender != "Not Specified" ? r.AgePlaceStr : "" #></td>
-						<td><#= r.AgeGroupName #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.AgeGroupName) #></td>
 						<td>
 							<#= 
 								theEvent.EventType == Constants.Timing.EVENT_TYPE_TIME
@@ -139,12 +139,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					{ #>
 					<tr>
 						<td></td>
-						<td><#= r.Bib #></td>
-						<td><#= r.PrettyParticipantName #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #></td>
 						<td></td>
-						<td><#= r.Gender != "Not Specified" ? r.PrettyGender : "" #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.Gender != "Not Specified" ? r.PrettyGender : "") #></td>
 						<td></td>
-						<td><#= r.AgeGroupName #></td>
+						<td><#= System.Net.WebUtility.HtmlEncode(r.AgeGroupName) #></td>
 						<td>DNF</td>
 						<td>DNF</td>
 					</tr>

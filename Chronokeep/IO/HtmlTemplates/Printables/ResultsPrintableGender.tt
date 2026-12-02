@@ -93,18 +93,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		</style>
 	</head>
 	<body>
-		<div class='text-important table-header'><#= theEvent.YearCode #> <#= theEvent.Name #></div>
+		<div class='text-important table-header'><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></div>
 		<div class='text-important table-h3'>Gender Results</div>
 		<div class='text-important table-h4'><#= theEvent.LongDate #></div>
 		<div class='events-panel panel panel-default'>
 			<# foreach (string d in distanceResults.Keys.OrderBy(i => i))
 			{ #>
 			<div>
-				<div class='text-important table-header header-margin-top'><#= d #></div>
+				<div class='text-important table-header header-margin-top'><#= System.Net.WebUtility.HtmlEncode(d) #></div>
 				<# foreach (string gender in distanceResults[d].Keys.OrderBy(i => i))
 				{ #>
 					<table>
-						<tr><td colspan='9' class='table-header text-important'><#= gender.Equals("Man", StringComparison.OrdinalIgnoreCase) ? "Men" : gender.Equals("Woman", StringComparison.OrdinalIgnoreCase) ? "Women" : gender #></td></tr>
+						<tr><td colspan='9' class='table-header text-important'><#= System.Net.WebUtility.HtmlEncode(gender.Equals("Man", StringComparison.OrdinalIgnoreCase) ? "Men" : gender.Equals("Woman", StringComparison.OrdinalIgnoreCase) ? "Women" : gender) #></td></tr>
 						<tr>
 							<td class="text-important table-label">Pl</td>
 							<td class="text-important table-label">Bib</td>
@@ -118,9 +118,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						{ #>
 						<tr>
 							<td><#= r.GenderPlaceStr #></td>
-							<td><#= r.Bib #></td>
-							<td><#= r.PrettyParticipantName #></td>
-							<td><#= r.AgeGroupName #></td>
+							<td><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
+							<td><#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #></td>
+							<td><#= System.Net.WebUtility.HtmlEncode(r.AgeGroupName) #></td>
 							<td><#= r.PrettyPlaceStr #></td>
 							<td>
 								<#= 
@@ -144,9 +144,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 							{ #>
 							<tr>
 								<td></td>
-								<td><#= r.Bib #></td>
-								<td><#= r.PrettyParticipantName #></td>
-								<td><#= r.AgeGroupName #></td>
+								<td><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
+								<td><#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #></td>
+								<td><#= System.Net.WebUtility.HtmlEncode(r.AgeGroupName) #></td>
 								<td></td>
 								<td>DNF</td>
 								<td>DNF</td>

@@ -33,56 +33,56 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("<!doctype html>\n<html lang=\"en\">\n\t<head>\n\t\t<link rel='stylesheet' href='css/bootstrap.min.css'>\n\t\t<link rel='stylesheet' href='css/style.min.css'>\n\t\t<title>");
             
             #line 13 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden
             this.Write(" - ");
             
             #line 13 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(finish != null ? finish.PrettyParticipantName : "Unknown"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown")));
             
             #line default
             #line hidden
             this.Write("</title>\n\t</head>\n\t<body>\n\t\t<div>\n            <div class=\"container-sm m-2 p-4 mx-auto\">\n                <div class=\"p-2\">\n                    <div class=\"text-center text-important display-4 m-0\">");
             
             #line 19 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.YearCode));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.YearCode)));
             
             #line default
             #line hidden
             this.Write(" ");
             
             #line 19 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden
             this.Write("</div>\n                </div>\n                <div class=\"mx-auto fit-width mt-3\"><a href=\"/\" class=\"btn btn-secondary\">Back</a></div>\n            </div>\n            <div class=\"container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow\">\n                <div class=\"p-2\">\n                    <div class=\"text-center text-important display-4 m-0\">");
             
             #line 25 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(finish != null ? finish.PrettyParticipantName : "Unknown"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown")));
             
             #line default
             #line hidden
             this.Write("</div>\n                    <div class=\"text-center text-important text-secondary m-0\">");
             
             #line 26 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(finish == null ? "" : finish.Gender.Length < 1 || finish.Gender == "Not Specified" ? finish.Age(theEvent.Date) : $"{finish.Gender} - {finish.Age(theEvent.Date)}"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(finish == null ? "" : finish.Gender.Length < 1 || finish.Gender == "Not Specified" ? finish.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(finish.Gender)} - {finish.Age(theEvent.Date)}"));
             
             #line default
             #line hidden
             this.Write("</div>\n                </div>\n                <div class=\"h3 m-2 mt-0 text-center text-important text-secondary mx-auto\">");
             
             #line 28 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(finish != null ? finish.DistanceName : ""));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(finish != null ? finish.DistanceName : "")));
             
             #line default
             #line hidden
             this.Write("</div>\n                <div class=\"bib-box h4 m-2 p-2 mx-auto\">");
             
             #line 29 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(finish != null ? finish.Bib : ""));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(finish != null ? finish.Bib : "")));
             
             #line default
             #line hidden
@@ -173,7 +173,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("                                <div class=\"col-sm-4 text-center\">\n                                    <div class=\"h5 border-bottom\">");
             
             #line 61 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(rankingGender));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(rankingGender)));
             
             #line default
             #line hidden
@@ -201,7 +201,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("                                <div class=\"col-sm-4 text-center\">\n                                    <div class=\"h5 border-bottom\">");
             
             #line 67 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture($"{rankingGender} {finish.AgeGroupName}"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode($"{rankingGender} {finish.AgeGroupName}")));
             
             #line default
             #line hidden
@@ -257,7 +257,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\">\n                                        <td>");
             
             #line 92 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName)));
             
             #line default
             #line hidden

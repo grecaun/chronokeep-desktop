@@ -42,7 +42,7 @@ namespace Chronokeep.MemStore
                     seg.Identifier = output;
                     if (theEvent != null && seg.EventId == theEvent.Identifier && seg.Identifier > 0)
                     {
-                        segments[seg.Identifier] = seg;
+                        segments[seg.Identifier] = seg.Clone();
                     }
                 }
                 finally
@@ -71,7 +71,7 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent != null && seg.EventId == theEvent.Identifier && seg.Identifier > 0)
                         {
-                            segments[seg.Identifier] = seg;
+                            segments[seg.Identifier] = seg.Clone();
                         }
                     }
                 }
@@ -130,7 +130,7 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        output.AddRange(segments.Values);
+                        output.AddRange(segments.Values.Select(seg => seg.Clone()));
                     }
                     else
                     {

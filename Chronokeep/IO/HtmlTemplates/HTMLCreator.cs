@@ -46,7 +46,8 @@ namespace Chronokeep.IO.HtmlTemplates
             int numOverall,
             int numGender,
             int numAgeGroup,
-            Distance? distance)
+            Distance? distance,
+            int laps = 1)
         {
             this.result = result;
             this.numOverall = numOverall;
@@ -54,7 +55,8 @@ namespace Chronokeep.IO.HtmlTemplates
             this.numAgeGroup = numAgeGroup;
             GenderStr = result.Gender == "Man" ? "Men" : result.Gender == "Woman" ? "Women" : result.Gender == "Not Specified" || result.Gender.Equals("ns", StringComparison.OrdinalIgnoreCase) ? "" : result.Gender;
             AgeGroupStr = $"{GenderStr} {result.PrettyAgeGroupName()}".Trim();
-            distanceValue = distance?.DistanceValue ?? 0.0;
+            // The distance is the length of one lap in events with laps.
+            distanceValue = Math.Round((distance?.DistanceValue ?? 0.0) * laps, 3);
             distanceValueStr = distance?.DistanceUnit switch
             {
                 Constants.Distances.KILOMETERS => "kilometers",

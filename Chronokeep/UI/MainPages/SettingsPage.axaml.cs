@@ -122,12 +122,12 @@ public partial class SettingsPage : UserControl, IMainPage
                 ThemeColorBox.SelectedIndex = themeOffset + 2;
                 break;
         }
-        if (int.TryParse(database.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!.Value, out int uploadInt) && uploadInt is > 0 and < 60)
+        if (int.TryParse(database.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!.Value, out int uploadInt) && uploadInt is > 0 and <= 60)
         {
             UploadSlider.Value = uploadInt;
             UploadBlock.Text = uploadInt.ToString();
         }
-        if (int.TryParse(database.GetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL)!.Value, out int downloadInt) && downloadInt is > 0 and < 60)
+        if (int.TryParse(database.GetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL)!.Value, out int downloadInt) && downloadInt is > 0 and <= 60)
         {
             DownloadSlider.Value = downloadInt;
             DownloadBlock.Text = downloadInt.ToString();

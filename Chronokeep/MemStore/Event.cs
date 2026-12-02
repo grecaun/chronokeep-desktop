@@ -251,6 +251,7 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && theEvent.Identifier == anEvent.Identifier)
                     {
                         theEvent.CopyAll(anEvent);
+                        SetBuiltInLocations();
                     }
                     foreach (Event ev in allEvents.Where(ev => ev.Identifier == anEvent.Identifier))
                     {
@@ -340,6 +341,7 @@ namespace Chronokeep.MemStore
                     {
                         theEvent.FinishIgnoreWithin = anEvent.FinishIgnoreWithin;
                         theEvent.FinishMaxOccurrences = anEvent.FinishMaxOccurrences;
+                        SetBuiltInLocations();
                     }
                     foreach (Event ev in allEvents.Where(ev => ev.Identifier == anEvent.Identifier))
                     {
@@ -373,6 +375,7 @@ namespace Chronokeep.MemStore
                     {
                         theEvent.StartWindow = anEvent.StartWindow;
                         theEvent.StartMaxOccurrences = anEvent.StartMaxOccurrences;
+                        SetBuiltInLocations();
                     }
                     foreach (Event ev in allEvents.Where(ev => ev.Identifier == anEvent.Identifier))
                     {
@@ -408,6 +411,7 @@ namespace Chronokeep.MemStore
                         theEvent.StartMaxOccurrences = anEvent.StartMaxOccurrences;
                         theEvent.FinishIgnoreWithin = anEvent.FinishIgnoreWithin;
                         theEvent.FinishMaxOccurrences = anEvent.FinishMaxOccurrences;
+                        SetBuiltInLocations();
                     }
                     foreach (Event ev in allEvents.Where(ev => ev.Identifier == anEvent.Identifier))
                     {

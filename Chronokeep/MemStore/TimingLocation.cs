@@ -42,7 +42,7 @@ namespace Chronokeep.MemStore
                     tp.Identifier = output;
                     if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0)
                     {
-                        locations[tp.Identifier] = tp;
+                        locations[tp.Identifier] = tp.Clone();
                     }
                 }
                 finally
@@ -71,7 +71,7 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0)
                         {
-                            locations[tp.Identifier] = tp;
+                            locations[tp.Identifier] = tp.Clone();
                         }
                     }
                 }
@@ -128,7 +128,7 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        output.AddRange(locations.Values.Where(loc => loc.Identifier != Constants.Timing.LOCATION_FINISH && loc.Identifier != Constants.Timing.LOCATION_START && loc.Identifier != Constants.Timing.LOCATION_ANNOUNCER));
+                        output.AddRange(locations.Values.Where(loc => loc.Identifier != Constants.Timing.LOCATION_FINISH && loc.Identifier != Constants.Timing.LOCATION_START && loc.Identifier != Constants.Timing.LOCATION_ANNOUNCER).Select(loc => loc.Clone()));
                     }
                     else
                     {

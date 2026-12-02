@@ -23,6 +23,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -95,8 +96,16 @@ public partial class ChangeEventWindow : ChronokeepWindow
         Event? one = (Event?)EventList.SelectedItem;
         if (one == null) return;
         Log.D("UI.ChangeEventWindow", $"Selected event has ID of {one.Identifier}");
-        database.RemoveEvent(one.Identifier);
-        UpdateEventBox();
+        DialogBox.AsyncShow(
+            $"Are you sure you want to delete {one.Name}? This cannot be undone.",
+            "Yes",
+            "No",
+            () =>
+            {
+                database.RemoveEvent(one.Identifier);
+                UpdateEventBox();
+            }
+        );
     }
 
     private void CancelButton_Click(object? sender, RoutedEventArgs e)

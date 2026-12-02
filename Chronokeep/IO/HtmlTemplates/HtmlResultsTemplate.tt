@@ -29,13 +29,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 	<head>
 		<link rel='stylesheet' href='css/bootstrap.min.css'>
 		<link rel='stylesheet' href='css/style.min.css'>
-		<title><#= theEvent.Name #> Results</title>
+		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> Results</title>
 	</head>
 	<body>
 		<div>
             <div class="row container-lg lg-max-width mx-auto d-flex mt-4 mb-3 align-items-stretch">
                 <div class="col-md-10 flex-fill text-center mx-auto m-1">
-                    <p class="text-important mb-2 mt-1 h1"><#= theEvent.YearCode #> <#= theEvent.Name #></p>
+                    <p class="text-important mb-2 mt-1 h1"><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></p>
                 </div>
 			</div>
 			<div>
@@ -52,21 +52,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 								<# if (distanceResults.Keys.Count > 1) { #>
 									<ul class="nav nav-tabs nav-fill">
 										<# foreach (string d in distanceResults.Keys ) { #>
-											<li class="nav-item" key="distance-<#= d #>">
-												<a class="nav-link text-important h5 text-secondary" href="#<#= d #>" role="button"><#= d #></a>
+											<li class="nav-item" key="distance-<#= System.Net.WebUtility.HtmlEncode(d) #>">
+												<a class="nav-link text-important h5 text-secondary" href="#<#= System.Net.WebUtility.HtmlEncode(d) #>" role="button"><#= System.Net.WebUtility.HtmlEncode(d) #></a>
 											</li>
 										<# } #>
 									</ul>
 								<# } #>
 								<div id="results-parent">
 									<# foreach (string d in distanceResults.Keys) { #>
-										<div class="table-responsive-sm m-3" key="<#= d #>" id="<#= d #>">
+										<div class="table-responsive-sm m-3" key="<#= System.Net.WebUtility.HtmlEncode(d) #>" id="<#= System.Net.WebUtility.HtmlEncode(d) #>">
 											<table class="table table-sm">
 												<# if (theEvent.EventType == Constants.Timing.EVENT_TYPE_TIME) { #>
 													<thead>
 														<# if (distanceResults.Keys.Count > 1) { #>
 															<tr>
-																<td class="table-distance-header text-important text-center" colSpan="10"><#= d #></td>
+																<td class="table-distance-header text-important text-center" colSpan="10"><#= System.Net.WebUtility.HtmlEncode(d) #></td>
 															</tr>
 														<# } #>
 														<tr>
@@ -83,24 +83,24 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 													</thead>
 													<tbody>
 														<# foreach (TimeResult r in distanceResults[d]) { #>
-															<tr key="<#= r.Bib #>">
-																<td class="overflow-hidden-sm text-center"><#= r.Bib #></td>
+															<tr key="<#= System.Net.WebUtility.HtmlEncode(r.Bib) #>">
+																<td class="overflow-hidden-sm text-center"><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
 																<td class="text-center"><#= r.PrettyPlaceStr #></td>
 																<td>
 																	<# if (linkPart) { #>
-																		<a class="nav-link m-0 p-0" href="part/<#= r.Bib #>">
+																		<a class="nav-link m-0 p-0" href="part/<#= System.Net.WebUtility.HtmlEncode(r.Bib) #>">
 																	<# } #>
-																	<#= r.PrettyParticipantName #>
+																	<#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #>
 																	<# if (linkPart) { #>
 																		</a>
 																	<# } #>
 																</td>
 																<td class="overflow-hidden-lg text-center"><#= r is { Finish: true,PrettyGender.Length: > 0 }  ? r.GenderPlaceStr : "" #></td>
-																<td class="overflow-hidden-lg text-center"><#= r.PrettyGender #></td>
+																<td class="overflow-hidden-lg text-center"><#= System.Net.WebUtility.HtmlEncode(r.PrettyGender) #></td>
 																<td class="overflow-hidden-lg text-center"><#= r is { Finish: true,PrettyGender.Length: > 0 } ? r.AgePlaceStr : "" #></td>
 																<td class="overflow-hidden-lg text-center"><#= r.Age(theEvent.Date) #></td>
 																<td class="overflow-hidden-lg text-center"><#= r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
-																<td class="text-center"><#= r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName #></td>
+																<td class="text-center"><#= System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName) #></td>
 															</tr>
 														<# } #>
 													</tbody>
@@ -108,7 +108,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 													<thead>
 														<# if (distanceResults.Keys.Count > 1) { #>
 															<tr>
-																<td class="table-distance-header text-important text-center" colSpan="10"><#= d #></td>
+																<td class="table-distance-header text-important text-center" colSpan="10"><#= System.Net.WebUtility.HtmlEncode(d) #></td>
 															</tr>
 														<# } #>
 														<tr>
@@ -125,20 +125,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 													</thead>
 													<tbody>
 														<# foreach (TimeResult r in distanceResults[d]) { #>
-															<tr key="<#= r.Bib #>">
-																<td class="overflow-hidden-sm text-center"><#= r.Bib #></td>
+															<tr key="<#= System.Net.WebUtility.HtmlEncode(r.Bib) #>">
+																<td class="overflow-hidden-sm text-center"><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
 																<td class="text-center"><#= r.PrettyPlaceStr #></td>
 																<td>
 																	<# if (linkPart) { #>
-																		<a class="nav-link m-0 p-0" href="part/<#= r.Bib #>">
+																		<a class="nav-link m-0 p-0" href="part/<#= System.Net.WebUtility.HtmlEncode(r.Bib) #>">
 																	<# } #>
-																	<#= r.PrettyParticipantName #>
+																	<#= System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) #>
 																	<# if (linkPart) { #>
 																		</a>
 																	<# } #>
 																</td>
 																<td class="overflow-hidden-lg text-center"><#= r is { Finish: true,PrettyGender.Length: > 0 } ? r.GenderPlaceStr : "" #></td>
-																<td class="overflow-hidden-lg text-center"><#= r.PrettyGender #></td>
+																<td class="overflow-hidden-lg text-center"><#= System.Net.WebUtility.HtmlEncode(r.PrettyGender) #></td>
 																<td class="overflow-hidden-lg text-center"><#= r is { Finish: true,PrettyGender.Length: > 0 } ? r.AgePlaceStr : "" #></td>
 																<td class="overflow-hidden-lg text-center"><#= r.Age(theEvent.Date) #></td>
 																<td class="overflow-hidden-lg text-center"><#= r.ChipLapTime #></td>

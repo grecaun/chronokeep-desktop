@@ -98,6 +98,26 @@ public partial class ImportLogWindow : ChronokeepWindow
         Frame.Content = new ImportLogPage2(this, importer);
     }
 
+    /// <summary>
+    /// The status to give a read from a saved log. The ones set by hand are kept, the rest are worked out again.
+    /// </summary>
+    /// <param name="saved">The status in the log.</param>
+    /// <returns>The status for the read.</returns>
+    private static int SavedStatus(string saved)
+    {
+        int output = Constants.Timing.CHIPREAD_STATUS_NONE;
+        if (int.TryParse(saved, out int status)
+            && status is Constants.Timing.CHIPREAD_STATUS_IGNORE
+                or Constants.Timing.CHIPREAD_STATUS_DNF
+                or Constants.Timing.CHIPREAD_STATUS_DNS
+                or Constants.Timing.CHIPREAD_STATUS_DNF_IGNORE
+                or Constants.Timing.CHIPREAD_STATUS_DNS_IGNORE)
+        {
+            output = status;
+        }
+        return output;
+    }
+
     public async void Import(LogImporter.Type type, int iLocationId, int chipColumn, int timeColumn)
     {
         try
@@ -123,7 +143,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                             locationId,
                             data.Headers[1].Substring(4, 12),
                             date,
-                            Convert.ToInt32(data.Headers[1].Substring(2, 2)),
+                            Convert.ToInt32(data.Headers[1].Substring(2, 2), 16),
                             data.Headers[1].Length == 36 ? 0 : 1
                         ));
                         int numEntries = data.Data.Count;
@@ -138,7 +158,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                                 locationId,
                                 data.Data[counter][1].Substring(4, 12),
                                 date,
-                                Convert.ToInt32(data.Data[counter][1].Substring(2, 2)),
+                                Convert.ToInt32(data.Data[counter][1].Substring(2, 2), 16),
                                 data.Data[counter][1].Length == 36 ? 0 : 1
                             ));
                         }
@@ -149,7 +169,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                         chipReads.AddRange(from object[] line in data.Data
                             select new ChipRead(theEvent.Identifier, // event id
                                 locationId, // location id
-                                Constants.Timing.CHIPREAD_STATUS_NONE, // status
+                                SavedStatus(line[1].ToString()!), // status
                                 line[2].ToString()!.Trim(), // chip number
                                 Convert.ToInt64(line[3]), // seconds
                                 Convert.ToInt32(line[4]), // milliseconds

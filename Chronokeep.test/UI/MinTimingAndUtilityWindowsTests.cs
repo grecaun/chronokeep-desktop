@@ -3,7 +3,7 @@ using Avalonia.Headless.XUnit;
 using Chronokeep.Helpers;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Objects;
-using Chronokeep.Objects.Changelog;
+
 using Chronokeep.Objects.ChronokeepPortal;
 using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Test.UI.Infrastructure;
@@ -223,36 +223,29 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Changelog_opens_with_the_five_newest_versions_and_the_newest_open()
+        public void Whats_new_opens_the_changelog_page()
         {
             AboutPage page = Open();
 
             Click(Find<Button>(page, "Changelog"));
-            ChangeLogWindow window = AddedWindow<ChangeLogWindow>();
 
-            List<Entry> entries = [.. Find<ListBox>(window, "LogList").ItemsSource!.Cast<Entry>()];
-            Assert.Equal(5, entries.Count);
-            Assert.Equal("2.0.0", entries[0].Version.TrimStart('v'));
-            Assert.Equal("1.9.10", entries[1].Version.TrimStart('v'));
-            Assert.True(entries[0].IsExpanded);
-            Assert.All(entries.Skip(1), e => Assert.False(e.IsExpanded));
+            Uri opened = Assert.Single(OpenedPages);
+            Assert.Equal(Path.Combine(AppContext.BaseDirectory, "help", "changelog.html"), opened.LocalPath);
+            Assert.True(File.Exists(opened.LocalPath));
+            Assert.Empty(MainWindow.AddedWindows);
         }
 
         [AvaloniaTheory]
-        [InlineData(true, Constants.Settings.SETTING_TRUE)]
-        [InlineData(false, Constants.Settings.SETTING_FALSE)]
-        public void Changelog_remembers_whether_to_show_after_updates(bool show, string stored)
+        [InlineData("v2.0.0", null, true)]
+        [InlineData("v2.0.0", "v1.9.10", true)]
+        [InlineData("v2.0.1", "v2.0.0", true)]
+        [InlineData("v2.0.0", "v2.0.0", false)]
+        [InlineData("v1.9.10", "v2.0.0", false)]
+        [InlineData("v2.0.0", "not a version", true)]
+        [InlineData("not a version", "v2.0.0", false)]
+        public void Whats_new_is_offered_the_first_time_a_version_is_opened(string running, string? saved, bool offered)
         {
-            AboutPage page = Open();
-            Click(Find<Button>(page, "Changelog"));
-            ChangeLogWindow window = AddedWindow<ChangeLogWindow>();
-
-            Find<ToggleSwitch>(window, "AutoChangelogToggleSwitch").IsChecked = show;
-            Click(Find<Button>(window, "CancelButton"));
-
-            Assert.False(window.IsVisible);
-            Assert.Equal(stored, Db.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value);
-            Assert.Equal(1, MainWindow.WindowFinalizeCalls);
+            Assert.Equal(offered, global::Chronokeep.UI.MainWindow.IsNewVersion(running, saved));
         }
     }
 

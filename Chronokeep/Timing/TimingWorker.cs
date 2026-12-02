@@ -91,6 +91,9 @@ namespace Chronokeep.Timing
                 if (!distances.TryGetValue(result.RealDistanceName, out Distance? dist)
                     || !dist.SmsEnabled
                     || Constants.Timing.TIMERESULT_DUMMYPERSON == result.EventSpecificId
+                    || result.IsDnf()
+                    || result.IsDns()
+                    || result.Removed
                     || alertsSent.Contains((result.EventSpecificId, result.SegmentId))
                     || result.SystemTime.CompareTo(fifteenPrior) <= 0)
                 {
@@ -774,7 +777,7 @@ namespace Chronokeep.Timing
                                     if (toSendTo.Count > 0)
                                     {
                                         // Update banned phones list.
-                                        GlobalVars.UpdateBannedPhones();
+                                        await GlobalVars.UpdateBannedPhones();
                                         Dictionary.Apis.TryGetValue(theEvent.ApiId, out ApiObject? api);
                                         SendSmsAlerts(
                                             toSendTo,

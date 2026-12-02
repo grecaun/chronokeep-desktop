@@ -28,7 +28,37 @@ namespace Chronokeep.MemStore
     {
         /**
          * Distance Functions
+         *
+         * Distances, segments, locations, and age groups are copied on the way in and on the way out.
+         * Pages change the ones they're given before deciding whether to save them.
          */
+
+        // Caller must hold memStoreLock.
+        private static void UpdateDistanceNames()
+        {
+            distanceNameDict.Clear();
+            foreach (Distance dist in distances.Values)
+            {
+                distanceNameDict[dist.Name] = dist;
+            }
+        }
+
+        // The database drops everything that belongs to a distance along with it. Caller must hold memStoreLock.
+        private static void RemoveCachedDistance(int identifier)
+        {
+            if (!distances.Remove(identifier)) return;
+            UpdateDistanceNames();
+            foreach (int id in (from p in participants.Values where p.EventSpecific.DistanceIdentifier == identifier select p.EventSpecific.Identifier).ToList())
+            {
+                participants.Remove(id);
+            }
+            foreach (int id in (from s in segments.Values where s.DistanceId == identifier select s.Identifier).ToList())
+            {
+                segments.Remove(id);
+            }
+            ageGroups.Remove(identifier);
+            SetAgeGroups();
+        }
 
         public int AddDistance(Distance dist)
         {
@@ -41,8 +71,8 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && dist.EventIdentifier == theEvent.Identifier && dist.Identifier > 0)
                     {
-                        distances[dist.Identifier] = dist;
-                        distanceNameDict[dist.Name] = dist;
+                        distances[dist.Identifier] = dist.Clone();
+                        UpdateDistanceNames();
                     }
                 }
                 finally
@@ -71,8 +101,8 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent == null || dist.EventIdentifier != theEvent.Identifier || dist.Identifier <= 0)
                             continue;
-                        distances[dist.Identifier] = dist;
-                        distanceNameDict[dist.Name] = dist;
+                        distances[dist.Identifier] = dist.Clone();
+                        UpdateDistanceNames();
                     }
                 }
                 finally
@@ -97,7 +127,10 @@ namespace Chronokeep.MemStore
                 if (!memStoreLock.TryEnter(LockTimeout)) return output;
                 try
                 {
-                    distances.TryGetValue(divId, out output);
+                    if (distances.TryGetValue(divId, out Distance? known))
+                    {
+                        output = known.Clone();
+                    }
                 }
                 finally
                 {
@@ -151,7 +184,7 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        output.AddRange(distances.Values);
+                        output.AddRange(distances.Values.Select(dist => dist.Clone()));
                     }
                     else
                     {
@@ -180,22 +213,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    distances.Remove(identifier);
-                    string distName = "";
-                    foreach (Distance dist in distances.Values.Where(dist => dist.Identifier == identifier))
-                    {
-                        distName = dist.Name;
-                        break;
-                    }
-                    if (distName.Length > 0)
-                    {
-                        distanceNameDict.Remove(distName);
-                    }
-                    List<int> participantsToRemove = (from p in participants.Values where p.EventSpecific.DistanceIdentifier == identifier select p.EventSpecific.Identifier).ToList();
-                    foreach (int i in participantsToRemove)
-                    {
-                        participants.Remove(i);
-                    }
+                    RemoveCachedDistance(identifier);
                 }
                 finally
                 {
@@ -218,13 +236,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    distances.Remove(dist.Identifier);
-                    distanceNameDict.Remove(dist.Name);
-                    List<int> participantsToRemove = (from p in participants.Values where p.EventSpecific.DistanceIdentifier == dist.Identifier select p.EventSpecific.Identifier).ToList();
-                    foreach (int i in participantsToRemove)
-                    {
-                        participants.Remove(i);
-                    }
+                    RemoveCachedDistance(dist.Identifier);
                 }
                 finally
                 {
@@ -256,10 +268,7 @@ namespace Chronokeep.MemStore
                         }
                         old.Update(dist);
                     }
-                    foreach (Distance old in distanceNameDict.Values.Where(dist.Equals))
-                    {
-                        old.Update(dist);
-                    }
+                    UpdateDistanceNames();
                     foreach (Participant p in participants.Values.Where(p => p.EventSpecific.DistanceIdentifier == dist.Identifier))
                     {
                         p.EventSpecific.DistanceName = dist.Name;
@@ -299,10 +308,6 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent == null || theEvent.Identifier != eventId) return;
                     foreach (Distance old in distances.Values.Where(old => old.Wave == wave))
-                    {
-                        old.SetWaveTime(wave, seconds, milliseconds);
-                    }
-                    foreach (Distance old in distanceNameDict.Values.Where(old => old.Wave == wave))
                     {
                         old.SetWaveTime(wave, seconds, milliseconds);
                     }

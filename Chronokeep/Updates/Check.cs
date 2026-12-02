@@ -134,7 +134,7 @@ namespace Chronokeep.Updates
                         $"Chronokeep {latestVersion} is available.",
                         "Open Release",
                         "Later",
-                        () => OpenInBrowser(releasePage)
+                        () => HelpPages.Open(new Uri(releasePage))
                         );
                 }
                 else if (messageOnNoUpdate)
@@ -161,24 +161,6 @@ namespace Chronokeep.Updates
                 output = release.HtmlUrl;
             }
             return output;
-        }
-
-        private static void OpenInBrowser(string url)
-        {
-            try
-            {
-                // The shell picks the default browser: open on macOS, xdg-open on Linux.
-                using Process browser = new();
-                browser.StartInfo = new ProcessStartInfo(url)
-                {
-                    UseShellExecute = true
-                };
-                browser.Start();
-            }
-            catch (Exception e)
-            {
-                Log.E("Updates.Check", $"Unable to open the release page. {e.Message}");
-            }
         }
 
         /// <summary>

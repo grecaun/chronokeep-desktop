@@ -47,6 +47,18 @@ namespace Chronokeep.MemStore
             }
         }
 
+        // Caller must hold memStoreLock.
+        private static void CacheAgeGroup(AgeGroup group)
+        {
+            if (theEvent == null || group.EventId != theEvent.Identifier) return;
+            if (!ageGroups.TryGetValue(group.DistanceId, out List<AgeGroup>? groups))
+            {
+                groups = [];
+                ageGroups[group.DistanceId] = groups;
+            }
+            groups.Add(group.Clone());
+        }
+
         public int AddAgeGroup(AgeGroup group)
         {
             Log.D("MemStore", "AddAgeGroup");
@@ -56,12 +68,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    if (!ageGroups.TryGetValue(group.DistanceId, out List<AgeGroup>? value))
-                    {
-                        value = [];
-                        ageGroups[group.DistanceId] = value;
-                    }
-                    value.Add(group);
+                    CacheAgeGroup(group);
                     SetAgeGroups();
                 }
                 finally
@@ -88,12 +95,7 @@ namespace Chronokeep.MemStore
                 {
                     foreach (AgeGroup group in output)
                     {
-                        if (!ageGroups.TryGetValue(group.DistanceId, out List<AgeGroup>? value))
-                        {
-                            value = [];
-                            ageGroups[group.DistanceId] = value;
-                        }
-                        value.Add(group);
+                        CacheAgeGroup(group);
                     }
                     SetAgeGroups();
                 }
@@ -123,7 +125,7 @@ namespace Chronokeep.MemStore
                     {
                         foreach (List<AgeGroup> groups in ageGroups.Values)
                         {
-                            output.AddRange(groups);
+                            output.AddRange(groups.Select(group => group.Clone()));
                         }
                     }
                     else
@@ -157,7 +159,7 @@ namespace Chronokeep.MemStore
                     {
                         if (ageGroups.TryGetValue(distanceId, out List<AgeGroup>? groups))
                         {
-                            output.AddRange(groups);
+                            output.AddRange(groups.Select(group => group.Clone()));
                         }
                     }
                     else

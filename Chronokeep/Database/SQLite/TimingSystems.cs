@@ -28,7 +28,7 @@ namespace Chronokeep.Database.SQLite
         internal static int AddTimingSystem(TimingSystem system, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO timing_systems (ts_ip, ts_port, ts_location, ts_type)" +
+            command.CommandText = "DELETE FROM timing_systems WHERE ts_ip=@ip; INSERT INTO timing_systems (ts_ip, ts_port, ts_location, ts_type)" +
                 " VALUES (@ip, @port, @location, @type);";
             command.Parameters.AddRange(
             [

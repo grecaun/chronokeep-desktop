@@ -100,6 +100,9 @@ namespace Chronokeep.Objects
             return EventIdentifier == other.EventIdentifier && Identifier == other.Identifier;
         }
 
+        /// <summary>A copy that can be changed without changing this one.</summary>
+        public Distance Clone() => (Distance)MemberwiseClone();
+
         public void Update(Distance other)
         {
             Name = other.Name;
@@ -118,6 +121,7 @@ namespace Chronokeep.Objects
             Type = other.Type;
             Ranking = other.Ranking;
             SmsEnabled = other.SmsEnabled;
+            Upload = other.Upload;
             Certification = other.Certification;
         }
 

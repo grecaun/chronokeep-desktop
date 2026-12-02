@@ -20,7 +20,7 @@ namespace Chronokeep.Test.MemStore
             Store = CreateStore(Db);
         }
 
-        private static MemStoreType CreateStore(IdbInterface database)
+        internal static MemStoreType CreateStore(IdbInterface database)
         {
             ConstructorInfo ctor = typeof(MemStoreType).GetConstructor(
                 BindingFlags.NonPublic | BindingFlags.Instance, [typeof(IdbInterface)])!;

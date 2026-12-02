@@ -49,8 +49,11 @@ namespace Chronokeep.Helpers
         /// </summary>
         public virtual Participant? OldBibRow(Participant local)
         {
-            local.Identifier = -1;
-            return local;
+            // A copy, since the person found may be the one in use and is about to be given their new bib.
+            Participant output = local.Clone();
+            output.Identifier = Constants.Timing.PARTICIPANT_DUMMYIDENTIFIER;
+            output.EventSpecific.Identifier = -1;
+            return output;
         }
 
         /// <summary>Edited in Chronokeep since it was last uploaded or downloaded.</summary>

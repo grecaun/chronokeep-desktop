@@ -51,21 +51,21 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("<!doctype html>\n<html lang=\"en\">\n\t<head>\n\t\t<link rel='stylesheet' href='css/bootstrap.min.css'>\n\t\t<link rel='stylesheet' href='css/style.min.css'>\n\t\t<title>");
             
             #line 13 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden
             this.Write(" Results</title>\n\t</head>\n\t<body>\n\t\t<div>\n            <div class=\"row container-lg lg-max-width mx-auto d-flex mt-4 mb-3 align-items-stretch\">\n                <div class=\"col-md-10 flex-fill text-center mx-auto m-1\">\n                    <p class=\"text-important mb-2 mt-1 h1\">");
             
             #line 19 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.YearCode));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.YearCode)));
             
             #line default
             #line hidden
             this.Write(" ");
             
             #line 19 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden
@@ -100,21 +100,21 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t<li class=\"nav-item\" key=\"distance-");
             
             #line 36 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link text-important h5 text-secondary\" href=\"#");
             
             #line 37 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
             this.Write("\" role=\"button\">");
             
             #line 37 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
@@ -142,14 +142,14 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t<div class=\"table-responsive-sm m-3\" key=\"");
             
             #line 44 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
             this.Write("\" id=\"");
             
             #line 44 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
@@ -170,7 +170,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"table-distance-header text-important text-center\" colSpan=\"10\">");
             
             #line 50 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
@@ -191,14 +191,14 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr key=\"");
             
             #line 67 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-sm text-center\">");
             
             #line 68 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
@@ -219,7 +219,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
             
             #line 72 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
@@ -233,7 +233,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line 74 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.PrettyParticipantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName)));
             
             #line default
             #line hidden
@@ -261,7 +261,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line 80 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.PrettyGender));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.PrettyGender)));
             
             #line default
             #line hidden
@@ -289,7 +289,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
             
             #line 84 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName)));
             
             #line default
             #line hidden
@@ -317,7 +317,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"table-distance-header text-important text-center\" colSpan=\"10\">");
             
             #line 92 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
@@ -338,14 +338,14 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr key=\"");
             
             #line 109 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-sm text-center\">");
             
             #line 110 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
@@ -366,7 +366,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
             
             #line 114 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
@@ -380,7 +380,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line 116 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.PrettyParticipantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName)));
             
             #line default
             #line hidden
@@ -408,7 +408,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line 122 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.PrettyGender));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.PrettyGender)));
             
             #line default
             #line hidden

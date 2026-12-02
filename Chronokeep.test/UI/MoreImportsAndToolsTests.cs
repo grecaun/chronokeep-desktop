@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.IO;
 using Chronokeep.Objects;
-using Chronokeep.Objects.Changelog;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.ChipAssignment;
 using Chronokeep.UI.ChipAssignment.Parts;
@@ -18,8 +17,7 @@ using ClosedXML.Excel;
 namespace Chronokeep.Test.UI
 {
     /// <summary>
-    /// Excel participant imports, Chronokeep and IPICO timing logs, the Chip Tool, SMS alerts by wave,
-    /// and the changelog window.
+    /// Excel participant imports, Chronokeep and IPICO timing logs, the Chip Tool, and SMS alerts by wave.
     /// </summary>
     public class MoreImportsAndToolsTests : UiTestBase
     {
@@ -286,32 +284,6 @@ namespace Chronokeep.Test.UI
 
             Assert.All(Db.GetDistances(e.Identifier), d => Assert.False(d.SmsEnabled));
             Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
-        }
-
-        [AvaloniaFact]
-        public void Changelog_shows_the_five_newest_versions_with_the_newest_open()
-        {
-            Db.SetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG, Constants.Settings.SETTING_TRUE);
-            ChangeLogWindow window = Show(ChangeLogWindow.NewWindow(MainWindow, Db));
-
-            List<Entry> entries = [.. Find<ItemsControl>(window, "LogList").ItemsSource!.Cast<Entry>()];
-            Assert.Equal(5, entries.Count);
-            Assert.Equal("v2.0.0", entries[0].Version);
-            Assert.True(entries[0].IsExpanded);
-            Assert.All(entries.Skip(1), en => Assert.False(en.IsExpanded));
-            Assert.True(Find<ToggleSwitch>(window, "AutoChangelogToggleSwitch").IsChecked);
-        }
-
-        [AvaloniaFact]
-        public void Changelog_remembers_whether_to_show_itself_automatically()
-        {
-            Db.SetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG, Constants.Settings.SETTING_TRUE);
-            ChangeLogWindow window = Show(ChangeLogWindow.NewWindow(MainWindow, Db));
-
-            Find<ToggleSwitch>(window, "AutoChangelogToggleSwitch").IsChecked = false;
-            Click(Find<Button>(window, "CancelButton"));
-
-            Assert.Equal(Constants.Settings.SETTING_FALSE, Db.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value);
         }
     }
 }

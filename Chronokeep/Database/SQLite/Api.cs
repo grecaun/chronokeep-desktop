@@ -27,6 +27,12 @@ namespace Chronokeep.Database.SQLite
     {
         internal static int AddApi(ApiObject anApi, SQLiteConnection connection)
         {
+            // Adding the same url and key again would replace the one that's there, leaving its events without an API.
+            int known = GetApiId(anApi, connection);
+            if (known > 0)
+            {
+                return known;
+            }
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "INSERT INTO results_api (api_type, api_url, api_auth_token, api_nickname, api_web_url)" +
                 " VALUES (@type, @url, @token, @nickname, @weburl);";
@@ -43,10 +49,23 @@ namespace Chronokeep.Database.SQLite
             return (int)outVal;
         }
 
+        private static int GetApiId(ApiObject anApi, SQLiteConnection connection)
+        {
+            SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT api_id FROM results_api WHERE api_url=@url AND api_auth_token=@token;";
+            command.Parameters.AddRange(
+            [
+                new SQLiteParameter("@url", anApi.Url),
+                new SQLiteParameter("@token", anApi.AuthToken)
+            ]);
+            object? output = command.ExecuteScalar();
+            return output == null ? -1 : Convert.ToInt32(output);
+        }
+
         internal static void UpdateApi(ApiObject anApi, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "UPDATE results_api SET api_type=@type, api_url=@url, api_auth_token=@token, api_nickname=@nickname, api_web_url=@weburl WHERE api_id=@id;";
+            command.CommandText = "UPDATE OR IGNORE results_api SET api_type=@type, api_url=@url, api_auth_token=@token, api_nickname=@nickname, api_web_url=@weburl WHERE api_id=@id;";
             command.Parameters.AddRange(
             [
                 new SQLiteParameter("@type", anApi.Type),

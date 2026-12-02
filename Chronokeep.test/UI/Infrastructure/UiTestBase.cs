@@ -5,14 +5,19 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Chronokeep.Database;
 using Chronokeep.Objects;
+using Chronokeep.Helpers;
 using Chronokeep.Test.Database;
+using Chronokeep.Test.MemStore;
 using Chronokeep.UI.Util;
+using MemStoreType = Chronokeep.MemStore.MemStore;
 
 namespace Chronokeep.Test.UI.Infrastructure
 {
     /// <summary>
-    /// Base for headless UI tests: a fresh SQLite database (from <see cref="DatabaseTestBase"/>),
+    /// Base for headless UI tests: a fresh SQLite database (from <see cref="DatabaseTestBase"/>)
+    /// behind a memory store like the app's,
     /// a <see cref="FakeMainWindow"/>, and helpers to host, find, click, and wait on controls.
     /// Every window a test opens is closed on dispose.
     /// </summary>
@@ -21,8 +26,25 @@ namespace Chronokeep.Test.UI.Infrastructure
         protected FakeMainWindow MainWindow { get; } = new();
         private readonly List<Window> openWindows = [];
 
+        /// <summary>
+        /// What the app gives its pages: the memory store, with the database behind it. The store hands out
+        /// and keeps objects where the database makes new ones, so pages have to be tested on the store.
+        /// </summary>
+        internal new MemStoreType Db { get; }
+
+        /// <summary>What was really saved, without the memory store.</summary>
+        internal SqLiteInterface SavedDb => base.Db;
+
+        internal override IdbInterface HelperDb => Db;
+
+        /// <summary>The web pages Chronokeep tried to open in the browser.</summary>
+        protected List<Uri> OpenedPages { get; } = [];
+
         protected UiTestBase()
         {
+            Db = MemStoreTestBase.CreateStore(base.Db);
+            // Pages are recorded instead of opened in the browser.
+            HelpPages.Open = OpenedPages.Add;
             // MainWindow writes the default app settings at startup; pages read them unguarded.
             Constants.Settings.SetupSettings(Db);
         }

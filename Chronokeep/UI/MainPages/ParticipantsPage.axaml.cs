@@ -704,7 +704,12 @@ public partial class ParticipantsPage : UserControl, IMainPage
         IList selected = ParticipantsList.SelectedItems;
         List<Participant> parts = [];
         parts.AddRange(selected.Cast<Participant>());
+        if (parts.Count < 1) return;
         database.RemoveParticipantEntries(parts);
+        // The people left may have moved up, and the web server may still show the people who were removed.
+        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        mWindow.NetworkClearResults();
+        mWindow.NotifyTimingWorker();
         UpdateView();
     }
 

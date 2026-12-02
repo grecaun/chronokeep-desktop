@@ -75,6 +75,9 @@ namespace Chronokeep.Objects
             return EndAge >= 99 ? $"Over {StartAge}" : Name;
         }
 
+        /// <summary>A copy that can be changed without changing this one.</summary>
+        public AgeGroup Clone() => (AgeGroup)MemberwiseClone();
+
         public int CompareTo(AgeGroup? other)
         {
             if (other == null) return 1;

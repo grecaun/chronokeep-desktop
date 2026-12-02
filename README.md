@@ -94,7 +94,8 @@ ten minutes.
 Pushing a tag runs `.github/workflows/deploy.yml`, which builds the Windows installer (with Inno Setup and
 `install-script.iss`), the Linux `.deb` and `.rpm` (with nfpm, from `packaging/linux`) and the macOS `.dmg`
 (from `packaging/macos`), then uploads them to the tag's release with a `SHA256SUMS` file and build
-attestations. Changes for each version are listed in `Chronokeep/changelog/<version>.json`.
+attestations. Changes for each version are listed in
+`Chronokeep/help/changelog.html`, which the program opens from What's New on the About page.
 
 ## License
 

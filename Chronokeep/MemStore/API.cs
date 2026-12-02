@@ -32,14 +32,15 @@ namespace Chronokeep.MemStore
 
         public int AddApi(ApiObject anApi)
         {
-            Log.D("MemStore", "UpdateAgeGroup");
+            Log.D("MemStore", "AddAPI");
             anApi.Identifier = database.AddApi(anApi);
             try
             {
                 memStoreLock.Enter();
                 try
                 {
-                    apis[anApi.Identifier] = anApi;
+                    // The same url and key gives back the API that's already there.
+                    apis.TryAdd(anApi.Identifier, anApi);
                 }
                 finally
                 {
@@ -145,6 +146,8 @@ namespace Chronokeep.MemStore
         {
             Log.D("MemStore", "UpdateAPI");
             database.UpdateApi(anApi);
+            // The database ignores a url and key another API already has, so keep what was saved.
+            anApi = database.GetApi(anApi.Identifier) ?? anApi;
             try
             {
                 memStoreLock.Enter();

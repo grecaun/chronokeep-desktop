@@ -143,6 +143,9 @@ namespace Chronokeep.Objects
         /// <summary>Put back in the race by hand; later downloads won't remove it again.</summary>
         public bool IsReactivated => Constants.Registration.IsReactivated(Removed);
 
+        /// <summary>A copy that can be changed without changing this one.</summary>
+        public EventSpecific Clone() => (EventSpecific)MemberwiseClone();
+
         public void CopyFrom(EventSpecific other)
         {
             EventIdentifier = other.EventIdentifier;

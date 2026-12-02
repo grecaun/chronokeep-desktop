@@ -54,8 +54,8 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@url", clock.Url),
                 new SQLiteParameter("@enabled", clock.Enabled ? 1 : 0)
                 ]);
-            command.ExecuteNonQuery();
-            return (int)connection.LastInsertRowId;
+            // A clock with a name or url that's already taken is ignored.
+            return command.ExecuteNonQuery() > 0 ? (int)connection.LastInsertRowId : -1;
         }
 
         public static void UpdateClock(Chronoclock clock, SQLiteConnection connection)

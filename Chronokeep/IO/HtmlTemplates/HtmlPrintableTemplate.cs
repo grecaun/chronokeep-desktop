@@ -67,7 +67,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     ".0\">\n\t\t<title>");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(result.PrettyParticipantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(result.PrettyParticipantName)));
             
             #line default
             #line hidden
@@ -143,14 +143,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					<div class=""roboto text-center d-2 m-0 mt-3"">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(result.DistanceName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(result.DistanceName)));
             
             #line default
             #line hidden
             this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-1 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(result.PrettyParticipantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(result.PrettyParticipantName)));
             
             #line default
             #line hidden
@@ -235,7 +235,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(GenderStr));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(GenderStr)));
             
             #line default
             #line hidden
@@ -258,7 +258,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(AgeGroupStr));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(AgeGroupStr)));
             
             #line default
             #line hidden

@@ -444,10 +444,13 @@ namespace Chronokeep.Network.Runsignup
 
         public override Participant? OldBibRow(Participant local)
         {
-            local.Identifier = -1;
-            local.EventSpecific.ExternalId = "";
-            local.EventSpecific.Removed = RunsignupDownload.BibChanged;
-            return local;
+            // A copy, since the person found may be the one in use and is about to be given their new bib.
+            Participant output = local.Clone();
+            output.Identifier = Constants.Timing.PARTICIPANT_DUMMYIDENTIFIER;
+            output.EventSpecific.Identifier = -1;
+            output.EventSpecific.ExternalId = "";
+            output.EventSpecific.Removed = RunsignupDownload.BibChanged;
+            return output;
         }
 
         public override Participant Updated(RsuParticipant item, Participant old)

@@ -66,6 +66,9 @@ namespace Chronokeep.Objects
             return Identifier == other.Identifier && EventIdentifier == other.EventIdentifier;
         }
 
+        /// <summary>A copy that can be changed without changing this one.</summary>
+        public TimingLocation Clone() => (TimingLocation)MemberwiseClone();
+
         public void CopyFrom(TimingLocation other)
         {
             EventIdentifier = other.EventIdentifier;

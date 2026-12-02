@@ -102,6 +102,9 @@ namespace Chronokeep.Objects
                 Occurrence == other.Occurrence;
         }
 
+        /// <summary>A copy, id included, that can be changed without changing this one.</summary>
+        public Segment Clone() => (Segment)MemberwiseClone();
+
         public void CopyFrom(Segment other)
         {
             EventId = other.EventId;

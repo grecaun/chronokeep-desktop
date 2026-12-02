@@ -33,14 +33,14 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             this.Write("<html>\n\t<head>\n\t\t<style type=\"text/css\">\n\t\t\t/*\n\t\t\t * Set website details.\n\t\t\t */\n\t\t\t.text-center {\n\t\t\t  text-align: center;\n\t\t\t}\n\t\t\t/**\n\t\t\t * Table options for results.\n\t\t\t */\n\t\t\t.table-header {\n\t\t\t  text-align: center;\n\t\t\t  font-size: 26px;\n\t\t\t  padding: 0px;\n\t\t\t  margin-top: 0px;\n\t\t\t  margin-bottom: 2px;\n\t\t\t}\n\t\t\t.table-h3 {\n\t\t\t  text-align: center;\n\t\t\t  font-size: 22px;\n\t\t\t  padding: 0px;\n\t\t\t  margin-top: 0px;\n\t\t\t  margin-bottom: 4px;\n\t\t\t}\n\t\t\t.table-h4 {\n\t\t\t  text-align: center;\n\t\t\t  font-size: 18px;\n\t\t\t  padding: 0px;\n\t\t\t  margin-top: 0px;\n\t\t\t  margin-bottom: 4px;\n\t\t\t}\n\t\t\t.header-margin-top {\n\t\t      margin-top: 20px;\n\t\t\t}\n\t\t\t.table-label {\n\t\t\t  font-size: 18px;\n\t\t\t}\n\t\t\t.table-info {\n\t\t\t  text-align: center;\n\t\t\t  padding-top: 4px;\n\t\t\t}\n\t\t\ttable {\n\t\t\t  min-width: 360px;\n\t\t\t  overflow: hidden;\n\t\t\t  margin-top: 20px;\n\t\t\t}\n\t\t\t.panel-center {\n\t\t\t  text-align: center;\n\t\t\t}\n\t\t\ttd {\n\t\t\t  padding: 5px;\n\t\t\t  text-align: center;\n\t\t\t  border: 1px solid #E7E7E7;\n\t\t\t}\n\t\t\ttable {\n\t\t\t  width: 100%;\n\t\t\t  border-collapse: collapse;\n\t\t\t  border-radius: 10px;\n\t\t\t  border-style: hidden;\n\t\t\t  box-shadow: 0 0 0 1px #E7E7E7;\n\t\t\t}\n\t\t\t@page {\n\t\t\t\tsize: A4 portrait;\n\t\t\t\tmargin: 10mm;\n\t\t\t}\n\t\t</style>\n\t</head>\n\t<body>\n\t\t<div class='text-important table-header'>");
             
             #line 78 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.YearCode));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.YearCode)));
             
             #line default
             #line hidden
             this.Write(" ");
             
             #line 78 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden
@@ -62,7 +62,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             this.Write("\t\t\t<div>\n\t\t\t\t<div class='text-important table-header header-margin-top'>");
             
             #line 85 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(d));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(d)));
             
             #line default
             #line hidden
@@ -77,7 +77,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             this.Write("\t\t\t\t\t<table>\n\t\t\t\t\t\t<tr><td colspan='9' class='table-header text-important'>");
             
             #line 89 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(group));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(group)));
             
             #line default
             #line hidden
@@ -115,14 +115,14 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             this.Write("</td>\n\t\t\t\t\t\t\t<td>");
             
             #line 104 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Bib));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.Bib)));
             
             #line default
             #line hidden
             this.Write("</td>\n\t\t\t\t\t\t\t<td>");
             
             #line 105 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/Printables/AwardsPrintable.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.ParticipantName));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.ParticipantName)));
             
             #line default
             #line hidden

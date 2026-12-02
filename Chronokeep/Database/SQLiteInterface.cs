@@ -37,16 +37,14 @@ namespace Chronokeep.Database
          */
         private const int Version = 76;
         public const int MINIMUM_COMPATIBLE_VERSION = 63;
+        // Reads give up after a few seconds. Writes wait for the lock however long it takes, since nothing
+        // checks whether a write worked and giving up would lose what was being saved.
         private readonly Lock dbLock = new();
 
         public void Initialize()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 0");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 0");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 Setup.Initialize(Version, info);
@@ -65,11 +63,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 1");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 1");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -88,11 +82,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 117");
             List<Distance> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 117");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -114,11 +104,7 @@ namespace Chronokeep.Database
         public void RemoveDistance(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 2");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 2");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -140,11 +126,7 @@ namespace Chronokeep.Database
         public void UpdateDistance(Distance d)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 3");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 3");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -253,11 +235,7 @@ namespace Chronokeep.Database
         public void SetWaveTimes(int eventId, int wave, long seconds, int milliseconds)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 8");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 8");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -279,11 +257,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 9");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 9");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -306,11 +280,7 @@ namespace Chronokeep.Database
         public void RemoveEvent(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 10");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 10");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -327,11 +297,7 @@ namespace Chronokeep.Database
         public void UpdateEvent(Event anEvent)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 11");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 11");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -436,11 +402,7 @@ namespace Chronokeep.Database
         public void SetStartOptions(Event anEvent)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 17");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 17");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -457,11 +419,7 @@ namespace Chronokeep.Database
         public void SetFinishOptions(Event anEvent)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 18");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 18");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -478,11 +436,7 @@ namespace Chronokeep.Database
         public void SetStartFinishOptions(Event anEvent)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 170");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 170");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -504,11 +458,7 @@ namespace Chronokeep.Database
         {
             Participant? output = null;
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 19");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 19");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -531,11 +481,7 @@ namespace Chronokeep.Database
         {
             List<Participant> output = [];
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 20");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 20");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -557,11 +503,7 @@ namespace Chronokeep.Database
         public void RemoveParticipant(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 21");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 21");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -578,11 +520,7 @@ namespace Chronokeep.Database
         public void RemoveParticipantEntry(Participant person)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 124");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 124");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -603,11 +541,7 @@ namespace Chronokeep.Database
         public void RemoveParticipantEntries(List<Participant> participants)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 22");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 22");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -631,11 +565,7 @@ namespace Chronokeep.Database
         public void UpdateParticipant(Participant person)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 25");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 25");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 //person.FormatData();
@@ -657,11 +587,7 @@ namespace Chronokeep.Database
         public void UpdateParticipants(List<Participant> participants)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 26");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 26");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -921,11 +847,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 35");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 35");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -944,11 +866,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 118");
             List<TimingLocation> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 118");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -975,11 +893,7 @@ namespace Chronokeep.Database
         public void RemoveTimingLocation(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 36");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 36");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -996,11 +910,7 @@ namespace Chronokeep.Database
         public void UpdateTimingLocation(TimingLocation tl)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 37");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 37");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1068,11 +978,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 40");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 40");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1095,11 +1001,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 41");
             List<Segment> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 41");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1125,11 +1027,7 @@ namespace Chronokeep.Database
         public void RemoveSegment(Segment seg)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 42");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 42");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1146,11 +1044,7 @@ namespace Chronokeep.Database
         public void RemoveSegment(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 43");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 43");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1171,11 +1065,7 @@ namespace Chronokeep.Database
         public void RemoveSegments(List<Segment> segments)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 44");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 44");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1199,11 +1089,7 @@ namespace Chronokeep.Database
         public void UpdateSegment(Segment seg)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 45");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 45");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1224,11 +1110,7 @@ namespace Chronokeep.Database
         public void UpdateSegments(List<Segment> segments)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 46");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 46");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1298,11 +1180,7 @@ namespace Chronokeep.Database
         public void ResetSegments(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 49");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 49");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1346,11 +1224,7 @@ namespace Chronokeep.Database
         public void AddTimingResult(TimeResult result)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 51");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 51");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1371,11 +1245,7 @@ namespace Chronokeep.Database
                 return;
             }
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 52");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 52");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1399,11 +1269,7 @@ namespace Chronokeep.Database
         public void RemoveTimingResult(TimeResult tr)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 53");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 53");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1535,11 +1401,7 @@ namespace Chronokeep.Database
         public void UpdateTimingResult(TimeResult oldResult, string newTime)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 57");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 57");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1556,11 +1418,7 @@ namespace Chronokeep.Database
         public void SetUploadedTimingResults(List<TimeResult> results)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 129");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 129");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1650,11 +1508,7 @@ namespace Chronokeep.Database
         public void ResetTimingResultsEvent(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 60");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 60");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1671,11 +1525,7 @@ namespace Chronokeep.Database
         public void ResetTimingResultsPlacements(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 64");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 64");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1696,11 +1546,7 @@ namespace Chronokeep.Database
         public void HardResetDatabase()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 67");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 67");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1718,11 +1564,7 @@ namespace Chronokeep.Database
         public void ResetDatabase()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 68");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 68");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1743,11 +1585,7 @@ namespace Chronokeep.Database
         public void AddBibChipAssociation(int eventId, List<BibChipAssociation> assoc)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 77");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 77");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1810,11 +1648,7 @@ namespace Chronokeep.Database
         public void RemoveBibChipAssociation(int eventId, string chip)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 80");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 80");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1836,11 +1670,7 @@ namespace Chronokeep.Database
         public void RemoveBibChipAssociation(BibChipAssociation assoc)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 81");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 81");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1857,11 +1687,7 @@ namespace Chronokeep.Database
         public void RemoveBibChipAssociations(List<BibChipAssociation> assocs)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 82");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 82");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1890,11 +1716,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 83");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 83");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1917,11 +1739,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 84");
             List<ChipRead> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 84");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1947,11 +1765,7 @@ namespace Chronokeep.Database
         public void UpdateChipRead(ChipRead read)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 85");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 85");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -1972,11 +1786,7 @@ namespace Chronokeep.Database
         public void UpdateChipReads(List<ChipRead> reads)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 86");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 86");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2000,11 +1810,7 @@ namespace Chronokeep.Database
         public void SetChipReadStatus(ChipRead read)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 87");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 87");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2029,11 +1835,7 @@ namespace Chronokeep.Database
                 return;
             }
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 88");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 88");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2058,11 +1860,7 @@ namespace Chronokeep.Database
         {
             if (reads.Count < 1) return;
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 89");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 89");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2288,11 +2086,7 @@ namespace Chronokeep.Database
         public void SetAppSetting(AppSetting setting)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 96");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 96");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2313,11 +2107,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 107");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 107");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2340,11 +2130,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 108");
             List<AgeGroup> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 108");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2370,11 +2156,7 @@ namespace Chronokeep.Database
         public void UpdateAgeGroup(AgeGroup group)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 109");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 109");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2391,11 +2173,7 @@ namespace Chronokeep.Database
         public void RemoveAgeGroup(AgeGroup group)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 110");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 110");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2412,11 +2190,7 @@ namespace Chronokeep.Database
         public void RemoveAgeGroups(int eventId, int distanceId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 111");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 111");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2433,11 +2207,7 @@ namespace Chronokeep.Database
         public void RemoveAgeGroups(List<AgeGroup> groups)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 123");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 123");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2454,11 +2224,7 @@ namespace Chronokeep.Database
         public void ResetAgeGroups(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 135");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 135");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2526,11 +2292,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 113");
             int output = Constants.Timing.TIMINGSYSTEM_UNKNOWN;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 113");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2548,11 +2310,7 @@ namespace Chronokeep.Database
         public void UpdateTimingSystem(TimingSystem system)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 114");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 114");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2569,11 +2327,7 @@ namespace Chronokeep.Database
         public void SetTimingSystems(List<TimingSystem> systems)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 115");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 115");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2595,11 +2349,7 @@ namespace Chronokeep.Database
         public void RemoveTimingSystem(int systemId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 116");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 116");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2684,11 +2434,7 @@ namespace Chronokeep.Database
         {
             int output = -1;
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 125");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 125");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2706,11 +2452,7 @@ namespace Chronokeep.Database
         public void UpdateApi(ApiObject anApi)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 126");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 126");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2727,11 +2469,7 @@ namespace Chronokeep.Database
         public void RemoveApi(int identifier)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 127");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 127");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2825,11 +2563,7 @@ namespace Chronokeep.Database
         public void SetRegistrationDistances(int eventId, List<RegistrationDistance> distances)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 177");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 177");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2847,11 +2581,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 138");
             List<Alarm> output = [];
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 138");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2870,11 +2600,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 139");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 139");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2915,11 +2641,7 @@ namespace Chronokeep.Database
         public void DeleteAlarms(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 142");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 142");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2936,11 +2658,7 @@ namespace Chronokeep.Database
         public void DeleteAlarm(Alarm alarm)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 143");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 143");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2957,11 +2675,7 @@ namespace Chronokeep.Database
         public void AddRemoteReaders(int eventId, List<RemoteReader> readers)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 144");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 144");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2978,11 +2692,7 @@ namespace Chronokeep.Database
         public void DeleteRemoteReaders(int eventId, List<RemoteReader> readers)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 145");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 145");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -2999,11 +2709,7 @@ namespace Chronokeep.Database
         public void DeleteRemoteReader(int eventId, RemoteReader reader)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 146");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 146");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3043,11 +2749,7 @@ namespace Chronokeep.Database
         public void AddSmsAlert(int eventId, int eventspecificId, int segmentId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 148");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 148");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3087,11 +2789,7 @@ namespace Chronokeep.Database
         public void AddEmailAlert(int eventId, int eventspecificId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 156");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 156");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3131,11 +2829,7 @@ namespace Chronokeep.Database
         public void RemoveEmailAlert(int eventId, int eventspecificId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 164");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 164");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3175,11 +2869,7 @@ namespace Chronokeep.Database
         public void AddBannedPhone(string phone)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 151");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 151");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3196,11 +2886,7 @@ namespace Chronokeep.Database
         public void AddBannedPhones(List<string> phones)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 152");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 152");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3217,11 +2903,7 @@ namespace Chronokeep.Database
         public void RemoveBannedPhones(List<string> phones)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 162");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 162");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3261,11 +2943,7 @@ namespace Chronokeep.Database
         public void AddBannedEmail(string email)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 154");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 154");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3282,11 +2960,7 @@ namespace Chronokeep.Database
         public void AddBannedEmails(List<string> emails)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 155");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 155");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3303,11 +2977,7 @@ namespace Chronokeep.Database
         public void RemoveBannedEmails(List<string> emails)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 163");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 163");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3347,11 +3017,7 @@ namespace Chronokeep.Database
         public void AddSmsSubscriptions(int eventId, List<ApiSmsSubscription> subscriptions)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 160");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 160");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3375,11 +3041,7 @@ namespace Chronokeep.Database
         public void DeleteSmsSubscriptions(int eventId)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 161");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 161");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3396,11 +3058,7 @@ namespace Chronokeep.Database
         public void RemoveBannedEmail(string email)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 165");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 165");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3417,11 +3075,7 @@ namespace Chronokeep.Database
         public void RemoveBannedPhone(string phone)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 165");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 165");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3438,11 +3092,7 @@ namespace Chronokeep.Database
         public void ClearBannedEmails()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 167");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 167");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3459,11 +3109,7 @@ namespace Chronokeep.Database
         public void ClearBannedPhones()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 168");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 168");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3508,11 +3154,7 @@ namespace Chronokeep.Database
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 173");
             int output = -1;
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 173");
-                return output;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3530,11 +3172,7 @@ namespace Chronokeep.Database
         public void UpdateClock(Chronoclock clock)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 174");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 174");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");
@@ -3551,11 +3189,7 @@ namespace Chronokeep.Database
         public void RemoveClocks(List<Chronoclock> clocks)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 175");
-            if (!dbLock.TryEnter(3000))
-            {
-                Log.D("SQLiteInterface", "Failed to grab Lock: ID 175");
-                return;
-            }
+            dbLock.Enter();
             try
             {
                 SQLiteConnection connection = new($"Data Source={info};Version=3");

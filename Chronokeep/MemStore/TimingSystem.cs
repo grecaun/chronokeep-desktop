@@ -30,6 +30,15 @@ namespace Chronokeep.MemStore
          * TimingSystem Functions
          */
 
+        // Found by id because pages may have changed the IP address. Caller must hold memStoreLock.
+        private static void RemoveCachedSystem(int systemId)
+        {
+            foreach (string ip in (from entry in timingSystems where entry.Value.SystemIdentifier == systemId select entry.Key).ToList())
+            {
+                timingSystems.Remove(ip);
+            }
+        }
+
         public int AddTimingSystem(TimingSystem system)
         {
             Log.D("MemStore", "AddTimingSystem");
@@ -88,7 +97,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    timingSystems.Remove(system.IpAddress.Trim());
+                    RemoveCachedSystem(system.SystemIdentifier);
                 }
                 finally
                 {
@@ -111,16 +120,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    string ip = "";
-                    foreach (TimingSystem system in timingSystems.Values.Where(system => system.SystemIdentifier == systemId))
-                    {
-                        ip = system.IpAddress.Trim();
-                        break;
-                    }
-                    if (ip.Length > 0)
-                    {
-                        timingSystems.Remove(ip);
-                    }
+                    RemoveCachedSystem(systemId);
                 }
                 finally
                 {

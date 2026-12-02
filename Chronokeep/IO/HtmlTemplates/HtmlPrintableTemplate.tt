@@ -31,7 +31,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		<link rel='stylesheet' href='css/bootstrap.min.css'>
 		<link rel='stylesheet' href='css/style.min.css'>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<title><#= result.PrettyParticipantName #></title>
+		<title><#= System.Net.WebUtility.HtmlEncode(result.PrettyParticipantName) #></title>
 		<style>
 			@font-face {
 				font-family: "Roboto";
@@ -71,8 +71,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					<img class="img" src="images/boston.png" style="display:block;margin-left:auto;">
 				</div>
 				<div class="col-auto">
-					<div class="roboto text-center d-2 m-0 mt-3"><#= result.DistanceName #></div>
-					<div class="roboto text-center d-1 m-0"><#= result.PrettyParticipantName #></div>
+					<div class="roboto text-center d-2 m-0 mt-3"><#= System.Net.WebUtility.HtmlEncode(result.DistanceName) #></div>
+					<div class="roboto text-center d-1 m-0"><#= System.Net.WebUtility.HtmlEncode(result.PrettyParticipantName) #></div>
 				</div>
 				<div class="col-auto img">
 					<img class="img" src="images/personal.png">
@@ -103,13 +103,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					<div class="roboto text-center d-2 m-0"><#= result.GenderPlace #></div>
 					<div class="divider mx-auto"></div>
 					<div class="roboto text-center d-2 m-0"><#= numGender #></div>
-					<div class="roboto text-center d-2 m-0"><#= GenderStr #></div>
+					<div class="roboto text-center d-2 m-0"><#= System.Net.WebUtility.HtmlEncode(GenderStr) #></div>
 				</div>
 				<div class="col-auto min-col">
 					<div class="roboto text-center d-2 m-0"><#= result.AgePlace #></div>
 					<div class="divider mx-auto"></div>
 					<div class="roboto text-center d-2 m-0"><#= numAgeGroup #></div>
-					<div class="roboto text-center d-2 m-0"><#= AgeGroupStr #></div>
+					<div class="roboto text-center d-2 m-0"><#= System.Net.WebUtility.HtmlEncode(AgeGroupStr) #></div>
 				</div>
 			</div>
 		</div>

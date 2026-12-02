@@ -162,11 +162,18 @@ namespace Chronokeep.Test.UI
         {
             Event keep = AddEvent("Keep Me", DateString(2026, 4));
             Event drop = AddEvent("Drop Me", DateString(2026, 10));
+            AllowDialogs();
             ChangeEventWindow window = OpenChangeEvent();
             await WaitUntil(() => Listed(window).Count == 2);
 
             Find<ListBox>(window, "EventList").SelectedItem = Listed(window).Single(ev => ev.Identifier == drop.Identifier);
             Click(Find<Button>(window, "DeleteButton"));
+            // Nothing is deleted until it's confirmed.
+            Answer(await WaitForDialog("delete Drop Me"), yes: false);
+            Assert.Equal(2, Db.GetEvents().Count);
+
+            Click(Find<Button>(window, "DeleteButton"));
+            Answer(await WaitForDialog("delete Drop Me"), yes: true);
             await WaitUntil(() => Listed(window).Count == 1, because: "the list to refresh");
 
             Assert.Equal(keep.Identifier, Assert.Single(Db.GetEvents()).Identifier);

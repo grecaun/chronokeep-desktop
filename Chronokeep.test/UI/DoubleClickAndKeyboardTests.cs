@@ -372,7 +372,7 @@ namespace Chronokeep.Test.UI
 
             PressKey(startTime, PhysicalKey.Enter, RawInputModifiers.Control);
 
-            Assert.Equal(0, Db.GetCurrentEvent()!.StartSeconds);
+            Assert.Equal(-1, Db.GetCurrentEvent()!.StartSeconds);
             Assert.True(Find<Button>(page, "StartRace").IsEnabled);
             Assert.Equal("00:00:00", Find<TextBlock>(page, "ElapsedTime").Text);
         }

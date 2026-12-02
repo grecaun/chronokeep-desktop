@@ -163,17 +163,17 @@ namespace Chronokeep.Database.SQLite
         internal static void RemoveParticipant(int identifier, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM eventspecific WHERE participant_id=@0; DELETE FROM participants WHERE participant_id=@0";
+            command.CommandText = "DELETE FROM time_results WHERE eventspecific_id IN (SELECT eventspecific_id FROM eventspecific WHERE participant_id=@0); DELETE FROM eventspecific WHERE participant_id=@0; DELETE FROM participants WHERE participant_id=@0";
             command.Parameters.AddRange([
                     new SQLiteParameter("@0", identifier) ]);
             command.ExecuteNonQuery();
         }
 
-        /// <summary>Deletes one event entry. The person and their entries in other events are kept.</summary>
+        /// <summary>Deletes one event entry and its results. The person and their entries in other events are kept.</summary>
         internal static void RemoveEventSpecific(int eventSpecificId, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM eventspecific WHERE eventspecific_id=@0;";
+            command.CommandText = "DELETE FROM time_results WHERE eventspecific_id=@0; DELETE FROM eventspecific WHERE eventspecific_id=@0;";
             command.Parameters.AddRange([
                     new SQLiteParameter("@0", eventSpecificId) ]);
             command.ExecuteNonQuery();

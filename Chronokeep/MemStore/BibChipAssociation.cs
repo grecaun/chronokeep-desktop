@@ -30,6 +30,21 @@ namespace Chronokeep.MemStore
          * BibChipAssociation Functions
          */
 
+        // Brings every read's bib and name in line with the chips assigned now. Caller must hold memStoreLock.
+        private static void UpdateReadBibs()
+        {
+            Dictionary<string, Participant> bibPartDict = [];
+            foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
+            {
+                bibPartDict[part.Bib] = part;
+            }
+            foreach (ChipRead cr in chipReads.Values)
+            {
+                cr.ChipBib = chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc) ? bc.Bib : Constants.Timing.CHIPREAD_DUMMYBIB;
+                cr.Name = bibPartDict.TryGetValue(cr.Bib, out Participant? p) ? $"{p.FirstName} {p.LastName}".Trim() : "";
+            }
+        }
+
         public void AddBibChipAssociation(int eventId, List<BibChipAssociation> assoc)
         {
             Log.D("MemStore", "AddBibChipAssociation");
@@ -45,8 +60,11 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        foreach (BibChipAssociation bc in assoc)
+                        foreach (BibChipAssociation item in assoc)
                         {
+                            // Where it's saved is decided by the event id given, not the one the chip came with.
+                            BibChipAssociation bc = new() { EventId = eventId, Bib = item.Bib, Chip = item.Chip };
+                            RemoveCachedChip(bc.Chip);
                             chipToBibAssociations[bc.Chip] = bc;
                             if (!bibToChipAssociations.TryGetValue(bc.Bib, out Dictionary<string, BibChipAssociation>? _))
                             {
@@ -54,28 +72,13 @@ namespace Chronokeep.MemStore
                             }
                             bibToChipAssociations[bc.Bib][bc.Chip] = bc;
                         }
-                        Dictionary<string, Participant> bibPartDict = [];
-                        foreach (Participant part in participants.Values)
-                        {
-                            bibPartDict[part.Bib] = part;
-                        }
-                        foreach (ChipRead cr in chipReads.Values)
-                        {
-                            cr.ChipBib = Constants.Timing.CHIPREAD_DUMMYBIB;
-                            cr.Name = "";
-                            if (!chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc)) continue;
-                            cr.ChipBib = bc.Bib;
-                            if (bibPartDict.TryGetValue(bc.Bib, out Participant? p))
-                            {
-                                cr.Name = $"{p.FirstName} {p.LastName}".Trim();
-                            }
-                        }
+                        UpdateReadBibs();
                     }
                     else if (eventId == -1)
                     {
                         foreach (BibChipAssociation soc in assoc)
                         {
-                            ignoredChips[soc.Chip] = soc;
+                            ignoredChips[soc.Chip] = new BibChipAssociation { EventId = eventId, Bib = soc.Bib, Chip = soc.Chip };
                         }
                     }
                 }
@@ -132,6 +135,10 @@ namespace Chronokeep.MemStore
                     {
                         output.AddRange(ignoredChips.Values);
                     }
+                    else
+                    {
+                        output.AddRange(database.GetBibChips(eventId));
+                    }
                 }
                 finally
                 {
@@ -175,22 +182,7 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
                         RemoveCachedChip(chip);
-                        Dictionary<string, Participant> bibPartDict = new();
-                        foreach (Participant part in participants.Values)
-                        {
-                            bibPartDict[part.Bib] = part;
-                        }
-                        foreach (ChipRead cr in chipReads.Values)
-                        {
-                            cr.ChipBib = Constants.Timing.CHIPREAD_DUMMYBIB;
-                            cr.Name = "";
-                            if (!chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc)) continue;
-                            cr.ChipBib = bc.Bib;
-                            if (bibPartDict.TryGetValue(bc.Bib, out Participant? p))
-                            {
-                                cr.Name = $"{p.FirstName} {p.LastName}".Trim();
-                            }
-                        }
+                        UpdateReadBibs();
                     }
                     else if (eventId == -1)
                     {
@@ -226,22 +218,7 @@ namespace Chronokeep.MemStore
                     {
                         ignoredChips.Remove(assoc.Chip);
                     }
-                    Dictionary<string, Participant> bibPartDict = new();
-                    foreach (Participant part in participants.Values)
-                    {
-                        bibPartDict[part.Bib] = part;
-                    }
-                    foreach (ChipRead cr in chipReads.Values)
-                    {
-                        cr.ChipBib = Constants.Timing.CHIPREAD_DUMMYBIB;
-                        cr.Name = "";
-                        if (!chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc)) continue;
-                        cr.ChipBib = bc.Bib;
-                        if (bibPartDict.TryGetValue(bc.Bib, out Participant? p))
-                        {
-                            cr.Name = $"{p.FirstName} {p.LastName}".Trim();
-                        }
-                    }
+                    UpdateReadBibs();
                 }
                 finally
                 {
@@ -275,22 +252,7 @@ namespace Chronokeep.MemStore
                             ignoredChips.Remove(assoc.Chip);
                         }
                     }
-                    Dictionary<string, Participant> bibPartDict = [];
-                    foreach (Participant part in participants.Values)
-                    {
-                        bibPartDict[part.Bib] = part;
-                    }
-                    foreach (ChipRead cr in chipReads.Values)
-                    {
-                        cr.ChipBib = Constants.Timing.CHIPREAD_DUMMYBIB;
-                        cr.Name = "";
-                        if (!chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc)) continue;
-                        cr.ChipBib = bc.Bib;
-                        if (bibPartDict.TryGetValue(bc.Bib, out Participant? p))
-                        {
-                            cr.Name = $"{p.FirstName} {p.LastName}".Trim();
-                        }
-                    }
+                    UpdateReadBibs();
                 }
                 finally
                 {

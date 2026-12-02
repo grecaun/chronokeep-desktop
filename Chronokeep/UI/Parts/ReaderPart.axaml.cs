@@ -288,7 +288,11 @@ public partial class ReaderPart : UserControl
         Log.D("UI.MainPages.TimingPage", "Reader type has changed.");
         string type = (string)((ComboBoxItem)ReaderType.SelectedItem!).Tag!;
         Log.D("UI.MainPages.TimingPage", $"Updating to type: {Readers.SYSTEM_NAMES[type]}");
-        Reader.UpdateSystemType(type);
+        // This also runs when a saved reader is first shown, and changing the type sets the port to its default.
+        if (Reader.Type != type)
+        {
+            Reader.UpdateSystemType(type);
+        }
         ReaderPort.Text = Reader.Port.ToString();
         ReaderPort.IsEnabled = Readers.SYSTEM_CHRONOKEEP_PORTAL != type;
     }

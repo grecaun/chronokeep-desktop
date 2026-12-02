@@ -54,7 +54,7 @@ namespace Chronokeep.Timing.Interfaces
         private static partial Regex ChipRead();
         [GeneratedRegex(@"date\.\w{3} \w{3} {1,2}\d{1,2} \d{2}:\d{2}:\d{2} \w{3} \d{4} *")]
         private static partial Regex Time();
-        [GeneratedRegex(@"^[^\n]+\n")]
+        [GeneratedRegex(@"^[^\n]*\n")]
         private static partial Regex Msg();
 
         public List<Socket>? Connect(string ipAddress, int port)
@@ -151,52 +151,60 @@ namespace Chronokeep.Timing.Interfaces
                 count++;
                 buff.Remove(m.Index, m.Length);
                 string message = m.Value;
-                Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- message is : {message}");
-                // a chipread is as follows: (note that milliseconds don't appear to be an actual millisecond but a hundredth of a second)
-                // aa[ReaderId{2}][TagID{12}(Starts with 058)][ICount?{2}][QCount{2}][Date{yyMMdd}][Time{HHmmss}][Milliseconds{2}(Hex)][Checksum{2}][FS|LS]
-                if (ChipRead().IsMatch(message))
+                // A line that can't be read doesn't take the ones around it, or the connection, down with it.
+                try
                 {
-                    // Only add the chip if it isn't in the ignored list.
-                    string chip = message.Substring(4, 12).Trim();
-                    if (!ignoredChips.Contains(chip))
+                    Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- message is : {message}");
+                    // a chipread is as follows: (note that milliseconds don't appear to be an actual millisecond but a hundredth of a second)
+                    // aa[ReaderId{2}][TagID{12}(Starts with 058)][ICount?{2}][QCount{2}][Date{yyMMdd}][Time{HHmmss}][Milliseconds{2}(Hex)][Checksum{2}][FS|LS]
+                    if (ChipRead().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- chipread found");
-                        DateTime time = DateTime.ParseExact(message.Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
-                        int.TryParse(message.AsSpan(32, 2), NumberStyles.HexNumber, null, out int milliseconds);
-                        milliseconds *= 10;
-                        time = time.AddMilliseconds(milliseconds);
-                        ChipRead chipRead = new(
-                            theEvent.Identifier,
-                            locationId,
-                            chip,
-                            time,
-                            Convert.ToInt32(message.Substring(2, 2), 16),
-                            message.TrimEnd().Length == 36 ? 0 : 1
-                            );
-                        if (window != null && window.InDidNotStartMode())
+                        // Only add the chip if it isn't in the ignored list.
+                        string chip = message.Substring(4, 12).Trim();
+                        if (!ignoredChips.Contains(chip))
                         {
-                            chipRead.Status = Constants.Timing.CHIPREAD_STATUS_DNS;
+                            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- chipread found");
+                            DateTime time = DateTime.ParseExact(message.Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
+                            int.TryParse(message.AsSpan(32, 2), NumberStyles.HexNumber, null, out int milliseconds);
+                            milliseconds *= 10;
+                            time = time.AddMilliseconds(milliseconds);
+                            ChipRead chipRead = new(
+                                theEvent.Identifier,
+                                locationId,
+                                chip,
+                                time,
+                                Convert.ToInt32(message.Substring(2, 2), 16),
+                                message.TrimEnd().Length == 36 ? 0 : 1
+                                );
+                            if (window != null && window.InDidNotStartMode())
+                            {
+                                chipRead.Status = Constants.Timing.CHIPREAD_STATUS_DNS;
+                            }
+                            chipReads.Add(chipRead);
+                            output[MessageType.CHIPREAD] = [];
                         }
-                        chipReads.Add(chipRead);
-                        output[MessageType.CHIPREAD] = [];
+                    }
+                    // Time is as follows:
+                    // date.Wed Nov 12 15:30:30 CST 2008
+                    else if (Time().IsMatch(message))
+                    {
+                        Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- It's a time message.");
+                        string month = message.Substring(9, 3);
+                        string day = message.Substring(13, 2).Trim();
+                        int dayVal = int.Parse(day);
+                        string time = message.Substring(16, 8);
+                        string year = message.Substring(29, 4);
+                        string dateStr = $"{dayVal:D2} {month} {year}  {time}";
+                        Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- date string is {dateStr}");
+                        output[MessageType.TIME] =
+                        [
+                            dateStr
+                        ];
                     }
                 }
-                // Time is as follows:
-                // date.Wed Nov 12 15:30:30 CST 2008
-                else if (Time().IsMatch(message))
+                catch (Exception e)
                 {
-                    Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- It's a time message.");
-                    string month = message.Substring(9, 3);
-                    string day = message.Substring(13, 2).Trim();
-                    int dayVal = int.Parse(day);
-                    string time = message.Substring(16, 8);
-                    string year = message.Substring(29, 4);
-                    string dateStr = $"{dayVal:D2} {month} {year}  {time}";
-                    Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- date string is {dateStr}");
-                    output[MessageType.TIME] =
-                    [
-                        dateStr
-                    ];
+                    Log.E("Timing.Interfaces.IpicoInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
                 }
                 m = Msg().Match(buff.ToString());
             }

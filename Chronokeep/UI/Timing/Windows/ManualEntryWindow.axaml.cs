@@ -136,6 +136,33 @@ public partial class ManualEntryWindow : ChronokeepWindow
             ?? typed;
     }
 
+    /// <summary>
+    /// Finds how long after the event someone's distance started.
+    /// </summary>
+    /// <param name="bib">The bib of the person.</param>
+    /// <returns>The offset, or 0 if nobody has the bib.</returns>
+    private (int seconds, int milliseconds) GetStartOffset(string bib)
+    {
+        (int seconds, int milliseconds) output = (0, 0);
+        List<Distance> distances = database.GetDistances(theEvent!.Identifier);
+        // Someone removed from registration may still hold a bib that's been given to someone else.
+        Participant? person = database.GetParticipants(theEvent.Identifier)
+            .OrderBy(x => x.EventSpecific.IsRemoved)
+            .FirstOrDefault(x => x.Bib == bib);
+        Distance? distance = distances.Find(x => x.Identifier == person?.EventSpecific.DistanceIdentifier);
+        // Late starts are counted from when the distance they're linked to started.
+        if (distance != null && Constants.Timing.DISTANCE_TYPE_LATE == distance.Type)
+        {
+            distance = distances.Find(x => x.Identifier == distance.LinkedDistance) ?? distance;
+        }
+        // The start offset of a backyard ultra is its interval.
+        if (distance != null && Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType)
+        {
+            output = (distance.StartOffsetSeconds, distance.StartOffsetMilliseconds);
+        }
+        return output;
+    }
+
     private void AddDnf()
     {
         Log.D("UI.Timing.ManualEntryWindow", "DNF entry detected.");
@@ -160,27 +187,8 @@ public partial class ManualEntryWindow : ChronokeepWindow
         {
             if (NetTimeButton.IsChecked == true)
             {
-                List<Participant> participants = database.GetParticipants(theEvent!.Identifier);
-                List<Distance> distances = database.GetDistances(theEvent.Identifier);
-                // Store the offset start values for each distance by distance ID
-                Dictionary<int, (int seconds, int milliseconds)> distanceStartOffsetDictionary = [];
-                // Store participants by their bib number
-                Dictionary<string, Participant> participantsDictionary = [];
-                foreach (Distance div in distances)
-                {
-                    distanceStartOffsetDictionary[div.Identifier] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
-                }
-                foreach (Participant part in participants)
-                {
-                    participantsDictionary[part.EventSpecific.Bib] = part;
-                }
-                (int seconds, int milliseconds) startOffset = (0, 0);
-                // Check if the bib corresponds to a person, then if that person has a valid distance ID
-                if (participantsDictionary.TryGetValue(bib, out Participant? oPart) && distanceStartOffsetDictionary.TryGetValue(oPart.EventSpecific.DistanceIdentifier, out (int seconds, int milliseconds) oStart))
-                {
-                    startOffset = oStart;
-                }
-                time = EventDates.Parse(theEvent.Date);
+                (int seconds, int milliseconds) startOffset = GetStartOffset(bib);
+                time = EventDates.Parse(theEvent!.Date);
                 milliseconds += theEvent.StartMilliseconds + startOffset.milliseconds;
                 seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds + startOffset.seconds;
             }
@@ -232,27 +240,8 @@ public partial class ManualEntryWindow : ChronokeepWindow
         }
         if (NetTimeButton.IsChecked == true)
         {
-            List<Participant> participants = database.GetParticipants(theEvent!.Identifier);
-            List<Distance> distances = database.GetDistances(theEvent.Identifier);
-            // Store the offset start values for each distance by distance ID
-            Dictionary<int, (int seconds, int milliseconds)> distanceStartOffsetDictionary = [];
-            // Store participants by their bib number
-            Dictionary<string, Participant> participantsDictionary = [];
-            foreach (Distance div in distances)
-            {
-                distanceStartOffsetDictionary[div.Identifier] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
-            }
-            foreach (Participant part in participants)
-            {
-                participantsDictionary[part.EventSpecific.Bib] = part;
-            }
-            (int seconds, int milliseconds) startOffset = (0, 0);
-            // Check if the bib corresponds to a person, then if that person has a valid distance ID
-            if (participantsDictionary.TryGetValue(bib, out Participant? oPart) && distanceStartOffsetDictionary.TryGetValue(oPart.EventSpecific.DistanceIdentifier, out (int seconds, int milliseconds) oStart))
-            {
-                startOffset = oStart;
-            }
-            time = EventDates.Parse(theEvent.Date);
+            (int seconds, int milliseconds) startOffset = GetStartOffset(bib);
+            time = EventDates.Parse(theEvent!.Date);
             milliseconds += theEvent.StartMilliseconds + startOffset.milliseconds;
             seconds += (minutes * 60) + (hours * 3600) + theEvent.StartSeconds + startOffset.seconds;
         }

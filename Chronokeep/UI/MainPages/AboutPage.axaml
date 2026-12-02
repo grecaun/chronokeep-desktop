@@ -133,7 +133,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             />
         <Button
             Name="Changelog"
-            Content="View Changelog"
+            Content="What's New"
             Padding="20,10"
             VerticalAlignment="Top"
             Margin="0,5,0,5"

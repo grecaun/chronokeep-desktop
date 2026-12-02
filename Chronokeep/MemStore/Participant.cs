@@ -42,41 +42,82 @@ namespace Chronokeep.MemStore
             return output;
         }
 
+        // Works the same way the participant and age group pages do. People older than the last age group
+        // are in it, and people without an age aren't in any. Caller must hold memStoreLock.
+        private static void AssignAgeGroup(Participant person)
+        {
+            if (theEvent == null || person.EventIdentifier != theEvent.Identifier) return;
+            int distanceId = theEvent.CommonAgeGroups ? Constants.Timing.COMMON_AGEGROUPS_DISTANCEID : AgeGroupDistance(person);
+            int age = person.GetAge(theEvent.Date);
+            AgeGroup? group = null;
+            if (age >= 0 && !currentAgeGroups.TryGetValue((distanceId, age), out group))
+            {
+                lastAgeGroup.TryGetValue(distanceId, out group);
+            }
+            person.EventSpecific.AgeGroupId = group?.GroupId ?? Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
+            person.EventSpecific.AgeGroupName = group?.PrettyName() ?? "";
+        }
+
+        // The database replaces an entry for the same person, distance, and bib, so do the same here.
+        // Caller must hold memStoreLock.
+        private static void RemoveReplacedEntries(Participant person)
+        {
+            foreach (int id in (from p in participants.Values
+                                where p.Identifier == person.Identifier
+                                    && p.EventSpecific.Identifier != person.EventSpecific.Identifier
+                                    && p.EventSpecific.DistanceIdentifier == person.EventSpecific.DistanceIdentifier
+                                    && p.Bib == person.Bib
+                                select p.EventSpecific.Identifier).ToList())
+            {
+                participants.Remove(id);
+            }
+        }
+
+        // Adds or updates the cached person. Caller must hold memStoreLock.
+        private static void CacheParticipant(Participant person)
+        {
+            if (theEvent == null || person.EventIdentifier != theEvent.Identifier || person.EventSpecific.Identifier <= 0) return;
+            RemoveReplacedEntries(person);
+            if (participants.TryGetValue(person.EventSpecific.Identifier, out Participant? known))
+            {
+                known.CopyFrom(person);
+            }
+            else
+            {
+                participants[person.EventSpecific.Identifier] = person;
+                known = person;
+            }
+            if (distances.TryGetValue(known.EventSpecific.DistanceIdentifier, out Distance? dist))
+            {
+                known.EventSpecific.DistanceName = dist.Name;
+            }
+        }
+
+        // Removes people's entries along with their results. Caller must hold memStoreLock.
+        private static void RemoveCachedEntry(int eventSpecificId)
+        {
+            participants.Remove(eventSpecificId);
+            foreach ((int, int, int, string) key in timingResults.Keys.Where(key => key.Item1 == eventSpecificId).ToList())
+            {
+                timingResults.Remove(key);
+            }
+        }
+
         public Participant? AddParticipant(Participant person)
         {
             Log.D("MemStore", "AddParticipant");
             Participant? output = null;
             try
             {
-                if (!memStoreLock.TryEnter(LockTimeout)) return output;
+                memStoreLock.Enter();
                 try
                 {
-                    if (theEvent!.CommonAgeGroups)
-                    {
-                        if (currentAgeGroups.TryGetValue(
-                            (Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, person.GetAge(theEvent.Date)),
-                            out AgeGroup? ageGroup))
-                        {
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                    }
-                    else
-                    {
-                        if (currentAgeGroups.TryGetValue(
-                            (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
-                            out AgeGroup? ageGroup))
-                        {
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                    }
+                    AssignAgeGroup(person);
                     output = database.AddParticipant(person);
-                    if (distances.TryGetValue(output!.EventSpecific.DistanceIdentifier, out Distance? dist))
+                    if (output != null)
                     {
-                        output.EventSpecific.DistanceName = dist.Name;
+                        CacheParticipant(output);
                     }
-                    participants[output.EventSpecific.Identifier] = output;
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
                     foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
@@ -126,36 +167,17 @@ namespace Chronokeep.MemStore
             List<Participant> output = [];
             try
             {
-                if (!memStoreLock.TryEnter(LockTimeout)) return output;
+                memStoreLock.Enter();
                 try
                 {
                     foreach (Participant person in people)
                     {
-                        if (theEvent!.CommonAgeGroups)
-                        {
-                            if (!currentAgeGroups.TryGetValue(
-                                    (Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, person.GetAge(theEvent.Date)),
-                                    out AgeGroup? ageGroup)) continue;
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                        else
-                        {
-                            if (!currentAgeGroups.TryGetValue(
-                                    (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
-                                    out AgeGroup? ageGroup)) continue;
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
+                        AssignAgeGroup(person);
                     }
                     output.AddRange(database.AddParticipants(people));
                     foreach (Participant person in output)
                     {
-                        if (distances.TryGetValue(person.EventSpecific.DistanceIdentifier, out Distance? dist))
-                        {
-                            person.EventSpecific.DistanceName = dist.Name;
-                        }
-                        participants[person.EventSpecific.Identifier] = person;
+                        CacheParticipant(person);
                     }
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
@@ -434,6 +456,10 @@ namespace Chronokeep.MemStore
                     {
                         output.AddRange(participants.Values);
                     }
+                    else
+                    {
+                        output.AddRange(database.GetParticipants(eventId));
+                    }
                 }
                 finally
                 {
@@ -460,6 +486,10 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
                         output.AddRange(participants.Values.Where(person => person.EventSpecific.DistanceIdentifier == distanceId));
+                    }
+                    else
+                    {
+                        output.AddRange(database.GetParticipants(eventId, distanceId));
                     }
                 }
                 finally
@@ -492,7 +522,7 @@ namespace Chronokeep.MemStore
                     }
                     if (eventSpecId > 0)
                     {
-                        participants.Remove(eventSpecId);
+                        RemoveCachedEntry(eventSpecId);
                     }
                 }
                 finally
@@ -518,7 +548,7 @@ namespace Chronokeep.MemStore
                 {
                     foreach (Participant person in parts)
                     {
-                        participants.Remove(person.EventSpecific.Identifier);
+                        RemoveCachedEntry(person.EventSpecific.Identifier);
                     }
                 }
                 finally
@@ -542,7 +572,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    participants.Remove(person.EventSpecific.Identifier);
+                    RemoveCachedEntry(person.EventSpecific.Identifier);
                 }
                 finally
                 {
@@ -561,48 +591,14 @@ namespace Chronokeep.MemStore
             Log.D("MemStore", "UpdateParticipant");
             try
             {
-                if (!memStoreLock.TryEnter(LockTimeout)) return;
+                memStoreLock.Enter();
                 try
                 {
-                    if (theEvent!.CommonAgeGroups)
-                    {
-                        if (currentAgeGroups.TryGetValue(
-                                (Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, person.GetAge(theEvent.Date)),
-                                out AgeGroup? ageGroup))
-                        {
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                    }
-                    else
-                    {
-                        if (currentAgeGroups.TryGetValue(
-                                (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
-                                out AgeGroup? ageGroup))
-                        {
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                    }
+                    AssignAgeGroup(person);
                     // This is one of the few functions that has a database call within the ReadWriteLock
                     // This is because we need to update the age group id before putting it in the database
                     database.UpdateParticipant(person);
-                    if (participants.TryGetValue(person.EventSpecific.Identifier, out Participant? toUpdate))
-                    {
-                        toUpdate.CopyFrom(person);
-                        if (distances.TryGetValue(toUpdate.EventSpecific.DistanceIdentifier, out Distance? dist))
-                        {
-                            toUpdate.EventSpecific.DistanceName = dist.Name;
-                        }
-                    }
-                    else
-                    {
-                        participants[person.EventSpecific.Identifier] = person;
-                        if (distances.TryGetValue(person.EventSpecific.DistanceIdentifier, out Distance? dist))
-                        {
-                            person.EventSpecific.DistanceName = dist.Name;
-                        }
-                    }
+                    CacheParticipant(person);
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
                     foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0))
@@ -649,49 +645,19 @@ namespace Chronokeep.MemStore
             Log.D("MemStore", "UpdateParticipants");
             try
             {
-                if (!memStoreLock.TryEnter(LockTimeout)) return;
+                memStoreLock.Enter();
                 try
                 {
                     foreach (Participant person in parts)
                     {
-                        if (theEvent!.CommonAgeGroups)
-                        {
-                            if (!currentAgeGroups.TryGetValue(
-                                    (Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, person.GetAge(theEvent.Date)),
-                                    out AgeGroup? ageGroup)) continue;
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
-                        else
-                        {
-                            if (!currentAgeGroups.TryGetValue(
-                                    (AgeGroupDistance(person), person.GetAge(theEvent.Date)),
-                                    out AgeGroup? ageGroup)) continue;
-                            person.EventSpecific.AgeGroupId = ageGroup.GroupId;
-                            person.EventSpecific.AgeGroupName = ageGroup.PrettyName();
-                        }
+                        AssignAgeGroup(person);
                     }
                     // This is one of the few functions that has a database call within the ReadWriteLock
                     // This is because we need to update the age group id before putting it in the database
                     database.UpdateParticipants(parts);
                     foreach (Participant person in parts)
                     {
-                        if (participants.TryGetValue(person.EventSpecific.Identifier, out Participant? toUpdate))
-                        {
-                            toUpdate.CopyFrom(person);
-                            if (distances.TryGetValue(toUpdate.EventSpecific.DistanceIdentifier, out Distance? dist))
-                            {
-                                toUpdate.EventSpecific.DistanceName = dist.Name;
-                            }
-                        }
-                        else
-                        {
-                            participants[person.EventSpecific.Identifier] = person;
-                            if (distances.TryGetValue(person.EventSpecific.DistanceIdentifier, out Distance? dist))
-                            {
-                                person.EventSpecific.DistanceName = dist.Name;
-                            }
-                        }
+                        CacheParticipant(person);
                     }
                     Dictionary<string, string> bibParticipantsList = [];
                     Dictionary<string, string> chipParticipantsList = [];
@@ -749,6 +715,10 @@ namespace Chronokeep.MemStore
                         {
                             output.Add(person.EventSpecific.Division);
                         }
+                    }
+                    else
+                    {
+                        output.UnionWith(database.GetDivisions(eventIdentifier));
                     }
                 }
                 finally

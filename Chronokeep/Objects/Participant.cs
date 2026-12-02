@@ -227,7 +227,7 @@ namespace Chronokeep.Objects
                     {
                         State = "KY";
                     }
-                    else if (State.Equals("Louisianna", StringComparison.OrdinalIgnoreCase))
+                    else if (State.Equals("Louisiana", StringComparison.OrdinalIgnoreCase))
                     {
                         State = "LA";
                     }
@@ -585,7 +585,18 @@ namespace Chronokeep.Objects
                 && FirstName.Equals(other.FirstName, StringComparison.OrdinalIgnoreCase)
                 && LastName.Equals(other.LastName, StringComparison.OrdinalIgnoreCase)
                 && Street.Equals(other.Street, StringComparison.OrdinalIgnoreCase)
+                && Street2.Equals(other.Street2, StringComparison.OrdinalIgnoreCase)
+                && City.Equals(other.City, StringComparison.OrdinalIgnoreCase)
+                && State.Equals(other.State, StringComparison.OrdinalIgnoreCase)
                 && Zip.Equals(other.Zip, StringComparison.OrdinalIgnoreCase)
+                && Country.Equals(other.Country, StringComparison.OrdinalIgnoreCase)
+                && Gender.Equals(other.Gender, StringComparison.OrdinalIgnoreCase)
+                && Email.Equals(other.Email, StringComparison.OrdinalIgnoreCase)
+                && Phone.Equals(other.Phone, StringComparison.OrdinalIgnoreCase)
+                && Mobile.Equals(other.Mobile, StringComparison.OrdinalIgnoreCase)
+                && Parent.Equals(other.Parent, StringComparison.OrdinalIgnoreCase)
+                && EcName.Equals(other.EcName, StringComparison.OrdinalIgnoreCase)
+                && EcPhone.Equals(other.EcPhone, StringComparison.OrdinalIgnoreCase)
                 && Birthdate.Equals(other.Birthdate, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -683,6 +694,32 @@ namespace Chronokeep.Objects
             Mobile = mobile;
             Trim();
             //FormatData();
+        }
+
+        /// <summary>A copy, entry included, that can be changed without changing this one.</summary>
+        public Participant Clone()
+        {
+            Participant output = new(
+                Identifier,
+                FirstName,
+                LastName,
+                Street,
+                City,
+                State,
+                Zip,
+                birthdate,
+                EventSpecific.Clone(),
+                Email,
+                Phone,
+                Mobile,
+                Parent,
+                Country,
+                Street2,
+                Gender,
+                EcName,
+                EcPhone
+                );
+            return output;
         }
 
         public void CopyFrom(Participant other)

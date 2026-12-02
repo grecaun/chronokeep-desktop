@@ -91,6 +91,25 @@ namespace Chronokeep.Timing.API
         }
 
         /// <summary>
+        /// Checks if a result is one we want on the website.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="result">The result.</param>
+        /// <param name="uploadDistances">The names of the distances to upload when the event only uploads specific distances.</param>
+        /// <returns>True if the result should be uploaded.</returns>
+        private static bool ShouldUpload(Event theEvent, TimeResult result, HashSet<string> uploadDistances)
+        {
+            bool output = !theEvent.UploadSpecific || uploadDistances.Contains(result.DistanceName);
+            // DNF entries are not uploaded when timing a Backyard Ultra since multiples are generated and
+            // that info isn't useful to others.
+            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && Constants.Timing.TIMERESULT_STATUS_DNF == result.Status)
+            {
+                output = false;
+            }
+            return output;
+        }
+
+        /// <summary>
         /// Uploads results in batches. <paramref name="progress"/> is told how many of the results have
         /// been worked through after each batch, out of results.Count.
         /// </summary>
@@ -159,17 +178,7 @@ namespace Chronokeep.Timing.API
                     {
                         //tr.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
                         DateTime trStart = waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start);
-                        // only add to upload list if we want to upload everything (NOT Specific)
-                        // or we only want to upload specific distances and the distance is in the
-                        // list of distances we want to upload
-                        if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType && (!theEvent.UploadSpecific || uploadDistances.Contains(tr.DistanceName)))
-                        {
-                            upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
-                            sent.Add(tr);
-                        }
-                        // Make sure that DNF entries are not uploaded when timing Backyard Ultra since multiples are generated and
-                        // that info isn't useful to others
-                        else if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && Constants.Timing.TIMERESULT_STATUS_DNF != tr.Status)
+                        if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
                             sent.Add(tr);
@@ -214,17 +223,7 @@ namespace Chronokeep.Timing.API
                     {
                         //tr.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
                         DateTime trStart = waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start);
-                        // only add to upload list if we want to upload everything (NOT Specific)
-                        // or we only want to upload specific distances and the distance is in the
-                        // list of distances we want to upload
-                        if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType && (!theEvent.UploadSpecific || uploadDistances.Contains(tr.DistanceName)))
-                        {
-                            upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
-                            sent.Add(tr);
-                        }
-                        // Make sure that DNF entries are not uploaded when timing Backyard Ultra since multiples are generated and
-                        // that info isn't useful to others
-                        else if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && Constants.Timing.TIMERESULT_STATUS_DNF != tr.Status)
+                        if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
                             sent.Add(tr);
@@ -369,7 +368,14 @@ namespace Chronokeep.Timing.API
             {
                 Log.D("API.APIController", "Shutting down API Auto Upload.");
                 keepAlive = false;
-                Waiter.Release();
+                try
+                {
+                    Waiter.Release();
+                }
+                catch (SemaphoreFullException)
+                {
+                    Log.D("API.APIController", "Already told to shut down.");
+                }
             }
             finally
             {
@@ -412,9 +418,9 @@ namespace Chronokeep.Timing.API
                     try
                     {
                         // Start upload of data to API.
-                        Event theEvent = database.GetCurrentEvent()!;
+                        Event? theEvent = database.GetCurrentEvent();
                         // Get API to upload. Exit if not found
-                        if (theEvent is { ApiId: < 0, ApiEventId.Length: > 1 })
+                        if (theEvent == null || theEvent.ApiId < 0 || theEvent.ApiEventId.Length < 1)
                         {
                             Log.D("API.APIController", "Unable to find API information.");
                             keepAlive = false;
@@ -425,7 +431,7 @@ namespace Chronokeep.Timing.API
                         ApiObject api;
                         try
                         {
-                            api = database.GetApi(theEvent.ApiId)!;
+                            api = database.GetApi(theEvent.ApiId) ?? throw new KeyNotFoundException();
                         }
                         catch
                         {

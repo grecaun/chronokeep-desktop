@@ -149,6 +149,17 @@ public partial class DistancesPage : UserControl, IMainPage
         UpdateView();
     }
 
+    /// <summary>Whether saving a distance changes how its results are worked out.</summary>
+    private static bool ResultsChange(Distance saved, Distance changed) =>
+        saved.StartOffsetSeconds != changed.StartOffsetSeconds
+        || saved.StartOffsetMilliseconds != changed.StartOffsetMilliseconds
+        || saved.FinishOccurrence != changed.FinishOccurrence
+        || saved.EndSeconds != changed.EndSeconds
+        || saved.Type != changed.Type
+        || saved.Ranking != changed.Ranking
+        || !saved.DistanceValue.Equals(changed.DistanceValue)
+        || saved.DistanceUnit != changed.DistanceUnit;
+
     private void UpdateDatabase()
     {
         Dictionary<int, Distance> oldDistances = [];
@@ -160,10 +171,7 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             listDiv.UpdateDistance();
             int divId = listDiv.GetDistance().Identifier;
-            if (oldDistances.TryGetValue(divId, out Distance? oDist) &&
-                (oDist.StartOffsetSeconds != listDiv.GetDistance().StartOffsetSeconds
-                || oDist.StartOffsetMilliseconds != listDiv.GetDistance().StartOffsetMilliseconds
-                || oDist.FinishOccurrence != listDiv.GetDistance().FinishOccurrence))
+            if (oldDistances.TryGetValue(divId, out Distance? oDist) && ResultsChange(oDist, listDiv.GetDistance()))
             {
                 distancesChanged.Add(divId);
                 updateTimingWorker = true;
@@ -207,9 +215,7 @@ public partial class DistancesPage : UserControl, IMainPage
     {
         int divId = distance.Identifier;
         Distance oldDiv = database.GetDistance(divId)!;
-        if (oldDiv.StartOffsetSeconds != distance.StartOffsetSeconds ||
-            oldDiv.StartOffsetMilliseconds != distance.StartOffsetMilliseconds
-            || oldDiv.FinishOccurrence != distance.FinishOccurrence)
+        if (ResultsChange(oldDiv, distance))
         {
             distancesChanged.Add(divId);
         }

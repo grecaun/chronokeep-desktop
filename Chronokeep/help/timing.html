@@ -120,6 +120,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                         About
                                     </a>
                                 </li>
+                                <li>
+                                    <a href="changelog.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-journal-text pe-none me-w" width="16"></i>
+                                        Changelog
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -206,7 +212,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>You can also download or delete one reader's reads for a period of time from this window.</p>
                         <hr>
                         <h3 class="text-center">Starting the Race</h3>
-                        <p>Start Race sets the start time to now. If you have Chronoclocks that are switched on they start counting too. To change the start time, type in the Start Time box and press Enter. To clear it and go back to an unstarted race, press Ctrl+Enter in the box.</p>
+                        <p>Start Race sets the start time to now. If you have Chronoclocks that are switched on they start counting too. To change the start time, type in the Start Time box and press Enter. To clear it and go back to an unstarted race, press Ctrl+Enter in the box. Changing or clearing the start time recalculates your results.</p>
                         <p>If you have more than one wave, the box under the running clock chooses which distance the clock is based on.</p>
                         <p>Set Wave Times changes when each wave starts. Net Time is the time before or after the start of the race, and the + or - button chooses which. Time of Day is the actual time the wave started.</p>
                         <p>The clock button next to Start Race controls Chronoclock displays. Add a clock, give it a name and address, and you can start or stop it, set its time, change its brightness, or lock it.</p>
@@ -303,7 +309,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Recalculate - Works out every result again from the chip reads. It also clears uploaded results if the event is linked.</li>
                             <li>Auto Upload - Uploads results periodically. While it's on, the button says Stop Uploads and Manual Upload is disabled. A number on the button is the count of upload errors.</li>
                             <li>Manual Upload - Uploads results that haven't been uploaded yet.</li>
-                            <li>Send Emails - Emails finishers their certificate. Each person is only emailed once. Needs the Mailgun settings on the Settings page.</li>
+                            <li>Send Emails - Emails finishers their certificate. Each person is only emailed once, and people who did not start or did not finish are not emailed. Needs the Mailgun settings on the Settings page, and an internet connection to check who has unsubscribed.</li>
                             <li>Modify SMS - Chooses which waves text messages are sent for. Needs the Twilio settings on the Settings page.</li>
                             <li>Start DNS Mode - While it's on, every chip read by a connected reader is recorded as DNS. Use it to quickly mark bibs that might be brought near the finish line, so stray reads of them don't count as starts or finishes. Turn it off once they've been read.</li>
                             <li>Start Web - Starts a local web server for displaying results. See below.</li>

@@ -94,18 +94,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		</style>
 	</head>
 	<body>
-		<div class='text-important table-header'><#= theEvent.YearCode #> <#= theEvent.Name #></div>
+		<div class='text-important table-header'><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></div>
 		<div class='text-important table-h3'>Awards</div>
 		<div class='text-important table-h4'><#= theEvent.LongDate #></div>
 		<div class='events-panel panel panel-default'>
 			<# foreach (string d in distanceResults.Keys.OrderBy(i => i))
 			{ #>
 			<div>
-				<div class='text-important table-header header-margin-top'><#= d #></div>
+				<div class='text-important table-header header-margin-top'><#= System.Net.WebUtility.HtmlEncode(d) #></div>
 				<# foreach (string group in distanceGroups[d])
 				{ #>
 					<table>
-						<tr><td colspan='9' class='table-header text-important'><#= group #></td></tr>
+						<tr><td colspan='9' class='table-header text-important'><#= System.Net.WebUtility.HtmlEncode(group) #></td></tr>
 						<tr>
 							<td class="text-important table-label">Pl</td>
 							<td class="text-important table-label">Bib</td>
@@ -120,8 +120,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						{ #>
 						<tr>
 							<td><#= place++ #></td>
-							<td><#= r.Bib #></td>
-							<td><#= r.ParticipantName #></td>
+							<td><#= System.Net.WebUtility.HtmlEncode(r.Bib) #></td>
+							<td><#= System.Net.WebUtility.HtmlEncode(r.ParticipantName) #></td>
 							<td><#= r.Age(theEvent.Date) #></td>
 							<td>
 								<#= 

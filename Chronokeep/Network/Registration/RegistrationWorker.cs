@@ -22,6 +22,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.Objects.Registration;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -30,6 +31,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Participant = Chronokeep.Objects.Registration.Participant;
 
 namespace Chronokeep.Network.Registration
@@ -52,6 +54,11 @@ namespace Chronokeep.Network.Registration
         private bool updateDistanceDictionary = true;
         private readonly List<Socket> clients = [];
         private readonly List<Socket> readList = [];
+        // Each client has its own queue and thread for sending, so one that stops listening doesn't hold up the rest.
+        private readonly Dictionary<Socket, BlockingCollection<string>> sendQueues = [];
+        // Clients that couldn't be sent to, closed by the main loop.
+        private readonly ConcurrentQueue<Socket> failedClients = [];
+        private const int SendTimeout = 5000;
         private readonly Dictionary<Socket, StringBuilder> bufferDictionary = [];
         private readonly Dictionary<string, Distance> distanceDictionary = [];
 
@@ -131,6 +138,10 @@ namespace Chronokeep.Network.Registration
             clients.Add(server);
             while (running)
             {
+                while (failedClients.TryDequeue(out Socket? failed))
+                {
+                    RemoveClient(failed);
+                }
                 readList.Clear();
                 readList.AddRange(clients);
                 try
@@ -141,6 +152,9 @@ namespace Chronokeep.Network.Registration
                 catch (Exception e)
                 {
                     Log.D("Network.Registration.RegistrationWorker", $"Exception raised while using select. {e.Message}");
+                    // Nothing is known to be ready, and waiting on one that isn't would stop everything.
+                    readList.Clear();
+                    Thread.Sleep(100);
                 }
                 bool update = false;
                 if (threadLock.TryEnter(3000))
@@ -157,6 +171,7 @@ namespace Chronokeep.Network.Registration
                 }
                 if (update)
                 {
+                    distanceDictionary.Clear();
                     foreach (Distance d in database.GetDistances(theEvent.Identifier))
                     {
                         distanceDictionary[d.Name] = d;
@@ -168,9 +183,14 @@ namespace Chronokeep.Network.Registration
                     if (sock == server)
                     {
                         Log.D("Network.Registration.RegistrationWorker", "New incoming connection to registration.");
-                        Socket newSock = sock.Accept();
-                        clients.Add(newSock);
-                        bufferDictionary[newSock] = new StringBuilder();
+                        try
+                        {
+                            AddClient(sock.Accept());
+                        }
+                        catch (Exception e)
+                        {
+                            Log.E("Network.Registration.RegistrationWorker", $"Error accepting a connection. {e.Message}");
+                        }
                     }
                     else
                     {
@@ -181,9 +201,7 @@ namespace Chronokeep.Network.Registration
                             if (numRecvd == 0)
                             {
                                 Log.D("Network.Registration.RegistrationWorker", "Client disconnected.");
-                                clients.Remove(sock);
-                                bufferDictionary.Remove(sock);
-                                sock.Close();
+                                RemoveClient(sock);
                             }
                             else
                             {
@@ -262,8 +280,7 @@ namespace Chronokeep.Network.Registration
                                                         newPart.Trim();
                                                         newPart.FormatData(theEvent.UseMaleFemale);
                                                         database.AddParticipant(newPart);
-                                                        SendParticipants(theEvent);
-                                                        mWindow.UpdateParticipantsFromRegistration();
+                                                        ParticipantsChanged(theEvent, [newPart.Bib]);
                                                     }
                                                     else
                                                     {
@@ -308,6 +325,7 @@ namespace Chronokeep.Network.Registration
                                                     }
                                                     else
                                                     {
+                                                        HashSet<string> bibs = [updatedPart.Bib, addReq.Participant.Bib.Trim()];
                                                         updatedPart.Update(
                                                             addReq.Participant.FirstName,
                                                             addReq.Participant.LastName,
@@ -319,8 +337,7 @@ namespace Chronokeep.Network.Registration
                                                             addReq.Participant.Mobile
                                                             );
                                                         database.UpdateParticipant(updatedPart);
-                                                        SendParticipants(theEvent);
-                                                        mWindow.UpdateParticipantsFromRegistration();
+                                                        ParticipantsChanged(theEvent, bibs);
                                                     }
                                                 }
                                                 catch (Exception e)
@@ -339,6 +356,7 @@ namespace Chronokeep.Network.Registration
                                                     ModifyMultipleParticipants addReq = JsonSerializer.Deserialize<ModifyMultipleParticipants>(message)!;
                                                     List<Objects.Participant> newParts = [];
                                                     List<Objects.Participant> updParts = [];
+                                                    HashSet<string> bibs = [];
                                                     Dictionary<(string, string, string, string), Objects.Participant> partDictionary = [];
                                                     Dictionary<string, Objects.Participant> partEsDict = [];
                                                     foreach (Objects.Participant p in database.GetParticipants(theEvent.Identifier))
@@ -387,6 +405,7 @@ namespace Chronokeep.Network.Registration
                                                             );
                                                             newPart.Trim();
                                                             newPart.FormatData(theEvent.UseMaleFemale);
+                                                            bibs.Add(newPart.Bib);
                                                             newParts.Add(newPart);
                                                         }
                                                         else if (part.Bib.Length > 0)
@@ -394,6 +413,7 @@ namespace Chronokeep.Network.Registration
                                                             if (partEsDict.TryGetValue(part.Id, out Objects.Participant? updatedPart) && updatedPart.IsSimilar(part))
                                                             {
                                                                 Log.D("Network.Registration.RegistrationWorker", $"Updated Part - Bib: {part.Bib}");
+                                                                bibs.UnionWith([updatedPart.Bib, part.Bib.Trim()]);
                                                                 updatedPart.Update(
                                                                     part.FirstName,
                                                                     part.LastName,
@@ -409,6 +429,7 @@ namespace Chronokeep.Network.Registration
                                                             else if (partDictionary.TryGetValue((part.FirstName, part.LastName, part.Birthdate, part.Distance), out Objects.Participant? oldTwo))
                                                             {
                                                                 Log.D("Network.Registration.RegistrationWorker", $"Updated Part2 - Bib: {part.Bib}");
+                                                                bibs.UnionWith([oldTwo.Bib, part.Bib.Trim()]);
                                                                 oldTwo.Update(
                                                                     part.FirstName,
                                                                     part.LastName,
@@ -425,8 +446,7 @@ namespace Chronokeep.Network.Registration
                                                     }
                                                     database.AddParticipants(newParts);
                                                     database.UpdateParticipants(updParts);
-                                                    SendParticipants(theEvent);
-                                                    mWindow.UpdateParticipantsFromRegistration();
+                                                    ParticipantsChanged(theEvent, bibs);
                                                 }
                                                 catch (Exception e)
                                                 {
@@ -439,9 +459,7 @@ namespace Chronokeep.Network.Registration
                                                 break;
                                             case Request.DISCONNECT:
                                                 Log.D("Network.Registration.RegistrationWorker", "Received disconnect message.");
-                                                clients.Remove(sock);
-                                                bufferDictionary.Remove(sock);
-                                                sock.Close();
+                                                RemoveClient(sock);
                                                 break;
                                             default:
                                                 Log.D("Network.Registration.RegistrationWorker", "Unknown message received.");
@@ -458,15 +476,13 @@ namespace Chronokeep.Network.Registration
                                     }
                                     m = Msg().Match(buffer.ToString());
                                 }
-                                bufferDictionary[sock] = buffer;
+
                             }
                         }
                         catch (Exception e)
                         {
                             Log.D("Network.Registration.RegistrationWorker", $"Error communicating with socket. {e.Message}");
-                            clients.Remove(sock);
-                            bufferDictionary.Remove(sock);
-                            sock.Close();
+                            RemoveClient(sock);
                         }
                     }
                 }
@@ -491,6 +507,7 @@ namespace Chronokeep.Network.Registration
                     if (sock != server)
                     {
                         SendMessage(sock, JsonSerializer.Serialize(new DisconnectResponse()));
+                        FinishSending(sock);
                     }
                     sock.Close();
                 }
@@ -505,13 +522,14 @@ namespace Chronokeep.Network.Registration
         private void SendParticipants(Event theEvent)
         {
             Log.D("Network.Registration.RegistrationWorker", $"Attempting to send participants message. There are {clients.Count} clients connected.");
+            string message = JsonSerializer.Serialize(new ParticipantsResponse
+            {
+                Participants = GetParticipants(theEvent),
+                Distances = GetDistances(),
+            });
             foreach (Socket sock in clients.Where(sock => sock != server && sock.Connected))
             {
-                SendMessage(sock, JsonSerializer.Serialize(new ParticipantsResponse
-                {
-                    Participants = GetParticipants(theEvent),
-                    Distances = GetDistances(),
-                }));
+                SendMessage(sock, message);
             }
         }
 
@@ -540,10 +558,91 @@ namespace Chronokeep.Network.Registration
             return [.. distanceDictionary.Keys];
         }
 
-        private static void SendMessage(Socket sock, string msg)
+        private void AddClient(Socket sock)
         {
-            Log.D("Network.Registration.RegistrationWorker", $"Sending message '{msg}'");
-            sock.Send(Encoding.Default.GetBytes($"{msg}\n"));
+            BlockingCollection<string> queue = [];
+            clients.Add(sock);
+            bufferDictionary[sock] = new StringBuilder();
+            sendQueues[sock] = queue;
+            Thread sender = new(() => SendQueued(sock, queue)) { IsBackground = true, Name = "Registration sender" };
+            sender.Start();
+        }
+
+        private void RemoveClient(Socket sock)
+        {
+            clients.Remove(sock);
+            bufferDictionary.Remove(sock);
+            if (sendQueues.Remove(sock, out BlockingCollection<string>? queue))
+            {
+                queue.CompleteAdding();
+            }
+            sock.Close();
+        }
+
+        // Sends a client its messages in order until it's removed or can't be sent to.
+        private void SendQueued(Socket sock, BlockingCollection<string> queue)
+        {
+            try
+            {
+                foreach (string msg in queue.GetConsumingEnumerable())
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes($"{msg}\n");
+                    int sent = 0;
+                    while (sent < bytes.Length)
+                    {
+                        // A blocking send would keep the main loop from checking any of the clients until it's done.
+                        Task<int> sending = sock.SendAsync(new ArraySegment<byte>(bytes, sent, Math.Min(bytes.Length - sent, 65536)), SocketFlags.None);
+                        if (!sending.Wait(SendTimeout))
+                        {
+                            throw new TimeoutException("The client isn't listening.");
+                        }
+                        sent += sending.Result;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.D("Network.Registration.RegistrationWorker", $"Unable to send to a client. {e.Message}");
+                failedClients.Enqueue(sock);
+            }
+            finally
+            {
+                // Nothing left in the queue will be sent.
+                while (queue.TryTake(out _)) { }
+            }
+        }
+
+        private void SendMessage(Socket sock, string msg)
+        {
+            Log.D("Network.Registration.RegistrationWorker", $"Sending message '{msg[..Math.Min(msg.Length, 200)]}'");
+            if (sendQueues.TryGetValue(sock, out BlockingCollection<string>? queue))
+            {
+                queue.Add(msg);
+            }
+        }
+
+        // Gives what's queued for a client a moment to go out before its connection is closed.
+        private void FinishSending(Socket sock)
+        {
+            if (!sendQueues.TryGetValue(sock, out BlockingCollection<string>? queue)) return;
+            queue.CompleteAdding();
+            for (int i = 0; i < 50 && !queue.IsCompleted; i++)
+            {
+                Thread.Sleep(10);
+            }
+        }
+
+        // Results are worked out again if anyone who's been read was added or changed.
+        private void ParticipantsChanged(Event theEvent, HashSet<string> bibs)
+        {
+            bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);
+            if (bibs.Count > 0 && database.GetChipReads(theEvent.Identifier).Exists(read => bibs.Contains(read.Bib)))
+            {
+                database.ResetTimingResultsEvent(theEvent.Identifier);
+                mWindow.NetworkClearResults();
+            }
+            SendParticipants(theEvent);
+            mWindow.UpdateParticipantsFromRegistration();
         }
     }
 }

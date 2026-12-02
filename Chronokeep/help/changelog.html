@@ -1,0 +1,539 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel='stylesheet' href='css/bootstrap.min.css'>
+        <link rel='stylesheet' href='css/style.css'>
+        <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
+        <title>Chronokeep - Changelog</title>
+    </head>
+    <body>
+        <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <ul class="navbar-nav flex-row d-md-none">
+                <li class="nav-item text-nowrap">
+                    <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                        <i class="bi bi-list pe-none me-w" width="16"></i>
+                    </button>
+                </li>
+            </ul>
+        </header>
+        <div class="container-fluid">
+            <div class="row">
+                <div class="sidebar border border-right col-md-3 col-lg-2 p-0 bg-body-tertiary">
+                    <div class="offcanvas-md offcanvas-end bg-body-tertiary" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+                        <div class="offcanvas-header">
+                            <h5 class="offcanvas-title" id="sidebarMenuLabel">Chronokeep</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarMenu" aria-label="Close"></button>
+                        </div>
+                        <div class="ckeep-nav offcanvas-body d-md-flex flex-column p-0 pt-lg-3 overflow-y-auto">
+                            <ul class="nav flex-column">
+                                <li class="nav-item">
+                                    <a href="index.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis" aria-current="page">
+                                        <i class="bi bi-arrow-up-right-square pe-none me-w" width="16"></i>
+                                        Getting Started
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="dashboard.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-house pe-none me-w" width="16"></i>
+                                        Dashboard
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="timing.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-clipboard pe-none me-w" width="16"></i>
+                                        Timing
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="announcer.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-bell pe-none me-w" width="16"></i>
+                                        Announcer
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="participants.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-person pe-none me-w" width="16"></i>
+                                        Participants
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="chips.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-cpu pe-none me-w" width="16"></i>
+                                        Chips
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="locations.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-map pe-none me-w" width="16"></i>
+                                        Locations
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="distances.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-rulers pe-none me-w" width="16"></i>
+                                        Distances
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="segments.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-chevron-bar-right pe-none me-w" width="16"></i>
+                                        Segments
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="age-groups.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-trophy pe-none me-w" width="16"></i>
+                                        Age Groups
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="settings.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-gear pe-none me-w" width="16"></i>
+                                        Settings
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="about.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-question-circle pe-none me-w" width="16"></i>
+                                        About
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="changelog.html" class="nav-link d-flex align-items-center gap-2 active">
+                                        <i class="bi bi-journal-text pe-none me-w" width="16"></i>
+                                        Changelog
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                    <div class="chrono-container container-fluid">
+                        <h1 class="text-center">Changelog</h1>
+                        <hr>
+                        <p>What's new and what was fixed in each version, newest first. Check for Updates on the <a href="about.html">About</a> page gets the newest version.</p>
+                        <hr>
+                        <h3 class="text-center" id="v2.0.0">v2.0.0</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>UI framework changed from WPF-UI to Avalonia. Chronokeep now runs on macOS and Linux as well as Windows.</li>
+                            <li>Releases now include Linux packages (.deb and .rpm) and a macOS disk image (.dmg), along with SHA256 checksums and GitHub build attestations to check downloads.</li>
+                            <li>Updates can be downloaded and installed on macOS and Linux as well as Windows. Downloads are checked against the release's checksum and GitHub's build attestations before they can be installed, and draft and prerelease versions are ignored.</li>
+                            <li>On macOS and Linux the database, logs and exports are kept in a folder every user can use: /Users/Shared/Chronokeep on macOS and /var/lib/chronokeep on Linux. On Linux an administrator needs to create that folder first.</li>
+                            <li>Added Runsignup. Add it on the Manage API page, link a race on the Dashboard, then use the Runsignup Download button on the Participants page to download participants along with their chips, apparel, add-ons and comments. People removed in Runsignup stay on the Participants page with the reason, but aren't placed, counted or uploaded, and can be put back in the race.</li>
+                            <li>The announcer is now a web page instead of a window, so any computer or tablet on the network can show it. It lists runners read at the announcer location and runners crossing the finish line together, and has its own text size, column, theme, full screen, clock and unknown runner settings on each device. Anonymous runners show as Anonymous.</li>
+                            <li>Time based events and backyard ultras can be exported for RunSignup, and time based events for UltraSignup. UltraSignup exports warn about missing genders, ages and lap lengths.</li>
+                            <li>Results and awards are now saved as PDFs with WeasyPrint.</li>
+                            <li>Exports are saved as CSV files by default. Excel is still available in the save window. CSV files are written the standard way and saved as UTF-8, so quotes, commas, line breaks and accented names are kept. CSV imports can read values that span several lines.</li>
+                            <li>People with identical times, down to the millisecond, now share a place, and the places after it are skipped (1, 1, 3). Everyone tied for the last award wins it.</li>
+                            <li>When a read arrives late, such as from a remote reader or a rewind, or someone already scored is marked DNF or DNS, everything is scored again. If that changes results that were uploaded, they're cleared from the website and uploaded again.</li>
+                            <li>DNS can be set on a manual entry, and DNF entries can have a location to keep track of where a runner dropped.</li>
+                            <li>Dates are now stored as year/month/day, so a database reads the same on every computer. Existing dates are converted when the database is upgraded, and participant records that only differed by how their birthdate was written are combined into one.</li>
+                            <li>New timing locations ignore repeat reads of the same runner within 10 minutes by default. Existing locations keep their current setting.</li>
+                            <li>Conflicting participants (the same bib on different people, or one person with a different bib or distance) are found whenever participants change, tinted amber on the Participants page, and dealt with using the Conflicts button. Importing participants no longer stops to ask about them.</li>
+                            <li>Downloading participants from the API adds a duplicate when a person's bib conflicts instead of replacing their information, and adds distances it doesn't recognize.</li>
+                            <li>The Download and Upload buttons on the Participants page and the Manual Upload button on the Timing page show their progress. Deleting participants from the API asks first.</li>
+                            <li>Added a Test button to every API on the Manage API page.</li>
+                            <li>Added a switch to show every linked distance or just the main distances in the bib pickup numbers and the finished/active/DNS stats.</li>
+                            <li>Added the ability to link chips in reverse order, that is bibs can count down while chips count up.</li>
+                            <li>The RFID Ultra's reading status stays up to date, and its settings window tells you when the reader doesn't save a setting.</li>
+                            <li>When the web server can't start, the command it shows also adds a firewall rule, so other computers and tablets on the network can reach it.</li>
+                            <li>Finished the help documents and added a link to them on the About page.</li>
+                            <li>The changelog is now a page in the help documents. What's New on the About page opens it, and after an update Chronokeep asks if you want to see it.</li>
+                            <li>Errors are now written to the error log in release builds.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where saving an event to a file changed the open event, stopped partway through, or left out linked distances, statuses, award age groups, and results. Importing an event now works with no event open.</li>
+                            <li>Fixed an issue where participants, reads, and other changes could be lost without any warning if the database or timing was busy.</li>
+                            <li>Fixed an issue where removing a participant from an event also removed them from every other event they were in, and left their results behind.</li>
+                            <li>Fixed an issue where changes to events, distances, locations, segments, age groups, chips, alarms, APIs, and readers weren't picked up or could come back until the program was restarted.</li>
+                            <li>Fixed an issue where changes to age groups weren't saved.</li>
+                            <li>Fixed an issue where changing segments, distances, waves, or event settings, removing a bib, or saving chips with the chip tool didn't recalculate results.</li>
+                            <li>Fixed an issue where leaving the age groups or segments page, or clicking buttons on the chips and raw reads pages with nothing selected, recalculated results when nothing had changed.</li>
+                            <li>Fixed an issue where leaving the distances page could turn a negative start offset into a positive one, or turn off uploading for distances.</li>
+                            <li>Fixed an issue where the old age groups weren't removed when turning common age groups on or off.</li>
+                            <li>Fixed an issue where people older than the last age group, or without a birthday, could keep an old age group.</li>
+                            <li>Fixed an issue where switching events could cause an error or show the previous event's names, and adding several distances at once could cause an error.</li>
+                            <li>Fixed an issue where switching between Man/Woman and Male/Female didn't change the gender on results.</li>
+                            <li>Fixed an issue where Chronokeep might not start after resetting the database, and some things weren't cleared when resetting or rebuilding it.</li>
+                            <li>Fixed an issue where databases from older versions couldn't be upgraded, and the check for a database moved to a different computer never ran.</li>
+                            <li>Changed the default dummy bib/chip from a value of '-1' to an empty string to ensure a person isn't accidentally assigned to an unknown chip read.</li>
+                            <li>Fixed an issue where looking up a timing location or segment by its details would cause a database error.</li>
+                            <li>Fixed an issue where editing a participant cleared their checked in status, what they owe, their other notes and their text alert setting, and marked them as changed even when nothing was edited.</li>
+                            <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants.</li>
+                            <li>Fixed an issue where a secondary program would never overwrite participant information from the API with newer information, and a download could stop if a participant matched by their information.</li>
+                            <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished.</li>
+                            <li>Fixed an issue where searching or sorting on the participants page showed every distance even when one was selected.</li>
+                            <li>Fixed an issue where the same person without a bib could show up twice until Chronokeep was restarted.</li>
+                            <li>Fixed an issue where two-digit birth years such as 45 were read as 2045, and a birthdate after the event gave a negative age.</li>
+                            <li>Fixed an issue where an address with a comma added a space to the second line, and Louisiana wasn't abbreviated.</li>
+                            <li>Fixed an issue where removing a distance could remove the wrong linked distances.</li>
+                            <li>Fixed an issue where locations couldn't be reset, and the new event window didn't open if two events had the same name and year code.</li>
+                            <li>Fixed an issue where the Change button stayed disabled after a search with no matches, and deleting an event from the change event window didn't ask first.</li>
+                            <li>Fixed several issues with CSV and Excel imports: extra or dropped rows and columns, quoted values, accented names, short rows, dates and decimals that depended on the computer's language, and distances with a space after them.</li>
+                            <li>Fixed an issue where importing participants ignored the distance chosen for the file, or didn't save a bib for someone already entered without one.</li>
+                            <li>Fixed several issues with importing and copying chips: the wrong sheet was used, chips were replaced without asking, blank bibs and chips were added, chips couldn't be copied from another event, and deleted chips came back.</li>
+                            <li>Fixed several issues with log imports: custom logs never imported anything, logs with column names failed, Ipico logs from readers with letters in their number failed, and Chronokeep logs lost their DNF, DNS, and ignored entries.</li>
+                            <li>Fixed an issue where ignored chips could be blank or listed twice, or kept being ignored after they were deleted.</li>
+                            <li>Fixed an issue where timing stopped scoring reads, or automatic uploads stopped, for good after one failed pass.</li>
+                            <li>Fixed an issue where the program kept reprocessing results when only start times were left unprocessed.</li>
+                            <li>Fixed an issue where linked distances weren't ranked by their ranking order, were ranked in separate age groups, or couldn't finish if their occurrence was different from the main distance's.</li>
+                            <li>Fixed an issue where a segment at the finish line could replace the finish of another distance, or the laps of a time based event.</li>
+                            <li>Fixed an issue where segments with different units, missed reads, or a DNF at a location could give a runner the wrong splits.</li>
+                            <li>Fixed an issue where a second read just after the start window counted as a lap in time based events and backyard ultras.</li>
+                            <li>Fixed an issue where races running when daylight saving started or ended gained or lost an hour.</li>
+                            <li>Fixed an issue where a DNS runner took a place and could win awards, and a runner marked DNF kept their division place.</li>
+                            <li>Fixed an issue where unknown chips got the wrong occurrence, or stopped being timed early in time based events.</li>
+                            <li>Fixed several issues with backyard ultras: start reads at the end of the window, DNF entries put on the wrong loop or added twice, runners and chips marked DNF on the wrong loop, reads at other locations counted as loops, and the interval was ignored with more than one distance.</li>
+                            <li>Fixed several issues with manual entries: entries could be added without a bib, had to match the case of the bib, were ignored inside the start window or before the start, replaced each other, weren't scored right away, or had the wrong net time in backyard ultras and late starts.</li>
+                            <li>Fixed an issue where the start time was set to midnight when cleared, wasn't saved by pressing Enter, or waited on clocks that couldn't be reached.</li>
+                            <li>Fixed an issue where wave starts set as a time of day saved or showed the wrong time.</li>
+                            <li>Fixed the issues with the 'base the running clock on this distance/wave' combobox.</li>
+                            <li>Fixed an issue where the net time of reads before the start didn't show they were before the start.</li>
+                            <li>Fixed an issue where an alarm removed on the alarms page kept going off, alarms could be duplicated, and alarm sounds wouldn't play if the program was started from a different folder.</li>
+                            <li>Fixed an issue where a DNS result stopped all results from uploading, and results were uploaded again every cycle or not uploaded again when only some places changed.</li>
+                            <li>Fixed an issue where backyard ultras uploaded every distance when uploading specific distances was on, and the local time uploaded for them and late starts was wrong.</li>
+                            <li>Fixed an issue where the Manual Upload button could stay stuck on Uploading, and stopping uploads more than once caused an error.</li>
+                            <li>Fixed an issue where an upload or download interval of 60 seconds, or the window for repeating announcements, went back to the default.</li>
+                            <li>Fixed an issue where adding an API with the same URL and key as another unlinked events from the first one.</li>
+                            <li>Fixed several issues with remote reads: downloading stopped after being restarted or failing once, reads were missed, ignored chips were downloaded, turning it off froze the program, and one API that couldn't be reached hid the others.</li>
+                            <li>Fixed an issue where reads at the announcer location were treated as unprocessed when the announcer was off, and runners weren't announced again after crossing the announcer mat a second time.</li>
+                            <li>Fixed several issues with the registration app: one tablet that stopped responding held up the others, lists weren't sent to every tablet, old distances were offered, and people added after they were read were scored as unknown.</li>
+                            <li>Fixed an issue where one unreadable line from a reader lost the reads around it or disconnected the reader, and a reader connected as another disconnected might never be read.</li>
+                            <li>Fixed several issues with Ipico readers: reads from readers with a letter in their number were dropped, every read was marked as a rewind, an empty line stopped reads from being recorded, setting a specific time set the current time, and rewinds didn't work.</li>
+                            <li>Fixed several issues with RFID Ultras: settings were sent incorrectly or before a value was chosen, and low battery warnings never appeared on computers that use a comma for decimals.</li>
+                            <li>Fixed several issues with Chronokeep Portal settings: the volume, screen type, and reader status were wrong or not saved, invalid readers were saved, and the window closed after a failed save.</li>
+                            <li>Fixed an issue where setting readers' times used the wrong date or format, or stopped at the first reader that failed.</li>
+                            <li>Fixed an issue where saved readers lost their port, were saved more than once, or came back after they were removed.</li>
+                            <li>Fixed several issues with Chronoclocks: only the first one added was saved, they were missing with no event open, times were sent in the wrong format, and a failed change left the controls unusable.</li>
+                            <li>Fixed an issue where texts were sent to people who did not start, did not finish, or weren't in the event, were marked as sent when texting wasn't set up, or were lost if a subscription was listed twice.</li>
+                            <li>Fixed an issue where the text message window showed or changed the wrong distances in a wave.</li>
+                            <li>Fixed several issues with certificate emails: they were marked as sent when they failed, sent more than once, sent to people who did not start, did not finish, or unsubscribed, and had broken links for names with some characters.</li>
+                            <li>Fixed an issue where banning a phone number or email that was already banned caused an error.</li>
+                            <li>Fixed several issues with the web server: opening a certificate could replace a runner's results page, missing files never got a response, Start Web could cause an error, and Wi-Fi addresses weren't shown.</li>
+                            <li>Fixed an issue where names with special characters were shown incorrectly on web pages, printouts, and emails.</li>
+                            <li>Fixed several issues with awards and printouts: winners were skipped or listed in the wrong group, groups were in the wrong order, people who share a name were combined, every lap was listed, and PDFs failed from some folders.</li>
+                            <li>Fixed an issue where custom award groups outside ages 0 to 100, or with the start age after the end age, could be added.</li>
+                            <li>Fixed an issue where the HTML results file listed every lap of a runner.</li>
+                            <li>Fixed several issues with exported results: unknown bibs and start times were left out, people without a bib were given the times of unknown runners, backyard ultras counted the wrong laps, and empty values caused an error.</li>
+                            <li>Fixed several issues with RunSignup, UltraSignup, Abbott WMM and Boston exports: genders were blank, dates were in the wrong format, names were swapped, backyard ultra runners got credit for an unfinished loop, DNF and DNS were written incorrectly, and file names with a dot failed.</li>
+                            <li>Fixed an issue where some windows could stay open after closing Chronokeep, keeping the program running, and reader notifications could cause reader disconnects.</li>
+                            <li>Fixed an issue where a reader removed in safe mode came back the next time.</li>
+                            <li>Fixed an issue where the update check could fail without saying anything, and backing up the database twice in a day from the update window failed.</li>
+                            <li>Fixed an issue where the Registration button showed Stop Registration even when registration failed to start.</li>
+                            <li>Fixed an issue where the tag tester numbered reads on from the last tag tester window.</li>
+                            <li>Fixed several spelling mistakes.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.10">v1.9.10</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where backyard ultra cumulative times were not updating properly when not calculated in a single pass.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.9">v1.9.9</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>DistanceStats now defaults to only showing information about main (not linked) distances. The user can choose to show stats for all distances.</li>
+                            <li>Along with only showing information for the main distances, the participant information page that shows up when the user double clicks on a distance stat has been updated to reflect the above change.</li>
+                            <li>The conflict check when downloading participants no longer takes note of distance changes.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where saving an event was not working.</li>
+                            <li>Fixed an issue where milliseconds were somehow managing to become negative.</li>
+                            <li>Fixed an issue where the Backyard Ultra routine was giving automatic DNF entries regardless of finish status in the last hour.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.8">v1.9.8</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Added ignored chip list that ensures the program doesn't save chip reads for any chip on the list.</li>
+                            <li>Added button to TimingRawReadsPage to allow the user to add a chip to the global ignore list easily.</li>
+                            <li>Performance &amp; compilation modifications.</li>
+                            <li>Added the ability to control Chronoclocks.</li>
+                            <li>Added the ability to filter reads/results by specific timing systems.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where the locations combobox for only showing results/reads from a location would revert to All Locations every page refresh.</li>
+                            <li>Fixed an issue where trying to set the time for all connected readers would cause the program to crash.</li>
+                            <li>Minor UI tweaks to the TimingRawReadsPage to deal with adding a new button.</li>
+                            <li>Code no longer queries the SMS endpoint when no potential SMS messages exist.</li>
+                            <li>Fixed an issue where the dashboard page would not reload when the event changed.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.7">v1.9.7</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Changed the timing update tick from half a second to two tenths of a second.</li>
+                            <li>Updated NuGet packages.</li>
+                            <li>Modified AnnouncerWorker and AnnouncerWindow to ignore exceptions in places.</li>
+                            <li>Timing systems are now sorted when the Timing Page is loaded.</li>
+                            <li>Modified the code that added blank timing systems when every slot was full of known systems.</li>
+                            <li>Added Sentry integration to allow for automatic uploads of crash reports.</li>
+                            <li>Added error logging and crash reporting to the files in the logs folder found next to the SQLite database.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where the Announcer Window would have an identity crisis if a remote announcer was set.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.6">v1.9.6</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Modified the code to allow for a start location to be used as a location that can be used like other locations with multiple occurrences.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where the Refresh Reads button didn't actually refresh the reads on the raw reads page.'</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.5">v1.9.5</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>The Chronokeep Portal settings window now has an update button and some options have moved.</li>
+                            <li>The previous change adding the reader name to the raw chip reads data page has been reverted.</li>
+                            <li>The constructor for a Chip Read from a Chronokeep Portal device now takes the box name in to properly identify it on the Raw Reads data page.</li>
+                            <li>Due to changes in the Version 1.1.0 version of the Chronokeep Portal software, some code has been removed from the API for said boxes.</li>
+                            <li>Due to changes in the Version 1.1.0 version of the Chronokeep Portal software, some options on the settings page for said boxes have been removed.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.4">v1.9.4</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Changed user viewable references of 'Gun' time to 'Clock' time.</li>
+                            <li>Modified changelog view reducing text size and spacing between some elements.</li>
+                            <li>Divisions are now output when exporting results.</li>
+                            <li>Added Division field to displayable data on the participants page.</li>
+                            <li>Added Division field to participants export.</li>
+                            <li>Added Reader field to raw reads page.</li>
+                            <li>The program will no longer attempt to send out SMS messages about participants who've opted to remain anonymous.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>A blank division will no longer show as a selectable optiuon when typing in the divisions box on the edit/add participant window.</li>
+                            <li>Selectable divisions on the edit/add participant window are now sorted.</li>
+                            <li>Age now shows for active participants on the timing stats page.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.3">v1.9.3</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Division now always shows when modifying/adding a participant and the field itself now automatically suggests already existing divisions.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.2">v1.9.2</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Various updates to code packages and minor tweaks.</li>
+                            <li>Added a way for the user to refresh data while viewing raw reads.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>The days input box on the edit raw reads window no longer hides itself.</li>
+                            <li>Fixed an issue where a previous code tweak cause the reader state to never update when connecting or receiving new status data from a reader.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.1">v1.9.1</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>'All' is no longer a displayed stat when there is only a single distance.</li>
+                            <li>Changed the auto DNF entry for backyard ultras to the next hour after their last completed lap.</li>
+                            <li>It is no longer possible to select specific distances to view on the participants page when only one distance has members.</li>
+                            <li>'All' is no longer displayed for bib stats when there is a single distance with members.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Milliseconds can no longer be negative for backyard ultras.</li>
+                            <li>Modify participant window no longer shows the 'Other' gender text box entry field on page open.</li>
+                            <li>Various logic fixes for Backyard Ultra processing.</li>
+                            <li>Fixed display issues when editing a Backyard Ultra settings on the dashboard page.</li>
+                            <li>Fixed an issue where the Raw Reads page was allowed to refresh would interfere with usage while the program was receiving data.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.9.0">v1.9.0</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Added Enable NTFY option to Chronokeep Portal settings page.</li>
+                            <li>The option to change the time display based upon Wave time now only shows when the event has started.</li>
+                            <li>Event type of Backyard Ultra is now supported.</li>
+                            <li>Drop is now a type for distances to allow for results to display that a sub-distance is for participants who changed from another distance.</li>
+                            <li>Added the ability to export Time/Backyard Ultra results in a format for easy submission to Ultrasignup.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>ChipReads now properly associate names with them when participant data changes.</li>
+                            <li>DNF results now propagate to the bottom of the list when serving results over a local http server.</li>
+                            <li>Creating a TimeResult now takes in the Seconds and Milliseconds value instead of a time string to reduce string parsing and improve performance.</li>
+                            <li>Modified the Rank By Gun Time label on the dashboard page to be Rank by Clock Time.</li>
+                            <li>Fixed an issue where the Modify/Add Participant window would show with no gender selected instead of the Not Specified value selected.</li>
+                            <li>Fixed an issue where a DNF result existing would remove all valid results.</li>
+                            <li>The program no longer crashes when trying to edit an event that has results uploaded.</li>
+                            <li>Rank by text now changes when the event type box selection changes instead of only when saving the event options on the dashboard.</li>
+                            <li>Fixed an issue where exporting Boston/Ultrasignup/Runsignup/Abbott results would go through despite not being supported for Backyard Ultra events.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.8.1">v1.8.1</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Low battery and critical battery notifications from a remote or local Chronokeep Portal now have their own notifications.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.8.0">v1.8.0</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>When adding a participant the gender field defaults to Not Specified instead of Man.</li>
+                            <li>Added age to the stats page displays.</li>
+                            <li>Start segments can now be set up.</li>
+                            <li>Added the option to limit results to specific locations if more than the start/finish location are set up.</li>
+                            <li>Timing page has been re-organized a bit.</li>
+                            <li>Raw reads can now be restricted to Ignored reads only.</li>
+                            <li>Manual only switch on the raw reads page has had its label simplified.</li>
+                            <li>Updates to participants now receive a version number that is tracked when participants are uploaded so information changed after uploading isn't overwritten.</li>
+                            <li>It is now possible to ask the Chronokeep Remote API to delete reads for defined periods of times similar to rewinding.</li>
+                            <li>Editing an Event / Year on the Chronokeep Results API is now possible.</li>
+                            <li>When making the above change, the process for unlinking an event from the Chronokeep Results API is slightly changed.</li>
+                            <li>Conflicting participant entries when downloading information from the Chronokeep Results API are now collected and viewable.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where the Manual Upload button would be stuck as Uploading if there was nothing to upload.</li>
+                            <li>Results that occur after a participant finishes no longer generate entries.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.9">v1.7.9</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Added apparel to the participant export.</li>
+                            <li>Added apparel to the participant display window.</li>
+                            <li>Added the option to export results for Runsignup.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.8">v1.7.8</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Added ntfy settings to Chronokeep Portal settings window.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.7">v1.7.7</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where the program would crash when adding a new event to the Chronokeep API.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.6">v1.7.6</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Distances are created when downloading participants if they did not previously exist.</li>
+                            <li>Distance Stats now shows distances with active participants at the top of the list.</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Downloading participants no longer creates duplicate entries.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.5">v1.7.5</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where a person could run two events in a race but their results would be mixed together when uploaded to the Chronokeep results api.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.4">v1.7.4</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Exporting results now properly exports all segment results.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.3">v1.7.3</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Enabling or disabling distance specific segments no longer leaves behind segments if they were set when the value was changed.</li>
+                            <li>0 is now a valid distance for a Distance.</li>
+                            <li>Segments are now uploaded for all distances if distance specific segments is set to disabled.</li>
+                            <li>Segments (including finish) will no longer attempt to be uploaded if the distance value is 0.</li>
+                            <li>Fixed issues where results would be marked as uploaded regardless of whether or not they were successfully uploaded.</li>
+                            <li>Fixed an issue where the manual upload button would change back to its not-uploading state immediately after starting the upload.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.2">v1.7.2</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Results are no longer generated after a participant is marked as DNF.</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.1">v1.7.1</h3>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where birthdays were not being set correctly</li>
+                            <li>Fixed an issue where participants wouldn't upload due to a birthday being set at the beginning of the current era</li>
+                            <li>Fixed an issue where the next and cancel buttons wouldn't re-enable if there were multiple headers detected on participant import</li>
+                        </ul>
+                        <hr>
+                        <h3 class="text-center" id="v1.7.0">v1.7.0</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Added changelog display</li>
+                            <li>Added late start to distance types to allow for gun time to match the linked distance while allowing for start times past the start window</li>
+                            <li>Updated about page</li>
+                            <li>Updated from .NET 7 to .NET 9</li>
+                            <li>Minimum Windows version changed from 7 to 8</li>
+                            <li>Various UI tweaks</li>
+                            <li>The program's unique identifier is now used when dealing with participants and the results API instead of just when dealing with results</li>
+                            <li>Introduced a hardware check to ensure the user is prompted to change the program's unique identifier if they transfer their database file to a new computer</li>
+                            <li>Added the ability to search for an event when linking an event to the results API</li>
+                            <li>Changed how the program deals with Timing System notifications/errors. Now the program keeps a log stored in memory of all notifications received from the timing system. Notifications are classified by severity with those classified as High severity prompting the program to display a DialogBox with information. All notifications can be viewed by clicking on the InfoBadge on the Timing page. When not on the Timing page the program displays an InfoBadge with notification count if there are notifications that haven't been viewed.</li>
+                            <li>Added the ability to quickly start or stop a timing systems readers by holding CTRL or ALT while clicking on the settings button</li>
+                            <li>The settings button for a timing system now changes colors based upon the known state of the reader(s) connected to the system</li>
+                            <li>There is no more Age Groups as Divisions option, instead Divisions are a specific category all their own. A division is unique and ranked regardless of gender in an event</li>
+                            <li>The user can now reset the clock if it was started accidentally with CTRL+Enter while the start time box is selected</li>
+                            <li>Distance name is no longer modified when importing from a file and auto match creates a new distance</li>
+                            <li>The windows used when importing files and adding/modifying a participant will now display above all other windows all the time</li>
+                            <li>Changed the ordering for matching column headers when importing participants</li>
+                        </ul>
+                        <h5>Fixes</h5>
+                        <ul class="px-5">
+                            <li>Fixed an issue where new installs would immediately crash due to an improper query during database creation</li>
+                            <li>Modified the UI to remove the change in display when hovering over or selecting certain UI elements</li>
+                            <li>Fixed style issues with the MaskedTextBoxes used for time input fields</li>
+                            <li>Fixed a display issue with the navigation panel</li>
+                            <li>Removed unecessary NuGet packages</li>
+                            <li>Fixed some issues with values for TimeResult and ChipRead not being updated due to the change to MemStore</li>
+                            <li>Fixed some of the issues with the box for changing the clock display relative to a wave/distance time</li>
+                            <li>Fixed a residual issue where a gender that wasn't specified could be listed as 'ns' instead of Not Specified in the database and would show up as ns instead of a blank string</li>
+                            <li>BackYardUltra processing now processes gender the same way as other routines</li>
+                            <li>Fixed an issue where distance names were not ignoring case when importing them and the user selected auto to match to current distances</li>
+                            <li>Fixed issues with conflicts on participant import</li>
+                        </ul>
+                    </div>
+                </main>
+            </div>
+        </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
+    </body>
+</html>

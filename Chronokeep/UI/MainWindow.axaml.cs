@@ -379,7 +379,7 @@ namespace Chronokeep.UI
             hardwareThread.Start();
             UpdateTimingBadge();
             // Check last known program version
-            Log.D("UI.MainWindow", "Starting changelog version checker.");
+            Log.D("UI.MainWindow", "Checking if this version is new.");
             string gitVersion;
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.version.txt")!)
             {
@@ -390,51 +390,35 @@ namespace Chronokeep.UI
             {
                 gitVersion = gitVersion.Split('-')[0];
             }
-            Log.D("UI.MainWindow", "Version.txt read.");
+            gitVersion = gitVersion.Trim();
             AppSetting? programVersion = database.GetAppSetting(Constants.Settings.PROGRAM_VERSION);
             AppSetting? showChangelog = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG);
-            if (programVersion == null && showChangelog is { Value: Constants.Settings.SETTING_TRUE })
+            if (showChangelog is { Value: Constants.Settings.SETTING_TRUE } && IsNewVersion(gitVersion, programVersion?.Value))
             {
-                Log.D("UI.MainWindow", "AppSetting not set.");
-                // Program version was not set, thus this is an upgraded program.
-                ChangeLogWindow clw = ChangeLogWindow.NewWindow(this, database);
-                AddWindow(clw);
-                clw.Show();
-            }
-            else
-            {
-                Log.D("UI.MainWindow", "Splitting defined values, parsing them, then checking if newer version.");
-                string[] gitSplit = gitVersion.Replace("v", "").Split('.');
-                string[] dbSplit = programVersion!.Value.Replace("v", "").Split('.');
-                if (dbSplit.Length != 3 || gitSplit.Length != 3)
-                {
-                    DialogBox.AsyncShow($"Expected 3 values when checking the program version. DB ${programVersion.Value} - P ${gitVersion}");
-                }
-                else if (int.TryParse(gitSplit[0], out int newMajor) &&
-                        int.TryParse(gitSplit[1], out int newMinor) &&
-                        int.TryParse(gitSplit[2], out int newPatch) &&
-                        int.TryParse(dbSplit[0], out int oldMajor) &&
-                        int.TryParse(dbSplit[1], out int oldMinor) &&
-                        int.TryParse(dbSplit[2], out int oldPatch))
-                {
-                    if (newMajor > oldMajor ||                              // The new Major version is greater than the old Major version (1.9.0 -> 2.0.0)
-                        (newMajor == oldMajor && (newMinor > oldMinor       // The Major versions match but the new Minor version is greater than the old Minor version (1.9.0 -> 1.10.0)
-                        || (newMinor == oldMinor && newPatch > oldPatch)))) // The Major and Minor versions match but the new Patch version is greater than the old Patch version (1.10.0 -> 1.10.1)
-                    {
-                        if (showChangelog is { Value: Constants.Settings.SETTING_TRUE })
-                        {
-                            ChangeLogWindow clw = ChangeLogWindow.NewWindow(this, database);
-                            AddWindow(clw);
-                            clw.Show();
-                        }
-                    }
-                }
-                else
-                {
-                    DialogBox.AsyncShow($"Invalid version values found. DB${dbSplit.Length} - P${gitSplit.Length}");
-                }
+                DialogBox.AsyncShow(
+                    $"Chronokeep {gitVersion} is installed. Do you want to see what's new?",
+                    "See What's New",
+                    "Not Now",
+                    () => HelpPages.OpenPage(HelpPages.Changelog)
+                    );
             }
             database.SetAppSetting(Constants.Settings.PROGRAM_VERSION, gitVersion);
+        }
+
+        /// <summary>
+        /// Checks if this is the first time a version has been opened.
+        /// </summary>
+        /// <param name="running">The version that's running.</param>
+        /// <param name="saved">The version that was opened last, or null if none has been.</param>
+        /// <returns>True if the version running is newer than the last one opened.</returns>
+        internal static bool IsNewVersion(string running, string? saved)
+        {
+            bool output = false;
+            if (Updates.Version.TryParse(running, out Updates.Version current))
+            {
+                output = saved == null || !Updates.Version.TryParse(saved, out Updates.Version last) || current.Newer(last);
+            }
+            return output;
         }
 
         public void SwitchPage(IMainPage iPage)
@@ -711,6 +695,7 @@ namespace Chronokeep.UI
 
         public void UpdateParticipantsFromRegistration()
         {
+            NotifyTimingWorker();
             Application.Current!.Dispatcher.Invoke(delegate
             {
                 if (currentPage is ParticipantsPage)
@@ -722,6 +707,7 @@ namespace Chronokeep.UI
 
         public void UpdateTimingFromController()
         {
+            TimingWorker.ResetDictionaries();
             TimingWorker.Notify();
             Application.Current!.Dispatcher.Invoke(delegate
             {

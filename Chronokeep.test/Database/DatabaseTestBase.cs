@@ -20,6 +20,9 @@ namespace Chronokeep.Test.Database
         internal string DbPath { get; }
         internal SqLiteInterface Db { get; }
 
+        /// <summary>Where the helpers below add their rows.</summary>
+        internal virtual IdbInterface HelperDb => Db;
+
         protected DatabaseTestBase()
         {
             directory = Path.Combine(Path.GetTempPath(), "chronokeep-tests", Guid.NewGuid().ToString("N"));
@@ -74,10 +77,10 @@ namespace Chronokeep.Test.Database
                 Date = date ?? DateString(),
                 YearCode = "2026",
             };
-            e.Identifier = Db.AddEvent(e);
+            e.Identifier = HelperDb.AddEvent(e);
             if (makeCurrent)
             {
-                Db.SetCurrentEvent(e.Identifier);
+                HelperDb.SetCurrentEvent(e.Identifier);
             }
             return e;
         }
@@ -89,7 +92,7 @@ namespace Chronokeep.Test.Database
                 DistanceValue = 3.1,
                 Certification = "CERT-1",
             };
-            d.Identifier = Db.AddDistance(d);
+            d.Identifier = HelperDb.AddDistance(d);
             return d;
         }
 
@@ -121,7 +124,7 @@ namespace Chronokeep.Test.Database
             string gender = "F",
             string division = "")
         {
-            Participant? p = Db.AddParticipant(NewParticipant(eventId, distance, bib, first, last, birthday, gender, division));
+            Participant? p = HelperDb.AddParticipant(NewParticipant(eventId, distance, bib, first, last, birthday, gender, division));
             Assert.NotNull(p);
             return p;
         }

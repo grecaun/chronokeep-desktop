@@ -104,7 +104,8 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
         int selection = ((ComboBox)sender!).SelectedIndex;
         Log.D("UI.BibChipAssociationWindow", $"You've selected number {selection}");
         ExcelImporter excelImporter = (ExcelImporter)importer;
-        excelImporter.ChangeSheet(selection);
+        // Sheets are counted from 1.
+        excelImporter.ChangeSheet(selection + 1);
         excelImporter.FetchHeaders();
         HeaderListBox.Items.Clear();
         for (int i = 1; i < importer.Data!.GetNumHeaders(); i++)

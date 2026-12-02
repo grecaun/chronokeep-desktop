@@ -67,7 +67,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     ".0\">\n\t\t<title>");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableSelectionTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(theEvent.Name));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(theEvent.Name)));
             
             #line default
             #line hidden

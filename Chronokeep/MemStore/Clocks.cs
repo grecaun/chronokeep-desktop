@@ -62,7 +62,11 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    clocks[clock.Identifier] = clock;
+                    // The database ignores a clock with a name or url that's already taken.
+                    if (clock.Identifier > 0)
+                    {
+                        clocks[clock.Identifier] = clock;
+                    }
                 }
                 finally
                 {
@@ -79,14 +83,15 @@ namespace Chronokeep.MemStore
 
         public void UpdateClock(Chronoclock clock)
         {
-            Log.D("MemStore", "ClearBannedEmails");
+            Log.D("MemStore", "UpdateClock");
             database.UpdateClock(clock);
             try
             {
                 memStoreLock.Enter();
                 try
                 {
-                    clocks[clock.Identifier] = clock;
+                    // The database ignores a name or url that's already taken, so keep what was saved.
+                    clocks[clock.Identifier] = database.GetClocks().Find(x => x.Identifier == clock.Identifier) ?? clock;
                 }
                 finally
                 {
@@ -102,7 +107,7 @@ namespace Chronokeep.MemStore
 
         public void RemoveClocks(List<Chronoclock> iClocks)
         {
-            Log.D("MemStore", "RemoveBannedPhones");
+            Log.D("MemStore", "RemoveClocks");
             database.RemoveClocks(iClocks);
             try
             {

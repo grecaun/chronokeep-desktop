@@ -1,0 +1,465 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Chronokeep.Objects;
+using Chronokeep.Test.Network;
+using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.UI.EventWindows;
+using Chronokeep.UI.MainPages;
+using Chronokeep.UI.MainPages.Dashboard;
+using Chronokeep.UI.Participants;
+using Chronokeep.UI.Parts;
+using Chronokeep.UI.Timing.Windows;
+using System.Globalization;
+using TC = Chronokeep.Constants.Timing;
+
+namespace Chronokeep.Test.UI
+{
+    /// <summary>Helpers for checking what was saved, and whether results will be worked out again.</summary>
+    public abstract class SavingTestBase : UiTestBase
+    {
+        internal Event Ev { get; private set; } = null!;
+        internal Distance Dist { get; private set; } = null!;
+
+        internal void Seed(Action<Event>? change = null)
+        {
+            AddEvent(makeCurrent: true);
+            Ev = Db.GetCurrentEvent()!;
+            Ev.StartSeconds = 8 * 3600;
+            Ev.FinishMaxOccurrences = 3;
+            change?.Invoke(Ev);
+            Db.UpdateEvent(Ev);
+            Dist = AddDistance(Ev.Identifier);
+        }
+
+        /// <summary>Adds a read that's been scored, to see if it's put back to be scored again.</summary>
+        internal void AddScoredRead()
+        {
+            Db.AddChipReads([new ChipRead(Ev.Identifier, TC.LOCATION_FINISH, "C1", new DateTime(2026, 6, 15, 9, 0, 0))]);
+            ChipRead read = Db.GetChipReads(Ev.Identifier)[0];
+            read.Status = TC.CHIPREAD_STATUS_USED;
+            Db.UpdateChipRead(read);
+        }
+
+        internal bool Recalculated() => SavedDb.GetChipReads(Ev.Identifier)[0].Status == TC.CHIPREAD_STATUS_NONE;
+
+        internal static T[] Items<T>(Control page, string list) => [.. Find<ItemsControl>(page, list).Items.OfType<T>()];
+
+        internal string FilePath(string name) => Path.Combine(Path.GetDirectoryName(DbPath)!, name);
+
+        internal void AddResult(Participant? person, int occurrence, int seconds, int status = TC.TIMERESULT_STATUS_PROCESSED, int place = 1, int segment = TC.SEGMENT_FINISH, string unknown = "")
+        {
+            Db.AddChipReads([new ChipRead(Ev.Identifier, TC.LOCATION_FINISH, $"X{occurrence}{unknown}{person?.Bib}", new DateTime(2026, 6, 15, 8, 0, 0).AddSeconds(seconds))]);
+            int read = Db.GetChipReads(Ev.Identifier).Max(x => x.ReadId);
+            Db.AddTimingResult(new TimeResult(Ev.Identifier, read, person?.EventSpecific.Identifier ?? TC.TIMERESULT_DUMMYPERSON, TC.LOCATION_FINISH, segment, occurrence, seconds, 0, unknown, seconds, 0, DateTime.Now, person?.Bib ?? "", status, "") { Place = place });
+        }
+    }
+
+    /// <summary>What pages save, and whether results are worked out again when a change affects them.</summary>
+    public class PageSavingTests : SavingTestBase
+    {
+        private DistancePart OpenDistances(out DistancesPage page)
+        {
+            page = new DistancesPage(MainWindow, Db);
+            Host(page);
+            return Items<DistancePart>(page, "DistancesBox")[0];
+        }
+
+        [AvaloniaTheory]
+        [InlineData("StartOffset", "00:05:00.000")]
+        [InlineData("DistanceBox", "6.2")]
+        [InlineData("Ranking", "4")]
+        public void Changing_a_distance_saves_it_and_recalculates(string control, string value)
+        {
+            Seed();
+            AddScoredRead();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, control).Text = value;
+            page.Closing();
+
+            Distance saved = SavedDb.GetDistances(Ev.Identifier)[0];
+            Assert.Equal(control == "StartOffset" ? 300 : 0, saved.StartOffsetSeconds);
+            Assert.Equal(control == "DistanceBox" ? 6.2 : 3.1, saved.DistanceValue);
+            Assert.Equal(control == "Ranking" ? 4 : 0, saved.Ranking);
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("TypeBox", 4)]
+        [InlineData("DistanceUnit", 2)]
+        public void Changing_a_distances_type_or_unit_recalculates(string control, int index)
+        {
+            Seed();
+            AddScoredRead();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<ComboBox>(part, control).SelectedIndex = index;
+            page.Closing();
+
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Changing_a_time_limit_recalculates()
+        {
+            Seed(e => e.EventType = TC.EVENT_TYPE_TIME);
+            AddScoredRead();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<MaskedTextBox>(part, "TimeLimit").Text = "06:00:00";
+            page.Closing();
+
+            Assert.Equal(6 * 3600, SavedDb.GetDistances(Ev.Identifier)[0].EndSeconds);
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Looking_at_the_distances_page_changes_nothing()
+        {
+            Seed();
+            Dist.StartOffsetSeconds = -600;
+            Dist.StartOffsetMilliseconds = -500;
+            Db.UpdateDistance(Dist);
+            Db.AddDistance(new Distance("Early", Ev.Identifier) { LinkedDistance = Dist.Identifier, Type = TC.DISTANCE_TYPE_EARLY, Upload = true });
+            AddScoredRead();
+            for (int i = 0; i < 2; i++)
+            {
+                DistancePart part = OpenDistances(out DistancesPage page);
+                Assert.Equal("00:10:00.500", Find<MaskedTextBox>(part, "StartOffset").Text);
+                page.Closing();
+            }
+
+            Distance saved = SavedDb.GetDistance(Dist.Identifier)!;
+            Assert.Equal((-600, -500), (saved.StartOffsetSeconds, saved.StartOffsetMilliseconds));
+            Assert.Equal([false, true], SavedDb.GetDistances(Ev.Identifier).OrderBy(x => x.Identifier).Select(x => x.Upload));
+            Assert.False(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void An_offset_of_less_than_a_second_before_the_start_keeps_its_sign()
+        {
+            Seed();
+            Dist.StartOffsetMilliseconds = -500;
+            Db.UpdateDistance(Dist);
+            OpenDistances(out DistancesPage page);
+            page.Closing();
+
+            Assert.Equal(-500, SavedDb.GetDistance(Dist.Identifier)!.StartOffsetMilliseconds);
+        }
+
+        [AvaloniaFact]
+        public void Distances_are_saved_the_same_on_a_computer_that_uses_decimal_commas()
+        {
+            Seed();
+            CultureInfo before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                OpenDistances(out DistancesPage page);
+                page.Closing();
+                Db.AddSegment(new Segment(Ev.Identifier, -1, TC.LOCATION_FINISH, 1, 0, 1.5, 1, "S", "", ""));
+                SegmentsPage segments = new(MainWindow, Db);
+                Host(segments);
+                segments.Closing();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+
+            Assert.Equal(3.1, SavedDb.GetDistances(Ev.Identifier)[0].DistanceValue);
+            Assert.Equal(1.5, SavedDb.GetSegments(Ev.Identifier)[0].CumulativeDistance);
+        }
+
+        [AvaloniaFact]
+        public void Changing_age_groups_saves_them_and_recalculates()
+        {
+            Seed();
+            Db.AddAgeGroup(new AgeGroup(Ev.Identifier, -1, 0, 49));
+            Db.AddAgeGroup(new AgeGroup(Ev.Identifier, -1, 50, 99));
+            AddScoredRead();
+            AgeGroupsPage page = new(MainWindow, Db);
+            Host(page);
+            AgeGroupPart[] parts = Items<AgeGroupPart>(page, "AgeGroupsBox");
+            Find<TextBox>(parts[0], "EndAge").Text = "39";
+            Find<TextBox>(parts[1], "StartAge").Text = "40";
+            page.Closing();
+
+            Assert.Equal([(0, 39), (40, 99)], SavedDb.GetAgeGroups(Ev.Identifier).Select(x => (x.StartAge, x.EndAge)).Order());
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Changing_a_segment_saves_it_and_recalculates()
+        {
+            Seed();
+            int location = Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "Mile 1"));
+            Db.AddSegment(new Segment(Ev.Identifier, -1, location, 1, 0, 1, 1, "Old", "", ""));
+            AddScoredRead();
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+            SegmentPart part = Items<SegmentPart>(page, "SegmentsBox")[0];
+            Find<TextBox>(part, "SegName").Text = "New";
+            Find<TextBox>(part, "CumDistance").Text = "2.5";
+            page.Closing();
+
+            Segment saved = SavedDb.GetSegments(Ev.Identifier)[0];
+            Assert.Equal(("New", 2.5), (saved.Name, saved.CumulativeDistance));
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Changing_a_wave_recalculates()
+        {
+            Seed();
+            AddScoredRead();
+            WaveWindow window = Show(new WaveWindow(MainWindow, Db));
+            Find<MaskedTextBox>(Items<WavePart>(window, "WaveList")[0], "StartOffset").Text = "00:07:30.000";
+            Click(Find<Button>(window, "SetButton"));
+
+            Assert.Equal(450, SavedDb.GetDistances(Ev.Identifier)[0].StartOffsetSeconds);
+            Assert.True(Recalculated());
+        }
+
+        private DashboardPage EditEvent()
+        {
+            DashboardPage page = new(MainWindow, Db);
+            Host(page);
+            Click(Find<Button>(page, "EditButton"));
+            return page;
+        }
+
+        [AvaloniaFact]
+        public void Changing_the_ranking_recalculates()
+        {
+            Seed();
+            AddScoredRead();
+            DashboardPage page = EditEvent();
+            ComboBox rank = Find<ComboBox>(page, "RankBox");
+            rank.SelectedIndex = rank.SelectedIndex == 1 ? 0 : 1;
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.True(Recalculated());
+            Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
+        }
+
+        [AvaloniaFact]
+        public void Saving_an_event_without_changes_doesnt_recalculate()
+        {
+            Seed();
+            AddScoredRead();
+            DashboardPage page = EditEvent();
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.False(Recalculated());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("CommonAgeCheckBox")]
+        [InlineData("CommonStartCheckBox")]
+        [InlineData("SegmentCheckBox")]
+        public void Changing_how_an_event_is_set_up_recalculates(string box)
+        {
+            Seed();
+            AddScoredRead();
+            DashboardPage page = EditEvent();
+            ToggleSwitch toggle = Find<ToggleSwitch>(page, box);
+            toggle.IsChecked = toggle.IsChecked != true;
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Changing_the_event_type_recalculates()
+        {
+            Seed();
+            AddScoredRead();
+            DashboardPage page = EditEvent();
+            Find<ComboBox>(page, "TypeBox").SelectedIndex = 1;
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Turning_off_common_age_groups_removes_them_but_keeps_award_groups()
+        {
+            Seed(e => e.CommonAgeGroups = true);
+            Db.AddAgeGroup(new AgeGroup(Ev.Identifier, -1, 0, 99));
+            Db.AddAgeGroup(new AgeGroup(Ev.Identifier, TC.AGEGROUPS_CUSTOM_DISTANCEID, 0, 12, "Kids"));
+            Participant p = AddParticipant(Ev.Identifier, Dist, "5");
+            Assert.NotEqual(TC.TIMERESULT_DUMMYAGEGROUP, p.EventSpecific.AgeGroupId);
+            DashboardPage page = EditEvent();
+            Find<ToggleSwitch>(page, "CommonAgeCheckBox").IsChecked = false;
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.Equal("Kids", Assert.Single(SavedDb.GetAgeGroups(Ev.Identifier)).CustomName);
+            Assert.Equal(TC.TIMERESULT_DUMMYAGEGROUP, SavedDb.GetParticipants(Ev.Identifier)[0].EventSpecific.AgeGroupId);
+        }
+
+        [AvaloniaFact]
+        public void Changing_the_date_recalculates_and_moves_people_to_the_right_age_group()
+        {
+            Seed(e => e.CommonAgeGroups = true);
+            Db.AddAgeGroups([new AgeGroup(Ev.Identifier, -1, 0, 36), new AgeGroup(Ev.Identifier, -1, 37, 99)]);
+            AddParticipant(Ev.Identifier, Dist, "5", birthday: "01/02/1990");
+            AddScoredRead();
+            int older = Db.GetAgeGroups(Ev.Identifier).Single(x => x.StartAge == 37).GroupId;
+            Assert.NotEqual(older, SavedDb.GetParticipants(Ev.Identifier)[0].EventSpecific.AgeGroupId);
+            DashboardPage page = EditEvent();
+            Find<CalendarDatePicker>(page, "EventDatePicker").SelectedDate = new DateTime(2027, 6, 15);
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.Equal(older, SavedDb.GetParticipants(Ev.Identifier)[0].EventSpecific.AgeGroupId);
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void Taking_a_bib_away_recalculates()
+        {
+            Seed();
+            AddParticipant(Ev.Identifier, Dist, "5");
+            AddScoredRead();
+            ModifyParticipantWindow window = Show(ModifyParticipantWindow.NewWindow(MainWindow, Db, Db.GetParticipants(Ev.Identifier)[0]));
+            Find<TextBox>(window, "BibBox").Text = "";
+            Click(Find<Button>(window, "Add"));
+            window.Close();
+
+            Assert.Equal("", SavedDb.GetParticipants(Ev.Identifier)[0].Bib);
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void A_birthday_isnt_kept_for_the_next_person_added()
+        {
+            Seed();
+            ModifyParticipantWindow window = Show(ModifyParticipantWindow.NewWindow(MainWindow, Db));
+            Find<TextBox>(window, "FirstBox").Text = "Ann";
+            Find<CalendarDatePicker>(window, "BirthdayBox").SelectedDate = new DateTime(1990, 1, 2);
+            Click(Find<Button>(window, "Add"));
+            Find<TextBox>(window, "FirstBox").Text = "Bob";
+            Click(Find<Button>(window, "Add"));
+
+            Assert.NotEqual("", SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Ann").Birthdate);
+            Assert.Equal("", SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Bob").Birthdate);
+        }
+
+        [AvaloniaFact]
+        public async Task Removing_a_participant_recalculates()
+        {
+            Seed();
+            AddParticipant(Ev.Identifier, Dist, "5");
+            AddScoredRead();
+            ParticipantsPage page = new(MainWindow, Db);
+            Host(page);
+            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            await WaitUntil(() => list.ItemsSource?.Cast<object>().Any() == true);
+            list.SelectedItem = list.ItemsSource!.Cast<object>().First();
+            Pump();
+            Click(Find<Button>(page, "Remove"));
+
+            Assert.Empty(SavedDb.GetParticipants(Ev.Identifier));
+            Assert.True(Recalculated());
+            Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
+            Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
+        }
+
+        [AvaloniaFact]
+        public void Clearing_the_start_time_recalculates()
+        {
+            Seed();
+            AddScoredRead();
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+            PressKey(Find<MaskedTextBox>(page, "StartTime"), PhysicalKey.Enter, RawInputModifiers.Control);
+
+            Assert.Equal(-1, SavedDb.GetEvent(Ev.Identifier)!.StartSeconds);
+            Assert.True(Recalculated());
+        }
+
+        [AvaloniaFact]
+        public void A_saved_readers_port_is_kept()
+        {
+            Seed();
+            Db.AddTimingSystem(new TimingSystem(1, "10.0.0.5", 2323, TC.LOCATION_FINISH, Constants.Readers.SYSTEM_RFID));
+            MainWindow.ConnectedSystems.Add(Db.GetTimingSystems()[0]);
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+            ReaderPart part = Items<ReaderPart>(page, "ReadersBox").Single(x => x.Reader.IpAddress == "10.0.0.5");
+            Assert.Equal("2323", Find<TextBox>(part, "ReaderPort").Text);
+            Find<TextBox>(part, "ReaderIp").Text = "10.0.0.6";
+            page.Closing();
+
+            TimingSystem saved = Assert.Single(SavedDb.GetTimingSystems());
+            Assert.Equal(("10.0.0.6", 2323), (saved.IpAddress, saved.Port));
+        }
+
+        [AvaloniaFact]
+        public void An_interval_of_60_is_kept()
+        {
+            Db.SetAppSetting(Constants.Settings.UPLOAD_INTERVAL, "60");
+            Db.SetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL, "60");
+            SettingsPage page = new(MainWindow, Db);
+            Host(page);
+            page.Closing();
+
+            Assert.Equal("60", SavedDb.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!.Value);
+            Assert.Equal("60", SavedDb.GetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL)!.Value);
+        }
+
+        [AvaloniaFact]
+        public void Each_clock_added_is_saved()
+        {
+            Seed();
+            ClockControl window = Show(ClockControl.CreateWindow(MainWindow, Db));
+            Click(Find<Button>(window, "AddButton"));
+            Click(Find<Button>(window, "AddButton"));
+
+            Assert.Equal(["New Clock", "New Clock 2"], SavedDb.GetClocks().Select(x => x.Name).Order());
+            Assert.Equal(2, Items<ClockPart>(window, "ClockListView").Length);
+        }
+
+        [AvaloniaFact]
+        public async Task An_api_that_matches_another_isnt_saved_and_says_so()
+        {
+            Seed();
+            Db.AddApi(new ApiObject { Type = Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, Url = "https://a/", AuthToken = "1" });
+            Db.AddApi(new ApiObject { Type = Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, Url = "https://b/", AuthToken = "2" });
+            AllowDialogs();
+            ApiPage page = new(MainWindow, Db);
+            Host(page);
+            ApiPart second = Items<ApiPart>(page, "ApiBox")[1];
+            Find<TextBox>(second, "ApiUrl").Text = "https://a/";
+            Find<TextBox>(second, "ApiToken").Text = "1";
+            page.KeyboardCtrlS();
+
+            await WaitForDialog("same URL and key");
+            Assert.Equal(2, SavedDb.GetAllApi().Count);
+        }
+
+        [AvaloniaFact]
+        public void New_event_opens_with_two_events_of_the_same_name()
+        {
+            AddEvent("Race", DateString(2026, 6, 15));
+            AddEvent("Race", DateString(2026, 6, 22));
+
+            NewEventWindow window = Show(NewEventWindow.NewWindow(MainWindow, Db));
+
+            Assert.Equal(2, Find<AutoCompleteBox>(window, "OldEvent").ItemsSource!.Cast<string>().Distinct().Count());
+        }
+
+        [AvaloniaFact]
+        public async Task The_race_start_is_saved_without_waiting_on_clocks()
+        {
+            Seed(e => e.StartSeconds = -1);
+            using FakeApiServer slow = new() { Responder = _ => { Thread.Sleep(3000); return (System.Net.HttpStatusCode.OK, "{}"); } };
+            Db.AddClock(new Chronoclock { Name = "A", Url = slow.Url.Replace("http://", "").TrimEnd('/'), Enabled = true });
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+
+            Click(Find<Button>(page, "StartRace"));
+
+            Assert.True(SavedDb.GetEvent(Ev.Identifier)!.StartSeconds >= 0);
+            await WaitUntil(() => slow.Requests.Count > 0, because: "the clock to be started");
+        }
+    }
+}

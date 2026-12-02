@@ -398,7 +398,8 @@ namespace Chronokeep.Objects
             get
             {
                 TimeSpan ellapsed = Time - Start;
-                return $"{ellapsed.Days * 24 + ellapsed.Hours}:{Math.Abs(ellapsed.Minutes):D2}:{Math.Abs(ellapsed.Seconds):D2}.{Math.Abs(ellapsed.Milliseconds):D3}";
+                string sign = ellapsed < TimeSpan.Zero ? "-" : "";
+                return $"{sign}{Math.Abs(ellapsed.Days * 24 + ellapsed.Hours)}:{Math.Abs(ellapsed.Minutes):D2}:{Math.Abs(ellapsed.Seconds):D2}.{Math.Abs(ellapsed.Milliseconds):D3}";
             }
         }
 

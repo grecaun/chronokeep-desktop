@@ -272,6 +272,10 @@ namespace Chronokeep.MemStore
                     {
                         output.AddRange(timingResults.Values);
                     }
+                    else
+                    {
+                        output.AddRange(database.GetTimingResults(eventId));
+                    }
                 }
                 finally
                 {
