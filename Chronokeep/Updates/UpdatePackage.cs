@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -63,22 +64,64 @@ namespace Chronokeep.Updates
         }
 
         /// <summary>
-        /// The Linux package type to update with, based on the package manager installed.
+        /// The Linux package type to update with. A Chronokeep installed from a .deb is updated with a .deb.
+        /// Otherwise it goes by the package managers installed, and when there's both dpkg and rpm, by whether
+        /// there's an rpm installer (dnf or zypper), since some systems have the other package manager too.
         /// </summary>
         /// <param name="fileExists">Checks if a file exists.</param>
         /// <returns>LinuxDeb for dpkg systems (Debian, Ubuntu), LinuxRpm for rpm systems (Fedora, openSUSE), otherwise None.</returns>
         internal static UpdateKind LinuxKind(Func<string, bool> fileExists)
         {
             UpdateKind output = UpdateKind.None;
-            if (fileExists("/usr/bin/dpkg"))
+            bool hasDpkg = fileExists("/usr/bin/dpkg");
+            bool hasRpm = fileExists("/usr/bin/rpm");
+            // dpkg keeps a list of the files in each package it installed.
+            if (hasDpkg && (fileExists("/var/lib/dpkg/info/chronokeep.list") || fileExists("/var/lib/dpkg/info/chronokeep:amd64.list")))
             {
                 output = UpdateKind.LinuxDeb;
             }
-            else if (fileExists("/usr/bin/rpm"))
+            else if (hasDpkg && hasRpm)
+            {
+                output = fileExists("/usr/bin/dnf") || fileExists("/usr/bin/zypper") ? UpdateKind.LinuxRpm : UpdateKind.LinuxDeb;
+            }
+            else if (hasDpkg)
+            {
+                output = UpdateKind.LinuxDeb;
+            }
+            else if (hasRpm)
             {
                 output = UpdateKind.LinuxRpm;
             }
             return output;
+        }
+
+        /// <summary>
+        /// The start of the name the Windows installer is saved as, chronokeep-setup-v2.0.0.exe for example.
+        /// </summary>
+        internal const string WindowsInstallerPrefix = "chronokeep-setup-";
+
+        /// <summary>
+        /// Deletes Windows installers downloaded for earlier updates. The installer can't be deleted while it's
+        /// running, so it's cleaned up the next time Chronokeep starts.
+        /// </summary>
+        /// <param name="folder">The folder installers are downloaded to.</param>
+        internal static void DeleteOldInstallers(string folder)
+        {
+            if (!Directory.Exists(folder))
+            {
+                return;
+            }
+            foreach (string installer in Directory.GetFiles(folder, $"{WindowsInstallerPrefix}*.exe"))
+            {
+                try
+                {
+                    File.Delete(installer);
+                }
+                catch (Exception e)
+                {
+                    Log.E("Updates.UpdatePackage", $"Unable to delete {installer}. {e.Message}");
+                }
+            }
         }
 
         /// <summary>

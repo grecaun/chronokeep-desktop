@@ -22,6 +22,23 @@ namespace Chronokeep.Database.SQLite
 {
     internal static class DatabaseHelpers
     {
+        /// <summary>
+        /// Writes a copy of a database to a new file. SQLite makes the copy, so it only has what's been
+        /// saved and waits for anything being saved to finish, unlike copying the file, which can catch
+        /// half of a save and give a broken copy.
+        /// </summary>
+        /// <param name="databasePath">The database to copy.</param>
+        /// <param name="backupPath">The file to write. It must not exist yet.</param>
+        internal static void Backup(string databasePath, string backupPath)
+        {
+            using SQLiteConnection connection = new($"Data Source={databasePath};Version=3;FailIfMissing=True;BusyTimeout=60000");
+            connection.Open();
+            using SQLiteCommand command = new("VACUUM INTO @path;", connection);
+            command.Parameters.Add(new SQLiteParameter("@path", backupPath));
+            command.ExecuteNonQuery();
+            connection.Close();
+        }
+
         internal static void HardResetDatabase(SQLiteConnection connection)
         {
             using SQLiteTransaction transaction = connection.BeginTransaction();

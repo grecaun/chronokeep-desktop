@@ -150,19 +150,23 @@ namespace Chronokeep.Test.UI
             string data = Path.Combine(folder, "data");
             Directory.CreateDirectory(data);
             ProgramFolders.DataOverride = data;
-            File.WriteAllText(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME), "database");
+            string database = Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
+            new SqLiteInterface(database).Initialize();
             Release();
             DownloadWindow window = Open();
             Button backup = Find<Button>(window, "BackupDatabaseButton");
+            TextBlock block = Find<TextBlock>(window, "BackupBlock");
 
             Click(backup);
+            await WaitUntil(() => block.Text!.Contains("-backup-"), because: "the first backup");
             await Task.Delay(1100);
             Click(backup);
+            await WaitUntil(() => block.Text!.Split("-backup-").Length == 3, because: "the second backup");
 
             string[] backups = Directory.GetFiles(data, "*-backup-" + global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
             Assert.Equal(2, backups.Length);
-            Assert.All(backups, b => Assert.Equal("database", File.ReadAllText(b)));
-            Assert.DoesNotContain("Error backing up", Find<TextBlock>(window, "BackupBlock").Text);
+            Assert.All(backups, b => Assert.NotNull(new SqLiteInterface(b).GetAppSetting(Constants.Settings.DATABASE_VERSION)));
+            Assert.DoesNotContain("Error backing up", block.Text);
         }
     }
 

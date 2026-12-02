@@ -195,6 +195,12 @@ namespace Chronokeep.UI
 
             UpdateStatus();
 
+            // The Windows installer from the last update can't delete itself.
+            if (OperatingSystem.IsWindows())
+            {
+                Updates.UpdatePackage.DeleteOldInstallers(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            }
+
             // Check for updates.
             if (database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!.Value == Constants.Settings.SETTING_TRUE)
             {

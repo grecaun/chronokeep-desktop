@@ -254,6 +254,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a new event copied from an old one didn't keep the setting to upload only some distances, and Copy From on the Distances page didn't copy the time limit and lost changes that hadn't been saved.</li>
                             <li>Fixed an issue where importing an event changed the file picked, could keep it locked so it couldn't be moved or deleted, added to an event with the same name and date without asking, and showed nothing when the file couldn't be imported.</li>
                             <li>Fixed an issue where Save Event could delete every event by saving over the file Chronokeep keeps them in, kept the saved file locked so it couldn't be moved or deleted, left a half written file and showed nothing when saving failed, and did nothing when no event was open. Save Event is now disabled until an event is open.</li>
+                            <li>Fixed an issue where backing up the database before an update could make a broken backup if timing was saving at the same time, and showed nothing when there was no database to back up.</li>
+                            <li>Fixed an issue where the Windows installer downloaded for an update was left in the Documents folder.</li>
                             <li>Fixed several spelling mistakes.</li>
                         </ul>
                         <hr>

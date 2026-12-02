@@ -74,7 +74,7 @@ namespace Chronokeep.UI.Util
             fileName = asset?.Name ?? "";
             checksumsUrl = UpdatePackage.ChecksumsUrl(r);
             Log.D("Updates.Check", $"Download URL - {uri}");
-            string installerName = UpdateKind.WindowsInstaller == kind ? $"chronokeep-setup-{version}.exe" : fileName;
+            string installerName = UpdateKind.WindowsInstaller == kind ? $"{UpdatePackage.WindowsInstallerPrefix}{version}.exe" : fileName;
             downloadUri = Path.Combine(
                 downloadFolder ?? (UpdateKind.WindowsInstaller == kind ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : Path.GetTempPath()),
                 installerName);
@@ -319,29 +319,55 @@ namespace Chronokeep.UI.Util
             cancellationToken?.Cancel();
         }
 
-        private void BackupDatabaseButton_Click(object sender, RoutedEventArgs e)
+        private async void BackupDatabaseButton_Click(object sender, RoutedEventArgs e)
         {
-            Log.D("Updates.DownloadWindow", "Backup Database clicked.");
-            UpdatePanel.IsVisible = false;
-            BackupDatabaseButton.IsVisible = false;
-            BackupPanel.IsVisible = true;
+            try
+            {
+                Log.D("Updates.DownloadWindow", "Backup Database clicked.");
+                UpdatePanel.IsVisible = false;
+                BackupDatabaseButton.IsVisible = false;
+                BackupPanel.IsVisible = true;
+                // Installing closes Chronokeep, so wait for the backup to finish first.
+                InstallButton.IsEnabled = false;
+                await BackupDatabase(ProgramFolders.Data);
+            }
+            catch (Exception ex)
+            {
+                Log.E("Updates.DownloadWindow", $"Error backing up database. {ex.Message}");
+            }
+            finally
+            {
+                InstallButton.IsEnabled = true;
+            }
+        }
+
+        /// <summary>
+        /// Backs up the database in a folder to a new file in the same folder, showing how it went.
+        /// </summary>
+        /// <param name="dirPath">The folder the database is in.</param>
+        internal async Task BackupDatabase(string dirPath)
+        {
             BackupBlock.Text = $"{BackupBlock.Text}\nChecking for old database files.";
-            string dirPath = ProgramFolders.Data;
             string path = Path.Combine(dirPath, MainWindow.DATABASE_FILE_NAME);
             Log.D("Updates.DownloadWindow", "Looking for database file.");
-            if (!Directory.Exists(dirPath)) return;
-            if (!File.Exists(path)) return;
+            if (!File.Exists(path))
+            {
+                BackupBlock.Text = $"{BackupBlock.Text}\nThere's no database to back up.";
+                return;
+            }
             // Include the time so a second backup on the same day doesn't fail on the first one's name.
             string backup = Path.Combine(dirPath, $"{DateTime.Now:yyyy-MM-dd-HHmmss}-backup-{MainWindow.DATABASE_FILE_NAME}");
             try
             {
                 BackupBlock.Text = $"{BackupBlock.Text}\nBacking up database.";
-                File.Copy(path, backup, false);
+                // Timing may be saving reads, so SQLite makes the copy and waits for any save to finish.
+                await Task.Run(() => Database.SQLite.DatabaseHelpers.Backup(path, backup));
                 ProgramFolders.ShareFile(backup);
                 BackupBlock.Text = $"{BackupBlock.Text}\n{backup}";
             }
-            catch
+            catch (Exception ex)
             {
+                Log.E("Updates.DownloadWindow", $"Error backing up database. {ex.Message}");
                 BackupBlock.Text = $"{BackupBlock.Text}\nError backing up database.";
             }
         }
