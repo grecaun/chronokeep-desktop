@@ -83,6 +83,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </ListBox>
             </Grid>
             <DockPanel LastChildFill="False" HorizontalAlignment="Center">
+                <Button Name="Print"
+                        Content="Print"
+                        Click="Print_Click"
+                        />
                 <Button Name="Save"
                         Content="Save"
                         Click="Save_Click"

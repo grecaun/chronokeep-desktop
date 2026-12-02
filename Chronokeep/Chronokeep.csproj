@@ -95,9 +95,6 @@
     <None Remove="IO\HtmlTemplates\js\bootstrap.js.map" />
     <None Remove="IO\HtmlTemplates\js\bootstrap.min.js" />
     <None Remove="IO\HtmlTemplates\js\bootstrap.min.js.map" />
-    <None Remove="IO\HtmlTemplates\Printables\AwardsPrintable.tt" />
-    <None Remove="IO\HtmlTemplates\Printables\ResultsPrintableGender.tt" />
-    <None Remove="IO\HtmlTemplates\Printables\ResultsPrintableOverall.tt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="CustomMarshalers" />
@@ -127,26 +124,6 @@
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
       <DependentUpon>HtmlResultsTemplate.tt</DependentUpon>
-    </Compile>
-    <Compile Update="IO\HtmlTemplates\Printables\AwardsPrintable.cs">
-      <DependentUpon>AwardsPrintable.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
-    <Compile Update="IO\HtmlTemplates\Printables\ResultsPrintableOverall.cs">
-      <DependentUpon>ResultsPrintableOverall.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
-    <Compile Update="IO\HtmlTemplates\Printables\ResultsPrintableGender.cs">
-      <DependentUpon>ResultsPrintableGender.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
-    <Compile Update="IO\HtmlTemplates\Printables\ResultsPrintableAgeGroup.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>ResultsPrintableAgeGroup.tt</DependentUpon>
     </Compile>
     <Compile Update="UI\API\Parts\ReaderListItem.axaml.cs">
       <DependentUpon>ReaderListItem.axaml</DependentUpon>
@@ -204,14 +181,21 @@
     <PackageReference Include="Avalonia" Version="12.1.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.5" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Hardware.Info" Version="110.0.0.1" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.22.0" />
     <PackageReference Include="NAudio" Version="2.3.0" />
+    <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <PackageReference Include="PDFtoImage" Version="5.2.1" />
+    <!-- PDFtoImage brings its own Linux SkiaSharp, which would clash with the one Avalonia ships. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.2" ExcludeAssets="all" />
     <PackageReference Include="Sentry" Version="6.8.0" />
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
     <PackageReference Include="System.IO.Ports" Version="10.0.10" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
     <PackageReference Include="Twilio" Version="7.14.9" />
   </ItemGroup>
   <ItemGroup>
@@ -249,22 +233,6 @@
       <LastGenOutput>HtmlCertificateEmailTemplate.cs</LastGenOutput>
       <Generator>TextTemplatingFilePreprocessor</Generator>
     </Content>
-    <Content Include="IO\HtmlTemplates\Printables\AwardsPrintable.tt">
-      <LastGenOutput>AwardsPrintable.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
-    <Content Include="IO\HtmlTemplates\Printables\ResultsPrintableOverall.tt">
-      <LastGenOutput>ResultsPrintableOverall.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
-    <Content Include="IO\HtmlTemplates\Printables\ResultsPrintableGender.tt">
-      <LastGenOutput>ResultsPrintableGender.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
-    <Content Include="IO\HtmlTemplates\Printables\ResultsPrintableAgeGroup.tt">
-      <LastGenOutput>ResultsPrintableAgeGroup.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
     <Content Include="IO\HtmlTemplates\HtmlResultsTemplate.tt">
       <Generator>TextTemplatingFilePreprocessor</Generator>
       <LastGenOutput>HtmlResultsTemplate.cs</LastGenOutput>
@@ -287,10 +255,6 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="sounds\*.wav">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <!-- Windows only, Linux uses the system's weasyprint. -->
-    <None Update="weasyprint.exe" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win'))">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>

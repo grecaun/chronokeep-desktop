@@ -1531,7 +1531,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void WebSettings_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "HTMLServerButton_Click");
-        PrintSettingsWindow printWin = new();
+        PrintSettingsWindow printWin = new(database, mWindow);
         mWindow.AddWindow(printWin);
         printWin.Show();
     }

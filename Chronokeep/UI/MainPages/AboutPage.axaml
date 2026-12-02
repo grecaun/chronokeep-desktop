@@ -176,11 +176,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <TextBlock Classes="link">SQLite</TextBlock>
                     </StackPanel>
                 </HyperlinkButton>
-                <!-- NavigateUri="https://github.com/Kozea/WeasyPrint" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/Kozea/WeasyPrint">
+                <!-- NavigateUri="https://github.com/empira/PDFsharp" -->
+                <HyperlinkButton Classes="link" NavigateUri="https://github.com/empira/PDFsharp">
                     <StackPanel Orientation="Horizontal">
                         <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">WeasyPrint</TextBlock>
+                        <TextBlock Classes="link">PDFsharp</TextBlock>
+                    </StackPanel>
+                </HyperlinkButton>
+                <!-- NavigateUri="https://github.com/sungaila/PDFtoImage" -->
+                <HyperlinkButton Classes="link" NavigateUri="https://github.com/sungaila/PDFtoImage">
+                    <StackPanel Orientation="Horizontal">
+                        <PathIcon Data="{StaticResource link_regular}" />
+                        <TextBlock Classes="link">PDFtoImage</TextBlock>
                     </StackPanel>
                 </HyperlinkButton>
             </StackPanel>

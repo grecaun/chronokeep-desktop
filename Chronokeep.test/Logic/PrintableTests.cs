@@ -1,4 +1,8 @@
+using Avalonia.Headless.XUnit;
 using Chronokeep.IO.HtmlTemplates.Printables;
+using Chronokeep.IO.Pdf;
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Tables;
 using Chronokeep.Objects;
 using TimingConstants = Chronokeep.Constants.Timing;
 
@@ -303,8 +307,8 @@ namespace Chronokeep.Test.Logic
         }
     }
 
-    /// <summary>The printables render the data built above.</summary>
-    public class PrintableTemplateRenderTests
+    /// <summary>The results and awards PDFs lay out the data built above.</summary>
+    public class PrintablePdfTests
     {
         private static List<TimeResult> Results() =>
         [
@@ -313,17 +317,53 @@ namespace Chronokeep.Test.Logic
             PrintableData.R("3", "Dee Dropped", place: 3, genderPlace: 2, status: TimingConstants.TIMERESULT_STATUS_DNF),
         ];
 
+        private static string Text(Paragraph paragraph) => string.Concat(paragraph.Elements.OfType<Text>().Select(t => t.Content));
+
+        /// <summary>Every piece of text in a document, in order.</summary>
+        private static List<string> Texts(Document document)
+        {
+            List<string> output = [];
+            foreach (Section section in document.Sections.Cast<Section>())
+            {
+                foreach (DocumentObject element in section.Elements.Cast<DocumentObject>())
+                {
+                    if (element is Paragraph paragraph)
+                    {
+                        output.Add(Text(paragraph));
+                    }
+                    else if (element is Table table)
+                    {
+                        foreach (Row row in table.Rows.Cast<Row>())
+                        {
+                            foreach (Cell cell in row.Cells.Cast<Cell>())
+                            {
+                                output.AddRange(cell.Elements.OfType<Paragraph>().Select(Text));
+                            }
+                        }
+                    }
+                }
+            }
+            return output;
+        }
+
+        private static List<Table> Tables(Document document) =>
+            [.. document.Sections.Cast<Section>().SelectMany(s => s.Elements.Cast<DocumentObject>()).OfType<Table>()];
+
         [Fact]
         public void Overall()
         {
             Event e = PrintableData.TheEvent();
             var (results, dnf) = PrintableResults.Overall(Results(), e, []);
-            string html = new ResultsPrintableOverall(e, results, dnf).TransformText();
-            Assert.Contains("Spring Run", html);
-            Assert.Contains("June 15, 2026", html);
-            Assert.Contains("Ann First", html);
-            Assert.Contains("Bob Second", html);
-            Assert.Contains("Dee Dropped", html);
+            List<string> texts = Texts(ResultsPdf.Overall(e, results, dnf));
+            Assert.Contains("Spring Run", texts);
+            Assert.Contains("Overall Results", texts);
+            Assert.Contains("June 15, 2026", texts);
+            Assert.Contains("5K", texts);
+            Assert.Contains("Ann First", texts);
+            Assert.Contains("Bob Second", texts);
+            Assert.Contains("Dee Dropped", texts);
+            Assert.Contains("DNF", texts);
+            Assert.Contains("Finish (Clock)", texts);
         }
 
         [Fact]
@@ -331,10 +371,12 @@ namespace Chronokeep.Test.Logic
         {
             Event e = PrintableData.TheEvent();
             var (results, dnf) = PrintableResults.ByGender(Results(), e, []);
-            string html = new ResultsPrintableGender(e, results, dnf).TransformText();
-            Assert.Contains("June 15, 2026", html);
-            Assert.Contains("Ann First", html);
-            Assert.Contains("Bob Second", html);
+            List<string> texts = Texts(ResultsPdf.ByGender(e, results, dnf));
+            Assert.Contains("Gender Results", texts);
+            Assert.Contains("Women", texts);
+            Assert.Contains("Men", texts);
+            Assert.Contains("Ann First", texts);
+            Assert.Contains("Bob Second", texts);
         }
 
         [Fact]
@@ -344,10 +386,10 @@ namespace Chronokeep.Test.Logic
             Dictionary<int, AgeGroup> groups = PrintableResults.AgeGroups(
                 [new AgeGroup(1, 1, 20, 29) { GroupId = 2 }, new AgeGroup(1, 1, 30, 39) { GroupId = 3 }], e);
             var (results, dnf) = PrintableResults.ByAgeGroup(Results(), e, []);
-            string html = new ResultsPrintableAgeGroup(e, results, dnf, groups).TransformText();
-            Assert.Contains("June 15, 2026", html);
-            Assert.Contains("Ann First", html);
-            Assert.Contains("Women 20 - 29", html);
+            List<string> texts = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, groups));
+            Assert.Contains("Age Group Results", texts);
+            Assert.Contains("Ann First", texts);
+            Assert.Contains("Women 20 - 29", texts);
         }
 
         [Fact]
@@ -355,23 +397,70 @@ namespace Chronokeep.Test.Logic
         {
             Event e = PrintableData.TheEvent();
             var (groups, results) = PrintableResults.Awards(Results(), e, [], new AwardOptions { PrintCustom = false }, []);
-            string html = new AwardsPrintable(e, groups, results).TransformText();
-            Assert.Contains("June 15, 2026", html);
-            Assert.Contains("Women 20-29", html);
-            Assert.Contains("Ann First", html);
-            Assert.DoesNotContain("Dee Dropped", html);
+            List<string> texts = Texts(ResultsPdf.Awards(e, groups, results));
+            Assert.Contains("Awards", texts);
+            Assert.Contains("June 15, 2026", texts);
+            Assert.Contains("Women 20-29", texts);
+            Assert.Contains("Ann First", texts);
+            Assert.DoesNotContain("Dee Dropped", texts);
         }
 
         [Fact]
-        public void Awards_ADistanceWithNoWinners_StillRenders()
+        public void A_time_based_event_shows_laps_and_time()
         {
-            // The distance is left out of the data entirely.
+            Event e = PrintableData.TheEvent(TimingConstants.EVENT_TYPE_TIME);
+            var (results, dnf) = PrintableResults.Overall(Results(), e, []);
+            List<string> texts = Texts(ResultsPdf.Overall(e, results, dnf));
+            Assert.Contains("Laps", texts);
+            Assert.Contains("Time", texts);
+            Assert.DoesNotContain("Finish (Clock)", texts);
+        }
+
+        [Fact]
+        public void Each_table_repeats_its_title_and_column_names_on_every_page()
+        {
+            Event e = PrintableData.TheEvent();
+            var (results, dnf) = PrintableResults.ByGender(Results(), e, []);
+            List<Table> tables = Tables(ResultsPdf.ByGender(e, results, dnf));
+            Assert.NotEmpty(tables);
+            Assert.All(tables, t => Assert.True(t.Rows[0].HeadingFormat && t.Rows[1].HeadingFormat));
+            Assert.All(tables, t => Assert.False(t.Rows[2].HeadingFormat));
+        }
+
+        [Theory]
+        [InlineData("0:25:01.123", "0:25:01.1")]
+        [InlineData("1:02:03.4", "1:02:03")]
+        [InlineData("DNF", "DNF")]
+        public void Times_are_shown_to_the_tenth(string time, string shown)
+        {
+            Assert.Equal(shown, ResultsPdf.TrimTime(time));
+        }
+
+        [AvaloniaFact]
+        public void A_long_list_makes_a_pdf_over_several_pages_with_the_font_in_it()
+        {
+            Event e = PrintableData.TheEvent();
+            List<TimeResult> list = [.. Enumerable.Range(1, 150).Select(i => PrintableData.R($"{i}", $"Runner Number{i}", place: i))];
+            var (results, dnf) = PrintableResults.Overall(list, e, []);
+
+            byte[] pdf = ResultsPdf.Render(ResultsPdf.Overall(e, results, dnf));
+
+            Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+            Assert.True(PdfPages.Count(pdf) >= 3);
+            Assert.Contains("Inter", System.Text.Encoding.Latin1.GetString(pdf));
+        }
+
+        [AvaloniaFact]
+        public void Awards_for_a_distance_with_no_winners_still_render()
+        {
             // Only custom awards, and nobody is in the custom age range.
             Event e = PrintableData.TheEvent();
             var (groups, results) = PrintableResults.Awards(Results(), e, [],
                 new AwardOptions { PrintOverall = false, PrintAgeGroups = false }, [new AgeGroup(1, 1, 60, 99, "Seniors")]);
-            string html = new AwardsPrintable(e, groups, results).TransformText();
-            Assert.Contains("Spring Run", html);
+
+            byte[] pdf = ResultsPdf.Render(ResultsPdf.Awards(e, groups, results));
+
+            Assert.Equal(1, PdfPages.Count(pdf));
         }
     }
 }

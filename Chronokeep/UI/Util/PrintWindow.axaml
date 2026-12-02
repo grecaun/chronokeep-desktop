@@ -1,0 +1,137 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="520"
+        x:Class="Chronokeep.UI.Util.PrintWindow"
+        WindowStartupLocation="CenterScreen"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        Title="Print"
+        >
+    <Grid RowDefinitions="auto,*">
+        <Border Grid.Row="0"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped"
+                Name="ChronokeepToolBar"
+                >
+            <DockPanel Margin="0">
+                <TextBlock Text="Print"
+                           Margin="15,0"
+                           VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button WindowDecorationProperties.ElementRole="CloseButton"
+                            Name="CloseButton"
+                            Click="OnClose"
+                            Classes="title close">
+                        <PathIcon Classes="title"
+                                  Data="{OnPlatform Linux={StaticResource close_linux_regular}, Default={StaticResource close_win_regular}}"
+                                  />
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="auto,auto" Margin="15,5,15,15">
+            <StackPanel Grid.Column="0" Margin="0,0,15,0">
+                <Border BorderBrush="Gray"
+                        BorderThickness="1"
+                        Background="White"
+                        Width="320"
+                        Height="414">
+                    <Grid>
+                        <Image Name="PreviewImage" Stretch="Uniform"/>
+                        <TextBlock Name="PreviewLoading"
+                                   Text="Loading..."
+                                   Foreground="Black"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <DockPanel HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <Button Name="PreviousPageButton"
+                            Content="&lt;"
+                            Width="40"
+                            IsEnabled="False"
+                            Click="PreviousPage_Click"/>
+                    <TextBlock Name="PageLabel"
+                               Width="120"
+                               TextAlignment="Center"
+                               VerticalAlignment="Center"/>
+                    <Button Name="NextPageButton"
+                            Content="&gt;"
+                            Width="40"
+                            IsEnabled="False"
+                            Click="NextPage_Click"/>
+                </DockPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Width="300" VerticalAlignment="Top">
+                <TextBlock Text="Printer" Margin="0,0,0,4"/>
+                <ComboBox Name="PrinterBox"
+                          HorizontalAlignment="Stretch"
+                          PlaceholderText="Looking for printers..."/>
+                <TextBlock Text="Copies" Margin="0,12,0,4"/>
+                <NumericUpDown Name="CopiesBox"
+                               Minimum="1"
+                               Maximum="99"
+                               Value="1"
+                               Increment="1"
+                               FormatString="0"
+                               HorizontalAlignment="Left"
+                               Width="130"/>
+                <TextBlock Text="Pages" Margin="0,12,0,4"/>
+                <TextBox Name="PagesBox"
+                         PlaceholderText="All pages, or like 1-3, 5"/>
+                <TextBlock Name="StatusBlock"
+                           TextWrapping="Wrap"
+                           Margin="0,12,0,0"
+                           MinHeight="40"/>
+                <Button Name="PrintButton"
+                        Content="Print"
+                        IsEnabled="False"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Height="35"
+                        Margin="0,10,0,5"
+                        Click="Print_Click"/>
+                <Button Name="SaveButton"
+                        Content="Save as PDF"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Height="35"
+                        Margin="0,5"
+                        Click="Save_Click"/>
+                <Button Name="CancelButton"
+                        Content="Cancel"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Height="35"
+                        Margin="0,5"
+                        Click="Cancel_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

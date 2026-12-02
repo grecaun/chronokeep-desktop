@@ -314,8 +314,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Start DNS Mode - While it's on, every chip read by a connected reader is recorded as DNS. Use it to quickly mark bibs that might be brought near the finish line, so stray reads of them don't count as starts or finishes. Turn it off once they've been read.</li>
                             <li>Start Web - Starts a local web server for displaying results. See below.</li>
                             <li>Raw Data - Shows the chip reads. See below.</li>
-                            <li>Print - Saves results as a PDF. See below.</li>
-                            <li>Awards - Saves awards as a PDF. See below.</li>
+                            <li>Print - Prints results, or saves them as a PDF. See below.</li>
+                            <li>Awards - Prints awards, or saves them as a PDF. See below.</li>
                             <li>Create HTML - Saves the results as a web page file.</li>
                         </ul>
                         <p>Auto Upload and Manual Upload only show when the event is linked to a results API.</p>
@@ -346,8 +346,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         </div>
                         <hr>
                         <h3 class="text-center">Print and Awards</h3>
-                        <p>For Print, select the distances and whether to rank by overall, gender or age group, then click Save. For Awards, choose which awards to print and how many people get each. Custom awards cover an age range you name yourself. Winners of one kind of award can be excluded from the others.</p>
-                        <p>Both use WeasyPrint to make the PDF. It comes with Chronokeep on Windows. On macOS and Linux you need to install it.</p>
+                        <p>For Print, select the distances and whether to rank by overall, gender or age group. For Awards, choose which awards to print and how many people get each. Custom awards cover an age range you name yourself. Winners of one kind of award can be excluded from the others. Then click Print to print them, or Save to save them as a PDF.</p>
+                        <p>Print opens a window with a preview of each page. Pick a printer, how many copies and which pages (like 1-3, 5, or leave it empty for every page), then click Print. Save as PDF saves it to a file instead. Pages are Letter size in the United States and other countries that don't use metric, and A4 everywhere else. Nothing else needs to be installed to print or save. Names in Chinese, Japanese, Korean and other alphabets are written in a font the computer has for them. On Linux, install a font for the language (like Noto Sans CJK) if they show as boxes.</p>
                         <div class="row justify-content-center">
                             <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-print-results">
                                 <img class="img-fluid" alt="print page" src="images/Print-Results.png">
@@ -376,7 +376,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         </div>
                         <hr>
                         <h3 class="text-center">Web Server</h3>
-                        <p>Once the server is started the address is displayed below the buttons. Anyone on your local network can open it to see results and print certificates. The gear button next to the address changes the margins and scale for printing. The <a href="announcer.html">Announcer</a> uses this server too.</p>
+                        <p>Once the server is started the address is displayed below the buttons. Anyone on your local network can open it to see results and print certificates. The gear button next to the address changes the margins and scale for printing certificates, and they're kept for next time. The <a href="announcer.html">Announcer</a> uses this server too.</p>
                         <p>If it can't start on Windows you will be shown a command. Run it in an elevated command prompt, then try again. It only needs to be done once.</p>
                         <hr>
                         <h3 class="text-center">Export</h3>

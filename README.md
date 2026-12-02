@@ -61,8 +61,9 @@ Each release lists SHA256 checksums, and each file has a GitHub build attestatio
 itself, and only installs an update whose checksum matches and that GitHub confirms was built by Chronokeep's
 release process.
 
-Printing results and awards to PDF uses [WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html).
-It comes with Chronokeep on Windows. On macOS and Linux install it separately; the Linux packages recommend it.
+Results and awards are printed and saved as PDFs by Chronokeep itself, with
+[PDFsharp & MigraDoc](https://github.com/empira/PDFsharp) and [PDFtoImage](https://github.com/sungaila/PDFtoImage).
+Nothing else needs to be installed.
 
 ## Building
 

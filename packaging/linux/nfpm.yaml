@@ -31,10 +31,6 @@ depends:
   - libice6
   - libsm6
   - libfontconfig1
-# Needed to save results and awards as PDFs.
-recommends:
-  - weasyprint
-
 overrides:
   rpm:
     # Fedora, RHEL and openSUSE package names.

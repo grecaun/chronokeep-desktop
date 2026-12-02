@@ -7,6 +7,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Export;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -179,6 +180,85 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["All", "5K"], Find<ListBox>(print, "DistancesBox").Items.OfType<ListBoxItem>().Select(i => (string)i.Content!));
             Click(Find<Button>(print, "Done"));
             Assert.IsType<TimingResultsPage>(Find<ContentControl>(timing, "TimingFrame").Content);
+        }
+
+        private static async Task<PrintWindow> WaitForPrintWindow(Control page)
+        {
+            Window host = (Window)TopLevel.GetTopLevel(page)!;
+            await WaitUntil(() => host.OwnedWindows.OfType<PrintWindow>().Any(), because: "the PDF to be made");
+            PrintWindow window = host.OwnedWindows.OfType<PrintWindow>().Single();
+            await window.Loaded;
+            return window;
+        }
+
+        [AvaloniaTheory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public async Task Print_opens_the_print_window_with_the_results(int type)
+        {
+            Event e = SeedResults();
+            TimingPage timing = OpenTiming();
+            PrintPage print = ShowSubPage(timing, new PrintPage(timing, Db));
+            Find<ListBox>(print, "PlacementType").SelectedIndex = type;
+
+            Click(Find<Button>(print, "Print"));
+
+            PrintWindow window = await WaitForPrintWindow(print);
+            Assert.Equal("Page 1 of 1", Find<TextBlock>(window, "PageLabel").Text);
+            Assert.NotNull(Find<Image>(window, "PreviewImage").Source);
+        }
+
+        [AvaloniaFact]
+        public async Task Print_on_the_awards_page_opens_the_print_window()
+        {
+            Event e = SeedResults();
+            AwardPage awards = OpenAwards(e, out _);
+
+            Click(Find<Button>(awards, "PrintButton"));
+
+            PrintWindow window = await WaitForPrintWindow(awards);
+            Assert.Equal("Page 1 of 1", Find<TextBlock>(window, "PageLabel").Text);
+        }
+
+        [AvaloniaFact]
+        public async Task Save_writes_the_results_pdf_and_says_where()
+        {
+            AllowDialogs();
+            SeedResults();
+            TimingPage timing = OpenTiming();
+            PrintPage print = ShowSubPage(timing, new PrintPage(timing, Db));
+            string path = Path.Combine(Path.GetDirectoryName(DbPath)!, "results.pdf");
+
+            await print.SaveTo(path);
+
+            await WaitForDialog($"Saved to {path}");
+            Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
+        }
+
+        [AvaloniaFact]
+        public async Task Save_writes_the_awards_pdf_and_says_where()
+        {
+            AllowDialogs();
+            Event e = SeedResults();
+            AwardPage awards = OpenAwards(e, out _);
+            string path = Path.Combine(Path.GetDirectoryName(DbPath)!, "awards.pdf");
+
+            await awards.SaveTo(path);
+
+            await WaitForDialog($"Saved to {path}");
+            Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
+        }
+
+        [AvaloniaFact]
+        public void Print_and_awards_pages_have_print_save_and_done()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AddDistance(e.Identifier);
+            AwardPage awards = OpenAwards(e, out TimingPage timing);
+            Assert.Equal(["Print", "Save", "Done"], new[] { "PrintButton", "SaveButton", "DoneButton" }.Select(n => ContentText(Find<Button>(awards, n))));
+            PrintPage print = ShowSubPage(timing, new PrintPage(timing, Db));
+            Assert.Equal(["Print", "Save", "Done"], new[] { "Print", "Save", "Done" }.Select(n => ContentText(Find<Button>(print, n))));
         }
 
         /// <summary>A Male/Female event with a finisher and a DNF in the 5K and a finisher in the 10K.</summary>

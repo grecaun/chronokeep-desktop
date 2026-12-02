@@ -18,19 +18,53 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Chronokeep.Database;
+using Chronokeep.Interfaces.UI;
 using Chronokeep.IO.HtmlTemplates;
+using System.Globalization;
 
 namespace Chronokeep.UI.Util;
 
+/// <summary>
+/// The margins and size of the printable certificates the web server shows.
+/// </summary>
 public partial class PrintSettingsWindow : ChronokeepWindow
 {
-    public PrintSettingsWindow()
+    private readonly IdbInterface? database;
+    private readonly IMainWindow? mWindow;
+
+    public PrintSettingsWindow() : this(null, null)
+    {
+    }
+
+    internal PrintSettingsWindow(IdbInterface? database, IMainWindow? mWindow)
     {
         InitializeComponent();
         ChronokeepInitialize();
+        this.database = database;
+        this.mWindow = mWindow;
         TopMarginBox.Text = HtmlPrintableTemplate.TopMargin.ToString();
         LeftMarginBox.Text = HtmlPrintableTemplate.LeftMargin.ToString();
         ScalingBox.Text = HtmlPrintableTemplate.Scale.ToString();
+    }
+
+    /// <summary>
+    /// Loads the saved margins and size. Settings that were never saved keep the defaults.
+    /// </summary>
+    internal static void LoadSettings(IdbInterface database)
+    {
+        if (int.TryParse(database.GetAppSetting(Constants.Settings.CERTIFICATE_TOP_MARGIN)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int topMargin) && topMargin >= 0)
+        {
+            HtmlPrintableTemplate.TopMargin = topMargin;
+        }
+        if (int.TryParse(database.GetAppSetting(Constants.Settings.CERTIFICATE_LEFT_MARGIN)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int leftMargin) && leftMargin >= 0)
+        {
+            HtmlPrintableTemplate.LeftMargin = leftMargin;
+        }
+        if (double.TryParse(database.GetAppSetting(Constants.Settings.CERTIFICATE_SCALE)?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double scale) && scale > 0)
+        {
+            HtmlPrintableTemplate.Scale = scale;
+        }
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -48,6 +82,12 @@ public partial class PrintSettingsWindow : ChronokeepWindow
         {
             HtmlPrintableTemplate.Scale = scaling;
         }
+        // Keep them for next time, written the same way on every computer.
+        database?.SetAppSetting(Constants.Settings.CERTIFICATE_TOP_MARGIN, HtmlPrintableTemplate.TopMargin.ToString(CultureInfo.InvariantCulture));
+        database?.SetAppSetting(Constants.Settings.CERTIFICATE_LEFT_MARGIN, HtmlPrintableTemplate.LeftMargin.ToString(CultureInfo.InvariantCulture));
+        database?.SetAppSetting(Constants.Settings.CERTIFICATE_SCALE, HtmlPrintableTemplate.Scale.ToString(CultureInfo.InvariantCulture));
+        // The web server keeps certificates it has already made, so have it make them again.
+        mWindow?.NetworkUpdateResults();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)

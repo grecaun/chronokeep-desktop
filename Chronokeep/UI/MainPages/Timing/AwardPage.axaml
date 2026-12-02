@@ -143,6 +143,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             </StackPanel>
         </ScrollViewer>
         <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Grid.Row="1">
+            <Button Name="PrintButton" Content="Print" Click="PrintButton_Click"/>
             <Button Name="SaveButton" Content="Save" Click="SaveButton_Click"/>
             <Button Name="DoneButton" Content="Done" Click="DoneButton_Click"/>
         </DockPanel>

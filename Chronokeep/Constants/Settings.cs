@@ -56,6 +56,10 @@ namespace Chronokeep.Constants
         public const string MINIMUM_COMPATIBLE_DATABASE = "SETTING_MINIMUM_COMPATIBLE_DATABASE";
         // Settings 5
         public const string PROGRAM_UNIQUE_MODIFIER     = "SETTING_UNIQUE_MODIFIER";
+        // Printable certificates from the web server, default is not set (no margins, normal size)
+        public const string CERTIFICATE_TOP_MARGIN      = "SETTING_CERTIFICATE_TOP_MARGIN";
+        public const string CERTIFICATE_LEFT_MARGIN     = "SETTING_CERTIFICATE_LEFT_MARGIN";
+        public const string CERTIFICATE_SCALE           = "SETTING_CERTIFICATE_SCALE";
         // Twilio
         public const string TWILIO_ACCOUNT_SID    = "TWILIO_ACCOUNT_SID";
         public const string TWILIO_AUTH_TOKEN     = "TWILIO_AUTH_TOKEN";

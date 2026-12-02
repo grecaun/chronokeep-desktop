@@ -53,6 +53,7 @@ namespace Chronokeep.Helpers
             {
                 DialogBox.AsyncShow("Something went wrong trying to get the seen window.");
             }
+            PrintSettingsWindow.LoadSettings(db);
         }
 
         private static readonly List<BibChipAssociation> ignoredChips = [];

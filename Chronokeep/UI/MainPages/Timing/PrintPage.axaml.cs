@@ -17,19 +17,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO.HtmlTemplates.Printables;
+using Chronokeep.IO.Pdf;
 using Chronokeep.Objects;
 using Chronokeep.UI.Util;
+using MigraDoc.DocumentObjectModel;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Interactivity;
 
 namespace Chronokeep.UI.MainPages.Timing;
@@ -70,29 +70,26 @@ public partial class PrintPage : UserControl, ISubPage
 
     public void Search(CancellationToken token) { }
 
-    private string GetOverallPrintableDocument(List<string> distances)
+    private Document GetOverallPrintableDocument(List<string> distances)
     {
         (Dictionary<string, List<TimeResult>> distanceResults, Dictionary<string, List<TimeResult>> dnfResults) =
             PrintableResults.Overall(database.GetTimingResults(theEvent!.Identifier), theEvent, distances);
-        ResultsPrintableOverall output = new(theEvent, distanceResults, dnfResults);
-        return output.TransformText();
+        return ResultsPdf.Overall(theEvent, distanceResults, dnfResults);
     }
 
-    private string GetGenderPrintableDocument(List<string> distances)
+    private Document GetGenderPrintableDocument(List<string> distances)
     {
         (Dictionary<string, Dictionary<string, List<TimeResult>>> distanceResults, Dictionary<string, Dictionary<string, List<TimeResult>>> dnfResults) =
             PrintableResults.ByGender(database.GetTimingResults(theEvent!.Identifier), theEvent, distances);
-        ResultsPrintableGender output = new(theEvent, distanceResults, dnfResults);
-        return output.TransformText();
+        return ResultsPdf.ByGender(theEvent, distanceResults, dnfResults);
     }
 
-    private string GetAgeGroupPrintableDocument(List<string> distances)
+    private Document GetAgeGroupPrintableDocument(List<string> distances)
     {
         Dictionary<int, AgeGroup> ageGroups = PrintableResults.AgeGroups(database.GetAgeGroups(theEvent!.Identifier), theEvent);
         (Dictionary<string, Dictionary<(int, string), List<TimeResult>>> distanceResults, Dictionary<string, Dictionary<(int, string), List<TimeResult>>> dnfResults) =
             PrintableResults.ByAgeGroup(database.GetTimingResults(theEvent.Identifier), theEvent, distances);
-        ResultsPrintableAgeGroup output = new(theEvent, distanceResults, dnfResults, ageGroups);
-        return output.TransformText();
+        return ResultsPdf.ByAgeGroup(theEvent, distanceResults, dnfResults, ageGroups);
     }
 
     public void Closing() { }
@@ -103,113 +100,96 @@ public partial class PrintPage : UserControl, ISubPage
 
     public void KeyboardCtrlZ() { }
 
+    /// <summary>
+    /// The results to print or save, for the distances and kind of results picked.
+    /// </summary>
+    /// <returns>The document and the name to suggest for its file, or null if no kind of results is picked.</returns>
+    private (Document Document, string FileName)? BuildDocument()
+    {
+        List<string> divsToPrint = [];
+        if (DistancesBox.SelectedItems != null)
+        {
+            foreach (object? divItem in DistancesBox.SelectedItems)
+            {
+                if (divItem is not ListBoxItem { Content: not null } div) continue;
+                if (div.Content.Equals("All"))
+                {
+                    divsToPrint.Clear();
+                    break;
+                }
+                divsToPrint.Add(div.Content.ToString()!);
+            }
+        }
+        Document document;
+        string kind;
+        switch (PlacementType.SelectedIndex)
+        {
+            case 0:
+                document = GetOverallPrintableDocument(divsToPrint);
+                kind = "Overall";
+                break;
+            case 1:
+                document = GetGenderPrintableDocument(divsToPrint);
+                kind = "Gender";
+                break;
+            case 2:
+                document = GetAgeGroupPrintableDocument(divsToPrint);
+                kind = "Age-Group";
+                break;
+            default:
+                DialogBox.AsyncShow("Please select a type.");
+                return null;
+        }
+        return (document, $"{theEvent!.YearCode}-{theEvent.Name}-{kind}-Results.pdf".Replace(' ', '-'));
+    }
+
+    private async void Print_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Log.D("UI.Timing.PrintPage", "Print clicked.");
+            (Document Document, string FileName)? results = BuildDocument();
+            if (results == null)
+            {
+                return;
+            }
+            await PrintWindow.Open(this, results.Value.Document, $"{theEvent!.YearCode} {theEvent.Name} Results".Trim(), results.Value.FileName, database);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.Timing.PrintPage", $"Error printing. {ex.Message}");
+            DialogBox.AsyncShow("Unable to print the results.");
+        }
+    }
+
     private async void Save_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
-            Log.D("UI.Timing.PrintPage", "All times - save clicked.");
-            TopLevel? topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null) return;
-            IStorageFolder? startingFolder;
-            try
+            Log.D("UI.Timing.PrintPage", "Save clicked.");
+            (Document Document, string FileName)? results = BuildDocument();
+            if (results == null)
             {
-                startingFolder = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!.Value));
+                return;
             }
-            catch
-            {
-                startingFolder = null;
-            }
-            IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                FileTypeChoices = [Utils.PdfType],
-                SuggestedFileName = $"{theEvent!.YearCode}-{theEvent.Name}-Results.pdf".Replace(' ', '-'),
-                SuggestedStartLocation = startingFolder,
-            });
-            List<string> divsToPrint = [];
-            if (DistancesBox.SelectedItems != null)
-            {
-                foreach (object? divItem in DistancesBox.SelectedItems)
-                {
-                    if (divItem is not ListBoxItem { Content: not null } div) continue;
-                    if (div.Content.Equals("All"))
-                    {
-                        divsToPrint.Clear();
-                        break;
-                    }
-                    divsToPrint.Add(div.Content.ToString()!);
-                }
-            }
-
-            if (file is null) return;
-            string htmlString;
-            switch (PlacementType.SelectedIndex)
-            {
-                case 0:
-                    htmlString = GetOverallPrintableDocument(divsToPrint);
-                    break;
-                case 1:
-                    htmlString = GetGenderPrintableDocument(divsToPrint);
-                    break;
-                case 2:
-                    htmlString = GetAgeGroupPrintableDocument(divsToPrint);
-                    break;
-                default:
-                    DialogBox.AsyncShow("Please select a type.");
-                    return;
-            }
-            try
-            {
-                string? weasyName = WeasyPrint.Find();
-                if (null == weasyName)
-                {
-                    DialogBox.AsyncShow("This function requires WeasyPrint to function. Please install it and try again.",
-                        "https://doc.courtbouillon.org/weasyprint/stable/first_steps.html");
-                    return;
-                }
-                // Write HTML to a temp file.
-                string tmpFile = Path.Combine(Path.GetTempPath(), "print_temp.html");
-                await using StreamWriter streamWriter = new(File.Open(tmpFile, FileMode.Create));
-                await streamWriter.WriteAsync(htmlString);
-                streamWriter.Close();
-                // Delete old file if it exists.
-                // Only the file name gets dashes in place of spaces, the folder it's saved in has to stay the same.
-                string chosenPath = file.TryGetLocalPath()!;
-                string filePath = Path.Combine(Path.GetDirectoryName(chosenPath) ?? "", Path.GetFileName(chosenPath).Replace(' ', '-'));
-                if (File.Exists(filePath))
-                {
-                    File.Delete(filePath);
-                }
-                // Use weasyprint to convert our temp html file to a saved PDF file.
-                // ArgumentList quotes each path, so paths with spaces work.
-                using Process createPdf = new();
-                createPdf.StartInfo.FileName = weasyName;
-                createPdf.StartInfo.ArgumentList.Add(tmpFile);
-                createPdf.StartInfo.ArgumentList.Add(filePath);
-                createPdf.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-                createPdf.Start();
-                // wait for it to exit then kill it, even if the wait timed out
-                await createPdf.WaitForExitAsync();
-                createPdf.Close();
-                // Let every user on the computer open or replace the PDF.
-                ProgramFolders.ShareFile(filePath);
-                // delete old file
-                File.Delete(tmpFile);
-                // DialogBox.Show("File saved.");
-                using Process openPdf = new();
-                openPdf.StartInfo.FileName = filePath;
-                openPdf.StartInfo.UseShellExecute = true;
-                openPdf.Start();
-                await openPdf.WaitForExitAsync();
-                openPdf.Close();
-            }
-            catch
-            {
-                DialogBox.AsyncShow($"Unable to save file.");
-            }
+            await PrintWindow.SavePdf(this, results.Value.Document, results.Value.FileName, database);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Log.D("UI.Timing.PrintPage", "Error saving.");
+            Log.E("UI.Timing.PrintPage", $"Error saving. {ex.Message}");
+            DialogBox.AsyncShow("Unable to save the results.");
+        }
+    }
+
+    /// <summary>
+    /// Saves the results picked to a file, without asking where.
+    /// </summary>
+    internal async Task SaveTo(string path)
+    {
+        (Document Document, string FileName)? results = BuildDocument();
+        if (results != null)
+        {
+            await PrintWindow.SavePdfTo(results.Value.Document, path);
         }
     }
 

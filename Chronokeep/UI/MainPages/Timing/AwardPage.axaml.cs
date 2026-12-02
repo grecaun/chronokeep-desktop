@@ -17,22 +17,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO.HtmlTemplates.Printables;
+using Chronokeep.IO.Pdf;
 using Chronokeep.Objects;
 using Chronokeep.UI.Util;
+using MigraDoc.DocumentObjectModel;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Chronokeep.UI.MainPages.Timing;
 
@@ -99,12 +99,11 @@ public partial class AwardPage : UserControl, ISubPage
         e.Handled = AllowedChars().IsMatch(e.Text!);
     }
 
-    private string GetPrintableAwards(List<string> distances, AwardOptions options)
+    private Document GetPrintableAwards(List<string> distances, AwardOptions options)
     {
         (Dictionary<string, List<string>> distanceGroups, Dictionary<string, Dictionary<string, List<TimeResult>>> resultsDictionary) =
             PrintableResults.Awards(database.GetTimingResults(theEvent!.Identifier), theEvent, distances, options, customAgeGroups);
-        AwardsPrintable output = new(theEvent, distanceGroups, resultsDictionary);
-        return output.TransformText();
+        return ResultsPdf.Awards(theEvent, distanceGroups, resultsDictionary);
     }
 
     public void CancelableUpdateView(CancellationToken token) { }
@@ -178,104 +177,84 @@ public partial class AwardPage : UserControl, ISubPage
         UpdateView();
     }
 
+    /// <summary>
+    /// The awards to print or save, for the distances and awards picked.
+    /// </summary>
+    /// <returns>The document, or null if no awards are picked.</returns>
+    private Document? BuildDocument()
+    {
+        AwardOptions options = GetOptions();
+        List<string> divsToPrint = [];
+        if (DistancesBox.SelectedItems != null)
+        {
+            foreach (object? divItem in DistancesBox.SelectedItems)
+            {
+                if (divItem is not ListBoxItem div || div.Content == null) continue;
+                if (div.Content.Equals("All"))
+                {
+                    divsToPrint.Clear();
+                    break;
+                }
+                divsToPrint.Add(div.Content.ToString()!);
+            }
+        }
+        if (options is { PrintCustom: false, PrintAgeGroups: false, PrintOverall: false })
+        {
+            DialogBox.AsyncShow("No awards group selected to print/save.");
+            return null;
+        }
+        return GetPrintableAwards(divsToPrint, options);
+    }
+
+    private string FileName() => $"{theEvent!.YearCode}-{theEvent.Name}-Awards.pdf".Replace(' ', '-');
+
+    private async void PrintButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        try
+        {
+            Log.D("UI.Timing.AwardPage", "Print clicked.");
+            Document? document = BuildDocument();
+            if (document == null)
+            {
+                return;
+            }
+            await PrintWindow.Open(this, document, $"{theEvent!.YearCode} {theEvent.Name} Awards".Trim(), FileName(), database);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.Timing.AwardPage", $"Error printing. {ex.Message}");
+            DialogBox.AsyncShow("Unable to print the awards.");
+        }
+    }
+
     private async void SaveButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         try
         {
             Log.D("UI.Timing.AwardPage", "Save clicked.");
-            TopLevel? topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null) return;
-            IStorageFolder? startingFolder;
-            try
+            Document? document = BuildDocument();
+            if (document == null)
             {
-                startingFolder = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!.Value));
-            }
-            catch
-            {
-                startingFolder = null;
-            }
-            IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                FileTypeChoices = [Utils.PdfType],
-                SuggestedFileName = $"{theEvent!.YearCode}-{theEvent.Name}-Awards.pdf".Replace(' ', '-'),
-                SuggestedStartLocation = startingFolder,
-            });
-            AwardOptions options = GetOptions();
-            List<string> divsToPrint = [];
-            if (DistancesBox.SelectedItems != null)
-            {
-                foreach (object? divItem in DistancesBox.SelectedItems)
-                {
-                    if (divItem is not ListBoxItem div || div.Content == null) continue;
-                    if (div.Content.Equals("All"))
-                    {
-                        divsToPrint.Clear();
-                        break;
-                    }
-                    divsToPrint.Add(div.Content.ToString()!);
-                }
-            }
-            if (options is { PrintCustom: false, PrintAgeGroups: false, PrintOverall: false })
-            {
-                DialogBox.AsyncShow("No awards group selected to print/save.");
                 return;
             }
-
-            if (file is null) return;
-            try
-            {
-                string htmlString = GetPrintableAwards(divsToPrint, options);
-                string? weasyName = WeasyPrint.Find();
-                if (null == weasyName)
-                {
-                    DialogBox.AsyncShow("This function requires WeasyPrint to function. Please install it and try again.",
-                        "https://doc.courtbouillon.org/weasyprint/stable/first_steps.html");
-                    return;
-                }
-                // Write HTML to a temp file.
-                string tmpFile = Path.Combine(Path.GetTempPath(), "print_temp.html");
-                await using StreamWriter streamWriter = new(File.Open(tmpFile, FileMode.Create));
-                await streamWriter.WriteAsync(htmlString);
-                streamWriter.Close();
-                // Delete old file if it exists.
-                // Only the file name gets dashes in place of spaces, the folder it's saved in has to stay the same.
-                string chosenPath = file.TryGetLocalPath()!;
-                string filePath = Path.Combine(Path.GetDirectoryName(chosenPath) ?? "", Path.GetFileName(chosenPath).Replace(' ', '-'));
-                if (File.Exists(filePath))
-                {
-                    File.Delete(filePath);
-                }
-                // Use weasyprint to convert our temp html file to a saved PDF file.
-                // ArgumentList quotes each path, so paths with spaces work.
-                using Process createPdf = new();
-                createPdf.StartInfo.FileName = weasyName;
-                createPdf.StartInfo.ArgumentList.Add(tmpFile);
-                createPdf.StartInfo.ArgumentList.Add(filePath);
-                createPdf.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-                createPdf.Start();
-                // wait for it to exit then kill it, even if the wait timed out
-                await createPdf.WaitForExitAsync();
-                createPdf.Close();
-                // Let every user on the computer open or replace the PDF.
-                ProgramFolders.ShareFile(filePath);
-                // delete old file
-                File.Delete(tmpFile);
-                // DialogBox.Show("File saved.");
-                using Process openPdf = new();
-                openPdf.StartInfo.FileName = filePath;
-                openPdf.StartInfo.UseShellExecute = true;
-                openPdf.Start();
-                await openPdf.WaitForExitAsync();
-                openPdf.Close();
-            }
-            catch
-            {
-                DialogBox.AsyncShow("Unable to save file.");
-            }
+            await PrintWindow.SavePdf(this, document, FileName(), database);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Log.D("UI.Timing.AwardPage", "Error saving.");
+            Log.E("UI.Timing.AwardPage", $"Error saving. {ex.Message}");
+            DialogBox.AsyncShow("Unable to save the awards.");
+        }
+    }
+
+    /// <summary>
+    /// Saves the awards picked to a file, without asking where.
+    /// </summary>
+    internal async Task SaveTo(string path)
+    {
+        Document? document = BuildDocument();
+        if (document != null)
+        {
+            await PrintWindow.SavePdfTo(document, path);
         }
     }
 
