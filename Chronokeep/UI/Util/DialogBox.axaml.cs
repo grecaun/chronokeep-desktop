@@ -29,7 +29,8 @@ public partial class DialogBox : ChronokeepWindow
 
     private bool Exiting = false;
 
-    public DialogBox(string message, string leftButtonContent, string rightButtonContent, bool showLeftButton, ClickDelegate leftClick)
+    /// <param name="rightClick">Runs when the right button is clicked or the window is closed without clicking a button.</param>
+    public DialogBox(string message, string leftButtonContent, string rightButtonContent, bool showLeftButton, ClickDelegate leftClick, ClickDelegate? rightClick = null)
     {
         InitializeComponent();
         ChronokeepInitialize();
@@ -37,14 +38,24 @@ public partial class DialogBox : ChronokeepWindow
         LeftButton.Content = leftButtonContent;
         RightButton.Content = rightButtonContent;
         LeftButton.IsVisible = showLeftButton;
+        bool answered = false;
         LeftButton.Click += (_, _) =>
         {
+            answered = true;
             Close();
             leftClick();
         };
         RightButton.Click += (_, _) =>
         {
+            answered = true;
             Close();
+            rightClick?.Invoke();
+        };
+        Closed += (_, _) =>
+        {
+            if (answered) return;
+            answered = true;
+            rightClick?.Invoke();
         };
         Topmost = true;
     }
@@ -136,6 +147,29 @@ public partial class DialogBox : ChronokeepWindow
                 rightButtonContent,
                 true,
                 leftClick
+            );
+            await output.ShowDialog(MainWindow.MWindow!);
+        }
+        catch (Exception)
+        {
+            Log.D("UI.Util.DialogBox","Error trying to show dialog box.");
+        }
+    }
+
+    /// <summary>
+    /// Shows a question with two answers. Closing the window counts as the right answer.
+    /// </summary>
+    public static async void AsyncShow(string message, string leftButtonContent, string rightButtonContent, ClickDelegate leftClick, ClickDelegate rightClick)
+    {
+        try
+        {
+            DialogBox output = new(
+                message,
+                leftButtonContent,
+                rightButtonContent,
+                true,
+                leftClick,
+                rightClick
             );
             await output.ShowDialog(MainWindow.MWindow!);
         }

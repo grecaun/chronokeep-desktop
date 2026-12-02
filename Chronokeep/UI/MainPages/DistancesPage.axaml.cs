@@ -222,6 +222,17 @@ public partial class DistancesPage : UserControl, IMainPage
         mWindow.NetworkUpdateResults();
     }
 
+    /// <summary>
+    /// Saves what's been typed when auto-save is on, so it isn't lost when the page is reloaded.
+    /// </summary>
+    public void SaveIfAutoSaving()
+    {
+        if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
+        {
+            UpdateDatabase();
+        }
+    }
+
     public void UpdateDistance(Distance distance)
     {
         int divId = distance.Identifier;

@@ -1,0 +1,207 @@
+using System.Data.SQLite;
+using Avalonia.Headless.XUnit;
+using Chronokeep.Database;
+using Chronokeep.Objects;
+using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.UI.MainPages;
+
+namespace Chronokeep.Test.UI
+{
+    /// <summary>Import Event on the Dashboard, from the point a file has been picked.</summary>
+    public class ImportEventTests : UiTestBase
+    {
+        private string Folder => Path.GetDirectoryName(DbPath)!;
+
+        private DashboardPage OpenDashboard()
+        {
+            AllowDialogs();
+            DashboardPage page = new(MainWindow, Db);
+            Host(page);
+            return page;
+        }
+
+        /// <summary>An event file with one event per name, each with a distance, two people, two reads and a chip.</summary>
+        private string MakeEventFile(string fileName, params string[] eventNames)
+        {
+            string path = Path.Combine(Folder, fileName);
+            SqLiteInterface file = new(path);
+            file.Initialize();
+            foreach (string name in eventNames)
+            {
+                Event e = new() { Name = name, Date = "2026/06/15", YearCode = "2026" };
+                file.AddEvent(e);
+                e.Identifier = file.GetEventId(e);
+                file.AddDistance(new Distance("5K", e.Identifier));
+                Distance distance = file.GetDistances(e.Identifier).Single();
+                file.AddParticipant(NewParticipant(e.Identifier, distance, "1"));
+                file.AddParticipant(NewParticipant(e.Identifier, distance, "2", first: "Bob"));
+                file.AddChipReads([NewRead(e.Identifier, "100", 10), NewRead(e.Identifier, "200", 20)]);
+                file.AddBibChipAssociation(e.Identifier, [new BibChipAssociation { Bib = "1", Chip = "100" }]);
+            }
+            ReleaseFiles();
+            return path;
+        }
+
+        private static void ReleaseFiles()
+        {
+            SQLiteConnection.ClearAllPools();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        private static void Exec(string path, string sql)
+        {
+            using SQLiteConnection connection = new($"Data Source={path};Version=3");
+            connection.Open();
+            using SQLiteCommand command = new(sql, connection);
+            command.ExecuteNonQuery();
+        }
+
+        private static int ImportCopiesLeft() =>
+            Directory.GetFiles(Path.GetTempPath(), "chronokeep-import-*.sqlite").Length;
+
+        private Event Imported(string name) => Db.GetEvents().Single(e => e.Name == name);
+
+        [AvaloniaFact]
+        public void Importing_a_file_adds_every_event_and_opens_the_last_one()
+        {
+            string path = MakeEventFile("two.sqlite", "Race One", "Race Two");
+            int copiesBefore = ImportCopiesLeft();
+
+            OpenDashboard().ImportFromFile(path);
+
+            Assert.Equal(["Race One", "Race Two"], Db.GetEvents().Select(e => e.Name).Order());
+            Assert.Equal("Race Two", Db.GetCurrentEvent()!.Name);
+            Assert.Equal(2, Db.GetParticipants(Imported("Race One").Identifier).Count);
+            Assert.Equal(2, SavedDb.GetChipReads(Imported("Race One").Identifier).Count);
+            Assert.Equal(copiesBefore, ImportCopiesLeft());
+        }
+
+        [AvaloniaFact]
+        public void The_file_picked_can_be_moved_right_after_importing()
+        {
+            string path = MakeEventFile("moved.sqlite", "Race One");
+
+            OpenDashboard().ImportFromFile(path);
+
+            File.Move(path, path + ".moved");
+            Assert.True(File.Exists(path + ".moved"));
+        }
+
+        [AvaloniaFact]
+        public void Importing_an_older_file_leaves_the_file_as_it_was()
+        {
+            string path = MakeEventFile("older.sqlite", "Race One");
+            Exec(path, "DROP TABLE registration_distances; ALTER TABLE events DROP COLUMN registration_api_id; " +
+                "ALTER TABLE events DROP COLUMN registration_race_id; ALTER TABLE events DROP COLUMN registration_comment_fields; " +
+                "ALTER TABLE eventspecific DROP COLUMN eventspecific_external_id; ALTER TABLE eventspecific DROP COLUMN eventspecific_removed; " +
+                $"UPDATE settings SET value='75' WHERE setting='{Constants.Settings.DATABASE_VERSION}';");
+            ReleaseFiles();
+            byte[] before = File.ReadAllBytes(path);
+
+            OpenDashboard().ImportFromFile(path);
+
+            Assert.Equal(2, Db.GetParticipants(Imported("Race One").Identifier).Count);
+            Assert.Equal(before, File.ReadAllBytes(path));
+        }
+
+        [AvaloniaFact]
+        public async Task A_sqlite_file_that_isnt_an_event_file_is_left_alone_and_says_so()
+        {
+            string path = Path.Combine(Folder, "notes.sqlite");
+            Exec(path, "CREATE TABLE notes (x TEXT); INSERT INTO notes VALUES ('hi');");
+            ReleaseFiles();
+            byte[] before = File.ReadAllBytes(path);
+            int copiesBefore = ImportCopiesLeft();
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("notes.sqlite isn't a Chronokeep event file.");
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.Empty(Db.GetEvents());
+            Assert.Equal(copiesBefore, ImportCopiesLeft());
+        }
+
+        [AvaloniaFact]
+        public async Task A_file_that_isnt_a_database_says_so()
+        {
+            string path = Path.Combine(Folder, "notes.txt");
+            File.WriteAllText(path, "These are some notes, not a database. They're long enough to not look like an empty file.");
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("notes.txt isn't a Chronokeep event file.");
+            Assert.Empty(Db.GetEvents());
+        }
+
+        [AvaloniaFact]
+        public async Task A_file_from_a_newer_version_says_to_update()
+        {
+            string path = MakeEventFile("newer.sqlite", "Race One");
+            Exec(path, $"INSERT OR REPLACE INTO settings (setting, value) VALUES ('{Constants.Settings.MINIMUM_COMPATIBLE_DATABASE}', '999');");
+            ReleaseFiles();
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("newer.sqlite was saved by a newer version of Chronokeep. Update Chronokeep to import it.");
+            Assert.Empty(Db.GetEvents());
+        }
+
+        [AvaloniaFact]
+        public async Task A_file_with_no_events_says_so()
+        {
+            string path = MakeEventFile("empty.sqlite");
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("There are no events in empty.sqlite.");
+        }
+
+        [AvaloniaTheory]
+        [InlineData("Skip")]
+        [InlineData("Close")]
+        public async Task An_event_that_already_exists_is_skipped_unless_the_user_adds_to_it(string answer)
+        {
+            Event mine = AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
+            Distance tenK = AddDistance(mine.Identifier, "10K");
+            AddParticipant(mine.Identifier, tenK, "1", first: "Mine");
+            string path = MakeEventFile("existing.sqlite", "Race One", "Race Two");
+            int copiesBefore = ImportCopiesLeft();
+
+            OpenDashboard().ImportFromFile(path);
+            var dialog = await WaitForDialog("There's already an event named Race One on");
+            if ("Skip" == answer)
+            {
+                Answer(dialog, yes: false);
+            }
+            else
+            {
+                dialog.Close();
+            }
+            Pump();
+
+            Assert.Equal(["10K"], SavedDb.GetDistances(mine.Identifier).Select(d => d.Name));
+            Assert.Equal(["Mine"], SavedDb.GetParticipants(mine.Identifier).Select(p => p.FirstName));
+            Assert.Equal(2, SavedDb.GetParticipants(Imported("Race Two").Identifier).Count);
+            Assert.Equal("Race Two", Db.GetCurrentEvent()!.Name);
+            Assert.Equal(copiesBefore, ImportCopiesLeft());
+        }
+
+        [AvaloniaFact]
+        public async Task Add_puts_what_is_in_the_file_into_the_existing_event()
+        {
+            Event mine = AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
+            Distance tenK = AddDistance(mine.Identifier, "10K");
+            AddParticipant(mine.Identifier, tenK, "7", first: "Mine");
+            string path = MakeEventFile("existing.sqlite", "Race One");
+
+            OpenDashboard().ImportFromFile(path);
+            Answer(await WaitForDialog("There's already an event named Race One on"), yes: true);
+            Pump();
+
+            Assert.Single(Db.GetEvents());
+            Assert.Equal(["10K", "5K"], SavedDb.GetDistances(mine.Identifier).Select(d => d.Name).Order());
+            Assert.Equal(3, SavedDb.GetParticipants(mine.Identifier).Count);
+        }
+    }
+}

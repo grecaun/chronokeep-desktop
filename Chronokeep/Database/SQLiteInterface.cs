@@ -41,6 +41,11 @@ namespace Chronokeep.Database
         // checks whether a write worked and giving up would lose what was being saved.
         private readonly Lock dbLock = new();
 
+        /// <summary>
+        /// The database file.
+        /// </summary>
+        internal string DatabasePath => info;
+
         public void Initialize()
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 0");

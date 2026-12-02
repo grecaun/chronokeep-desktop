@@ -206,6 +206,7 @@ namespace Chronokeep.Objects
             DaysAllowed = other.DaysAllowed;
             RankedBy = other.RankedBy;
             UseMaleFemale = other.UseMaleFemale;
+            UploadSpecific = other.UploadSpecific;
         }
 
         public void CopyAll(Event other)

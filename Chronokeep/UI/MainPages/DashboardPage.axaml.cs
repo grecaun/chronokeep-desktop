@@ -30,7 +30,9 @@ using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Data.SQLite;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Chronokeep.UI.MainPages;
 
@@ -59,6 +61,8 @@ public partial class DashboardPage : UserControl, IMainPage
         {
             mWindow.NotifyTimingWorker();
         }
+        // There's nothing to save without an event.
+        SaveEvent.IsEnabled = theEvent != null && theEvent.Identifier != -1;
         if (theEvent == null || theEvent.Identifier == -1)
         {
             LeftPanel.IsVisible = false;
@@ -229,42 +233,7 @@ public partial class DashboardPage : UserControl, IMainPage
                             _ = newEventWindow.ShowDialog((Window)mWindow);
                             break;
                         case EventClickType.ImportEvent:
-                            TopLevel? topLevel = TopLevel.GetTopLevel(this);
-                            if (topLevel != null)
-                            {
-                                IStorageFolder? startingFolder;
-                                try
-                                {
-                                    startingFolder = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!.Value));
-                                }
-                                catch
-                                {
-                                    startingFolder = null;
-                                }
-                                IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                                {
-                                    FileTypeFilter = [Utils.SqLiteType, FilePickerFileTypes.All],
-                                    AllowMultiple = false,
-                                    SuggestedStartLocation = startingFolder,
-                                });
-                                if (files.Count > 0)
-                                {
-                                    SqLiteInterface savedDatabase = new(files[0].TryGetLocalPath()!);
-                                    savedDatabase.Initialize();
-                                    List<Event> events = savedDatabase.GetEvents();
-                                    int lastId = -1;
-                                    foreach (int tmp in events.Select(ev => Save_Event(ev, savedDatabase, database)).Where(tmp => tmp > 0))
-                                    {
-                                        lastId = tmp;
-                                    }
-                                    if (lastId > 0)
-            {
-                database.SetCurrentEvent(lastId);
-            }
-                                    UpdateView();
-                                    mWindow.UpdateStatus();
-                                }
-                            }
+                            await PickAndImportAsync();
                             break;
                         case EventClickType.ChangeEvent:
                             ChangeEventWindow changeEventWindow = ChangeEventWindow.NewWindow(mWindow, database);
@@ -599,6 +568,11 @@ public partial class DashboardPage : UserControl, IMainPage
         try
         {
             Log.D("UI.DashboardPage", "Saving event.");
+            if (theEvent == null || theEvent.Identifier == -1)
+            {
+                DialogBox.AsyncShow("Open an event to save it.");
+                return;
+            }
             TopLevel? topLevel = TopLevel.GetTopLevel(this);
             if (topLevel == null) return;
             IStorageFolder? startingFolder;
@@ -613,37 +587,83 @@ public partial class DashboardPage : UserControl, IMainPage
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.SqLiteType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name}.sqlite",
+                SuggestedFileName = $"{theEvent.YearCode} {theEvent.Name}.sqlite",
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
-            Log.D("UI.DashboardPage", "Creating database file.");
             string? filePath = file.TryGetLocalPath();
-            try
-            {
-                SQLiteConnection.CreateFile(filePath);
-            }
-            catch
-            {
-                DialogBox.AsyncShow("Unable to save to file");
-                return;
-            }
             if (filePath == null)
             {
+                DialogBox.AsyncShow("Unable to save to that location. Pick a folder on this computer.");
                 return;
             }
-            SqLiteInterface savedDatabase = new(filePath);
-            savedDatabase.Initialize();
-            Event currentEvent = database.GetCurrentEvent()!;
-            Save_Event(currentEvent, database, savedDatabase);
-            Log.D("UI.DashboardPage", "Done saving file.");
-            DialogBox.AsyncShow("Event saved successfully.");
+            SaveEventToFile(filePath);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Log.D("UI.DashboardPage", "Error saving file.");
+            Log.E("UI.DashboardPage", $"Error saving file. {ex.Message}");
+            DialogBox.AsyncShow("Unable to save the event.");
         }
     }
+
+    /// <summary>
+    /// Saves the open event to a file. It's saved to a temporary file that's moved into place once it's done,
+    /// so a save that fails doesn't leave a half written file or harm the file it was replacing, and the file
+    /// isn't left locked.
+    /// </summary>
+    internal void SaveEventToFile(string filePath)
+    {
+        Event? currentEvent = database.GetCurrentEvent();
+        if (currentEvent == null || currentEvent.Identifier == -1)
+        {
+            DialogBox.AsyncShow("Open an event to save it.");
+            return;
+        }
+        string fileName = Path.GetFileName(filePath);
+        // Saving starts with an empty file, so saving over the database in use would delete every event in it.
+        if (IsDatabaseInUse(filePath))
+        {
+            DialogBox.AsyncShow($"{fileName} is where Chronokeep keeps all of its events, so the event can't be saved over it. Pick another file.");
+            return;
+        }
+        Log.D("UI.DashboardPage", "Creating database file.");
+        string tempPath = Path.Combine(Path.GetTempPath(), $"chronokeep-save-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            SQLiteConnection.CreateFile(tempPath);
+            SqLiteInterface savedDatabase = new(tempPath);
+            savedDatabase.Initialize();
+            if (Save_Event(currentEvent, database, savedDatabase) <= 0)
+            {
+                throw new InvalidOperationException("The event wasn't added to the file.");
+            }
+            ReleaseSqLiteFiles();
+            File.Move(tempPath, filePath, true);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Unable to save the event to {filePath}. {ex.Message}");
+            DeleteTempFile(tempPath);
+            DialogBox.AsyncShow($"Unable to save the event to {fileName}. Check that the file isn't open in another program and that you can save to that folder.");
+            return;
+        }
+        Log.D("UI.DashboardPage", "Done saving file.");
+        DialogBox.AsyncShow("Event saved successfully.");
+    }
+
+    /// <summary>
+    /// Whether a path is the database file Chronokeep is using.
+    /// </summary>
+    private bool IsDatabaseInUse(string path)
+    {
+        IdbInterface inUse = database is MemStore.MemStore store ? store.Saved : database;
+        if (inUse is not SqLiteInterface sqLite)
+        {
+            return false;
+        }
+        return string.Equals(Path.GetFullPath(path), Path.GetFullPath(sqLite.DatabasePath), StringComparison.OrdinalIgnoreCase);
+    }
+
 
     private async void ImportEvent_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -654,27 +674,121 @@ public partial class DashboardPage : UserControl, IMainPage
             {
                 return;
             }
-            TopLevel? topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null) return;
-            IStorageFolder? startingFolder;
-            try
+            await PickAndImportAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Error importing. {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Asks for an event file and imports the events in it.
+    /// </summary>
+    private async Task PickAndImportAsync()
+    {
+        TopLevel? topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel == null) return;
+        IStorageFolder? startingFolder;
+        try
+        {
+            startingFolder = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!.Value));
+        }
+        catch
+        {
+            startingFolder = null;
+        }
+        IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            FileTypeFilter = [Utils.SqLiteType, FilePickerFileTypes.All],
+            AllowMultiple = false,
+            SuggestedStartLocation = startingFolder,
+        });
+        if (files.Count <= 0) return;
+        string? path = files[0].TryGetLocalPath();
+        if (path == null) return;
+        ImportFromFile(path);
+    }
+
+    /// <summary>
+    /// Imports the events in an event file. The file is copied first and the copy is read, so the file picked
+    /// isn't changed (opening an older file upgrades it) or left locked. Events that already exist, with the
+    /// same name and date, are only added to if the user says so.
+    /// </summary>
+    internal void ImportFromFile(string path)
+    {
+        string fileName = Path.GetFileName(path);
+        string copyPath = Path.Combine(Path.GetTempPath(), $"chronokeep-import-{Guid.NewGuid():N}.sqlite");
+        SqLiteInterface savedDatabase = new(copyPath);
+        try
+        {
+            File.Copy(path, copyPath);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Unable to copy {path} to import it. {ex.Message}");
+            DialogBox.AsyncShow($"Unable to read {fileName}.");
+            return;
+        }
+        List<Event> events;
+        try
+        {
+            // Opening a file without Chronokeep's tables would make them, so check for them first.
+            if (!HasEventsTable(copyPath))
             {
-                startingFolder = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(database.GetAppSetting(Constants.Settings.DEFAULT_EXPORT_DIR)!.Value));
+                DeleteTempFile(copyPath);
+                DialogBox.AsyncShow($"{fileName} isn't a Chronokeep event file.");
+                return;
             }
-            catch
-            {
-                startingFolder = null;
-            }
-            IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                FileTypeFilter = [Utils.SqLiteType, FilePickerFileTypes.All],
-                AllowMultiple = false,
-                SuggestedStartLocation = startingFolder,
-            });
-            if (files.Count <= 0) return;
-            SqLiteInterface savedDatabase = new(files[0].TryGetLocalPath()!);
             savedDatabase.Initialize();
-            List<Event> events = savedDatabase.GetEvents();
+            events = savedDatabase.GetEvents();
+        }
+        catch (InvalidDatabaseVersion)
+        {
+            DeleteTempFile(copyPath);
+            DialogBox.AsyncShow($"{fileName} was saved by a newer version of Chronokeep. Update Chronokeep to import it.");
+            return;
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Unable to read {path} as an event file. {ex.Message}");
+            DeleteTempFile(copyPath);
+            DialogBox.AsyncShow($"{fileName} isn't a Chronokeep event file.");
+            return;
+        }
+        if (0 == events.Count)
+        {
+            DeleteTempFile(copyPath);
+            DialogBox.AsyncShow($"There are no events in {fileName}.");
+            return;
+        }
+        List<Event> haveEvents = database.GetEvents();
+        List<Event> existing = [.. events.Where(ev => haveEvents.Any(have => have.Name == ev.Name && have.Date == ev.Date))];
+        if (0 == existing.Count)
+        {
+            ImportEvents(savedDatabase, events, copyPath);
+            return;
+        }
+        string names = string.Join(", ", existing.Select(ev => $"{ev.Name} on {ev.LongDate}"));
+        string message = 1 == existing.Count
+            ? $"There's already an event named {names}. Do you want to add what's in the file to it, or skip it?"
+            : $"These events already exist: {names}. Do you want to add what's in the file to them, or skip them?";
+        DialogBox.AsyncShow(
+            message,
+            "Add",
+            "Skip",
+            () => ImportEvents(savedDatabase, events, copyPath),
+            () => ImportEvents(savedDatabase, [.. events.Except(existing)], copyPath)
+            );
+    }
+
+    /// <summary>
+    /// Copies the events from the copy of the event file, opens the last one, and deletes the copy.
+    /// </summary>
+    private void ImportEvents(SqLiteInterface savedDatabase, List<Event> events, string copyPath)
+    {
+        try
+        {
             int lastId = -1;
             foreach (int tmp in events.Select(ev => Save_Event(ev, savedDatabase, database)).Where(tmp => tmp > 0))
             {
@@ -687,9 +801,56 @@ public partial class DashboardPage : UserControl, IMainPage
             UpdateView();
             mWindow.UpdateStatus();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Log.D("UI.DashboardPage", "Error importing.");
+            Log.E("UI.DashboardPage", $"Error importing. {ex.Message}");
+            DialogBox.AsyncShow("Unable to import the events.");
+        }
+        finally
+        {
+            DeleteTempFile(copyPath);
+        }
+    }
+
+    /// <summary>
+    /// Whether a SQLite file has an events table, which every Chronokeep database has.
+    /// </summary>
+    private static bool HasEventsTable(string path)
+    {
+        bool output;
+        using (SQLiteConnection connection = new($"Data Source={path};Version=3;FailIfMissing=True"))
+        {
+            connection.Open();
+            using SQLiteCommand command = new("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='events';", connection);
+            output = 0 < Convert.ToInt64(command.ExecuteScalar());
+        }
+        return output;
+    }
+
+    /// <summary>
+    /// Lets go of SQLite files that are no longer being used. SQLite holds on to a file until the commands
+    /// that used it are cleaned up, which otherwise only happens whenever the garbage collector runs.
+    /// </summary>
+    private static void ReleaseSqLiteFiles()
+    {
+        SQLiteConnection.ClearAllPools();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
+    /// <summary>
+    /// Deletes a temporary file made to import or save an event.
+    /// </summary>
+    private static void DeleteTempFile(string path)
+    {
+        try
+        {
+            ReleaseSqLiteFiles();
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Unable to delete {path}. {ex.Message}");
         }
     }
 

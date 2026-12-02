@@ -165,8 +165,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <h3 class="text-center">Events</h3>
                         <ul class="px-5">
                             <li>New Event - Creates an event. Input a name, a year code and a date. Copy from old event brings over the distances, age groups, segments, locations and event settings from an event you already have. If you don't copy an event you start with one distance called Default Distance.</li>
-                            <li>Import Event - Adds every event found in a file made with Save Event, then opens the last one.</li>
-                            <li>Save Event - Saves the open event and everything in it to a file. Use this to move an event to another computer. Links to a results API or Runsignup are not saved, so link the event again after importing it.</li>
+                            <li>Import Event - Adds every event found in a file made with Save Event, then opens the last one. The file itself isn't changed. If an event with the same name and date is already in Chronokeep, you're asked whether to add what's in the file to it or skip it. Closing that question skips it.</li>
+                            <li>Save Event - Saves the open event and everything in it to a file. Use this to move an event to another computer. Links to a results API or Runsignup are not saved, so link the event again after importing it. It's only available when an event is open, and it can't save over the file Chronokeep keeps all of its events in.</li>
                             <li>Change Event - Opens a different event. You can also delete events from this window. You will be asked to confirm, since this cannot be undone.</li>
                             <li>Delete Event - Deletes the open event. This cannot be undone.</li>
                         </ul>

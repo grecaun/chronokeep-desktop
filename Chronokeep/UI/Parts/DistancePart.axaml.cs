@@ -422,10 +422,13 @@ public partial class DistancePart : UserControl
         if (CopyFromBox.SelectedItem == null
             || !int.TryParse((string)((ComboBoxItem)CopyFromBox.SelectedItem).Tag!, out int newDivId)
             || !distanceDictionary.TryGetValue(newDivId, out Distance? newDiv)) return;
+        // The page is reloaded after the copy, so save what's been typed first.
+        page.SaveIfAutoSaving();
         theDistance.Name = DistanceName.Text!;
         theDistance.DistanceValue = newDiv.DistanceValue;
         theDistance.DistanceUnit = newDiv.DistanceUnit;
         theDistance.FinishOccurrence = newDiv.FinishOccurrence;
+        theDistance.EndSeconds = newDiv.EndSeconds;
         theDistance.Wave = newDiv.Wave;
         theDistance.StartOffsetSeconds = newDiv.StartOffsetSeconds;
         theDistance.StartOffsetMilliseconds = newDiv.StartOffsetMilliseconds;
