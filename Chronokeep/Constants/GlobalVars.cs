@@ -47,13 +47,27 @@ namespace Chronokeep.Constants
         [GeneratedRegex("\\s+")]
         private static partial Regex WhiteSpace();
 
-        public static async Task UpdateBannedPhones()
+        /// <summary>
+        /// Picks the API whose key is used to download the lists of people who asked not to be contacted.
+        /// The lists are on Chronokeep's results server, so it's the event's API when that's a Chronokeep
+        /// results API, otherwise the first Chronokeep results API set up on this computer.
+        /// </summary>
+        public static ApiObject? BlockedListApi(ApiObject? eventApi, IEnumerable<ApiObject> apis)
+        {
+            if (eventApi?.Type == Constants.ApiConstants.CHRONOKEEP_RESULTS && !string.IsNullOrEmpty(eventApi.AuthToken))
+            {
+                return eventApi;
+            }
+            return apis.FirstOrDefault(a => a.Type == Constants.ApiConstants.CHRONOKEEP_RESULTS && !string.IsNullOrEmpty(a.AuthToken));
+        }
+
+        public static async Task UpdateBannedPhones(ApiObject? api)
         {
             try
             {
                 try
                 {
-                    GetBannedPhonesResponse phonesResponse = await ApiHandlers.GetBannedPhones();
+                    GetBannedPhonesResponse phonesResponse = await ApiHandlers.GetBannedPhones(api);
                     BannedPhones.Clear();
                     foreach (string p in phonesResponse.Phones.Select(GetValidPhone).Where(p => p.Length > 0))
                     {
@@ -117,12 +131,12 @@ namespace Chronokeep.Constants
 
         /// <summary>Downloads the emails we're not allowed to send to.</summary>
         /// <returns>False if the list couldn't be downloaded.</returns>
-        public static async Task<bool> UpdateBannedEmails()
+        public static async Task<bool> UpdateBannedEmails(ApiObject? api)
         {
             bool output = true;
             try
             {
-                GetBannedEmailsResponse emailsResponse = await ApiHandlers.GetBannedEmails();
+                GetBannedEmailsResponse emailsResponse = await ApiHandlers.GetBannedEmails(api);
                 BannedEmails.Clear();
                 foreach (string email in emailsResponse.Emails)
                 {

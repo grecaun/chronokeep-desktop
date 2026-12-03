@@ -1323,7 +1323,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     }
 
     /// <summary>Downloads the list of people who don't want emails. Tests replace it.</summary>
-    internal static Func<Task<bool>> UpdateBannedEmails { get; set; } = GlobalVars.UpdateBannedEmails;
+    internal static Func<ApiObject?, Task<bool>> UpdateBannedEmails { get; set; } = GlobalVars.UpdateBannedEmails;
 
     /// <summary>
     /// Finds the result to email each person, the last one they finished. People who did not finish, did not
@@ -1389,7 +1389,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                     return "Emails not sent. Check the Mailgun settings.";
                 }
                 // Without the list we could send to people who have asked us not to.
-                if (!await UpdateBannedEmails() && GlobalVars.BannedEmails.Count < 1)
+                if (!await UpdateBannedEmails(GlobalVars.BlockedListApi(api, database.GetAllApi())) && GlobalVars.BannedEmails.Count < 1)
                 {
                     return "Emails not sent. Unable to get the list of people who have unsubscribed.";
                 }

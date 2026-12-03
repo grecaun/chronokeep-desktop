@@ -783,7 +783,11 @@ namespace Chronokeep.Network.API
             throw new ApiException(content);
         }
 
-        public static async Task<GetBannedPhonesResponse> GetBannedPhones()
+        /// <summary>
+        /// Downloads the phones that asked not to be contacted. The server needs a write key from one of
+        /// the computer's Chronokeep results APIs to give out the list.
+        /// </summary>
+        public static async Task<GetBannedPhonesResponse> GetBannedPhones(ApiObject? api)
         {
             string content;
             Log.D("Network.API.APIHandlers", "Getting banned phone numbers.");
@@ -795,6 +799,10 @@ namespace Chronokeep.Network.API
                     Method = HttpMethod.Get,
                     RequestUri = new Uri($"{Constants.ApiConstants.API_URL[Constants.ApiConstants.CHRONOKEEP_RESULTS]}blocked/phones/get"),
                 };
+                if (api is not null && !string.IsNullOrEmpty(api.AuthToken))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", api.AuthToken);
+                }
                 HttpResponseMessage response = await client.SendAsync(request);
                 if (response.StatusCode == System.Net.HttpStatusCode.OK)
                 {
@@ -904,7 +912,11 @@ namespace Chronokeep.Network.API
             throw new ApiException(content);
         }
 
-        public static async Task<GetBannedEmailsResponse> GetBannedEmails()
+        /// <summary>
+        /// Downloads the emails that asked not to be contacted. The server needs a write key from one of
+        /// the computer's Chronokeep results APIs to give out the list.
+        /// </summary>
+        public static async Task<GetBannedEmailsResponse> GetBannedEmails(ApiObject? api)
         {
             string content;
             Log.D("Network.API.APIHandlers", "Getting banned emails.");
@@ -916,6 +928,10 @@ namespace Chronokeep.Network.API
                     Method = HttpMethod.Get,
                     RequestUri = new Uri($"{Constants.ApiConstants.API_URL[Constants.ApiConstants.CHRONOKEEP_RESULTS]}blocked/emails/get"),
                 };
+                if (api is not null && !string.IsNullOrEmpty(api.AuthToken))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", api.AuthToken);
+                }
                 HttpResponseMessage response = await client.SendAsync(request);
                 if (response.StatusCode == System.Net.HttpStatusCode.OK)
                 {

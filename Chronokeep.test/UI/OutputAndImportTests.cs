@@ -234,8 +234,8 @@ namespace Chronokeep.Test.UI
                 Db.SetAppSetting(Constants.Settings.MAILGUN_API_KEY, "key");
                 Db.SetAppSetting(Constants.Settings.MAILGUN_API_URL, "example.invalid");
             }
-            Func<Task<bool>> real = TimingPage.UpdateBannedEmails;
-            TimingPage.UpdateBannedEmails = () => Task.FromResult(false);
+            Func<ApiObject?, Task<bool>> real = TimingPage.UpdateBannedEmails;
+            TimingPage.UpdateBannedEmails = _ => Task.FromResult(false);
             try
             {
                 TimingPage page = new(MainWindow, Db);

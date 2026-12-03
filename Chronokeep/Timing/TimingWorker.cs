@@ -776,9 +776,9 @@ namespace Chronokeep.Timing
                                     // Only check banned phones or try to send texts if there is something to send.
                                     if (toSendTo.Count > 0)
                                     {
-                                        // Update banned phones list.
-                                        await GlobalVars.UpdateBannedPhones();
                                         Dictionary.Apis.TryGetValue(theEvent.ApiId, out ApiObject? api);
+                                        // Update banned phones list.
+                                        await GlobalVars.UpdateBannedPhones(GlobalVars.BlockedListApi(api, Dictionary.Apis.Values));
                                         SendSmsAlerts(
                                             toSendTo,
                                             theEvent,

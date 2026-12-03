@@ -166,6 +166,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Errors are now written to the error log in release builds.</li>
                             <li>The results page on the built-in web server looks like Chronokeep's results website, with search, sorting, a tab for each distance, 25 results to a page (or all of them), and a Live badge listing the latest finishers. It updates by itself as results come in.</li>
                             <li>The database gives back the space left by deleted data when Chronokeep starts, so it doesn't keep growing. The first start after updating may take a little longer on a large database while this is turned on.</li>
+                            <li>The lists of email addresses and phone numbers that asked not to be contacted are downloaded with the key from a Chronokeep results API, which the results server now needs. Set up a Chronokeep results API on the Manage API page to send certificate emails and text alerts.</li>
                         </ul>
                         <h5>Fixes</h5>
                         <ul class="px-5">
