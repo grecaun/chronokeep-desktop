@@ -28,10 +28,16 @@ Manual times can be entered for anyone without a chip.
 - **Results:** ranked by clock time, chip time or a mix, with overall, gender, age group and division
   placements. Results upload live to a Chronokeep results website or any server running the
   [Chronokeep Results API](https://github.com/grecaun/chronokeep-results).
-- **Announcer:** a web page any phone, tablet or computer on the network can open, listing runners as they pass
-  the announcer location and finish, with distance clocks, light and dark themes, and a full screen mode that
-  keeps the screen awake.
-- **Output:** printable results and awards (as PDF), certificate emails through Mailgun, and exports for
+- **Web server:** a built-in server that any phone, tablet or computer on the network can open, with no internet
+  needed:
+  - **Results:** a page that looks like the results website, with search, sorting by gender or age group, a tab
+    for each distance, 25 results at a time (or all of them), and a Live badge listing the latest finishers. It
+    updates itself as results come in.
+  - **Certificates:** `/print/` lists everyone who has finished, newest first, and can be searched by name or bib.
+    Each runner's certificate is at `/print/<bib>`, ready to print.
+  - **Announcer:** `/announcer` lists runners as they pass the announcer location and finish. It has distance
+    clocks, light and dark themes, and a full screen mode that keeps the screen awake.
+- **Output:** printable results and awards (as PDF), with custom award groups such as Masters, certificate emails through Mailgun, and exports for
   RunSignup, UltraSignup, Boston and Abbott World Marathon Majors qualifiers. Exports are CSV by default, with
   Excel available.
 
