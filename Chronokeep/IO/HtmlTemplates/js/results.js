@@ -50,7 +50,8 @@
         recentOpen: false,
         // Each table's page, and whether it shows all its rows, by distance.
         paging: new Map(),
-        // The paging button just clicked and where it was on screen, to keep it there once the page is drawn again.
+        // When showing every row or going back to pages: the row at the top of the screen and where it was, to keep it
+        // there once the page is drawn again. When changing pages: the table to go to the top of.
         anchor: null,
     };
 
@@ -374,27 +375,57 @@
         return paging.all ? rows : rows.slice((paging.page - 1) * PAGE_SIZE, paging.page * PAGE_SIZE);
     }
 
+    /** The first results row showing at the top of the screen, and where it is. */
+    function topRow() {
+        for (const row of document.querySelectorAll('#results-parent tbody tr')) {
+            const box = row.getBoundingClientRect();
+            if (box.bottom > 0) {
+                return { key: row.dataset.row, top: box.top };
+            }
+        }
+        return null;
+    }
+
     /**
-     * Changes a table's paging, then draws the page again. The table gets taller or shorter, so the page is scrolled to
-     * keep the button clicked where it was on screen, rather than letting the table move away from it.
+     * Changes a table's page, then draws the page again. When the top of the table is above the screen (the arrows
+     * under it were used), it goes to the top of the table, like turning to the start of a new page.
      */
-    function changePaging(distance, button, change) {
-        page.anchor = { distance, name: button.dataset.paging, top: button.getBoundingClientRect().top };
+    function changePage(distance, change) {
+        page.anchor = { toTopOf: distance };
         change(pagingFor(distance));
         render();
     }
 
-    function keepAnchorInPlace() {
+    /**
+     * Shows every row of a table or goes back to pages, then draws the page again. The row at the top of the screen
+     * stays where it is, so the table grows or shrinks below it. If that row is no longer shown (it was on a later page),
+     * it goes to the top of the table instead.
+     */
+    function changeShowAll(distance, change) {
+        const row = topRow();
+        page.anchor = row === null ? { toTopOf: distance } : { row: row.key, top: row.top, toTopOf: distance };
+        change(pagingFor(distance));
+        render();
+    }
+
+    /** After drawing the page again, keeps the row at the top of the screen in place, or goes to the top of the table. */
+    function placeAfterPaging() {
         const anchor = page.anchor;
         page.anchor = null;
         if (anchor === null) {
             return;
         }
-        const table = document.getElementById(anchor.distance);
-        const button = table === null ? null : table.querySelector(`[data-paging="${anchor.name}"]`);
-        if (button !== null) {
-            // Straight there: Bootstrap makes scrolling smooth, which would show the table moving away and back.
-            window.scrollBy({ top: button.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
+        // Straight there each time: Bootstrap makes scrolling smooth, which would show the rows sliding past.
+        if (anchor.row !== undefined) {
+            const row = Array.from(document.querySelectorAll('#results-parent tbody tr')).find(r => r.dataset.row === anchor.row);
+            if (row !== undefined) {
+                window.scrollBy({ top: row.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
+                return;
+            }
+        }
+        const table = document.getElementById(anchor.toTopOf);
+        if (table !== null && table.getBoundingClientRect().top < 0) {
+            table.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
     }
 
@@ -426,7 +457,7 @@
         button.setAttribute('aria-label', `${back ? 'Previous' : 'Next'} page of ${distance} results`);
         button.disabled = back ? paging.page <= 1 : paging.page >= pageCount(paging, count);
         button.appendChild(chevron(back ? 'left' : 'right'));
-        button.addEventListener('click', () => changePaging(distance, button, p => { p.page += back ? -1 : 1; }));
+        button.addEventListener('click', () => changePage(distance, p => { p.page += back ? -1 : 1; }));
         return button;
     }
 
@@ -448,7 +479,7 @@
         const toggle = element('button', 'results-paging-toggle', paging.all ? `Show ${PAGE_SIZE} at a time` : 'Show all results');
         toggle.type = 'button';
         toggle.dataset.paging = 'toggle';
-        toggle.addEventListener('click', () => changePaging(distance, toggle, p => {
+        toggle.addEventListener('click', () => changeShowAll(distance, p => {
             p.all = !p.all;
             p.page = 1;
         }));
@@ -608,6 +639,7 @@
             row.appendChild(cell(rankByChip
                 ? formatTime(result.chip_seconds, result.chip_milliseconds, result)
                 : formatTime(result.seconds, result.milliseconds, result, true), 'text-center'));
+            row.dataset.row = `${distance}|${result.bib}`;
             tintIfFresh(row, result);
             body.appendChild(row);
         }
@@ -655,6 +687,7 @@
             row.appendChild(cell(genderRank, 'overflow-hidden-lg text-center'));
             row.appendChild(cell(formatTime(result.seconds, result.milliseconds, result), 'text-center'));
             row.appendChild(cell(result.segment === 'Finish' ? `Lap ${result.occurence}` : result.segment, 'text-center'));
+            row.dataset.row = `${distance}|${result.bib}`;
             tintIfFresh(row, result);
             body.appendChild(row);
         }
@@ -722,6 +755,7 @@
                 ? formatTime(result.seconds, result.milliseconds, result)
                 : formatTime(result.chip_seconds, result.chip_milliseconds, result), 'text-center'));
             row.appendChild(cell(result.segment === 'Finish' ? `Hour ${Math.floor((result.occurence / 2) + 1)}` : result.segment, 'text-center'));
+            row.dataset.row = `${distance}|${result.bib}`;
             tintIfFresh(row, result);
             body.appendChild(row);
         }
@@ -788,7 +822,7 @@
         if (distances.length > 0) {
             renderResults(ev, distances);
         }
-        keepAnchorInPlace();
+        placeAfterPaging();
         renderLive();
     }
 
