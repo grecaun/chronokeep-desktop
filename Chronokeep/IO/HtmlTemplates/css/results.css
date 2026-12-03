@@ -262,7 +262,8 @@ a.active:hover, button.nav-link.active:hover {
 }
 /*
  * Paging for results tables (js/results.js): small round arrows either side of a table's title and under it,
- * in the site's slate grey with its red on hover, and a rounded button like them to show every row or go back to pages.
+ * in the site's slate grey with its red on hover, and text to click (like a runner's name), in small spaced capitals, to show
+ * every row or go back to pages.
  */
 .table-title {
   display: flex;
@@ -322,16 +323,15 @@ a.active:hover, button.nav-link.active:hover {
   font-variant-numeric: tabular-nums;
 }
 .results-paging-toggle {
-  padding: 3px 14px;
-  border: 1px solid #dee2e6;
-  border-radius: 999px;
-  background-color: #fff;
-  color: #5c6c7d;
-  font-size: 13px;
-  line-height: 1.5;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bs-body-color);
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 .results-paging-toggle:hover {
-  border-color: #adb5bd;
   color: rgb(225, 36, 22);
 }
 .results-paging-toggle:focus-visible {

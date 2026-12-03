@@ -445,7 +445,7 @@
             arrows.appendChild(pageArrow(distance, count, 'bottom', 'next'));
             output.appendChild(arrows);
         }
-        const toggle = element('button', 'results-paging-toggle', paging.all ? `Show ${PAGE_SIZE} at a time` : `Show all ${count}`);
+        const toggle = element('button', 'results-paging-toggle', paging.all ? `Show ${PAGE_SIZE} at a time` : 'Show all results');
         toggle.type = 'button';
         toggle.dataset.paging = 'toggle';
         toggle.addEventListener('click', () => changePaging(distance, toggle, p => {
