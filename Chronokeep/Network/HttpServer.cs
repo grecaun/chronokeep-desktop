@@ -62,7 +62,6 @@ namespace Chronokeep.Network
         private TaskCompletionSource resultsChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
         // How often an open results page is sent something when nothing has changed, so it knows it's still connected.
         internal static TimeSpan StreamPingInterval { get; set; } = TimeSpan.FromSeconds(30);
-        private byte[]? printSelectCache;
         private readonly Dictionary<string, byte[]> participantCache = [];
         private readonly Dictionary<string, byte[]> printableCache = [];
         private readonly Dictionary<string, byte[]> emailCache = [];
@@ -151,7 +150,6 @@ namespace Chronokeep.Network
                 resultsDataCache = null;
                 announcerCache.Clear();
                 announcerGeneration++;
-                printSelectCache = null;
                 participantCache.Clear();
                 printableCache.Clear();
                 emailCache.Clear();
@@ -271,6 +269,13 @@ namespace Chronokeep.Network
 
             byte[] message = Encoding.Default.GetBytes("");
             bool answer = false;
+            // The certificate search's links are relative to /print/, so it's only shown there.
+            if (filename.Equals("print", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.Redirect("/print/");
+                context.Response.Close();
+                return;
+            }
             if (filename.Equals("announcer", StringComparison.OrdinalIgnoreCase) || filename.Equals("announcer/", StringComparison.OrdinalIgnoreCase))
             {
                 using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.announcer.html");
@@ -289,7 +294,7 @@ namespace Chronokeep.Network
                 context.Response.ContentType = "application/json";
                 context.Response.Headers["Cache-Control"] = "no-store";
             }
-            else if (string.IsNullOrEmpty(filename) || filename.Equals("results.htm", StringComparison.OrdinalIgnoreCase) || filename.Equals("results.html", StringComparison.OrdinalIgnoreCase))
+            else if (printable.Length == 0 && (string.IsNullOrEmpty(filename) || filename.Equals("results.htm", StringComparison.OrdinalIgnoreCase) || filename.Equals("results.html", StringComparison.OrdinalIgnoreCase)))
             {
                 // The page fetches the results itself (results/data) and fetches them again when they change (results/stream).
                 using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.results.html");
@@ -362,7 +367,7 @@ namespace Chronokeep.Network
             {
                 answer = true;
                 printable = printable[6..];
-                // Check if serving up HtmlPrintableTemplate (individual) or HtmlPrintableSelectionTemplate (find anyone)
+                // A bib's certificate (HtmlPrintableTemplate), or with no bib, the page to find someone's certificate.
                 if (printable.Length > 0)
                 {
                     if (!infoLock.TryEnter(3000))
@@ -413,7 +418,18 @@ namespace Chronokeep.Network
                 }
                 else
                 {
-
+                    // It finds finishers itself (results/data) and keeps up with new ones (results/stream).
+                    using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.certificates.html");
+                    if (stream != null)
+                    {
+                        message = new byte[stream.Length];
+                        stream.ReadExactly(message);
+                        context.Response.ContentType = "text/html";
+                    }
+                    else
+                    {
+                        answer = false;
+                    }
                 }
             }
             else if (partBib.Length > 0)

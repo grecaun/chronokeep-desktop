@@ -25,12 +25,6 @@ using System.Globalization;
 
 namespace Chronokeep.IO.HtmlTemplates
 {
-    public partial class HtmlPrintableSelectionTemplate
-    {
-        private readonly Event theEvent;
-        private readonly Dictionary<string, TimeResult> finishResults = [];
-    }
-
     public partial class HtmlPrintableTemplate
     {
         private readonly TimeResult result;

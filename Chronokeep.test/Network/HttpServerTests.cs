@@ -227,6 +227,39 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task CertificateSearch_IsAtPrint()
+        {
+            var (status, body, type) = await Get("print/");
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Equal("text/html", type);
+            Assert.Contains("js/certificates.js", body);
+            Assert.DoesNotContain("js/results.js", body);
+        }
+
+        [Fact]
+        public async Task CertificateSearch_WithoutTheSlash_GoesToPrintSlash()
+        {
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/print");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("/print/", response.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Contains("js/certificates.js", await response.Content.ReadAsStringAsync());
+        }
+
+        [Fact]
+        public async Task CertificateSearch_CanReachWhatItLinksTo()
+        {
+            foreach ((string path, string type) in new[] { ("print/css/results.css", "text/css"), ("print/js/certificates.js", "text/javascript"),
+                ("print/images/logo.png", "image/png"), ("print/results/data", "application/json") })
+            {
+                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}");
+                Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+                Assert.Equal(type, file.Content.Headers.ContentType?.MediaType);
+            }
+            using HttpResponseMessage stream = await client.GetAsync($"http://localhost:{port}/print/results/stream", HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal("text/event-stream", stream.Content.Headers.ContentType?.MediaType);
+        }
+
+        [Fact]
         public async Task PrintablePage_StillWorksAfterViewingParticipantPage()
         {
             await Get("part/12");

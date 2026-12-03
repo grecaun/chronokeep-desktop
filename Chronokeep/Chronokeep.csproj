@@ -100,11 +100,6 @@
     <Reference Include="CustomMarshalers" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Update="IO\HtmlTemplates\HtmlPrintableSelectionTemplate.cs">
-      <DependentUpon>HtmlPrintableSelectionTemplate.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
     <Compile Update="IO\HtmlTemplates\HtmlPrintableTemplate.cs">
       <DependentUpon>HtmlPrintableTemplate.tt</DependentUpon>
       <DesignTime>True</DesignTime>
@@ -203,6 +198,7 @@
     <EmbeddedResource Include="IO\HtmlTemplates\css\*" />
     <EmbeddedResource Include="IO\HtmlTemplates\announcer.html" />
     <EmbeddedResource Include="IO\HtmlTemplates\results.html" />
+    <EmbeddedResource Include="IO\HtmlTemplates\certificates.html" />
     <AvaloniaXaml Include="App.xaml" />
     <EmbeddedResource Include="agpl-3.0.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -219,10 +215,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="icon.ico" />
-    <Content Include="IO\HtmlTemplates\HtmlPrintableSelectionTemplate.tt">
-      <LastGenOutput>HtmlPrintableSelectionTemplate.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
     <Content Include="IO\HtmlTemplates\HtmlPrintableTemplate.tt">
       <LastGenOutput>HtmlPrintableTemplate.cs</LastGenOutput>
       <Generator>TextTemplatingFilePreprocessor</Generator>

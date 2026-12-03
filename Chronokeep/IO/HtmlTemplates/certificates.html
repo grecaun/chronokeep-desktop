@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<!--
+    Finding someone's certificate, at /print/. It lists the finishers, newest first, with a search box, and each links
+    to their printable certificate at /print/<bib>. It uses the results page's data and updates the same way, see
+    js/certificates.js. Links are relative to /print/, which the web server also answers css/, js/ and results/ under.
+-->
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="stylesheet" href="css/bootstrap.min.css" />
+        <link rel="stylesheet" href="css/results.css" />
+        <title>Chronokeep - Certificates</title>
+    </head>
+    <body>
+        <nav class="navbar navbar-expand-sm navbar-light shadow-sm">
+            <div class="container-lg lg-max-width">
+                <a class="navbar-brand align-items-center" href="../"><img src="images/logo.png" class="logo" alt="Chronokeep" /></a>
+            </div>
+        </nav>
+        <div id="loading" class="text-center p-5">
+            <div class="spinner-border text-secondary ck-spinner" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        <div id="content" class="hidden">
+            <div class="row container-lg lg-max-width mx-auto d-flex mt-4 mb-3 align-items-stretch">
+                <div class="col-md-9 flex-fill text-center mx-auto m-1">
+                    <p id="title" class="text-important mb-2 mt-3 h1"></p>
+                    <p id="date" class="text-important h4"></p>
+                </div>
+            </div>
+            <div class="container-lg md-max-width mx-auto mb-4 px-3">
+                <input type="text" class="form-control mb-3" id="searchBox" placeholder="Search by name or bib" aria-label="Search by name or bib" />
+                <div id="finishers" class="list-group shadow-sm"></div>
+                <p id="none" class="text-center text-secondary my-4 hidden"></p>
+            </div>
+        </div>
+        <div id="error" class="container-lg lg-max-width shadow-sm p-5 my-4 border border-light hidden">
+            <div class="text-center">
+                <h2>Unable to load the finishers.</h2>
+                <p class="mb-0">Trying again...</p>
+            </div>
+        </div>
+        <script type="text/javascript" src="js/certificates.js"></script>
+    </body>
+</html>
