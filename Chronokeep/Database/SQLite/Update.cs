@@ -720,7 +720,9 @@ namespace Chronokeep.Database.SQLite
                     case 26:
                         Log.D("Database.SQLite.Update", "Upgrading from version 26.");
                         command = connection.CreateCommand();
-                        command.CommandText = $"ALTER TABLE chipreads ADD read_bib INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB};" +
+                        // The dummy bib was -1 until version 74 changed it to an empty string, so the older
+                        // upgrades use -1 instead of the current constant. The upgrade from 73 swaps them out.
+                        command.CommandText = $"ALTER TABLE chipreads ADD read_bib INTEGER NOT NULL DEFAULT -1;" +
                             $"ALTER TABLE chipreads ADD read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP};" +
                             "UPDATE settings SET version=27 WHERE version=26;";
                         command.ExecuteNonQuery();
@@ -746,7 +748,7 @@ namespace Chronokeep.Database.SQLite
                                 "read_readertime TEXT NOT NULL," +
                                 "read_starttime INTEGER NOT NULL," +
                                 "read_time TEXT NOT NULL," +
-                                $"read_bib INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB}," +
+                                $"read_bib INTEGER NOT NULL DEFAULT -1," +
                                 $"read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP}," +
                                 "UNIQUE (event_id, read_chipnumber, read_bib, read_seconds, read_milliseconds) ON CONFLICT IGNORE" +
                                 "); UPDATE settings SET version=28 WHERE version=27;";
@@ -849,13 +851,13 @@ namespace Chronokeep.Database.SQLite
                             "read_time_seconds INTEGER NOT NULL," +
                             "read_time_milliseconds INTEGER NOT NULL," +
                             //
-                            $"read_bib INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB}," +
+                            $"read_bib INTEGER NOT NULL DEFAULT -1," +
                             $"read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP}," +
                             "UNIQUE (event_id, read_chipnumber, read_seconds, read_milliseconds) ON CONFLICT IGNORE" +
                             ");";
                         command.ExecuteNonQuery();
                         command = connection.CreateCommand();
-                        command.CommandText = "SELECT * FROM chipreads;";
+                        command.CommandText = "SELECT * FROM chipreads_old;";
                         SQLiteDataReader reader = command.ExecuteReader();
                         List<ChipRead> output = [];
                         while (reader.Read())
@@ -923,7 +925,7 @@ namespace Chronokeep.Database.SQLite
                                 "read_time_milliseconds INTEGER NOT NULL," +
                                 "read_split_seconds INTEGER NOT NULL DEFAULT 0," +
                                 "read_split_milliseconds INTEGER NOT NULL DEFAULT 0," +
-                                $"read_bib INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB}," +
+                                $"read_bib INTEGER NOT NULL DEFAULT -1," +
                                 $"read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP}," +
                                 "UNIQUE (event_id, read_chipnumber, read_seconds, read_milliseconds) ON CONFLICT IGNORE" +
                                 "); " +
@@ -1031,7 +1033,7 @@ namespace Chronokeep.Database.SQLite
                             "read_time_milliseconds INTEGER NOT NULL," +
                             "read_split_seconds INTEGER NOT NULL DEFAULT 0," +
                             "read_split_milliseconds INTEGER NOT NULL DEFAULT 0," +
-                            $"read_bib INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB}," +
+                            $"read_bib INTEGER NOT NULL DEFAULT -1," +
                             $"read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP}," +
                             "UNIQUE (event_id, read_chipnumber, read_bib, read_seconds, read_milliseconds) ON CONFLICT IGNORE" +
                             ");" +
@@ -1471,7 +1473,7 @@ namespace Chronokeep.Database.SQLite
                                 "read_time_milliseconds INTEGER NOT NULL," +
                                 "read_split_seconds INTEGER NOT NULL DEFAULT 0," +
                                 "read_split_milliseconds INTEGER NOT NULL DEFAULT 0," +
-                                $"read_bib VARCHAR NOT NULL DEFAULT {Constants.Timing.CHIPREAD_DUMMYBIB}," +
+                                $"read_bib VARCHAR NOT NULL DEFAULT -1," +
                                 $"read_type INTEGER NOT NULL DEFAULT {Constants.Timing.CHIPREAD_TYPE_CHIP}," +
                                 "UNIQUE (event_id, read_chipnumber, read_bib, read_seconds, read_milliseconds) ON CONFLICT IGNORE" +
                                 ");" +

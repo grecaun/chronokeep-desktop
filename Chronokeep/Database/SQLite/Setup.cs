@@ -376,8 +376,14 @@ namespace Chronokeep.Database.SQLite
                 versionChecker.Close();
             }
             reader.Close();
-            AppSetting? dbSetting = Settings.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE, connection);
-            int maxVers = dbSetting != null ? Convert.ToInt32(dbSetting.Value) : -1;
+            // Only needed when the database isn't being upgraded. A database older than version 43 can't be
+            // asked for it since it stores its settings differently until it's upgraded.
+            int maxVers = -1;
+            if (version <= oldVersion)
+            {
+                AppSetting? dbSetting = Settings.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE, connection);
+                maxVers = dbSetting != null ? Convert.ToInt32(dbSetting.Value) : -1;
+            }
             connection.Close();
             if (oldVersion == -1) Log.D("SQLite.Setup", "Unable to get a version number. Something is terribly wrong.");
             else if (oldVersion < version) Update.UpdateDatabase(oldVersion, connectionInfo);
