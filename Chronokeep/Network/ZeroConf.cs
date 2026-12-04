@@ -21,17 +21,23 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
 namespace Chronokeep.Network
 {
     internal class ZeroConf
     {
-        private bool keepAlive = true;
+        // How long each wait for a message lasts before checking whether to stop.
+        private const int RECEIVE_TIMEOUT_MS = 500;
+
+        private volatile bool keepAlive = true;
         private UdpClient? udpClient;
         private readonly string servername;
         private static string? serverid;
 
-        private static bool running;
+        // How many servers are running. A stopped server can take up to RECEIVE_TIMEOUT_MS to finish, so one
+        // started right after it is counted separately.
+        private static int running;
         private readonly IPAddress? listenAddress;
         private readonly int port;
 
@@ -59,7 +65,6 @@ namespace Chronokeep.Network
 
         public void Run()
         {
-            running = true;
             udpClient = new UdpClient();
             IPEndPoint endPoint = new(listenAddress ?? IPAddress.Any, port);
             udpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
@@ -70,15 +75,19 @@ namespace Chronokeep.Network
                 udpClient.JoinMulticastGroup(multicastAddr);
             }
             udpClient.Client.Bind(endPoint);
+            // On macOS closing a socket doesn't wake a thread waiting on it, it waits for that thread instead. So the
+            // wait ends every so often to check whether to stop, and this thread closes the socket itself.
+            udpClient.Client.ReceiveTimeout = RECEIVE_TIMEOUT_MS;
+            Interlocked.Increment(ref running);
 
             int counter = 0;
             while (keepAlive)
             {
-                Log.D("Network.ZeroConf", $"{counter} clients have contacted me.");
-                counter++;
                 try
                 {
                     byte[] receiveByteArray = udpClient.Receive(ref endPoint);
+                    Log.D("Network.ZeroConf", $"{counter} clients have contacted me.");
+                    counter++;
                     string receivedData = Encoding.UTF8.GetString(receiveByteArray, 0, receiveByteArray.Length).Trim();
                     Log.D("Network.ZeroConf", $"Received broadcast from '{endPoint}' with data '{receivedData}'");
                     if (receivedData.Equals(Constants.Network.CHRONOKEEP_ZCONF_CONNECT_MSG, StringComparison.OrdinalIgnoreCase))
@@ -89,25 +98,31 @@ namespace Chronokeep.Network
                         udpClient.Send(outData, outData.Length, endPoint);
                     }
                 }
+                catch (SocketException e) when (e.SocketErrorCode == SocketError.TimedOut)
+                {
+                    // No message this time, go round and check whether to stop.
+                }
                 catch (Exception e)
                 {
-                    // Stop() closes the socket to end the wait for a message, that's not an error.
                     if (keepAlive)
                     {
                         Log.E("Network.ZeroConf", $"Error receiving a discovery request. {e.Message}");
                     }
                 }
             }
-            running = false;
+            udpClient.Close();
+            Interlocked.Decrement(ref running);
         }
 
+        /// <summary>
+        /// Tells the server to stop. It stops within half a second, once its current wait for a message ends.
+        /// </summary>
         public void Stop()
         {
             Log.D("Network.ZeroConf", "Zero Conf is instructed to stop.");
             keepAlive = false;
-            udpClient?.Close();
         }
 
-        public static bool IsRunning() => running;
+        public static bool IsRunning() => Volatile.Read(ref running) > 0;
     }
 }
