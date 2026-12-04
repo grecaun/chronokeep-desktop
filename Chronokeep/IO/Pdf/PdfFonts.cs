@@ -55,6 +55,10 @@ namespace Chronokeep.IO.Pdf
         // The fallback family for each character Inter doesn't have, or null if the computer has no font for it either.
         private static readonly Dictionary<int, string?> fallbackFamilies = [];
         private static SKTypeface? inter;
+        // Families with TrueType outlines that have been used for characters Inter doesn't have.
+        private static readonly List<string> trueTypeFamilies = [];
+        // The 'glyf' table holds TrueType outlines.
+        private const uint GlyfTable = ('g' << 24) | ('l' << 16) | ('y' << 8) | 'f';
 
         /// <summary>
         /// Tells PDFsharp to use these fonts. PDFsharp only allows this to be set once, so later calls do nothing.
@@ -180,8 +184,8 @@ namespace Chronokeep.IO.Pdf
                 }
                 try
                 {
-                    using SKTypeface? typeface = SKFontManager.Default.MatchCharacter(character);
-                    if (typeface != null && 0 != typeface.GetGlyph(character))
+                    using SKTypeface? typeface = TrueTypeFontFor(character);
+                    if (typeface != null)
                     {
                         using SKStreamAsset stream = typeface.OpenStream(out int index);
                         string family = $"{FallbackPrefix}{typeface.FamilyName} {index}";
@@ -204,6 +208,61 @@ namespace Chronokeep.IO.Pdf
                 fallbackFamilies[character] = output;
             }
             return output;
+        }
+
+        /// <summary>
+        /// A font the computer has for a character that PDFsharp can put in a PDF. PDFsharp only reads fonts with
+        /// TrueType outlines, and the font the screen would use often has PostScript (CFF) outlines instead, like
+        /// Apple SD Gothic Neo on a Mac or Noto Sans CJK on Linux, so another font is looked for when it does.
+        /// Fonts already used are tried first, so finding one doesn't mean looking through every font each time.
+        /// </summary>
+        /// <returns>The font, or null if the computer has no TrueType font for the character.</returns>
+        private static SKTypeface? TrueTypeFontFor(int character)
+        {
+            SKTypeface? match = SKFontManager.Default.MatchCharacter(character);
+            if (match != null && 0 != match.GetGlyph(character) && IsTrueType(match))
+            {
+                return match;
+            }
+            match?.Dispose();
+            foreach (string family in trueTypeFamilies)
+            {
+                SKTypeface? typeface = TrueTypeFontFor(family, character);
+                if (typeface != null)
+                {
+                    return typeface;
+                }
+            }
+            foreach (string family in SKFontManager.Default.GetFontFamilies())
+            {
+                if (trueTypeFamilies.Contains(family))
+                {
+                    continue;
+                }
+                SKTypeface? typeface = TrueTypeFontFor(family, character);
+                if (typeface != null)
+                {
+                    trueTypeFamilies.Add(family);
+                    return typeface;
+                }
+            }
+            return null;
+        }
+
+        private static SKTypeface? TrueTypeFontFor(string family, int character)
+        {
+            SKTypeface? typeface = SKFontManager.Default.MatchFamily(family);
+            if (typeface != null && 0 != typeface.GetGlyph(character) && IsTrueType(typeface))
+            {
+                return typeface;
+            }
+            typeface?.Dispose();
+            return null;
+        }
+
+        private static bool IsTrueType(SKTypeface typeface)
+        {
+            return Array.IndexOf(typeface.GetTableTags(), GlyfTable) >= 0;
         }
 
         private static bool IsCollection(byte[] data)

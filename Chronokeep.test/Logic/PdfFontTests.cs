@@ -10,11 +10,22 @@ namespace Chronokeep.Test.Logic
     /// <summary>Characters Inter doesn't have, like Chinese, Japanese and Korean, are written in a font the computer has.</summary>
     public class PdfFontTests
     {
-        /// <summary>Whether this computer has a font for a character. Test machines without CJK fonts can't check the fallback.</summary>
+        /// <summary>
+        /// Whether this computer has a TrueType font for a character, the only kind PDFsharp can use. Test machines
+        /// without one for CJK can't check the fallback.
+        /// </summary>
         private static bool ComputerHasFontFor(char character)
         {
-            using SKTypeface? typeface = SKFontManager.Default.MatchCharacter(character);
-            return typeface != null && 0 != typeface.GetGlyph(character);
+            const uint glyf = ('g' << 24) | ('l' << 16) | ('y' << 8) | 'f';
+            foreach (string family in SKFontManager.Default.GetFontFamilies())
+            {
+                using SKTypeface? typeface = SKFontManager.Default.MatchFamily(family);
+                if (typeface != null && 0 != typeface.GetGlyph(character) && typeface.GetTableTags().Contains(glyf))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         [AvaloniaFact]

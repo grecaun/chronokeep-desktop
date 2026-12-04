@@ -94,6 +94,11 @@ namespace Chronokeep.Test.UI
         [AvaloniaFact]
         public async Task Saving_over_a_file_another_program_has_open_says_so_and_leaves_it_alone()
         {
+            // Only Windows stops a file another program has open from being replaced.
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
             SeedRace();
             string path = Path.Combine(Folder, "held.sqlite");
             File.WriteAllText(path, "kept as it was");
@@ -106,6 +111,33 @@ namespace Chronokeep.Test.UI
             }
 
             Assert.Equal("kept as it was", File.ReadAllText(path));
+            Assert.Equal(tempBefore, TempSavesLeft());
+        }
+
+        [AvaloniaFact]
+        public async Task Saving_over_a_file_another_program_has_open_off_windows_leaves_that_program_its_copy()
+        {
+            // On macOS and Linux the saved file takes the old one's place, and a program that has the old one open
+            // keeps reading it until it closes it.
+            if (OperatingSystem.IsWindows())
+            {
+                return;
+            }
+            Event race = SeedRace();
+            string path = Path.Combine(Folder, "held.sqlite");
+            File.WriteAllText(path, "kept as it was");
+            int tempBefore = TempSavesLeft();
+
+            using (FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                OpenDashboard().SaveEventToFile(path);
+                await WaitForDialog("Event saved successfully.");
+                Assert.Equal("kept as it was", new StreamReader(held).ReadToEnd());
+            }
+
+            SqLiteInterface saved = new(path);
+            Event savedEvent = Assert.Single(saved.GetEvents());
+            Assert.Equal(race.Name, savedEvent.Name);
             Assert.Equal(tempBefore, TempSavesLeft());
         }
 
