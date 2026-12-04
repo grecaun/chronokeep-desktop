@@ -524,6 +524,8 @@ namespace Chronokeep.Network
             {
                 Log.E("Network.HttpServer", $"Error attempting to write response.\n{ex.Message}");
             }
+            // Off Windows, the response isn't finished until it's closed.
+            context.Response.Close();
         }
 
         /// <summary>
