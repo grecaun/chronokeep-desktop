@@ -51,7 +51,7 @@ namespace Chronokeep.Test.UI
 
         private static void Exec(string path, string sql)
         {
-            using SQLiteConnection connection = new($"Data Source={path};Version=3");
+            using SQLiteConnection connection = new($"Data Source={path};Version=3;Foreign Keys=False");
             connection.Open();
             using SQLiteCommand command = new(sql, connection);
             command.ExecuteNonQuery();

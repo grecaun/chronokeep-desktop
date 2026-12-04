@@ -55,7 +55,7 @@ namespace Chronokeep.Test.Database
         /// <summary>Runs a raw scalar query against the test database.</summary>
         internal object? Scalar(string sql)
         {
-            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3");
+            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
             connection.Open();
             using SQLiteCommand command = new(sql, connection);
             return command.ExecuteScalar();

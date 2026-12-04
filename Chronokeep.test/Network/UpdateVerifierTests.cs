@@ -201,6 +201,26 @@ namespace Chronokeep.Test.Network
             Assert.Equal(expected, UpdatePackage.FindAsset(Full, Enum.Parse<UpdateKind>(kind))?.Name);
         }
 
+        [Theory]
+        [InlineData(System.Runtime.InteropServices.Architecture.Arm64, "Chronokeep-2.0.0-arm64.dmg")]
+        [InlineData(System.Runtime.InteropServices.Architecture.X64, "Chronokeep-2.0.0-x64.dmg")]
+        public void FindAsset_MacBuildForEachArchitecture(System.Runtime.InteropServices.Architecture architecture, string expected)
+        {
+            // Listed in both orders, so the first .dmg isn't simply chosen.
+            GithubRelease armFirst = Release("Chronokeep-2.0.0-arm64.dmg", "Chronokeep-2.0.0-x64.dmg");
+            GithubRelease intelFirst = Release("Chronokeep-2.0.0-x64.dmg", "Chronokeep-2.0.0-arm64.dmg");
+            Assert.Equal(expected, UpdatePackage.FindAsset(armFirst, UpdateKind.MacDiskImage, architecture)?.Name);
+            Assert.Equal(expected, UpdatePackage.FindAsset(intelFirst, UpdateKind.MacDiskImage, architecture)?.Name);
+        }
+
+        [Fact]
+        public void FindAsset_AnyMacBuildWhenNoneMatches()
+        {
+            // Releases with only the Intel build still update Apple Silicon Macs, which run it through Rosetta.
+            Assert.Equal("Chronokeep-2.0.0-x64.dmg",
+                UpdatePackage.FindAsset(Full, UpdateKind.MacDiskImage, System.Runtime.InteropServices.Architecture.Arm64)?.Name);
+        }
+
         [Fact]
         public void FindAsset_NothingForThisSystem()
         {

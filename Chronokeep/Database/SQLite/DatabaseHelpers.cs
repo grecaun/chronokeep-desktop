@@ -31,7 +31,7 @@ namespace Chronokeep.Database.SQLite
         /// <param name="backupPath">The file to write. It must not exist yet.</param>
         internal static void Backup(string databasePath, string backupPath)
         {
-            using SQLiteConnection connection = new($"Data Source={databasePath};Version=3;FailIfMissing=True;BusyTimeout=60000");
+            using SQLiteConnection connection = new($"Data Source={databasePath};Version=3;Foreign Keys=False;FailIfMissing=True;BusyTimeout=60000");
             connection.Open();
             using SQLiteCommand command = new("VACUUM INTO @path;", connection);
             command.Parameters.Add(new SQLiteParameter("@path", backupPath));

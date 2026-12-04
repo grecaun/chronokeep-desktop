@@ -3,7 +3,7 @@
 #
 # Usage: packaging/macos/build-dmg.sh VERSION PUBLISH_DIR OUT_DIR
 #   VERSION      the version to package, a leading "v" is fine (v2.0.0)
-#   PUBLISH_DIR  the output of: dotnet publish -c Release -r osx-x64 --self-contained
+#   PUBLISH_DIR  the output of: dotnet publish -c Release -r osx-x64 (or osx-arm64) --self-contained
 #   OUT_DIR      where to put the .dmg
 #
 # Signing (optional): set MACOS_SIGNING_IDENTITY to a "Developer ID Application: ..." certificate
@@ -28,9 +28,15 @@ BUNDLE_VERSION="${VERSION%%-*}"
 SIGNING_IDENTITY="${MACOS_SIGNING_IDENTITY:-}"
 
 if [ ! -x "$PUBLISH_DIR/Chronokeep" ]; then
-    echo "No Chronokeep executable in $PUBLISH_DIR, run dotnet publish for osx-x64 first." >&2
+    echo "No Chronokeep executable in $PUBLISH_DIR, run dotnet publish for osx-x64 or osx-arm64 first." >&2
     exit 1
 fi
+# The .dmg is named for the architecture it was built for (x64 or arm64), which is how the updater tells them apart.
+case "$(lipo -archs "$PUBLISH_DIR/Chronokeep")" in
+    x86_64) ARCH=x64 ;;
+    arm64) ARCH=arm64 ;;
+    *) echo "$PUBLISH_DIR/Chronokeep isn't an x64 or arm64 program." >&2; exit 1 ;;
+esac
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -77,7 +83,7 @@ echo "---- Building the .dmg ----"
 # A link to Applications so people can drag the app straight in.
 ln -s /Applications "$WORK_DIR/dmg/Applications"
 mkdir -p "$OUT_DIR"
-DMG="$OUT_DIR/Chronokeep-$VERSION-x64.dmg"
+DMG="$OUT_DIR/Chronokeep-$VERSION-$ARCH.dmg"
 rm -f "$DMG"
 hdiutil create -volname "Chronokeep" -srcfolder "$WORK_DIR/dmg" -ov -format UDZO "$DMG"
 

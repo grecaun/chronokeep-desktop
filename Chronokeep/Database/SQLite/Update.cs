@@ -147,7 +147,7 @@ namespace Chronokeep.Database.SQLite
 
         internal static void UpdateDatabase(int oldversion, string connectionInfo)
         {
-            SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3");
+            SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
             connection.Open();
             SQLiteCommand command = connection.CreateCommand();
             using (SQLiteTransaction? transaction = connection.BeginTransaction())

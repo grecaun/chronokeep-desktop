@@ -31,7 +31,7 @@ namespace Chronokeep.Database.SQLite
         internal static void Initialize(int version, string connectionInfo)
         {
             ArrayList queries = [];
-            SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3");
+            SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
             connection.Open();
             SQLiteCommand command = new("SELECT name FROM sqlite_master WHERE type='table' AND name='settings'", connection);
             SQLiteDataReader reader = command.ExecuteReader();
@@ -396,7 +396,7 @@ namespace Chronokeep.Database.SQLite
         {
             try
             {
-                using SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3");
+                using SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
                 connection.Open();
                 using SQLiteCommand command = new("PRAGMA auto_vacuum;", connection);
                 long mode = Convert.ToInt64(command.ExecuteScalar());

@@ -88,7 +88,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Distances.AddDistance(d, connection);
                 connection.Close();
@@ -107,7 +107,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 foreach (Distance dis in distances)
                 {
@@ -129,7 +129,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Distances.RemoveDistance(identifier, connection);
                 connection.Close();
@@ -151,7 +151,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Distances.UpdateDistance(d, connection);
                 connection.Close();
@@ -173,7 +173,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Distances.GetDistances(connection);
                 connection.Close();
@@ -196,7 +196,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Distances.GetDistances(eventId, connection);
                 connection.Close();
@@ -219,7 +219,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Distances.GetDistanceId(d, connection);
                 connection.Close();
@@ -242,7 +242,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Distances.GetDistance(distanceId, connection);
                 connection.Close();
@@ -260,7 +260,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Distances.SetWaveTimes(eventId, wave, seconds, milliseconds, connection);
                 connection.Close();
@@ -282,7 +282,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Events.AddEvent(anEvent, connection);
                 connection.Close();
@@ -305,7 +305,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Events.RemoveEvent(identifier, connection);
                 connection.Close();
@@ -322,7 +322,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Events.UpdateEvent(anEvent, connection);
                 connection.Close();
@@ -344,7 +344,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Events.GetEvents(connection);
                 connection.Close();
@@ -367,7 +367,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Events.GetEventId(anEvent, connection);
                 connection.Close();
@@ -409,7 +409,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Events.GetEvent(id, connection);
                 connection.Close();
@@ -427,7 +427,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Events.SetStartOptions(anEvent, connection);
                 connection.Close();
@@ -444,7 +444,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Events.SetFinishOptions(anEvent, connection);
                 connection.Close();
@@ -461,7 +461,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Events.SetStartFinishOptions(anEvent, connection);
                 connection.Close();
@@ -483,7 +483,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -506,7 +506,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -528,7 +528,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Participants.RemoveParticipant(identifier, connection);
                 connection.Close();
@@ -545,7 +545,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -566,7 +566,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -591,7 +591,7 @@ namespace Chronokeep.Database
             try
             {
                 //person.FormatData();
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -612,7 +612,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -642,7 +642,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipants(connection);
                 connection.Close();
@@ -665,7 +665,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipants(eventId, connection);
                 connection.Close();
@@ -688,7 +688,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipants(eventId, distanceId, connection);
                 connection.Close();
@@ -711,7 +711,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipantEventSpecific(eventIdentifier, eventSpecificId, connection);
                 connection.Close();
@@ -734,7 +734,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipantBib(eventIdentifier, bib, connection);
                 connection.Close();
@@ -757,7 +757,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipantChip(eventIdentifier, chip, connection);
                 connection.Close();
@@ -780,7 +780,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipant(eventId, identifier, connection);
                 connection.Close();
@@ -803,7 +803,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipant(eventId, unknown, connection);
                 connection.Close();
@@ -826,7 +826,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetParticipantId(person, connection);
                 connection.Close();
@@ -849,7 +849,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Participants.GetDivisions(eventIdentifier, connection);
                 connection.Close();
@@ -872,7 +872,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = TimingLocations.AddTimingLocation(tl, connection);
                 connection.Close();
@@ -891,7 +891,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 foreach (TimingLocation tl in locations)
                 {
@@ -918,7 +918,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 TimingLocations.RemoveTimingLocation(identifier, connection);
                 connection.Close();
@@ -935,7 +935,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 TimingLocations.UpdateTimingLocation(tl, connection);
                 connection.Close();
@@ -957,7 +957,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = TimingLocations.GetTimingLocations(eventId, connection);
                 connection.Close();
@@ -980,7 +980,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = TimingLocations.GetTimingLocationId(tl, connection);
                 connection.Close();
@@ -1003,7 +1003,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1026,7 +1026,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1052,7 +1052,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Segments.RemoveSegment(seg.Identifier, connection);
                 connection.Close();
@@ -1069,7 +1069,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1090,7 +1090,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1114,7 +1114,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1135,7 +1135,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1164,7 +1164,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Segments.GetSegmentId(seg, connection);
                 connection.Close();
@@ -1187,7 +1187,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Segments.GetSegments(eventId, connection);
                 connection.Close();
@@ -1205,7 +1205,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Segments.ResetSegments(eventId, connection);
                 connection.Close();
@@ -1227,7 +1227,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Segments.GetMaxSegments(eventId, connection);
                 connection.Close();
@@ -1249,7 +1249,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.AddTimingResult(result, connection);
                 connection.Close();
@@ -1270,7 +1270,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1294,7 +1294,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.RemoveTimingResult(tr, connection);
                 connection.Close();
@@ -1316,7 +1316,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetTimingResults(eventId, connection);
                 connection.Close();
@@ -1339,7 +1339,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetFinishTimes(eventId, connection);
                 connection.Close();
@@ -1362,7 +1362,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetLastSeenResults(eventId, connection);
                 connection.Close();
@@ -1385,7 +1385,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetStartTimes(eventId, connection);
                 connection.Close();
@@ -1408,7 +1408,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetSegmentTimes(eventId, segmentId, connection);
                 connection.Close();
@@ -1426,7 +1426,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.UpdateTimingResult(oldResult, newTime, connection);
                 connection.Close();
@@ -1443,7 +1443,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.SetUploadedTimingResults(results, connection);
                 connection.Close();
@@ -1465,7 +1465,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.GetNonUploadedResults(eventId, connection);
                 connection.Close();
@@ -1488,7 +1488,7 @@ namespace Chronokeep.Database
             long output;
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.UnprocessedReadsExist(eventId, connection);
                 connection.Close();
@@ -1511,7 +1511,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Results.UnprocessedResultsExist(eventId, connection);
                 connection.Close();
@@ -1533,7 +1533,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.ResetTimingResultsEvent(eventId, connection);
                 connection.Close();
@@ -1550,7 +1550,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Results.ResetTimingResultsPlacements(eventId, connection);
                 connection.Close();
@@ -1571,7 +1571,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 DatabaseHelpers.HardResetDatabase(connection);
                 connection.Close();
@@ -1589,7 +1589,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 DatabaseHelpers.ResetDatabase(connection);
                 connection.Close();
@@ -1610,7 +1610,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 BibChips.AddBibChipAssociation(eventId, assoc, connection);
                 connection.Close();
@@ -1632,7 +1632,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = BibChips.GetBibChips(connection);
                 connection.Close();
@@ -1655,7 +1655,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = BibChips.GetBibChips(eventId, connection);
                 connection.Close();
@@ -1673,7 +1673,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 BibChips.RemoveBibChipAssociation(eventId, chip, connection);
                 connection.Close();
@@ -1695,7 +1695,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 BibChips.RemoveBibChipAssociation(assoc.EventId, assoc.Chip, connection);
                 connection.Close();
@@ -1712,7 +1712,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1741,7 +1741,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1764,7 +1764,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1790,7 +1790,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1811,7 +1811,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1835,7 +1835,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1860,7 +1860,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -1885,7 +1885,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 ChipReads.DeleteChipReads(reads, connection);
                 connection.Close();
@@ -1907,7 +1907,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetChipReadsSafemode(eventId, connection);
                 connection.Close();
@@ -1931,7 +1931,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetChipReads(theEvent, connection);
                 connection.Close();
@@ -1956,7 +1956,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetChipReads(eventId, theEvent, connection);
                 connection.Close();
@@ -1981,7 +1981,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetUsefulChipReads(eventId, theEvent, connection);
                 connection.Close();
@@ -2006,7 +2006,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetAnnouncerChipReads(eventId, theEvent, connection);
                 connection.Close();
@@ -2031,7 +2031,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetAnnouncerUsedChipReads(eventId, theEvent, connection);
                 connection.Close();
@@ -2056,7 +2056,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = ChipReads.GetDnsChipReads(eventId, theEvent, connection);
                 connection.Close();
@@ -2083,7 +2083,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Settings.GetAppSetting(name, connection);
                 connection.Close();
@@ -2111,7 +2111,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Settings.SetAppSetting(setting, connection);
                 connection.Close();
@@ -2132,7 +2132,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -2155,7 +2155,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -2181,7 +2181,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 AgeGroups.UpdateAgeGroup(group, connection);
                 connection.Close();
@@ -2198,7 +2198,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 AgeGroups.RemoveAgeGroup(group, connection);
                 connection.Close();
@@ -2215,7 +2215,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 AgeGroups.RemoveAgeGroups(eventId, distanceId, connection);
                 connection.Close();
@@ -2232,7 +2232,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 AgeGroups.RemoveAgeGroups(groups, connection);
                 connection.Close();
@@ -2249,7 +2249,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 AgeGroups.ResetAgeGroups(eventId, connection);
                 connection.Close();
@@ -2271,7 +2271,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = AgeGroups.GetAgeGroups(eventId, connection);
                 connection.Close();
@@ -2294,7 +2294,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = AgeGroups.GetAgeGroups(eventId, distanceId, connection);
                 connection.Close();
@@ -2317,7 +2317,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = TimingSystems.AddTimingSystem(system, connection);
                 connection.Close();
@@ -2335,7 +2335,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 TimingSystems.UpdateTimingSystem(system, connection);
                 connection.Close();
@@ -2352,7 +2352,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 TimingSystems.SetTimingSystems(systems, connection);
                 connection.Close();
@@ -2374,7 +2374,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 TimingSystems.RemoveTimingSystem(systemId, connection);
                 connection.Close();
@@ -2396,7 +2396,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = TimingSystems.GetTimingSystems(connection);
                 connection.Close();
@@ -2419,7 +2419,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = DistanceStats.GetDistanceStats(eventId, condense, connection);
                 connection.Close();
@@ -2459,7 +2459,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Api.AddApi(anApi, connection);
                 connection.Close();
@@ -2477,7 +2477,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Api.UpdateApi(anApi, connection);
                 connection.Close();
@@ -2494,7 +2494,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Api.RemoveApi(identifier, connection);
                 connection.Close();
@@ -2520,7 +2520,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Api.GetApi(identifier, connection);
                 connection.Close();
@@ -2543,7 +2543,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Api.GetAllApi(connection);
                 connection.Close();
@@ -2570,7 +2570,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = RegistrationDistances.GetRegistrationDistances(eventId, connection);
                 connection.Close();
@@ -2588,7 +2588,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 RegistrationDistances.SetRegistrationDistances(eventId, distances, connection);
                 connection.Close();
@@ -2606,7 +2606,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output.AddRange(Alarms.SaveAlarms(eventId, alarms, connection));
                 connection.Close();
@@ -2625,7 +2625,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Alarms.SaveAlarm(eventId, alarm, connection);
                 connection.Close();
@@ -2648,7 +2648,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Alarms.GetAlarms(eventId, connection);
                 connection.Close();
@@ -2666,7 +2666,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Alarms.DeleteAlarms(eventId, connection);
                 connection.Close();
@@ -2683,7 +2683,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Alarms.DeleteAlarm(alarm, connection);
                 connection.Close();
@@ -2700,7 +2700,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 RemoteReaders.AddRemoteReaders(eventId, readers, connection);
                 connection.Close();
@@ -2717,7 +2717,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 RemoteReaders.DeleteRemoteReaders(eventId, readers, connection);
                 connection.Close();
@@ -2734,7 +2734,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 RemoteReaders.DeleteRemoteReader(eventId, reader, connection);
                 connection.Close();
@@ -2756,7 +2756,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = RemoteReaders.GetRemoteReaders(eventId, connection);
                 connection.Close();
@@ -2774,7 +2774,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 SmsAlerts.AddSmsAlert(eventId, eventspecificId, segmentId, connection);
                 connection.Close();
@@ -2796,7 +2796,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = SmsAlerts.GetSmsAlerts(eventId, connection);
                 connection.Close();
@@ -2814,7 +2814,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 EmailAlerts.AddEmailAlert(eventId, eventspecificId, connection);
                 connection.Close();
@@ -2836,7 +2836,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = EmailAlerts.GetEmailAlerts(eventId, connection);
                 connection.Close();
@@ -2854,7 +2854,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 EmailAlerts.RemoveEmailAlert(eventId, eventspecificId, connection);
                 connection.Close();
@@ -2876,7 +2876,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Banned.GetBannedPhones(connection);
                 connection.Close();
@@ -2894,7 +2894,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.AddBannedPhone(phone, connection);
                 connection.Close();
@@ -2911,7 +2911,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.AddBannedPhones(phones, connection);
                 connection.Close();
@@ -2928,7 +2928,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.RemoveBannedPhones(phones, connection);
                 connection.Close();
@@ -2950,7 +2950,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Banned.GetBannedEmails(connection);
                 connection.Close();
@@ -2968,7 +2968,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.AddBannedEmail(email, connection);
                 connection.Close();
@@ -2985,7 +2985,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.AddBannedEmails(emails, connection);
                 connection.Close();
@@ -3002,7 +3002,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.RemoveBannedEmails(emails, connection);
                 connection.Close();
@@ -3024,7 +3024,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = SmsSubscriptions.GetSmsSubscriptions(eventId, connection);
                 connection.Close();
@@ -3042,7 +3042,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -3066,7 +3066,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 SmsSubscriptions.DeleteSmsSubscriptions(eventId, connection);
                 connection.Close();
@@ -3083,7 +3083,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.RemoveBannedEmail(email, connection);
                 connection.Close();
@@ -3100,7 +3100,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.RemoveBannedPhone(phone, connection);
                 connection.Close();
@@ -3117,7 +3117,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.ClearBannedEmails(connection);
                 connection.Close();
@@ -3134,7 +3134,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Banned.ClearBannedPhones(connection);
                 connection.Close();
@@ -3160,7 +3160,7 @@ namespace Chronokeep.Database
             }
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Clock.GetClocks(connection);
                 connection.Close();
@@ -3179,7 +3179,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 output = Clock.AddClock(clock, connection);
                 connection.Close();
@@ -3197,7 +3197,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Clock.UpdateClock(clock, connection);
                 connection.Close();
@@ -3214,7 +3214,7 @@ namespace Chronokeep.Database
             dbLock.Enter();
             try
             {
-                SQLiteConnection connection = new($"Data Source={info};Version=3");
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 Clock.RemoveClocks(clocks, connection);
                 connection.Close();

@@ -20,6 +20,7 @@ using Chronokeep.Helpers;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Chronokeep.Updates
 {
@@ -130,8 +131,32 @@ namespace Chronokeep.Updates
         /// <param name="release">The release.</param>
         /// <param name="kind">The kind of update.</param>
         /// <returns>The file, or null if the release doesn't have one.</returns>
-        internal static Assets? FindAsset(GithubRelease release, UpdateKind kind)
+        internal static Assets? FindAsset(GithubRelease release, UpdateKind kind) =>
+            FindAsset(release, kind, RuntimeInformation.OSArchitecture);
+
+        /// <summary>
+        /// Finds the release file for a kind of update on a computer with the given architecture. A Mac .dmg
+        /// whose name ends in the architecture (-arm64.dmg, -x64.dmg) is chosen first, so Apple Silicon and
+        /// Intel Macs each get their own build, otherwise any .dmg will do.
+        /// </summary>
+        /// <param name="release">The release.</param>
+        /// <param name="kind">The kind of update.</param>
+        /// <param name="architecture">The computer's architecture. A Mac running Intel Chronokeep through
+        /// Rosetta still says Arm64, so it moves to the Apple Silicon build.</param>
+        /// <returns>The file, or null if the release doesn't have one.</returns>
+        internal static Assets? FindAsset(GithubRelease release, UpdateKind kind, Architecture architecture)
         {
+            if (UpdateKind.MacDiskImage == kind)
+            {
+                string ending = $"-{architecture.ToString().ToLowerInvariant()}.dmg";
+                foreach (Assets asset in release.Assets)
+                {
+                    if (asset.Name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return asset;
+                    }
+                }
+            }
             string extension = kind switch
             {
                 UpdateKind.WindowsInstaller => ".exe",

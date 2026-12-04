@@ -159,9 +159,11 @@ jobs:
     - name: Generate version text file
       run: git describe --tags > Chronokeep/version.txt
 
-    # Intel build: the SQLite library only ships native code for Intel Macs. Apple Silicon Macs run it through Rosetta.
+    # One build for Intel Macs and one for Apple Silicon. The updater picks the .dmg for the Mac it's on.
     - name: Publish program
-      run: dotnet publish Chronokeep/Chronokeep.csproj -c Release -r osx-x64 --self-contained true -p:IsPublishable=true -o publish/osx-x64
+      run: |
+        dotnet publish Chronokeep/Chronokeep.csproj -c Release -r osx-x64 --self-contained true -p:IsPublishable=true -o publish/osx-x64
+        dotnet publish Chronokeep/Chronokeep.csproj -c Release -r osx-arm64 --self-contained true -p:IsPublishable=true -o publish/osx-arm64
 
     - name: Set up the signing certificate
       if: env.MACOS_CERTIFICATE_P12 != ''
@@ -186,10 +188,11 @@ jobs:
         echo "NOTARY_KEY_ID=${{ secrets.MACOS_NOTARY_KEY_ID }}" >> "$GITHUB_ENV"
         echo "NOTARY_ISSUER_ID=${{ secrets.MACOS_NOTARY_ISSUER_ID }}" >> "$GITHUB_ENV"
 
-    - name: Build .dmg
+    - name: Build the .dmgs
       run: |
         chmod +x packaging/macos/build-dmg.sh
         packaging/macos/build-dmg.sh "$(git describe --tags)" publish/osx-x64 out
+        packaging/macos/build-dmg.sh "$(git describe --tags)" publish/osx-arm64 out
 
     - name: Remove the signing details
       if: always()
@@ -199,7 +202,7 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
         fi
 
-    - name: Save the .dmg for the release
+    - name: Save the .dmgs for the release
       uses: actions/upload-artifact@v4
       with:
         name: macos

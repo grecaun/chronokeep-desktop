@@ -818,7 +818,7 @@ public partial class DashboardPage : UserControl, IMainPage
     private static bool HasEventsTable(string path)
     {
         bool output;
-        using (SQLiteConnection connection = new($"Data Source={path};Version=3;FailIfMissing=True"))
+        using (SQLiteConnection connection = new($"Data Source={path};Version=3;Foreign Keys=False;FailIfMissing=True"))
         {
             connection.Open();
             using SQLiteCommand command = new("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='events';", connection);

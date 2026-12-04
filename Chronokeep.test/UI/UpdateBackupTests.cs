@@ -14,7 +14,7 @@ namespace Chronokeep.Test.UI
     {
         private void Exec(string sql)
         {
-            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3");
+            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
             connection.Open();
             using SQLiteCommand command = new(sql, connection);
             command.ExecuteNonQuery();
@@ -22,7 +22,7 @@ namespace Chronokeep.Test.UI
 
         private static object? ScalarIn(string path, string sql)
         {
-            using SQLiteConnection connection = new($"Data Source={path};Version=3");
+            using SQLiteConnection connection = new($"Data Source={path};Version=3;Foreign Keys=False");
             connection.Open();
             using SQLiteCommand command = new(sql, connection);
             return command.ExecuteScalar();
@@ -34,7 +34,7 @@ namespace Chronokeep.Test.UI
             Exec("CREATE TABLE filler (id INTEGER PRIMARY KEY, x TEXT);" +
                 "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50000) INSERT INTO filler (x) SELECT 'row ' || i FROM n;");
             string backup = Path.Combine(Path.GetDirectoryName(DbPath)!, "backup.sqlite");
-            using SQLiteConnection saving = new($"Data Source={DbPath};Version=3");
+            using SQLiteConnection saving = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
             saving.Open();
             using SQLiteCommand command = saving.CreateCommand();
             // A small cache makes the save write to the file before it's finished, like a large save does.

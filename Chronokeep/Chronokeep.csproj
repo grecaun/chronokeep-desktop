@@ -14,7 +14,7 @@
     <AssemblyName>Chronokeep</AssemblyName>
     <RootNamespace>Chronokeep</RootNamespace>
     <IsPackable>false</IsPackable>
-    <RuntimeIdentifiers>linux-x64;osx-x64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;osx-x64;osx-arm64;win-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <PropertyGroup>
     <StartupObject>Chronokeep.App</StartupObject>
@@ -28,11 +28,9 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
     <IsPublishable>False</IsPublishable>
-    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
     <IsPublishable>False</IsPublishable>
-    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
     <None Remove="agpl-3.0.txt" />
@@ -187,7 +185,10 @@
     <!-- PDFtoImage brings its own Linux SkiaSharp, which would clash with the one Avalonia ships. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.2" ExcludeAssets="all" />
     <PackageReference Include="Sentry" Version="6.8.0" />
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <!-- System.Data.SQLite calls the e_sqlite3 library, which ships native builds for every system, Apple Silicon included.
+         Since 2.0 it turns foreign keys on by default, so every connection string sets Foreign Keys=False as before. -->
+    <PackageReference Include="System.Data.SQLite" Version="2.0.4" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
     <PackageReference Include="System.IO.Ports" Version="10.0.10" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />

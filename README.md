@@ -80,7 +80,8 @@ dotnet build Chronokeep.sln
 dotnet run --project Chronokeep
 ```
 
-To build a self-contained copy for one system (`win-x64`, `osx-x64` or `linux-x64`):
+To build a self-contained copy for one system (`win-x64`, `osx-x64`, `osx-arm64` for Apple Silicon Macs, or
+`linux-x64`):
 
 ```sh
 dotnet publish Chronokeep/Chronokeep.csproj -c Release -r linux-x64 --self-contained true -p:IsPublishable=true -o publish/linux-x64
