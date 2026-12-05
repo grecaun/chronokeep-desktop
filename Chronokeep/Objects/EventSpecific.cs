@@ -116,6 +116,9 @@ namespace Chronokeep.Objects
         public int DistanceIdentifier { get; set; }
         public string Bib { get; set; }
         public int CheckedIn { get; private set; }
+
+        /// <summary>Marks them checked in, such as when results or Runsignup says they've checked in.</summary>
+        public void CheckIn() => CheckedIn = 1;
         public string Comments { get; private set; }
         public string DistanceName { get; set; }
         public string Owes { get; private set; }

@@ -119,8 +119,24 @@ namespace Chronokeep.Test.Network
             return new App(client);
         }
 
-        private static string Part(string id, string bib, string first, string last = "Runner", string distance = "5K", string gender = "F", string birthdate = "01/02/1990", string mobile = "", bool sms = false)
-            => JsonSerializer.Serialize(new
+        private static string Part(string id, string bib, string first, string last = "Runner", string distance = "5K", string gender = "F", string birthdate = "01/02/1990", string mobile = "", bool sms = false, bool? checkedIn = null)
+            => checkedIn is bool c
+            ? JsonSerializer.Serialize(new
+            {
+                id,
+                bib,
+                first,
+                last,
+                birthdate,
+                gender,
+                distance,
+                mobile,
+                sms,
+                apparel = "",
+                updatedAt = 0,
+                checked_in = c,
+            })
+            : JsonSerializer.Serialize(new
             {
                 id,
                 bib,
@@ -193,6 +209,71 @@ namespace Chronokeep.Test.Network
             Assert.Equal("5K", saved.Distance);
             Assert.True(saved.EventSpecific.SmsEnabled);
             Assert.True(WaitFor(() => CallCount("UpdateParticipantsFromRegistration") >= 1));
+        }
+
+        [Fact]
+        public void GetParticipants_SaysWhoIsCheckedIn()
+        {
+            Participant waiting = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            Participant here = AddParticipant(theEvent.Identifier, fiveK, "8", "Sam", "Runner");
+            here.EventSpecific.CheckIn();
+            Db.UpdateParticipant(here);
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_get\"}");
+            JsonElement json = app.Read("registration_participants");
+
+            List<JsonElement> sent = [.. json.GetProperty("participants").EnumerateArray()];
+            Assert.False(sent.Single(x => "Jane" == x.GetProperty("first").GetString()).GetProperty("checked_in").GetBoolean());
+            Assert.True(sent.Single(x => "Sam" == x.GetProperty("first").GetString()).GetProperty("checked_in").GetBoolean());
+        }
+
+        [Fact]
+        public void AddParticipant_CheckedIn_ChecksThemIn()
+        {
+            App app = Connect();
+            app.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc-123", "9", "Sam", checkedIn: true)}}}");
+            app.Read("registration_participants");
+            Assert.True(Assert.Single(Db.GetParticipants(theEvent.Identifier)).IsCheckedIn);
+        }
+
+        [Fact]
+        public void UpdateParticipant_CheckedIn_ChecksThemIn_AndLeavingItOutDoesNotUndoIt()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            string id = p.EventSpecific.Identifier.ToString();
+            App app = Connect();
+
+            app.Send($"{{\"command\":\"participant_update\",\"participant\":{Part(id, "7", "Jane", checkedIn: true)}}}");
+            app.Read("registration_participants");
+            Assert.True(Assert.Single(Db.GetParticipants(theEvent.Identifier)).IsCheckedIn);
+
+            // older apps don't send it, and a false doesn't take it back either
+            app.Send($"{{\"command\":\"participant_update\",\"participant\":{Part(id, "70", "Jane")}}}");
+            app.Read("registration_participants");
+            app.Send($"{{\"command\":\"participant_update\",\"participant\":{Part(id, "71", "Jane", checkedIn: false)}}}");
+            app.Read("registration_participants");
+            Participant updated = Assert.Single(Db.GetParticipants(theEvent.Identifier));
+            Assert.Equal("71", updated.Bib);
+            Assert.True(updated.IsCheckedIn);
+        }
+
+        [Fact]
+        public void AddUpdateParticipants_CheckedIn_ChecksThemIn()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":[" +
+                Part(p.EventSpecific.Identifier.ToString(), "7", "Jane", checkedIn: true) + "," +
+                Part("", "8", "Max", gender: "M", checkedIn: true) + "," +
+                Part("", "9", "Lee", gender: "M") + "]}");
+
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Count == 3));
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Single(x => "Jane" == x.FirstName).IsCheckedIn));
+            List<Participant> saved = Db.GetParticipants(theEvent.Identifier);
+            Assert.True(saved.Single(x => "Max" == x.FirstName).IsCheckedIn);
+            Assert.False(saved.Single(x => "Lee" == x.FirstName).IsCheckedIn);
         }
 
         [Fact]

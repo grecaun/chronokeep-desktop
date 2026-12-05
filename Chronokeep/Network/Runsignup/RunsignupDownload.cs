@@ -40,6 +40,10 @@ namespace Chronokeep.Network.Runsignup
         public List<RsuEvent> RaceEvents { get; set; } = [];
         /// <summary>Why store purchases couldn't be fetched, if they couldn't.</summary>
         public string StoreError { get; set; } = "";
+        /// <summary>The registration ids Runsignup's check-in has checked in.</summary>
+        public HashSet<string> CheckedIn { get; set; } = [];
+        /// <summary>Why check-ins couldn't be fetched, if they couldn't.</summary>
+        public string CheckinError { get; set; } = "";
     }
 
     /// <summary>What a Runsignup download did, for the summary shown afterwards.</summary>
@@ -116,6 +120,16 @@ namespace Chronokeep.Network.Runsignup
             {
                 // A race without a store, or a key without store access, shouldn't stop the download.
                 data.StoreError = ex.Message;
+            }
+            progress?.Invoke("Check-ins");
+            try
+            {
+                data.CheckedIn = await RunsignupHandlers.GetCheckedIn(api, theEvent.RegistrationRaceId).ConfigureAwait(false);
+            }
+            catch (ApiException ex)
+            {
+                // A key that can't see check-ins shouldn't stop the download.
+                data.CheckinError = ex.Message;
             }
             progress?.Invoke("Removals");
             data.Removals = await RunsignupHandlers.GetRemovedParticipants(api, theEvent.RegistrationRaceId, eventIds).ConfigureAwait(false);
@@ -194,6 +208,10 @@ namespace Chronokeep.Network.Runsignup
                 incoming.Add(p);
             }
             summary.Downloaded = incoming.Count;
+            foreach (RsuParticipant p in incoming)
+            {
+                p.CheckedIn = p.CheckedIn || data.CheckedIn.Contains(p.RegistrationId);
+            }
             Dictionary<string, List<RsuItem>> storeItems = MatchPurchases(incoming, data.Purchases, out int unmatched);
             Dictionary<string, string> giveaways = data.RaceEvents.GroupBy(e => e.EventId).ToDictionary(g => g.Key, g => g.First().Giveaway);
             summary.UnmatchedPurchases = unmatched;
@@ -221,6 +239,11 @@ namespace Chronokeep.Network.Runsignup
                 {
                     local.EventSpecific.Removed = RegistrationState.ACTIVE;
                     summary.Reinstated++;
+                    changed = true;
+                }
+                if (p.CheckedIn && !local.IsCheckedIn)
+                {
+                    local.EventSpecific.CheckIn();
                     changed = true;
                 }
                 if (changed) result.ToUpdate.Add(local);
@@ -405,7 +428,7 @@ namespace Chronokeep.Network.Runsignup
         private static string Signature(Participant p) => string.Join("\u001f",
             p.FirstName, p.LastName, p.Birthdate, p.Gender, p.Email, p.Phone, p.Street, p.City, p.State, p.Zip, p.Country,
             p.EventSpecific.Bib, p.EventSpecific.DistanceIdentifier, p.EventSpecific.Apparel, p.EventSpecific.Comments,
-            p.EventSpecific.Anonymous, p.EventSpecific.ExternalId, p.EventSpecific.Removed);
+            p.EventSpecific.Anonymous, p.EventSpecific.ExternalId, p.EventSpecific.Removed, p.EventSpecific.CheckedIn);
     }
 
     /// <summary>The built-in comment fields the link wizard offers next to race questions.</summary>
@@ -470,7 +493,8 @@ namespace Chronokeep.Network.Runsignup
                 distance.Identifier,
                 distance.Name,
                 item.Bib,
-                old?.EventSpecific.CheckedIn ?? 0,
+                // checked in here or in Runsignup
+                (old?.EventSpecific.CheckedIn ?? 0) == 1 || item.CheckedIn ? 1 : 0,
                 theEvent.RegistrationCommentFields.Length > 0
                     ? RunsignupDownload.Comments(item, theEvent.RegistrationCommentFields)
                     : old?.EventSpecific.Comments ?? "",

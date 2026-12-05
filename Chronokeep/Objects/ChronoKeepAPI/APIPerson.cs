@@ -39,6 +39,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             SmsEnabled = person.EventSpecific.SmsEnabled;
             Mobile = person.Mobile;
             Apparel = person.EventSpecific.Apparel;
+            CheckedIn = person.IsCheckedIn;
         }
 
         [JsonPropertyName("id")]
@@ -65,6 +66,12 @@ namespace Chronokeep.Objects.ChronoKeepAPI
         public string Mobile { get; set; } = "";
         [JsonPropertyName("apparel")]
         public string Apparel { get; set; } = "";
+        /// <summary>
+        /// Whether they've checked in, on the website, the registration app or here. Results never takes
+        /// a check-in back when this is false, so sending everyone is safe.
+        /// </summary>
+        [JsonPropertyName("checked_in")]
+        public bool CheckedIn { get; set; }
 
         public void Trim()
         {

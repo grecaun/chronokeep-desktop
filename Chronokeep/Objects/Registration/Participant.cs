@@ -42,6 +42,12 @@ namespace Chronokeep.Objects.Registration
         public bool SmsEnabled { get; init; }
         [JsonPropertyName("apparel")]
         public string Apparel { get; set; } = "";
+        /// <summary>
+        /// Whether they've checked in. The app sends it with everyone it saves; a false never takes a
+        /// check-in back, since older apps don't send it at all.
+        /// </summary>
+        [JsonPropertyName("checked_in")]
+        public bool CheckedIn { get; init; }
     }
 }
 

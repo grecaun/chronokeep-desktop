@@ -85,6 +85,8 @@ namespace Chronokeep.Objects.Runsignup
         public string GiveawayChoice { get; set; } = "";
         public List<RsuItem> AddOns { get; set; } = [];
         public List<RsuAnswer> Answers { get; set; } = [];
+        /// <summary>Whether Runsignup's check-in says they've checked in. It comes from its own call.</summary>
+        public bool CheckedIn { get; set; }
     }
 
     /// <summary>A registration Runsignup removed, and why. Transfers name the registration that replaced it.</summary>
@@ -156,6 +158,19 @@ namespace Chronokeep.Objects.Runsignup
                     if (part.EventId.Length == 0) part.EventId = blockEventId;
                     output.Add(part);
                 }
+            }
+            return output;
+        }
+
+        /// <summary>The registrations Runsignup's check-in has checked in, from {"checkin_timestamps": [...]}.</summary>
+        public static List<string> CheckedIn(JsonElement root)
+        {
+            List<string> output = [];
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("checkin_timestamps", out JsonElement list)) return output;
+            foreach (JsonElement item in Items(list))
+            {
+                string id = Str(item, "registration_id");
+                if (id.Length > 0) output.Add(id);
             }
             return output;
         }

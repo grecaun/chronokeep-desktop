@@ -832,10 +832,14 @@ public partial class ParticipantsPage : UserControl, IMainPage
         Participant? person = e.Row.DataContext as Participant;
         bool removed = person is { EventSpecific.IsRemoved: true };
         bool conflict = !removed && person != null && conflictEntries.Contains(person.EventSpecific.Identifier);
+        // removed and conflicting entries need sorting out, so their colors win over checked in
+        bool checkedIn = !removed && !conflict && person is { IsCheckedIn: true };
         e.Row.Classes.Set("removed", removed);
         e.Row.Classes.Set("conflict", conflict);
+        e.Row.Classes.Set("checkedin", checkedIn);
         ToolTip.SetTip(e.Row, removed ? $"Removed in Runsignup: {person!.RemovedReason}"
             : conflict ? "This entry conflicts with another. Use the Conflicts button to sort it out."
+            : checkedIn ? "Checked in."
             : null);
     }
 

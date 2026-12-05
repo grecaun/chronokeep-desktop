@@ -41,6 +41,7 @@ namespace Chronokeep.Network.Runsignup
         public const int ParticipantsPerPage = 250;
         public const int RemovalsPerPage = 250;
         public const int PurchasesPerPage = 500;
+        public const int CheckinsPerPage = 1250;
         private const string Tag = "Network.Runsignup.RunsignupHandlers";
 
         /// <summary>Where requests go. Tests point this at a local server.</summary>
@@ -111,6 +112,24 @@ namespace Chronokeep.Network.Runsignup
                 ["include_user_anonymous_flag"] = "T",
                 ["supports_nb"] = "T",
             }, "getting participants"));
+
+        /// <summary>The registration ids Runsignup's check-in has checked in, for the whole race.</summary>
+        public static async Task<HashSet<string>> GetCheckedIn(ApiObject api, string raceId)
+        {
+            HashSet<string> output = [];
+            for (int page = 1; ; page++)
+            {
+                List<string> checkedIn = RsuJson.CheckedIn(await Get(api, "rest/v2/participants/checkin-timestamps.json", new()
+                {
+                    ["race_id"] = raceId,
+                    ["page"] = page.ToString(),
+                    ["num"] = CheckinsPerPage.ToString(),
+                }, "getting check-ins"));
+                output.UnionWith(checkedIn);
+                if (checkedIn.Count < CheckinsPerPage) break;
+            }
+            return output;
+        }
 
         /// <summary>Registrations removed from the given events, and why.</summary>
         public static async Task<List<RsuRemoval>> GetRemovedParticipants(ApiObject api, string raceId, IEnumerable<string> eventIds)

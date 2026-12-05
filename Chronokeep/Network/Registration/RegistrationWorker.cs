@@ -258,7 +258,7 @@ namespace Chronokeep.Network.Registration
                                                                 oDist.Identifier,
                                                                 addReq.Participant.Distance,
                                                                 addReq.Participant.Bib,
-                                                                0,  // checked-in
+                                                                addReq.Participant.CheckedIn ? 1 : 0,
                                                                 "", // comments
                                                                 "", // owes
                                                                 "", // other
@@ -336,6 +336,7 @@ namespace Chronokeep.Network.Registration
                                                             addReq.Participant.SmsEnabled,
                                                             addReq.Participant.Mobile
                                                             );
+                                                        if (addReq.Participant.CheckedIn) updatedPart.EventSpecific.CheckIn();
                                                         database.UpdateParticipant(updatedPart);
                                                         ParticipantsChanged(theEvent, bibs);
                                                     }
@@ -384,7 +385,7 @@ namespace Chronokeep.Network.Registration
                                                                     distance.Identifier,
                                                                     part.Distance,
                                                                     part.Bib,
-                                                                    0,  // checked-in
+                                                                    part.CheckedIn ? 1 : 0,
                                                                     "", // comments
                                                                     "", // owes
                                                                     "", // other
@@ -424,6 +425,7 @@ namespace Chronokeep.Network.Registration
                                                                     part.SmsEnabled,
                                                                     part.Mobile
                                                                 );
+                                                                if (part.CheckedIn) updatedPart.EventSpecific.CheckIn();
                                                                 updParts.Add(updatedPart);
                                                             }
                                                             else if (partDictionary.TryGetValue((part.FirstName, part.LastName, part.Birthdate, part.Distance), out Objects.Participant? oldTwo))
@@ -440,6 +442,7 @@ namespace Chronokeep.Network.Registration
                                                                     part.SmsEnabled,
                                                                     part.Mobile
                                                                 );
+                                                                if (part.CheckedIn) oldTwo.EventSpecific.CheckIn();
                                                                 updParts.Add(oldTwo);
                                                             }
                                                         }
@@ -548,7 +551,8 @@ namespace Chronokeep.Network.Registration
                 Distance = participant.Distance,
                 Mobile = participant.Mobile,
                 SmsEnabled = participant.EventSpecific.SmsEnabled,
-                Apparel = participant.EventSpecific.Apparel
+                Apparel = participant.EventSpecific.Apparel,
+                CheckedIn = participant.IsCheckedIn,
             }));
             return output;
         }

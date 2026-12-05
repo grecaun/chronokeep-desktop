@@ -62,6 +62,15 @@ namespace Chronokeep.Network.API
                 valid.Add(person);
             }
             MergeResult result = ParticipantMerger.Merge(database.GetParticipants(theEvent.Identifier), valid, new ChronokeepParticipantSource(theEvent, uniqueId, distances));
+            // People left alone, such as those edited here since the last upload, still take a check-in
+            // from results.
+            foreach (ApiPerson person in valid)
+            {
+                if (!person.CheckedIn || !result.ByKey.TryGetValue(person.Identifier, out Participant? local)) continue;
+                if (local.IsCheckedIn || result.ToAdd.Contains(local) || result.ToUpdate.Contains(local)) continue;
+                local.EventSpecific.CheckIn();
+                result.ToUpdate.Add(local);
+            }
             if (result.ToUpdate.Count > 0)
             {
                 database.UpdateParticipants(result.ToUpdate);
@@ -102,7 +111,8 @@ namespace Chronokeep.Network.API
                 DistanceOf(person).Identifier,
                 DistanceOf(person).Name,
                 person.Bib,
-                old.EventSpecific.CheckedIn,
+                // checked in here or on results
+                old.EventSpecific.CheckedIn == 1 || person.CheckedIn ? 1 : 0,
                 old.EventSpecific.Comments,
                 old.EventSpecific.Owes,
                 old.EventSpecific.Other,
@@ -144,7 +154,7 @@ namespace Chronokeep.Network.API
                 DistanceOf(person).Identifier,
                 DistanceOf(person).Name,
                 person.Bib,
-                0,
+                person.CheckedIn ? 1 : 0,
                 "",
                 "",
                 "",

@@ -1,4 +1,5 @@
 using Chronokeep.Network.API;
+using Chronokeep.Objects.ChronoKeepAPI;
 using Chronokeep.Network.Runsignup;
 using Chronokeep.Objects;
 using Chronokeep.Objects.Runsignup;
@@ -13,6 +14,15 @@ namespace Chronokeep.Test.Network
     /// <summary>Reading Runsignup's replies, which vary in shape: numbers or strings, one object or a list.</summary>
     public class RunsignupJsonTests
     {
+        [Fact]
+        public void Check_ins_give_the_registrations_checked_in()
+        {
+            JsonElement root = Json("""{"checkin_timestamps":[{"registration_id":123456,"checkin_ts":1730113200},{"registration_id":"123457","checkin_ts":1730113260}]}""");
+
+            Assert.Equal(["123456", "123457"], RsuJson.CheckedIn(root));
+            Assert.Empty(RsuJson.CheckedIn(Json("""{"checkin_timestamps":[]}""")));
+        }
+
         private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
 
         [Fact]
@@ -178,6 +188,26 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task Check_ins_are_paged_for_the_whole_race()
+        {
+            server.Responder = request =>
+            {
+                int count = request.Query["page"] == "1" ? RunsignupHandlers.CheckinsPerPage : 2;
+                string items = string.Join(",", Enumerable.Range(0, count).Select(i => $$$"""{"registration_id":{{{request.Query["page"]}}}{{{i:D4}}},"checkin_ts":1730113200}"""));
+                return (HttpStatusCode.OK, $$"""{"checkin_timestamps":[{{items}}]}""");
+            };
+
+            HashSet<string> checkedIn = await RunsignupHandlers.GetCheckedIn(api, "42");
+
+            Assert.Equal(RunsignupHandlers.CheckinsPerPage + 2, checkedIn.Count);
+            Assert.Contains("20001", checkedIn);
+            FakeApiServer.Request first = server.Requests[0];
+            Assert.Equal("rest/v2/participants/checkin-timestamps.json", first.Path);
+            Assert.Equal(("42", "1", RunsignupHandlers.CheckinsPerPage.ToString()), (first.Query["race_id"], first.Query["page"], first.Query["num"]));
+            Assert.Equal("2", server.Requests[1].Query["page"]);
+        }
+
+        [Fact]
         public async Task Participants_are_paged_until_a_short_page()
         {
             server.Responder = request =>
@@ -261,6 +291,35 @@ namespace Chronokeep.Test.Network
         private List<Participant> People() => Db.GetParticipants(theEvent.Identifier);
 
         private Participant One(string reg) => People().Single(p => p.EventSpecific.ExternalId == "rsu-" + reg);
+
+        [Fact]
+        public void Runsignup_check_ins_check_people_in_and_stay_when_it_stops_listing_them()
+        {
+            Download(new RsuDownloadData { Participants = [Person("1"), Person("2", "Bo")], CheckedIn = ["1"] });
+
+            Assert.True(One("1").IsCheckedIn);
+            Assert.False(One("2").IsCheckedIn);
+
+            RsuDownloadSummary summary = Download(new RsuDownloadData { Participants = [Person("1"), Person("2", "Bo")], CheckedIn = ["2"] });
+
+            Assert.True(One("1").IsCheckedIn);
+            Assert.True(One("2").IsCheckedIn);
+            Assert.Equal(1, summary.Updated);
+        }
+
+        [Fact]
+        public void People_edited_in_chronokeep_still_take_a_runsignup_check_in()
+        {
+            Participant local = AddParticipant(theEvent.Identifier, fiveK, "7", first: "Ann", last: "Lee", birthday: "1990/01/02");
+            local.EventSpecific.Version = local.EventSpecific.UploadedVersion + 1;
+            Db.UpdateParticipant(local);
+
+            Download(new RsuDownloadData { Participants = [Person("1", bib: "99")], CheckedIn = ["1"] });
+
+            Participant ann = Assert.Single(People());
+            Assert.Equal("7", ann.Bib);
+            Assert.True(ann.IsCheckedIn);
+        }
 
         [Fact]
         public void New_registrations_are_added_in_their_mapped_distance()
@@ -776,6 +835,81 @@ namespace Chronokeep.Test.Network
             Assert.NotEmpty(eventRequests);
             Assert.All(eventRequests, r => Assert.Equal("2", r.Query["event_id"]));
             Assert.Empty(summary.UnmappedEvents);
+        }
+    }
+
+    /// <summary>Check-ins coming from and going to Chronokeep Results.</summary>
+    public class ResultsCheckinTests : DatabaseTestBase
+    {
+        private readonly Event theEvent;
+        private readonly Distance fiveK;
+
+        public ResultsCheckinTests()
+        {
+            theEvent = AddEvent(makeCurrent: true);
+            fiveK = AddDistance(theEvent.Identifier, "5K");
+            Db.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "X");
+        }
+
+        private ApiPerson FromResults(Participant p, string bib, bool checkedIn) => new()
+        {
+            Identifier = $"X-{p.EventSpecific.Identifier}",
+            Bib = bib,
+            First = p.FirstName,
+            Last = p.LastName,
+            Birthdate = p.Birthdate,
+            Distance = fiveK.Name,
+            Gender = p.Gender,
+            CheckedIn = checkedIn,
+        };
+
+        private Participant Saved(Participant p) => Db.GetParticipants(theEvent.Identifier).Single(x => x.EventSpecific.Identifier == p.EventSpecific.Identifier);
+
+        [Fact]
+        public void A_check_in_on_results_checks_them_in_here()
+        {
+            Participant ann = AddParticipant(theEvent.Identifier, fiveK, "10", first: "Ann");
+            Participant bo = AddParticipant(theEvent.Identifier, fiveK, "11", first: "Bo");
+
+            ChronokeepParticipantSource.Download(Db, theEvent, [FromResults(ann, "10", true), FromResults(bo, "11", false)]);
+
+            Assert.True(Saved(ann).IsCheckedIn);
+            Assert.False(Saved(bo).IsCheckedIn);
+        }
+
+        [Fact]
+        public void Someone_checked_in_here_stays_checked_in_when_results_doesnt_say_so()
+        {
+            Participant ann = AddParticipant(theEvent.Identifier, fiveK, "10", first: "Ann");
+            ann.EventSpecific.CheckIn();
+            Db.UpdateParticipant(ann);
+
+            ChronokeepParticipantSource.Download(Db, theEvent, [FromResults(ann, "10", false)]);
+
+            Assert.True(Saved(ann).IsCheckedIn);
+        }
+
+        [Fact]
+        public void People_edited_here_or_without_a_bib_still_take_a_check_in()
+        {
+            Participant ann = AddParticipant(theEvent.Identifier, fiveK, "10", first: "Ann");
+            ann.EventSpecific.Version = ann.EventSpecific.UploadedVersion + 1;
+            Db.UpdateParticipant(ann);
+            Participant bo = AddParticipant(theEvent.Identifier, fiveK, "", first: "Bo");
+
+            ChronokeepParticipantSource.Download(Db, theEvent, [FromResults(ann, "10", true), FromResults(bo, "", true)]);
+
+            Assert.True(Saved(ann).IsCheckedIn);
+            Assert.True(Saved(bo).IsCheckedIn);
+        }
+
+        [Fact]
+        public void Uploads_say_who_is_checked_in()
+        {
+            Participant ann = AddParticipant(theEvent.Identifier, fiveK, "10", first: "Ann");
+            Assert.False(new ApiPerson(ann, "X-").CheckedIn);
+            ann.EventSpecific.CheckIn();
+            Assert.True(new ApiPerson(ann, "X-").CheckedIn);
         }
     }
 }

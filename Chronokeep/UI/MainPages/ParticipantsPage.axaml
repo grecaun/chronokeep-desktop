@@ -50,6 +50,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <Style Selector="DataGridRow.conflict">
             <Setter Property="Background" Value="#40FFB300"/>
         </Style>
+        <Style Selector="DataGridRow.checkedin">
+            <Setter Property="Background" Value="#3043A047"/>
+        </Style>
     </UserControl.Styles>
      <Grid ColumnDefinitions="*,250">
          <ScrollViewer
