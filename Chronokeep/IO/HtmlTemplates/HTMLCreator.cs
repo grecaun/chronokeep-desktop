@@ -207,9 +207,9 @@ namespace Chronokeep.IO.HtmlTemplates
             }
             participantName = result.First;
             time = result.ChipTimeNoMilliseconds;
-            // The certificate site reads exactly four path parts and URL-decodes each one,
+            // The website's certificate page reads exactly four path parts and URL-decodes each one,
             // so encode them in case a name contains '/', '#', '?', '+' or '%'.
-            certificateUrl = "https://cert.chronokeep.com/"
+            certificateUrl = "https://www.chronokeep.com/certificate/"
                 + $"{Uri.EscapeDataString($"{result.First} {result.Last}")}/"
                 + $"{Uri.EscapeDataString($"{eventName}{distanceName}")}/"
                 + $"{Uri.EscapeDataString(time)}/"

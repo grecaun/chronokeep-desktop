@@ -26,12 +26,14 @@ namespace Chronokeep.Test.Logic
         private static string Field(HtmlCertificateEmailTemplate t, string name)
             => (string)typeof(HtmlCertificateEmailTemplate).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(t)!;
 
-        /// <summary>The certificate site's route is /:name/:event/:time/:date and it URL-decodes each part.</summary>
+        /// <summary>The website's certificate route is /certificate/:name/:event/:time/:date and it URL-decodes each part.</summary>
         private static string[] CertificateSegments(HtmlCertificateEmailTemplate t)
         {
             Uri uri = new(Field(t, "certificateUrl"));
-            Assert.Equal("cert.chronokeep.com", uri.Host);
-            return [.. uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString)];
+            Assert.Equal("www.chronokeep.com", uri.Host);
+            string[] parts = uri.AbsolutePath.Trim('/').Split('/');
+            Assert.Equal("certificate", parts[0]);
+            return [.. parts.Skip(1).Select(Uri.UnescapeDataString)];
         }
 
         [Fact]
