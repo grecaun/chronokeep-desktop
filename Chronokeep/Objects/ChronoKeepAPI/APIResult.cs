@@ -49,6 +49,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             LocalTime = start.ToUniversalTime().AddSeconds(result.Seconds).AddMilliseconds(result.Milliseconds).ToLocalTime().ToString("o");
             Division = result.Division;
             DivisionRanking = result.DivisionPlace;
+            DistanceType = Event.ApiType(theEvent.ResultScoringType(result));
             if (result.Status == Constants.Timing.TIMERESULT_STATUS_DNF)
             {
                 Type = Constants.Timing.API_TYPE_DNF;
@@ -132,6 +133,9 @@ namespace Chronokeep.Objects.ChronoKeepAPI
         public string Division { get; set; }
         [JsonPropertyName("division_ranking")]
         public int DivisionRanking { get; set; }
+        /// <summary>How the result's distance is scored, so a mixed event shows each distance its own way.</summary>
+        [JsonPropertyName("distance_type")]
+        public string DistanceType { get; set; } = "";
     }
 }
 

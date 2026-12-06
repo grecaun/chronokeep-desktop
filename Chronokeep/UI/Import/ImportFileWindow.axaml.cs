@@ -233,7 +233,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                             // don't create an unused "Default Distance" for it.
                             if (noDistance && distances.Count > 0) continue;
                             if (divHashName.TryGetValue(nameFromFile, out Distance? dist)) continue;
-                            dist = new Distance(id.NameFromFile.Trim(), theEvent.Identifier);
+                            dist = new Distance(id.NameFromFile.Trim(), theEvent.Identifier) { ScoringType = theEvent.ScoringType(null) };
                             database.AddDistance(dist);
                             dist.Identifier = database.GetDistanceId(dist);
                             divHashName[nameFromFile] = dist;
@@ -264,7 +264,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                     }
                     else
                     {
-                        backyardDistance = new Distance("Backyard", theEvent.Identifier);
+                        backyardDistance = new Distance("Backyard", theEvent.Identifier) { ScoringType = theEvent.ScoringType(null) };
                         database.AddDistance(backyardDistance);
                         backyardDistance.Identifier = database.GetDistanceId(backyardDistance);
                         window?.UpdateRegistrationDistances();

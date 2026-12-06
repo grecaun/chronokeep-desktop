@@ -99,7 +99,8 @@ namespace Chronokeep.Objects
                     break;
                 }
             }
-            switch (theEvent.EventType)
+            ScoringType = ScoringTypeFor(theEvent, distance, linkedDistanceName, distances);
+            switch (ScoringType)
             {
                 case Constants.Timing.EVENT_TYPE_TIME when Constants.Timing.SEGMENT_FINISH == SegmentId:
                 {
@@ -333,6 +334,7 @@ namespace Chronokeep.Objects
                 Constants.Timing.DISTANCE_TYPE_LATE => "L",
                 Constants.Timing.DISTANCE_TYPE_VIRTUAL => "V",
                 Constants.Timing.DISTANCE_TYPE_DROP => "D",
+                Constants.Timing.DISTANCE_TYPE_NOT_RANKED => "N",
                 _ => ""
             };
             return Anonymous ? $"A{output}" : output;
@@ -341,7 +343,16 @@ namespace Chronokeep.Objects
         public DateTime SystemTime { get => systemTime; set => systemTime = value; }
 
         public string SysTime => systemTime.ToString("MMM dd HH:mm:ss.fff");
-        public string ChipLapTime => theEvent is { EventType: Constants.Timing.EVENT_TYPE_TIME } ? LapTime : ChipTime;
+        public string ChipLapTime => theEvent != null && Constants.Timing.EVENT_TYPE_TIME == ScoringType ? LapTime : ChipTime;
+
+        /// <summary>
+        /// How the result is scored (an EVENT_TYPE value). It's the event's type, unless the event is mixed, where it's
+        /// the type of the person's distance.
+        /// </summary>
+        public int ScoringType { get; private set; } = Constants.Timing.EVENT_TYPE_DISTANCE;
+
+        private static int ScoringTypeFor(Event theEvent, string distance, string linkedDistanceName, Dictionary<string, Distance> distances)
+            => theEvent.ScoringType(distances.GetValueOrDefault(linkedDistanceName.Length > 0 ? linkedDistanceName : distance));
         public string ChipTime { get; set; }
         public string ChipTimeNoMilliseconds => ChipTime.Split('.').Length > 0 ? ChipTime.Split('.')[0] : ChipTime;
         public string Gender { get; private set; } = "";
@@ -465,7 +476,8 @@ namespace Chronokeep.Objects
                     break;
                 }
             }
-            switch (iEvent.EventType)
+            ScoringType = ScoringTypeFor(iEvent, RealDistanceName, LinkedDistanceName, distances);
+            switch (ScoringType)
             {
                 case Constants.Timing.EVENT_TYPE_TIME when Constants.Timing.SEGMENT_FINISH == SegmentId:
                 {

@@ -1597,7 +1597,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         List<TimeResult> output = [.. finishTimes.Where(x => !x.Removed)];
         if (Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType)
         {
-            output = [.. output
+            // In a mixed event only the people in distances with laps are cut down to their last one.
+            output = [.. output.Where(x => Constants.Timing.EVENT_TYPE_DISTANCE == x.ScoringType),
+                .. output
+                .Where(x => Constants.Timing.EVENT_TYPE_DISTANCE != x.ScoringType)
                 .GroupBy(x => (x.EventSpecificId, x.UnknownId))
                 .Select(x => x.MaxBy(y => y.Occurrence)!)];
         }

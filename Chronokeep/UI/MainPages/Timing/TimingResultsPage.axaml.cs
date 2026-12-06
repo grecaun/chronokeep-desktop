@@ -50,6 +50,10 @@ public partial class TimingResultsPage : UserControl, ISubPage
         {
             ChipTimeHeader.Text = "Lap Time";
         }
+        else if (theEvent is { IsMixed: true })
+        {
+            ChipTimeHeader.Text = "Chip / Lap Time";
+        }
         if (!theEvent!.DisplayPlacements)
         {
             HidePlacements();
@@ -84,15 +88,19 @@ public partial class TimingResultsPage : UserControl, ISubPage
             case PeopleType.UNKNOWN:
                 newResults.RemoveAll(TimeResult.IsKnown);
                 break;
-            case PeopleType.UNKNOWN_FINISHES when Constants.Timing.EVENT_TYPE_TIME == theEvent!.EventType:
+            case PeopleType.UNKNOWN_FINISHES when theEvent!.Scores(Constants.Timing.EVENT_TYPE_TIME):
                 {
                     Log.D("UI.Timing.TimingResultsPage", "Time based event.");
+                    // People in time based distances only show their last lap.
                     Dictionary<int, TimeResult> validResults = [];
-                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId))
+                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId
+                        && Constants.Timing.EVENT_TYPE_TIME == result.ScoringType))
                     {
                         validResults[result.EventSpecificId] = result;
                     }
-                    newResults.RemoveAll(x => !validResults.ContainsValue(x) && TimeResult.IsKnown(x));
+                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType
+                        ? !validResults.ContainsValue(x) && TimeResult.IsKnown(x)
+                        : TimeResult.IsNotFinishOrKnown(x));
                     break;
                 }
             case PeopleType.UNKNOWN_FINISHES:
@@ -101,15 +109,19 @@ public partial class TimingResultsPage : UserControl, ISubPage
             case PeopleType.UNKNOWN_STARTS:
                 newResults.RemoveAll(TimeResult.IsNotStartOrKnown);
                 break;
-            case PeopleType.FINISHES when Constants.Timing.EVENT_TYPE_TIME == theEvent!.EventType:
+            case PeopleType.FINISHES when theEvent!.Scores(Constants.Timing.EVENT_TYPE_TIME):
                 {
                     Log.D("UI.Timing.TimingResultsPage", "Time based event.");
+                    // People in time based distances only show their last lap.
                     Dictionary<int, TimeResult> validResults = [];
-                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId))
+                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId
+                        && Constants.Timing.EVENT_TYPE_TIME == result.ScoringType))
                     {
                         validResults[result.EventSpecificId] = result;
                     }
-                    newResults.RemoveAll(x => !validResults.ContainsValue(x));
+                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType
+                        ? !validResults.ContainsValue(x)
+                        : TimeResult.IsNotFinish(x));
                     break;
                 }
             case PeopleType.FINISHES:

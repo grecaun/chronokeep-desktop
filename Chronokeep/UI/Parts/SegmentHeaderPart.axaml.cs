@@ -23,10 +23,11 @@ namespace Chronokeep.UI.Parts;
 
 public partial class SegmentHeaderPart : UserControl
 {
-    public SegmentHeaderPart(Event theEvent)
+    /// <param name="scoringType">How the distance the segments are for is scored.</param>
+    public SegmentHeaderPart(int scoringType)
     {
         InitializeComponent();
-        if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType) return;
+        if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType) return;
         Occurrence.Height = 0;
         Occurrence.IsVisible = false;
     }

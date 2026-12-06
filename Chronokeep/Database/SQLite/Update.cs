@@ -1813,6 +1813,16 @@ namespace Chronokeep.Database.SQLite
                         command = connection.CreateCommand();
                         command.CommandText = $"UPDATE settings SET value='76' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
+                        goto case 76;
+                    case 76:
+                        // Version 77: each distance can be scored its own way in a mixed event.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 76.");
+                        command = connection.CreateCommand();
+                        command.CommandText = $"ALTER TABLE distances ADD COLUMN distance_scoring_type INTEGER NOT NULL DEFAULT {Constants.Timing.EVENT_TYPE_DISTANCE};" +
+                            "UPDATE distances SET distance_scoring_type=(SELECT event_type FROM events WHERE events.event_id=distances.event_id) " +
+                            "WHERE EXISTS (SELECT 1 FROM events WHERE events.event_id=distances.event_id);" +
+                            $"UPDATE settings SET value='77' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
                         break;
 
                 }

@@ -35,13 +35,13 @@ namespace Chronokeep.Timing.Routines
             // Pre-process information we'll need to fully process chip reads
             // Get start TimeResults
             Dictionary<string, TimeResult> startTimes = [];
-            foreach (TimeResult result in database.GetStartTimes(theEvent.Identifier))
+            foreach (TimeResult result in ScoringFilter.Only(theEvent, dictionary, database.GetStartTimes(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE))
             {
                 startTimes[result.Identifier] = result;
             }
             // Get finish TimeResults
             Dictionary<string, TimeResult> finishTimes = [];
-            foreach (TimeResult result in database.GetFinishTimes(theEvent.Identifier))
+            foreach (TimeResult result in ScoringFilter.Only(theEvent, dictionary, database.GetFinishTimes(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE))
             {
                 finishTimes[result.Identifier] = result;
             }
@@ -49,7 +49,7 @@ namespace Chronokeep.Timing.Routines
             Dictionary<int, TimeResult> lastSeen = [];
             // The occurrence each read was scored as. It can't be counted, since missed reads are skipped over.
             Dictionary<int, int> savedOccurrences = [];
-            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+            foreach (TimeResult result in ScoringFilter.Only(theEvent, dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE))
             {
                 savedOccurrences[result.ReadId] = result.Occurrence;
                 // if there is no time result,
@@ -80,7 +80,7 @@ namespace Chronokeep.Timing.Routines
             Dictionary<string, ChipRead> bibDnsDictionary = [];
             Dictionary<string, ChipRead> chipDnsDictionary = [];
 
-            List<ChipRead> allChipReads = database.GetUsefulChipReads(theEvent.Identifier);
+            List<ChipRead> allChipReads = ScoringFilter.Only(theEvent, dictionary, database.GetUsefulChipReads(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE);
             allChipReads.Sort();
             List<ChipRead> setUnknown = [];
 
@@ -960,7 +960,7 @@ namespace Chronokeep.Timing.Routines
         public static List<TimeResult> ProcessPlacements(Event theEvent, IdbInterface database, TimingDictionary dictionary)
         {
             List<TimeResult> output = [];
-            List<TimeResult> allResults = database.GetTimingResults(theEvent.Identifier);
+            List<TimeResult> allResults = ScoringFilter.Only(theEvent, dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE);
             // Keep track of the places everyone has so we can check if they've changed.
             SavedPlaces savedPlaces = new(allResults);
             // Get a list of all segments
@@ -1025,6 +1025,14 @@ namespace Chronokeep.Timing.Routines
                 res.ClearPlaces();
             }
             int removed = segmentResults.RemoveAll(x => x.IsDnf() || x.IsDns() || x.Removed);
+            // People in a not ranked distance keep their results in order but take no place.
+            List<TimeResult> notRankedResults = segmentResults.FindAll(x => Constants.Timing.DISTANCE_TYPE_NOT_RANKED == x.Type);
+            foreach (TimeResult res in notRankedResults)
+            {
+                res.ClearPlaces();
+                res.Status = Constants.Timing.TIMERESULT_STATUS_PROCESSED;
+            }
+            segmentResults.RemoveAll(x => Constants.Timing.DISTANCE_TYPE_NOT_RANKED == x.Type);
             Log.D("Timing.Routines.DistanceRoutine", $"{dnfResults.Count} Result(s) in DNFResults - {removed} Result(s) removed from segmentResults");
             // Get Dictionaries for storing ranked results (division, age group, gender, overall)
             // The key is as follows: (Distance ID, Division)
@@ -1119,6 +1127,7 @@ namespace Chronokeep.Timing.Routines
                     RankRestByChip(results, dictionary, x => x.DivisionPlace, (x, place) => x.DivisionPlace = place);
                 }
             }
+            segmentResults.AddRange(notRankedResults);
             segmentResults.AddRange(dnfResults);
             return segmentResults;
         }

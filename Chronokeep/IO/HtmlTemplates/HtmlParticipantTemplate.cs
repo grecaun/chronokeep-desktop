@@ -236,7 +236,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("                <div class=\"container-lg lg-max-width m-4 mx-auto shadow p-5\">\n                    <table class=\"table table-sm text-center\">\n                        ");
             
             #line 78 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
- if (theEvent.EventType == Constants.Timing.EVENT_TYPE_TIME) { 
+ if (resultList.Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { 
             
             #line default
             #line hidden

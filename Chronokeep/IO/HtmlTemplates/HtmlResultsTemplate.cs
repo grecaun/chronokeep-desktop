@@ -156,7 +156,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t<table class=\"table table-sm\">\n\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line 46 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
- if (theEvent.EventType == Constants.Timing.EVENT_TYPE_TIME) { 
+ if (distanceResults[d].Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { 
             
             #line default
             #line hidden
@@ -464,7 +464,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</div>\n\t\t\t\t\t\t");
             
             #line 137 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
- if (theEvent.EventType == Constants.Timing.EVENT_TYPE_DISTANCE) { 
+ if (theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) { 
             
             #line default
             #line hidden

@@ -202,7 +202,7 @@ namespace Chronokeep.Network
         private static TimeResult? GetPrintResult(Event theEvent, List<TimeResult> results)
         {
             TimeResult? output = results.Find(r => r.Finish);
-            if (Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType)
+            if (Constants.Timing.EVENT_TYPE_DISTANCE != (results.Count > 0 ? theEvent.ResultScoringType(results[0]) : theEvent.ScoringType(null)))
             {
                 output = results.Where(r => r.Finish && !r.IsDnf() && !r.IsDns()).MaxBy(r => r.Occurrence);
             }
@@ -395,7 +395,7 @@ namespace Chronokeep.Network
                                     int numberAgeGroup = NumberAgeGroupParticipants.GetValueOrDefault((res.DistanceName, res.Gender, res.AgeGroupName), 0);
                                     distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
                                     // Each loop of a backyard ultra has two occurrences, the odd one is its finish.
-                                    int laps = theEvent!.EventType switch
+                                    int laps = res.ScoringType switch
                                     {
                                         Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
                                         Constants.Timing.EVENT_TYPE_TIME => res.Occurrence,
@@ -574,12 +574,12 @@ namespace Chronokeep.Network
                             name = ev.Name,
                             year = ev.YearCode,
                             date = ev.LongDate,
-                            type = Constants.Timing.EVENT_TYPE_TIME == ev.EventType ? "time"
-                                : Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == ev.EventType ? "backyardultra"
-                                : "distance",
+                            type = Event.ApiType(ev.EventType),
                             ranking = RankingType.Chip == ev.RankedBy ? "chip" : RankingType.Mixed == ev.RankedBy ? "mixed" : "gun",
                         },
                         certifications,
+                        // How each distance is scored, so a mixed event shows each one the right way.
+                        types = ev == null ? new Dictionary<string, string>() : distanceDictionary.Values.ToDictionary(d => d.Name, d => Event.ApiType(ev.ScoringType(d))),
                         results = results.OrderBy(r => r.Key, StringComparer.Ordinal).ToDictionary(r => r.Key, r => r.Value),
                     };
                     output = JsonSerializer.SerializeToUtf8Bytes(data);

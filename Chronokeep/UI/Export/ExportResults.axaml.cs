@@ -72,8 +72,9 @@ public partial class ExportResults : ChronokeepWindow
             noOpen = true;
             return;
         }
-        // Check if we're distance based or time based
-        if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
+        // Check if we're distance based or time based. A mixed event has both.
+        bool byDistance = theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE);
+        if (byDistance)
         {
             commonHeaders.InsertRange(10, distanceHeaders);
             // Get the maximum number of segments.
@@ -95,12 +96,15 @@ public partial class ExportResults : ChronokeepWindow
                 }
             }
         }
-        else // Time based
+        if (!byDistance || theEvent.IsMixed) // Time based
         {
             commonHeaders.InsertRange(10, timeHeaders);
             // Remove "Chip Finish" and "Clock Finish" from the headers list.
-            commonHeaders.Remove("Chip Finish");
-            commonHeaders.Remove("");
+            if (!byDistance)
+            {
+                commonHeaders.Remove("Chip Finish");
+                commonHeaders.Remove("");
+            }
             // Get the maximum number of laps a person completed.
             // if greater than 0, add LAP 1...X to the list of common headers
             int maxNumSegments1 = database.GetSegmentTimes(theEvent.Identifier, Constants.Timing.SEGMENT_FINISH).Select(result => GetLap(theEvent, result)).Prepend(0).Max();
@@ -176,6 +180,10 @@ public partial class ExportResults : ChronokeepWindow
     // Unknown runners share an event specific id, so they're told apart by their bib.
     private static (int, string) ResultKey(int eventSpecificId, string bib) =>
         (eventSpecificId, Constants.Timing.TIMERESULT_DUMMYPERSON == eventSpecificId ? bib : "");
+
+    // How someone is scored, from their results. Everyone else is scored the way the event scores people it doesn't know.
+    private static int ScoringType(Event theEvent, Dictionary<(int, string), List<TimeResult>> resultDictionary, (int, string) key)
+        => resultDictionary.TryGetValue(key, out List<TimeResult>? scored) && scored.Count > 0 ? theEvent.ResultScoringType(scored[0]) : theEvent.ScoringType(null);
 
     // The lap a result is the finish of, or 0 if it didn't finish one. Each loop of a backyard ultra has two
     // occurrences, an even one for its start and an odd one for its finish. DNF and DNS aren't laps.
@@ -371,7 +379,7 @@ public partial class ExportResults : ChronokeepWindow
             {
                 line[divIx] = participant.EventSpecific.Division;
             }
-            if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == ScoringType(theEvent, resultDictionary, partKey))
             {
                 if (resultDictionary.TryGetValue(partKey, out List<TimeResult>? oResList))
                 {
@@ -505,7 +513,7 @@ public partial class ExportResults : ChronokeepWindow
             {
                 line[bibIx] = bib;
             }
-            if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == ScoringType(theEvent, resultDictionary, bibKey))
             {
                 if (resultDictionary.TryGetValue(bibKey, out List<TimeResult>? resList))
                 {

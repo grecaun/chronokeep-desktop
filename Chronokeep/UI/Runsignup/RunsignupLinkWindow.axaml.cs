@@ -404,7 +404,7 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
             {
                 string name = ev.Name.Length > 0 ? ev.Name : $"Event {ev.EventId}";
                 Distance? existing = database.GetDistances(theEvent.Identifier).FirstOrDefault(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                distanceId = existing?.Identifier ?? database.AddDistance(new Distance(name, theEvent.Identifier));
+                distanceId = existing?.Identifier ?? database.AddDistance(new Distance(name, theEvent.Identifier) { ScoringType = theEvent.ScoringType(null) });
             }
             map.Add(new RegistrationDistance(theEvent.Identifier, ev.EventId, ev.Name, distanceId));
         }

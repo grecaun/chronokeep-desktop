@@ -61,6 +61,11 @@ namespace Chronokeep.Test.Network
             ApiController.SetUploadableTrue(1000);
             Semaphore waiter = (Semaphore)type.GetField("Waiter", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
             while (waiter.WaitOne(0)) { }
+            var sent = (Dictionary<string, string>)type.GetField("SentDistances", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            lock (sent)
+            {
+                sent.Clear();
+            }
         }
 
         private static bool WaitFor(Func<bool> condition, int timeoutMs = 8000)
@@ -125,6 +130,30 @@ namespace Chronokeep.Test.Network
 
             Assert.True(WaitFor(() => Db.GetNonUploadedResults(theEvent.Identifier).Count == 0), "The results were never uploaded.");
             Assert.True(Requests("results/add") >= 1);
+        }
+
+        [Fact]
+        public void Distances_changed_while_uploading_go_up_without_new_results()
+        {
+            LinkedEvent();
+            server.Responder = request => request.Path == "distances/add"
+                ? (HttpStatusCode.OK, $"{{\"distances\":{JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").GetRawText()}}}")
+                : (HttpStatusCode.OK, "{}");
+            Distance d = AddDistance(theEvent.Identifier);
+
+            Start();
+            Assert.True(WaitFor(() => Requests("distances/add") == 1), "The distances never went up.");
+            Assert.True(WaitFor(() => Requests("health") >= 2), "The loop stopped checking.");
+            Assert.Equal(1, Requests("distances/add"));
+
+            d.Certification = "CERT-2";
+            Db.UpdateDistance(d);
+
+            Assert.True(WaitFor(() => Requests("distances/add") == 2), "The changed distance never went up.");
+            lock (server.Requests)
+            {
+                Assert.Contains("CERT-2", server.Requests.Last(r => r.Path == "distances/add").Body);
+            }
         }
 
         [Fact]

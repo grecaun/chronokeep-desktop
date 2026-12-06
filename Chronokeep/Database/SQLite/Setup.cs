@@ -144,6 +144,7 @@ namespace Chronokeep.Database.SQLite
                     "distance_ranking_order INTEGER NOT NULL DEFAULT 0, " +
                     "distance_sms_enabled INTEGER NOT NULL DEFAULT 0, " +
                     "distance_upload_results INTEGER NOT NULL DEFAULT 1," +
+                    $"distance_scoring_type INTEGER NOT NULL DEFAULT {Constants.Timing.EVENT_TYPE_DISTANCE}," +
                     "UNIQUE (distance_name, event_id) ON CONFLICT IGNORE" +
                     ");");
                 queries.Add("CREATE TABLE IF NOT EXISTS timing_locations (" +

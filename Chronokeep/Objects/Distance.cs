@@ -45,7 +45,8 @@ namespace Chronokeep.Objects
         public Distance(int identifier, string name, int eventIdentifier,
             double distance, int distanceUnit, int finishLocation, int finishOccurrence,
             int startLocation, int startWithin, int wave, int startOffsetSeconds, int startOffsetMilliseconds,
-            int endseconds, int linkedDistance, int type, int ranking, bool smsEnabled, bool upload, string certification)
+            int endseconds, int linkedDistance, int type, int ranking, bool smsEnabled, bool upload, string certification,
+            int scoringType = Constants.Timing.EVENT_TYPE_DISTANCE)
         {
             Identifier = identifier;
             Name = name;
@@ -66,6 +67,7 @@ namespace Chronokeep.Objects
             SmsEnabled = smsEnabled;
             Upload = upload;
             Certification = certification;
+            ScoringType = scoringType;
         }
 
         public int Identifier { get; set; }
@@ -87,6 +89,11 @@ namespace Chronokeep.Objects
         public bool SmsEnabled { get; set; }
         public bool Upload { get; set; }
         public string Certification { get; set; } = "";
+        /// <summary>
+        /// How the distance is scored (an EVENT_TYPE value). Only used in mixed events; other events score every
+        /// distance their own way. Linked distances are scored the same way as the distance they're linked to.
+        /// </summary>
+        public int ScoringType { get; set; } = Constants.Timing.EVENT_TYPE_DISTANCE;
 
         public int CompareTo(Distance? other)
         {
@@ -123,6 +130,7 @@ namespace Chronokeep.Objects
             SmsEnabled = other.SmsEnabled;
             Upload = other.Upload;
             Certification = other.Certification;
+            ScoringType = other.ScoringType;
         }
 
         public void SetWaveTime(int iWave, long seconds, int milliseconds)

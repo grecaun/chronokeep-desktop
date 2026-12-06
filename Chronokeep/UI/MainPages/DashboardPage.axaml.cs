@@ -137,6 +137,11 @@ public partial class DashboardPage : UserControl, IMainPage
                 Content = "Backyard Ultra",
                 Tag = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA
             });
+            TypeBox.Items.Add(new ComboBoxItem
+            {
+                Content = "Mixed",
+                Tag = Constants.Timing.EVENT_TYPE_MIXED
+            });
         }
         ComboBoxItem? eventType = null;
         foreach (object? item in TypeBox.Items)
@@ -1036,6 +1041,15 @@ public partial class DashboardPage : UserControl, IMainPage
             if (typedName != theEvent.Name || typedDate != theEvent.Date)
             {
                 DialogBox.AsyncShow($"There's already an event named {typedName} on {EventDates.Display(typedDate)}, so the changes weren't saved.");
+            }
+            // Every distance is scored the event's way unless it's mixed, which keeps what each distance has.
+            if (!theEvent.IsMixed)
+            {
+                foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d.ScoringType != theEvent.EventType))
+                {
+                    d.ScoringType = theEvent.EventType;
+                    database.UpdateDistance(d);
+                }
             }
             // If distance specific segments are being enabled/disabled then reset all segments
             // so no residual segments stay around.

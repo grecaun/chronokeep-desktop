@@ -41,6 +41,8 @@ public partial class DistancePart : UserControl
     private readonly DistancesPage page;
     private readonly Distance theDistance;
     private readonly Dictionary<int, Distance> distanceDictionary;
+    private readonly DistancePart? parent;
+    private readonly bool mixed;
 
     [GeneratedRegex("[^0-9.]")]
     private static partial Regex AllowedWithDot();
@@ -56,6 +58,8 @@ public partial class DistancePart : UserControl
         otherDistances.Remove(distance);
         this.page = page;
         theDistance = distance;
+        this.parent = parent;
+        mixed = theEvent.IsMixed;
         uploadSpecific = theEvent.UploadSpecific;
         InitializeComponent();
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
@@ -137,7 +141,7 @@ public partial class DistancePart : UserControl
         {
             DistanceUnit.SelectedIndex = 0;
         }
-        if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
+        // Both are filled in, since a distance in a mixed event can be changed between distance and time based.
         {
             ComboBoxItem? selected = null;
             for (int i = 1; i <= maxOccurrences; i++)
@@ -162,17 +166,7 @@ public partial class DistancePart : UserControl
                 FinishOccurrence.SelectedIndex = 0;
             }
         }
-        else
         {
-            DockPanel limitPanel = new();
-            limitPanel.Children.Add(new TextBlock()
-            {
-                Text = "Max Time",
-                Width = 65,
-                FontSize = 12,
-                Margin = new Thickness(10, 0, 0, 0),
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            });
             string limit = string.Format(LimitFormat, theDistance.EndSeconds / 3600,
                 theDistance.EndSeconds % 3600 / 60, theDistance.EndSeconds % 60);
             TimeLimit.Text = limit;
@@ -236,6 +230,12 @@ public partial class DistancePart : UserControl
                 Content = "Virtual",
                 Tag = Constants.Timing.DISTANCE_TYPE_VIRTUAL
             });
+        TypeBox.Items.Add(
+            new ComboBoxItem
+            {
+                Content = "Not Ranked",
+                Tag = Constants.Timing.DISTANCE_TYPE_NOT_RANKED
+            });
         Ranking.Text = theDistance.Ranking.ToString();
         Ranking.IsEnabled = true;
         switch (theDistance.Type)
@@ -257,6 +257,11 @@ public partial class DistancePart : UserControl
             case Constants.Timing.DISTANCE_TYPE_VIRTUAL:
                 TypeBox.SelectedIndex = 5;
                 break;
+            case Constants.Timing.DISTANCE_TYPE_NOT_RANKED:
+                Ranking.Text = "0";
+                Ranking.IsEnabled = false;
+                TypeBox.SelectedIndex = 6;
+                break;
             case Constants.Timing.DISTANCE_TYPE_NORMAL:
                 TypeBox.SelectedIndex = 0;
                 break;
@@ -267,11 +272,24 @@ public partial class DistancePart : UserControl
         LinkedPanel.IsVisible = parent != null;
         RankPanel.IsVisible = parent != null;
         AltRemoveBtn.IsVisible = parent != null;
-        CertPanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType && parent == null;
         IntervalBlock.IsVisible = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType;
-        MaxTimePanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType;
-        // Linked distances use the occurrence of the distance they're linked to.
-        OccurrencePanel.IsVisible = Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType && parent == null;
+        // Linked distances are scored the same way as the distance they're linked to, so only main distances
+        // in a mixed event pick how they're scored.
+        int scoringType = parent != null ? parent.ScoringTypeShown : theEvent.ScoringType(theDistance);
+        ScoringBox.Items.Clear();
+        ScoringBox.Items.Add(new ComboBoxItem
+        {
+            Content = "Distance",
+            Tag = Constants.Timing.EVENT_TYPE_DISTANCE
+        });
+        ScoringBox.Items.Add(new ComboBoxItem
+        {
+            Content = "Time",
+            Tag = Constants.Timing.EVENT_TYPE_TIME
+        });
+        ScoringBox.SelectedIndex = Constants.Timing.EVENT_TYPE_TIME == scoringType ? 1 : 0;
+        ScoringPanel.IsVisible = mixed && parent == null;
+        ShowScoringType(scoringType);
         if (theEvent.EventType == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)
         {
             AddSubButton.IsEnabled = false;
@@ -288,6 +306,28 @@ public partial class DistancePart : UserControl
     public Distance GetDistance()
     {
         return theDistance;
+    }
+
+    /// <summary>How the distance is scored with what's picked right now.</summary>
+    internal int ScoringTypeShown { get; private set; }
+
+    /// <summary>Shows what's set for a distance scored this way.</summary>
+    private void ShowScoringType(int scoringType)
+    {
+        ScoringTypeShown = scoringType;
+        bool byDistance = Constants.Timing.EVENT_TYPE_DISTANCE == scoringType;
+        CertPanel.IsVisible = byDistance && parent == null;
+        MaxTimePanel.IsVisible = !byDistance;
+        // Linked distances use the occurrence of the distance they're linked to.
+        OccurrencePanel.IsVisible = byDistance && parent == null;
+    }
+
+    private void ScoringBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ScoringBox.SelectedItem is ComboBoxItem { Tag: int scoringType } && ScoringPanel.IsVisible)
+        {
+            ShowScoringType(scoringType);
+        }
     }
 
     public void UpdateDistance()
@@ -362,6 +402,15 @@ public partial class DistancePart : UserControl
             theDistance.Ranking = rankVal;
         }
         theDistance.Type = TypeBox.SelectedItem != null ? (int)((ComboBoxItem)TypeBox.SelectedItem).Tag! : Constants.Timing.DISTANCE_TYPE_NORMAL;
+        // Only a mixed event picks how each distance is scored; the event's type is set on its distances when it's saved.
+        if (parent != null)
+        {
+            theDistance.ScoringType = parent.GetDistance().ScoringType;
+        }
+        else if (mixed && ScoringBox.SelectedItem is ComboBoxItem { Tag: int scoringType })
+        {
+            theDistance.ScoringType = scoringType;
+        }
     }
 
     private void SelectAll(object? sender, FocusChangedEventArgs e)
@@ -383,7 +432,8 @@ public partial class DistancePart : UserControl
 
     private void TypeBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (TypeBox.SelectedIndex == 2)
+        // Late starts and not ranked distances don't use a rank priority.
+        if (TypeBox.SelectedItem is ComboBoxItem { Tag: Constants.Timing.DISTANCE_TYPE_LATE or Constants.Timing.DISTANCE_TYPE_NOT_RANKED })
         {
             Ranking.Text = "0";
             Ranking.IsEnabled = false;

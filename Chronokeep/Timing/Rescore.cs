@@ -20,6 +20,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
+using Chronokeep.Timing.Routines;
 using Chronokeep.Timing.API;
 using System;
 using System.Collections.Generic;
@@ -97,7 +98,7 @@ namespace Chronokeep.Timing
                 // Someone who did not finish can't have a finish, or anything from after they dropped.
                 if (dnfs.TryGetValue(result.UnknownId, out ChipRead? dnf)
                     && !result.IsDnf() && Constants.Timing.SEGMENT_START != result.SegmentId
-                    && (result.SystemTime > dnf.Time || (result.Finish && Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)))
+                    && (result.SystemTime > dnf.Time || (result.Finish && Constants.Timing.EVENT_TYPE_DISTANCE == ScoringFilter.TypeOf(theEvent, dictionary, result))))
                 {
                     Log.D("Timing.Rescore", "DNF found for someone already scored.");
                     return true;
@@ -126,11 +127,12 @@ namespace Chronokeep.Timing
             foreach (ChipRead entry in entries.Where(x => !scored.Contains(Identifier(x))))
             {
                 int status = statuses.GetValueOrDefault(entry.Bib, -1);
+                int scoringType = ScoringFilter.TypeOf(theEvent, dictionary, entry);
                 bool dns = Constants.Timing.CHIPREAD_STATUS_DNS == entry.Status;
                 // DNS takes over from DNF.
                 if (dns ? dictionary.DnsBibs.Contains(entry.Bib) || dictionary.DnsChips.Contains(entry.ChipNumber)
-                    : Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType ? Identifier(entry).Length > 0
-                    : Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? status is Constants.Timing.EVENTSPECIFIC_UNKNOWN or Constants.Timing.EVENTSPECIFIC_STARTED
+                    : Constants.Timing.EVENT_TYPE_DISTANCE == scoringType ? Identifier(entry).Length > 0
+                    : Constants.Timing.EVENT_TYPE_TIME == scoringType ? status is Constants.Timing.EVENTSPECIFIC_UNKNOWN or Constants.Timing.EVENTSPECIFIC_STARTED
                     : Constants.Timing.EVENTSPECIFIC_UNKNOWN == status)
                 {
                     return true;

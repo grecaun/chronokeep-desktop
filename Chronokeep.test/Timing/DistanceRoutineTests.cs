@@ -530,6 +530,34 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void Not_ranked_linked_distance_takes_no_place_and_leaves_places_to_the_rest()
+        {
+            SetupEvent();
+            var main = AddRaceDistance("Half");
+            var notRanked = AddRaceDistance("Half Not Ranked", x =>
+            {
+                x.LinkedDistance = main.Identifier;
+                x.Type = TimingConstants.DISTANCE_TYPE_NOT_RANKED;
+            });
+            AddRunner(main, "1");
+            AddRunner(notRanked, "2");
+            AddRunner(main, "3");
+            ReadAt(Chip("1"), 1200);
+            ReadAt(Chip("2"), 1000);              // fastest, but not ranked
+            ReadAt(Chip("3"), 1300);
+
+            ProcessDistance();
+
+            Assert.Equal(1, FinishFor("1").Place);
+            Assert.Equal(2, FinishFor("3").Place);
+            TimeResult unranked = FinishFor("2");
+            Assert.True(unranked.Place < 1);
+            Assert.True(unranked.GenderPlace < 1);
+            Assert.True(unranked.AgePlace < 1);
+            Assert.Equal("", unranked.PrettyPlaceStr);
+        }
+
+        [Fact]
         public void RerunningPlacements_IsStable()
         {
             SetupEvent();

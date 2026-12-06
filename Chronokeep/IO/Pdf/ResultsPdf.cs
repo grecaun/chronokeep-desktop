@@ -58,7 +58,8 @@ namespace Chronokeep.IO.Pdf
             {
                 Table table = NewTable(section, [PlaceWidth, BibWidth, nameWidth, PlaceWidth, GenderWidth, PlaceWidth, AgeGroupWidth, TimeWidth, TimeWidth]);
                 AddTitleRow(table, distance);
-                Row labels = AddLabelRow(table, ["Pl", "Bib", "Name", "Gender", "", "AG Pl", "", ClockLabel(theEvent), ChipLabel(theEvent)]);
+                int scoringType = ScoringType(theEvent, distanceResults[distance]);
+                Row labels = AddLabelRow(table, ["Pl", "Bib", "Name", "Gender", "", "AG Pl", "", ClockLabel(scoringType), ChipLabel(scoringType)]);
                 labels.Cells[3].MergeRight = 1;
                 labels.Cells[5].MergeRight = 1;
                 foreach (TimeResult r in distanceResults[distance])
@@ -72,8 +73,8 @@ namespace Chronokeep.IO.Pdf
                         hasGender ? r.PrettyGender : "",
                         hasGender ? r.AgePlaceStr : "",
                         r.AgeGroupName,
-                        ClockValue(theEvent, r),
-                        ChipValue(theEvent, r),
+                        ClockValue(scoringType, r),
+                        ChipValue(scoringType, r),
                         ]);
                 }
                 if (dnfResults.TryGetValue(distance, out List<TimeResult>? dnfs))
@@ -105,10 +106,11 @@ namespace Chronokeep.IO.Pdf
                 {
                     Table table = NewTable(section, [PlaceWidth, BibWidth, nameWidth, AgeGroupWidth, OverallWidth, TimeWidth, TimeWidth]);
                     AddTitleRow(table, GenderTitle(gender));
-                    AddLabelRow(table, ["Pl", "Bib", "Name", "AG", "Overall", ClockLabel(theEvent), ChipLabel(theEvent)]);
+                    int scoringType = ScoringType(theEvent, distanceResults[distance][gender]);
+                    AddLabelRow(table, ["Pl", "Bib", "Name", "AG", "Overall", ClockLabel(scoringType), ChipLabel(scoringType)]);
                     foreach (TimeResult r in distanceResults[distance][gender])
                     {
-                        AddRow(table, [r.GenderPlaceStr, r.Bib, r.PrettyParticipantName, r.AgeGroupName, r.PrettyPlaceStr, ClockValue(theEvent, r), ChipValue(theEvent, r)]);
+                        AddRow(table, [r.GenderPlaceStr, r.Bib, r.PrettyParticipantName, r.AgeGroupName, r.PrettyPlaceStr, ClockValue(scoringType, r), ChipValue(scoringType, r)]);
                     }
                     if (dnfResults.TryGetValue(distance, out Dictionary<string, List<TimeResult>>? dnfGenders)
                         && dnfGenders.TryGetValue(gender, out List<TimeResult>? dnfs))
@@ -143,10 +145,11 @@ namespace Chronokeep.IO.Pdf
                     AgeGroup group = ageGroups[ageGroupId];
                     Table table = NewTable(section, [PlaceWidth, BibWidth, nameWidth, OverallWidth, TimeWidth, TimeWidth]);
                     AddTitleRow(table, $"{GenderTitle(gender)} {group.StartAge} - {group.EndAge}");
-                    AddLabelRow(table, ["Pl", "Bib", "Name", "Overall", ClockLabel(theEvent), ChipLabel(theEvent)]);
+                    int scoringType = ScoringType(theEvent, distanceResults[distance][(ageGroupId, gender)]);
+                    AddLabelRow(table, ["Pl", "Bib", "Name", "Overall", ClockLabel(scoringType), ChipLabel(scoringType)]);
                     foreach (TimeResult r in distanceResults[distance][(ageGroupId, gender)])
                     {
-                        AddRow(table, [r.AgePlaceStr, r.Bib, r.PrettyParticipantName, r.PlaceStr, ClockValue(theEvent, r), ChipValue(theEvent, r)]);
+                        AddRow(table, [r.AgePlaceStr, r.Bib, r.PrettyParticipantName, r.PlaceStr, ClockValue(scoringType, r), ChipValue(scoringType, r)]);
                     }
                     if (dnfResults.TryGetValue(distance, out Dictionary<(int, string), List<TimeResult>>? dnfGroups)
                         && dnfGroups.TryGetValue((ageGroupId, gender), out List<TimeResult>? dnfs))
@@ -179,11 +182,12 @@ namespace Chronokeep.IO.Pdf
                 {
                     Table table = NewTable(section, [PlaceWidth, BibWidth, nameWidth, AgeWidth, TimeWidth, TimeWidth]);
                     AddTitleRow(table, group);
-                    AddLabelRow(table, ["Pl", "Bib", "Name", "Age", ClockLabel(theEvent), ChipLabel(theEvent)]);
+                    int scoringType = ScoringType(theEvent, distanceResults[distance][group]);
+                    AddLabelRow(table, ["Pl", "Bib", "Name", "Age", ClockLabel(scoringType), ChipLabel(scoringType)]);
                     int place = 1;
                     foreach (TimeResult r in distanceResults[distance][group])
                     {
-                        AddRow(table, [place.ToString(CultureInfo.InvariantCulture), r.Bib, r.ParticipantName, r.Age(theEvent.Date).ToString(CultureInfo.InvariantCulture), ClockValue(theEvent, r), ChipValue(theEvent, r)]);
+                        AddRow(table, [place.ToString(CultureInfo.InvariantCulture), r.Bib, r.ParticipantName, r.Age(theEvent.Date).ToString(CultureInfo.InvariantCulture), ClockValue(scoringType, r), ChipValue(scoringType, r)]);
                         place++;
                     }
                     AddGap(section);
@@ -375,17 +379,21 @@ namespace Chronokeep.IO.Pdf
             return output;
         }
 
-        private static string ClockLabel(Event theEvent) =>
-            Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? "Laps" : "Finish (Clock)";
+        /// <summary>How the people in a table are scored. Everyone in a distance is scored the same way.</summary>
+        private static int ScoringType(Event theEvent, List<TimeResult> results) =>
+            results.Count > 0 ? theEvent.ResultScoringType(results[0]) : theEvent.ScoringType(null);
 
-        private static string ChipLabel(Event theEvent) =>
-            Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? "Time" : "Finish (Chip)";
+        private static string ClockLabel(int scoringType) =>
+            Constants.Timing.EVENT_TYPE_TIME == scoringType ? "Laps" : "Finish (Clock)";
 
-        private static string ClockValue(Event theEvent, TimeResult result) =>
-            Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? result.Occurrence.ToString(CultureInfo.InvariantCulture) : TrimTime(result.Time);
+        private static string ChipLabel(int scoringType) =>
+            Constants.Timing.EVENT_TYPE_TIME == scoringType ? "Time" : "Finish (Chip)";
 
-        private static string ChipValue(Event theEvent, TimeResult result) =>
-            TrimTime(Constants.Timing.EVENT_TYPE_TIME == theEvent.EventType ? result.Time : result.ChipTime);
+        private static string ClockValue(int scoringType, TimeResult result) =>
+            Constants.Timing.EVENT_TYPE_TIME == scoringType ? result.Occurrence.ToString(CultureInfo.InvariantCulture) : TrimTime(result.Time);
+
+        private static string ChipValue(int scoringType, TimeResult result) =>
+            TrimTime(Constants.Timing.EVENT_TYPE_TIME == scoringType ? result.Time : result.ChipTime);
 
         /// <summary>
         /// Shows a time to the tenth of a second, 1:02:03.456 becomes 1:02:03.4.

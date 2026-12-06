@@ -59,12 +59,14 @@ public partial class DistanceSegmentHolderPart : UserControl
         }
         CopyFromDistance.SelectedIndex = 0;
         int finishOccurrences = 0;
-        SegmentItems.Add(new SegmentHeaderPart(theEvent));
+        // Segments for every distance in a mixed event are set up like a distance based one.
+        int scoringType = theEvent.ScoringType(distance, id => distances.Find(d => d.Identifier == id));
+        SegmentItems.Add(new SegmentHeaderPart(scoringType));
         //segmentHolder.Items.Add(new ASegmentHeader(theEvent));
         segments.Sort((x1, x2) => x1.CompareTo(x2));
         foreach (Segment s in segments)
         {
-            SegmentPart newSeg = new(theEvent, page, s, locations);
+            SegmentPart newSeg = new(theEvent, scoringType, page, s, locations);
             SegmentItems.Add(newSeg);
             //segmentHolder.Items.Add(newSeg);
             if (s.LocationId == Constants.Timing.LOCATION_FINISH || s.LocationId == Constants.Timing.LOCATION_START)

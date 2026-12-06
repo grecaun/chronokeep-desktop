@@ -40,7 +40,7 @@ public partial class SegmentPart : UserControl
     [GeneratedRegex("[^0-9.]+")]
     private static partial Regex AllowedChars();
 
-    public SegmentPart(Event theEvent, SegmentsPage page, Segment segment, List<TimingLocation> locations)
+    public SegmentPart(Event theEvent, int scoringType, SegmentsPage page, Segment segment, List<TimingLocation> locations)
     {
         InitializeComponent();
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
@@ -72,7 +72,7 @@ public partial class SegmentPart : UserControl
         SegName.Text = MySegment.Name;
         // Occurrence
         Occurrence.Items.Clear();
-        if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType)
+        if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType)
         {
             if (Location.SelectedItem == null || !locationDictionary.TryGetValue((string)((ComboBoxItem)Location.SelectedItem).Tag!, out int maxOccurrences))
             {

@@ -10,7 +10,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 76;
+        private const int CurrentVersion = 77;
 
         private void Exec(string sql)
         {
@@ -38,14 +38,21 @@ namespace Chronokeep.Test.Database
             return db;
         }
 
-        /// <summary>Undoes upgrade step 75 (the Runsignup registration schema; birthdates need no undo).</summary>
-        private void DowngradeTo75() => Exec(
+        /// <summary>Undoes upgrade step 76 (each distance's scoring type).</summary>
+        private void DowngradeTo76() => Exec("ALTER TABLE distances DROP COLUMN distance_scoring_type;");
+
+        /// <summary>Undoes upgrade steps 75 and 76 (75 is the Runsignup registration schema; birthdates need no undo).</summary>
+        private void DowngradeTo75()
+        {
+            DowngradeTo76();
+            Exec(
             "DROP TABLE registration_distances;" +
             "ALTER TABLE events DROP COLUMN registration_api_id;" +
             "ALTER TABLE events DROP COLUMN registration_race_id;" +
             "ALTER TABLE events DROP COLUMN registration_comment_fields;" +
             "ALTER TABLE eventspecific DROP COLUMN eventspecific_external_id;" +
             "ALTER TABLE eventspecific DROP COLUMN eventspecific_removed;");
+        }
 
         /// <summary>Undoes upgrade steps 74 and 75 (74 adds event_use_male_female).</summary>
         private void DowngradeTo74()
@@ -87,6 +94,22 @@ namespace Chronokeep.Test.Database
                 "ALTER TABLE events DROP COLUMN event_days_allowed;" +
                 // 63
                 "ALTER TABLE events DROP COLUMN event_age_groups_as_divisions;");
+        }
+
+        [Fact]
+        public void Version76_GivesEachDistanceItsEventsScoringType()
+        {
+            Event timed = AddEvent("Timed");
+            timed.EventType = Constants.Timing.EVENT_TYPE_TIME;
+            Db.UpdateEvent(timed);
+            int distanceId = Db.AddDistance(new Distance("6 Hour", timed.Identifier));
+            DowngradeTo76();
+            SetVersion(76);
+
+            SqLiteInterface upgraded = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Assert.Equal(Constants.Timing.EVENT_TYPE_TIME, upgraded.GetDistance(distanceId)!.ScoringType);
         }
 
         [Fact]

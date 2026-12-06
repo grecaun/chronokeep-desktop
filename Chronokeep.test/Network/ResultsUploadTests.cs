@@ -23,8 +23,12 @@ namespace Chronokeep.Test.Network
             api = new ApiObject(1, Constants.ApiConstants.CHRONOKEEP_RESULTS, server.Url, "Test", "token", "");
             Db.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "XYZ");
             // By default the server accepts everything it's sent.
-            server.Responder = request => (HttpStatusCode.OK, $"{{\"count\":{SentCount(request)}}}");
+            server.Responder = Accept;
         }
+
+        private static (HttpStatusCode, string) Accept(FakeApiServer.Request request) => request.Path == "distances/add"
+            ? (HttpStatusCode.OK, $"{{\"distances\":{JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").GetRawText()}}}")
+            : (HttpStatusCode.OK, $"{{\"count\":{SentCount(request)}}}");
 
         public override void Dispose()
         {
@@ -44,9 +48,9 @@ namespace Chronokeep.Test.Network
             theEvent = Db.GetEvent(theEvent.Identifier)!;
         }
 
-        private Distance Distance(string name, bool upload = true, int waveOffset = 0)
+        private Distance Distance(string name, bool upload = true, int waveOffset = 0, string certification = "", int scoringType = TimingConstants.EVENT_TYPE_DISTANCE)
         {
-            Distance d = new(name, theEvent.Identifier) { Upload = upload, StartOffsetSeconds = waveOffset };
+            Distance d = new(name, theEvent.Identifier) { Upload = upload, StartOffsetSeconds = waveOffset, Certification = certification, ScoringType = scoringType };
             d.Identifier = Db.AddDistance(d);
             Db.UpdateDistance(d);
             return d;
@@ -68,7 +72,7 @@ namespace Chronokeep.Test.Network
         private Task Upload() => ApiController.UploadResults(
             Db.GetNonUploadedResults(theEvent.Identifier), api, ["race", "2026"], Db, null, null, theEvent);
 
-        private List<string> SentBibs() => [.. server.Requests.SelectMany(r =>
+        private List<string> SentBibs() => [.. server.Requests.Where(r => r.Path == "results/add").SelectMany(r =>
             JsonDocument.Parse(r.Body).RootElement.GetProperty("results").EnumerateArray().Select(x => x.GetProperty("bib").GetString()!))];
 
         [Fact]
@@ -211,6 +215,111 @@ namespace Chronokeep.Test.Network
             DateTime expected = DateTime.Parse(theEvent.Date).AddSeconds(8 * 3600 + 600 + 1500);
             Assert.Equal(expected, DateTime.Parse(result.GetProperty("local_time").GetString()!));
             Assert.Equal("XYZ", result.GetProperty("person_id").GetString()!.Split('-')[1]);
+        }
+        private List<FakeApiServer.Request> DistanceRequests() => [.. server.Requests.Where(r => r.Path == "distances/add")];
+
+        private static List<(string Name, string Certification)> SentDistances(FakeApiServer.Request request)
+            => [.. JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").EnumerateArray()
+                .Select(x => (x.GetProperty("name").GetString()!, x.GetProperty("certification").GetString()!))];
+
+        /// <summary>How each sent result says its distance is scored, by bib.</summary>
+        private Dictionary<string, string> SentDistanceTypes() => server.Requests.Where(r => r.Path == "results/add")
+            .SelectMany(r => JsonDocument.Parse(r.Body).RootElement.GetProperty("results").EnumerateArray())
+            .ToDictionary(x => x.GetProperty("bib").GetString()!, x => x.GetProperty("distance_type").GetString()!);
+
+        [Fact]
+        public async Task Distances_go_up_before_the_first_results_and_only_once()
+        {
+            Setup();
+            Finishers(Distance("5K", certification: "WA-1"), 1);
+            Distance("Fun Run");
+
+            await Upload();
+
+            Assert.Equal("distances/add", server.Requests[0].Path);
+            Assert.Equal([("5K", "WA-1")], SentDistances(Assert.Single(DistanceRequests())));
+            server.Requests.Clear();
+            Finishers(Distance("10K"), 1);
+            await Upload();
+            Assert.Empty(DistanceRequests());
+        }
+
+        [Fact]
+        public async Task Changed_distances_go_up_again()
+        {
+            Setup();
+            var fiveK = Distance("5K", certification: "WA-1");
+            Finishers(fiveK, 1);
+            await Upload();
+            server.Requests.Clear();
+
+            fiveK.Certification = "WA-2";
+            Db.UpdateDistance(fiveK);
+            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+
+            Assert.Equal([("5K", "WA-2")], SentDistances(Assert.Single(DistanceRequests())));
+        }
+
+        [Fact]
+        public async Task Each_result_in_a_mixed_event_says_how_its_distance_is_scored()
+        {
+            Setup(e => e.EventType = TimingConstants.EVENT_TYPE_MIXED);
+            var hour = Distance("1 Hour", scoringType: TimingConstants.EVENT_TYPE_TIME);
+            Distance early = new("1 Hour Early", theEvent.Identifier) { LinkedDistance = hour.Identifier, Ranking = 1, Upload = true };
+            early.Identifier = Db.AddDistance(early);
+            Db.UpdateDistance(early);
+            Finishers(hour, 1);
+            Finishers(Distance("5K"), 1);
+            Finishers(early, 1);
+
+            await Upload();
+
+            Assert.Equal(new Dictionary<string, string> { ["1"] = "time", ["2"] = "distance", ["3"] = "time" }, SentDistanceTypes());
+            // Distances without a certification aren't sent; the results say how they're scored.
+            Assert.Empty(DistanceRequests());
+        }
+
+        [Fact]
+        public async Task Results_from_an_event_that_isnt_mixed_take_its_type()
+        {
+            Setup(e => e.EventType = TimingConstants.EVENT_TYPE_TIME);
+            Finishers(Distance("6 Hour"), 2);
+
+            await Upload();
+
+            Assert.Equal(new Dictionary<string, string> { ["1"] = "time", ["2"] = "time" }, SentDistanceTypes());
+        }
+
+        [Fact]
+        public async Task Distances_the_website_refuses_dont_stop_results_and_are_sent_again()
+        {
+            Setup();
+            Finishers(Distance("5K", certification: "WA-1"), 2);
+            server.Responder = request => request.Path == "distances/add"
+                ? (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")
+                : Accept(request);
+
+            await Upload();
+            Assert.Equal(["1", "2"], SentBibs().Order());
+
+            server.Responder = Accept;
+            server.Requests.Clear();
+            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+            Assert.Single(DistanceRequests());
+        }
+
+        [Fact]
+        public async Task Deleting_distances_from_the_website_sends_them_again()
+        {
+            Setup();
+            Finishers(Distance("5K", certification: "WA-1"), 1);
+            await Upload();
+            server.Requests.Clear();
+
+            ApiController.ForgetSentDistances(api, ["race", "2026"]);
+            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+
+            Assert.Single(DistanceRequests());
         }
     }
 }

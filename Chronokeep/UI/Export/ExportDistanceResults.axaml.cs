@@ -101,6 +101,14 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 DialogBox.AsyncShow("Exporting for a Backyard Ultra event is not supported.");
                 noOpen = true;
                 return;
+            case Constants.Timing.EVENT_TYPE_MIXED when !supported:
+                // Only the distance based distances of a mixed event can be exported this way.
+                foreach (ComboBoxItem item in DistanceBox.Items.Cast<ComboBoxItem>().ToList()
+                    .Where(item => Constants.Timing.EVENT_TYPE_TIME == theEvent.ScoringType(distanceDictionary[(string)item.Tag!])))
+                {
+                    DistanceBox.Items.Remove(item);
+                }
+                goto default;
             default:
                 switch (DistanceBox.Items.Count)
                 {
@@ -713,11 +721,12 @@ public partial class ExportDistanceResults : ChronokeepWindow
     }
 
     /// <summary>
-    /// If the event is one where people are ranked by how many laps they complete.
+    /// If the distance is one where people are ranked by how many laps they complete.
     /// </summary>
-    private bool IsLapEvent()
+    private bool IsLapDistance(string distance)
     {
-        return theEvent!.EventType is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME;
+        Distance? found = distanceDictionary?.Values.FirstOrDefault(d => d.Name == distance);
+        return theEvent!.ScoringType(found) is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME;
     }
 
     private List<LapResult> GetLapResults(string distance)
@@ -744,9 +753,9 @@ public partial class ExportDistanceResults : ChronokeepWindow
         // UltraSignup refuses the whole file for an empty gender, or an age that's empty, 0 or 1.
         bool Refused(string gender, string ageString) =>
             GenderCode(gender).Length < 1 || !int.TryParse(ageString, out int age) || age < 2;
-        if (IsLapEvent())
+        List<string> lapDistances = distances.FindAll(IsLapDistance);
         {
-            foreach (LapResult result in distances.SelectMany(GetLapResults))
+            foreach (LapResult result in lapDistances.SelectMany(GetLapResults))
             {
                 noLength = noLength || (result.Laps > 0 && result.Covered <= 0);
                 if (Refused(result.Person.Gender, result.Person.Age(theEvent!.Date)))
@@ -755,10 +764,9 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 }
             }
         }
-        else
         {
             foreach (TimeResult result in database.GetTimingResults(theEvent!.Identifier)
-                .Where(x => x.Finish && distances.Contains(x.DistanceName)
+                .Where(x => x.Finish && distances.Contains(x.DistanceName) && !lapDistances.Contains(x.DistanceName)
                     && Constants.Timing.EVENTSPECIFIC_UNKNOWN != x.EventSpecificId
                     && Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId))
             {
@@ -889,7 +897,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
 
     internal void SaveUltraSignupInternal(string distance, string fileName)
     {
-        if (IsLapEvent())
+        if (IsLapDistance(distance))
         {
             SaveUltraSignupLaps(distance, fileName);
             return;
@@ -965,7 +973,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
 
     internal void SaveRunSignupInternal(string distance, string fileName)
     {
-        if (IsLapEvent())
+        if (IsLapDistance(distance))
         {
             SaveRunSignupLaps(distance, fileName);
             return;

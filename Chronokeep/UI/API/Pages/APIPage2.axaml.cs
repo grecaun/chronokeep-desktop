@@ -154,6 +154,7 @@ public partial class ApiPage2 : UserControl
                             .CHRONOKEEP_EVENT_TYPE_BACKYARD_ULTRA,
                         Constants.Timing.EVENT_TYPE_TIME => Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_TIME,
                         Constants.Timing.EVENT_TYPE_DISTANCE => Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_DISTANCE,
+                        Constants.Timing.EVENT_TYPE_MIXED => Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_MIXED,
                         _ => Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_UNKNOWN
                     };
                     ModifyEventResponse addResponse = await ApiHandlers.AddEvent(api, new ApiEvent

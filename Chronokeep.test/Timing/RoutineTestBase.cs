@@ -177,6 +177,23 @@ namespace Chronokeep.Test.Timing
             }
         }
 
+        /// <summary>Runs one TimingWorker pass for a mixed event, scoring each distance its own way.</summary>
+        internal void ProcessMixed()
+        {
+            TimingDictionary dictionary = DictionaryForPass();
+            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
+            {
+                Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+            }
+            if (Db.UnprocessedResultsExist(TheEvent.Identifier))
+            {
+                Chronokeep.Timing.Routines.DistanceRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessLapTimes(TheEvent, Db);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+            }
+        }
+
         /// <summary>Runs one TimingWorker pass for a backyard ultra.</summary>
         internal void ProcessBackyard()
         {

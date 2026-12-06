@@ -64,8 +64,15 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             }
             // Keyed by person, not name, since two people can share a name.
             Dictionary<(int, string), TimeResult> lastResult = [];
+            // People in distance based distances (in a mixed event) have one finish, which is kept as is.
+            List<TimeResult> output = [];
             foreach (TimeResult individual in results)
             {
+                if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.ResultScoringType(individual))
+                {
+                    output.Add(individual);
+                    continue;
+                }
                 (int, string) person = (individual.EventSpecificId, individual.Bib);
                 if (lastResult.TryGetValue(person, out TimeResult? oLastRes))
                 {
@@ -79,7 +86,8 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     lastResult[person] = individual;
                 }
             }
-            return [.. lastResult.Values];
+            output.AddRange(lastResult.Values);
+            return output;
         }
 
         /// <summary>

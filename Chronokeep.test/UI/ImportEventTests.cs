@@ -95,6 +95,7 @@ namespace Chronokeep.Test.UI
             Exec(path, "DROP TABLE registration_distances; ALTER TABLE events DROP COLUMN registration_api_id; " +
                 "ALTER TABLE events DROP COLUMN registration_race_id; ALTER TABLE events DROP COLUMN registration_comment_fields; " +
                 "ALTER TABLE eventspecific DROP COLUMN eventspecific_external_id; ALTER TABLE eventspecific DROP COLUMN eventspecific_removed; " +
+                "ALTER TABLE distances DROP COLUMN distance_scoring_type; " +
                 $"UPDATE settings SET value='75' WHERE setting='{Constants.Settings.DATABASE_VERSION}';");
             ReleaseFiles();
             byte[] before = File.ReadAllBytes(path);

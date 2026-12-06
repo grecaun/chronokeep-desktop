@@ -24,6 +24,8 @@ using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -41,6 +43,81 @@ namespace Chronokeep.Timing.API
         public int Errors { get; private set; }
 
         private const int SleepSeconds = 30;
+
+        // The distances last sent to each event on each results API, so they're only sent again once they change.
+        private static readonly Dictionary<string, string> SentDistances = [];
+
+        private static string SentKey(ApiObject api, string[] eventIds) => $"{api.Url}|{eventIds[0]}|{eventIds[1]}";
+
+        /// <summary>Gets the distances the website needs: those with a course certification.</summary>
+        internal static List<ApiDistance> DistancesToSend(List<Distance> distances)
+            => [.. from d in distances
+                   where d.Certification.Trim().Length > 0
+                   orderby d.Name
+                   select new ApiDistance
+                   {
+                       Name = d.Name.Trim(),
+                       Certification = d.Certification.Trim(),
+                   }];
+
+        /// <summary>
+        /// Sends the event's distances to the website unless the same distances were already sent.
+        /// </summary>
+        /// <param name="force">Sends them even if they were already sent.</param>
+        /// <returns>How many distances were sent and how many the website took, or null when nothing needed sending.</returns>
+        /// <exception cref="ApiException">The website didn't take them.</exception>
+        public static async Task<(int Sent, int Taken)?> SendDistances(ApiObject api, string[] eventIds, IdbInterface database, Event theEvent, bool force = false)
+        {
+            List<ApiDistance> distances = DistancesToSend(database.GetDistances(theEvent.Identifier));
+            string key = SentKey(api, eventIds);
+            string sending = JsonSerializer.Serialize(distances);
+            lock (SentDistances)
+            {
+                if (!force && (distances.Count < 1 || (SentDistances.TryGetValue(key, out string? sent) && sent == sending)))
+                {
+                    return null;
+                }
+            }
+            if (distances.Count < 1)
+            {
+                return (0, 0);
+            }
+            Log.D("API.APIController", $"Sending {distances.Count} distances.");
+            GetDistancesResponse response = await ApiHandlers.AddDistances(api, eventIds[0], eventIds[1], distances);
+            if (response.Distances.Count == distances.Count)
+            {
+                lock (SentDistances)
+                {
+                    SentDistances[key] = sending;
+                }
+            }
+            return (distances.Count, response.Distances.Count);
+        }
+
+        /// <summary>
+        /// Sends the event's distances if they changed since they were last sent. A failure is only logged, so it
+        /// never stops results from going up; they're tried again next time.
+        /// </summary>
+        public static async Task SendChangedDistances(ApiObject api, string[] eventIds, IdbInterface database, Event theEvent)
+        {
+            try
+            {
+                await SendDistances(api, eventIds, database, theEvent);
+            }
+            catch (Exception ex)
+            {
+                Log.E("API.APIController", $"Error sending distances, will try again. {ex.Message}");
+            }
+        }
+
+        /// <summary>Forgets what was sent to an event, such as after its distances are deleted from the website.</summary>
+        public static void ForgetSentDistances(ApiObject api, string[] eventIds)
+        {
+            lock (SentDistances)
+            {
+                SentDistances.Remove(SentKey(api, eventIds));
+            }
+        }
 
         public static async Task DeleteResults(ApiObject api, string slug, string year, string? distance)
         {
@@ -124,6 +201,8 @@ namespace Chronokeep.Timing.API
             Action<int>? progress = null
             )
         {
+            // Results are shown by distance, so the website needs the current distances first.
+            await SendChangedDistances(api, eventIds, database, theEvent);
             DateTime start = DateTime.SpecifyKind(EventDates.Parse(theEvent.Date), DateTimeKind.Local).AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
             List<Distance> distances = database.GetDistances(theEvent.Identifier);
             Dictionary<string, DateTime> waveStartTimes = GetStartTimes(theEvent, distances, start);
@@ -451,6 +530,8 @@ namespace Chronokeep.Timing.API
                             mainWindow.UpdateTiming();
                             return;
                         }
+                        // Distances edited while uploading go up on the next pass, even with no new results.
+                        await SendChangedDistances(api, eventIds, database, theEvent);
                         // Get results to upload.
                         List<TimeResult> results = database.GetNonUploadedResults(theEvent.Identifier);
                         // Remove all results to upload that don't have a place set, are not DNF/DNS results, and are also not start times.

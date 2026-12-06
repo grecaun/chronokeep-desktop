@@ -25,6 +25,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Timing.API;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
@@ -158,7 +159,8 @@ public partial class DistancesPage : UserControl, IMainPage
         || saved.Type != changed.Type
         || saved.Ranking != changed.Ranking
         || !saved.DistanceValue.Equals(changed.DistanceValue)
-        || saved.DistanceUnit != changed.DistanceUnit;
+        || saved.DistanceUnit != changed.DistanceUnit
+        || saved.ScoringType != changed.ScoringType;
 
     private void UpdateDatabase()
     {
@@ -251,7 +253,7 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        database.AddDistance(new Distance($"{theDistance.Name} Linked {distanceCount}", theDistance.EventIdentifier, theDistance.Identifier, Constants.Timing.DISTANCE_TYPE_EARLY, 1, theDistance.Wave, theDistance.StartOffsetSeconds, theDistance.StartOffsetMilliseconds));
+        database.AddDistance(new Distance($"{theDistance.Name} Linked {distanceCount}", theDistance.EventIdentifier, theDistance.Identifier, Constants.Timing.DISTANCE_TYPE_EARLY, 1, theDistance.Wave, theDistance.StartOffsetSeconds, theDistance.StartOffsetMilliseconds) { ScoringType = theDistance.ScoringType });
         updateTimingWorker = true;
         UpdateView();
     }
@@ -294,6 +296,8 @@ public partial class DistancesPage : UserControl, IMainPage
             try
             {
                 await ApiHandlers.DeleteDistances(api, eventIds[0], eventIds[1]);
+                // They're gone from the website, so the next upload sends them again.
+                ApiController.ForgetSentDistances(api, eventIds);
             }
             catch (ApiException ex)
             {
@@ -332,23 +336,16 @@ public partial class DistancesPage : UserControl, IMainPage
             UpdateDatabase();
             UpdateView();
             // Get Distances and Locations to get their names
-            List<ApiDistance> apiDistances = [];
-            apiDistances.AddRange(from d in database.GetDistances(theEvent.Identifier) where d.Certification.Trim().Length > 0 select new ApiDistance { Name = d.Name.Trim(), Certification = d.Certification.Trim(), });
-            if (apiDistances.Count > 0)
+            try
             {
-                Log.D("UI.MainPages.DistancesPage", $"Attempting to upload {apiDistances.Count} distances.");
-                try
+                if (await ApiController.SendDistances(api, eventIds, database, theEvent, true) is (int sent, int taken) && sent != taken)
                 {
-                    GetDistancesResponse response = await ApiHandlers.AddDistances(api, eventIds[0], eventIds[1], apiDistances);
-                    if (response.Distances.Count != apiDistances.Count)
-                    {
-                        DialogBox.AsyncShow("Error uploading distances. Uploaded count doesn't match.");
-                    }
+                    DialogBox.AsyncShow("Error uploading distances. Uploaded count doesn't match.");
                 }
-                catch (ApiException ex)
-                {
-                    DialogBox.AsyncShow(ex.Message);
-                }
+            }
+            catch (ApiException ex)
+            {
+                DialogBox.AsyncShow(ex.Message);
             }
             UploadButton.IsEnabled = true;
             UploadButton.Content = "Upload";
@@ -366,7 +363,7 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        database.AddDistance(new Distance($"New Distance {distanceCount}", theEvent!.Identifier));
+        database.AddDistance(new Distance($"New Distance {distanceCount}", theEvent!.Identifier) { ScoringType = theEvent.ScoringType(null) });
         updateTimingWorker = true;
         UpdateView();
     }

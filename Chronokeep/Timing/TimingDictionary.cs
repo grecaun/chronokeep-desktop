@@ -61,6 +61,29 @@ namespace Chronokeep.Timing
         // Age groups by distance, only used when each distance has its own.
         public readonly Dictionary<int, List<AgeGroup>> AgeGroups = [];
 
+        // How each distance is scored, by distance id, and how anyone we can't place in a distance is scored.
+        public readonly Dictionary<int, int> ScoringTypes = [];
+        public int UnknownScoringType = Constants.Timing.EVENT_TYPE_DISTANCE;
+
+        /// <summary>Gets how a person is scored, from the distance they're in.</summary>
+        public int ScoringTypeOf(Participant? person)
+            => person != null && ScoringTypes.TryGetValue(person.EventSpecific.DistanceIdentifier, out int type) ? type : UnknownScoringType;
+
+        /// <summary>Gets how a chip read is scored, from the distance of the bib it's for, or the bib its chip is assigned to.</summary>
+        public int ScoringTypeOf(ChipRead read)
+        {
+            string bib = read.Bib;
+            if ((bib.Length < 1 || bib == Constants.Timing.CHIPREAD_DUMMYBIB) && !ChipToBibDictionary.TryGetValue(read.ChipNumber, out bib!))
+            {
+                return UnknownScoringType;
+            }
+            return ScoringTypeOf(ParticipantBibDictionary.GetValueOrDefault(bib));
+        }
+
+        /// <summary>Gets how a result is scored, from the distance of the person it's for.</summary>
+        public int ScoringTypeOf(TimeResult result)
+            => ScoringTypeOf(ParticipantEventSpecificDictionary.GetValueOrDefault(result.EventSpecificId));
+
         /// <summary>
         /// Gets the age group to rank a person in. When each distance has its own age groups, people in a linked
         /// distance are ranked in the age groups of the distance it's linked to.

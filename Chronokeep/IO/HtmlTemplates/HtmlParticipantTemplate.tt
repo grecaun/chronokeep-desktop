@@ -94,7 +94,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <# if (resultList.Count > 0) { #>
                 <div class="container-lg lg-max-width m-4 mx-auto shadow p-5">
                     <table class="table table-sm text-center">
-                        <# if (theEvent.EventType == Constants.Timing.EVENT_TYPE_TIME) { #>
+                        <# if (resultList.Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { #>
                             <thead>
                                 <tr>
                                     <th class="table-distance-header text-important text-center" colSpan="6">Lap Times</th>

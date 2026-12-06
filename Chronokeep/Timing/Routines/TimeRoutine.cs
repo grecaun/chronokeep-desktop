@@ -34,13 +34,13 @@ namespace Chronokeep.Timing.Routines
             // Check if there's anything to process.
             // Get start TimeResults
             Dictionary<string, TimeResult> startTimes = [];
-            foreach (TimeResult result in database.GetStartTimes(theEvent.Identifier))
+            foreach (TimeResult result in ScoringFilter.Only(theEvent, dictionary, database.GetStartTimes(theEvent.Identifier), Constants.Timing.EVENT_TYPE_TIME))
             {
                 startTimes[result.Identifier] = result;
             }
             // Dictionary of TimeResults for a specific identifier
             Dictionary<string, List<TimeResult>> finishTimes = [];
-            foreach (TimeResult result in database.GetFinishTimes(theEvent.Identifier))
+            foreach (TimeResult result in ScoringFilter.Only(theEvent, dictionary, database.GetFinishTimes(theEvent.Identifier), Constants.Timing.EVENT_TYPE_TIME))
             {
                 if (!finishTimes.TryGetValue(result.Identifier, out List<TimeResult>? finResults))
                 {
@@ -66,7 +66,7 @@ namespace Chronokeep.Timing.Routines
             Dictionary<string, ChipRead> chipDnsDictionary = [];
 
 
-            List<ChipRead> allChipReads = database.GetUsefulChipReads(theEvent.Identifier);
+            List<ChipRead> allChipReads = ScoringFilter.Only(theEvent, dictionary, database.GetUsefulChipReads(theEvent.Identifier), Constants.Timing.EVENT_TYPE_TIME);
             allChipReads.Sort();
             List<ChipRead> setUnknown = [];
 
@@ -762,7 +762,7 @@ namespace Chronokeep.Timing.Routines
         public static List<TimeResult> ProcessPlacements(Event theEvent, IdbInterface database, TimingDictionary dictionary)
         {
             List<TimeResult> output = [];
-            List<TimeResult> allResults = database.GetTimingResults(theEvent.Identifier);
+            List<TimeResult> allResults = ScoringFilter.Only(theEvent, dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_TIME);
             // Keep track of the places everyone has so we can check if they've changed.
             SavedPlaces savedPlaces = new(allResults);
             // Get a list of all segments
@@ -893,8 +893,8 @@ namespace Chronokeep.Timing.Routines
                 // Make sure we know who we're looking at. Can't rank otherwise.
                 if (!dictionary.ParticipantEventSpecificDictionary.TryGetValue(result.EventSpecificId,
                         out Participant? person)) continue;
-                // Runners removed from registration keep their laps but take no place.
-                if (person.EventSpecific.IsRemoved)
+                // Runners removed from registration, or in a not ranked distance, keep their laps but take no place.
+                if (person.EventSpecific.IsRemoved || Constants.Timing.DISTANCE_TYPE_NOT_RANKED == result.Type)
                 {
                     foreach (TimeResult removedResult in personResults[result.EventSpecificId].Append(result))
                     {

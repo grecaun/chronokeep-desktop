@@ -173,9 +173,53 @@ namespace Chronokeep.Objects
                 {
                     return "Time Based";
                 }
-                return EventType == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA ? "Backyard Ultra" : "Distance Based";
+                return EventType switch
+                {
+                    Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => "Backyard Ultra",
+                    Constants.Timing.EVENT_TYPE_MIXED => "Mixed",
+                    _ => "Distance Based"
+                };
             }
         }
+
+        public bool IsMixed => Constants.Timing.EVENT_TYPE_MIXED == EventType;
+
+        /// <summary>The name the results website uses for a type of event or distance.</summary>
+        public static string ApiType(int type) => type switch
+        {
+            Constants.Timing.EVENT_TYPE_TIME => ApiConstants.CHRONOKEEP_EVENT_TYPE_TIME,
+            Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => ApiConstants.CHRONOKEEP_EVENT_TYPE_BACKYARD_ULTRA,
+            Constants.Timing.EVENT_TYPE_MIXED => ApiConstants.CHRONOKEEP_EVENT_TYPE_MIXED,
+            _ => ApiConstants.CHRONOKEEP_EVENT_TYPE_DISTANCE,
+        };
+
+        /// <summary>
+        /// How a distance is scored. A mixed event scores each distance as distance based or time based, as it's set on
+        /// the distance. Every other event scores all of its distances its own way.
+        /// </summary>
+        /// <param name="distance">The distance, or null for someone we don't know, who is scored as distance based in a mixed event.</param>
+        /// <param name="find">Finds a distance by its identifier, so a linked distance is scored like the distance it's linked to.</param>
+        public int ScoringType(Distance? distance, Func<int, Distance?>? find = null)
+        {
+            if (!IsMixed) return EventType;
+            if (distance is { LinkedDistance: > 0 } && find?.Invoke(distance.LinkedDistance) is Distance linked)
+            {
+                distance = linked;
+            }
+            return distance is { ScoringType: Constants.Timing.EVENT_TYPE_TIME }
+                ? Constants.Timing.EVENT_TYPE_TIME
+                : Constants.Timing.EVENT_TYPE_DISTANCE;
+        }
+
+        /// <summary>How a result is scored. Only a mixed event scores its results different ways.</summary>
+        public int ResultScoringType(TimeResult result) => IsMixed ? result.ScoringType : EventType;
+
+        /// <summary>
+        /// Whether any distance in the event can be scored this way. A mixed event can have distance and time based distances.
+        /// </summary>
+        public bool Scores(int scoringType) => IsMixed
+            ? scoringType is Constants.Timing.EVENT_TYPE_DISTANCE or Constants.Timing.EVENT_TYPE_TIME
+            : EventType == scoringType;
 
         public int CompareTo(Event? other)
         {

@@ -252,7 +252,18 @@
         return 0;
     }
 
-    function compareDistance(a, b, sortBy) {
+    // Results from a not ranked distance have no place.
+    const NOT_RANKED = 15;
+
+    /** Puts ranked results ahead of not ranked ones. Returns 0 when both are the same, to sort them by time. */
+    function compareRankedFirst(a, b) {
+        if ((a.type === NOT_RANKED) === (b.type === NOT_RANKED)) {
+            return 0;
+        }
+        return a.type === NOT_RANKED ? 1 : -1;
+    }
+
+    function compareDistance(a, b, sortBy, rankByChip) {
         const grouped = compareGroups(a, b, sortBy);
         if (grouped !== 0) {
             return grouped;
@@ -267,6 +278,20 @@
         }
         if (!a.finish && b.finish) {
             return 1;
+        }
+        // ranked results come before results from a not ranked distance
+        const rankedFirst = compareRankedFirst(a, b);
+        if (rankedFirst !== 0) {
+            return rankedFirst;
+        }
+        // not ranked finishers have no place to go by, so they go by the time shown
+        if (a.finish && b.finish && a.type === NOT_RANKED) {
+            const aSeconds = rankByChip ? a.chip_seconds : a.seconds;
+            const bSeconds = rankByChip ? b.chip_seconds : b.seconds;
+            if (aSeconds === bSeconds) {
+                return rankByChip ? a.chip_milliseconds - b.chip_milliseconds : a.milliseconds - b.milliseconds;
+            }
+            return aSeconds - bSeconds;
         }
         const aSeg = a.segment.trim();
         const bSeg = b.segment.trim();
@@ -323,6 +348,10 @@
             if (!a.finish && b.finish) {
                 return 1;
             }
+        }
+        const rankedFirst = compareRankedFirst(a, b);
+        if (rankedFirst !== 0) {
+            return rankedFirst;
         }
         if (a.ranking === b.ranking) {
             if (a.occurence !== b.occurence) {
@@ -591,7 +620,7 @@
             }
         }
         const shown = visible(latestByBib(results, (next, current) => current.seconds < next.seconds), onlyAgeGroup)
-            .sort((a, b) => compareDistance(a, b, sortBy));
+            .sort((a, b) => compareDistance(a, b, sortBy, rankByChip));
         const chipColumn = oneTime ? 'hidden' : 'overflow-hidden-lg col-lg text-center';
         const ageColumn = showAge ? 'overflow-hidden-lg col-sm text-center' : 'hidden';
         const genderColumn = showGender ? 'overflow-hidden-sm col-sm text-center' : 'hidden';
@@ -875,9 +904,11 @@
         const showTitle = distances.length > 1;
         for (const distance of shown.filter(distance => active === null || active === distance)) {
             const results = data.results[distance];
-            if (ev.type === 'time') {
+            // A mixed event says how each distance is scored.
+            const type = ev.type === 'mixed' ? (data.types || {})[distance] || 'distance' : ev.type;
+            if (type === 'time') {
                 parent.appendChild(timeTable(distance, results, showTitle, sortBy, onlyAgeGroup));
-            } else if (ev.type === 'backyardultra') {
+            } else if (type === 'backyardultra') {
                 parent.appendChild(backyardTable(distance, results, showTitle, rankByChip, sortBy, onlyAgeGroup));
             } else {
                 parent.appendChild(distanceTable(distance, results, showTitle, rankByChip, sortBy, onlyAgeGroup));

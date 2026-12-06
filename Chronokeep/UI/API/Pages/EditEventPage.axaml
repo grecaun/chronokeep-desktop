@@ -134,6 +134,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ComboBoxItem Content="Distance" />
                     <ComboBoxItem Content="Time" />
                     <ComboBoxItem Content="Backyard Ultra" />
+                    <ComboBoxItem Content="Mixed" />
                 </ComboBox>
             </DockPanel>
             <DockPanel HorizontalAlignment="Center">

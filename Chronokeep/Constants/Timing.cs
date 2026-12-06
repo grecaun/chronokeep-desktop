@@ -97,6 +97,8 @@ namespace Chronokeep.Constants
         public const int EVENT_TYPE_DISTANCE = 0;
         public const int EVENT_TYPE_TIME = 1;
         public const int EVENT_TYPE_BACKYARD_ULTRA = 2;
+        // Each distance is scored as distance based or time based, picked on the distance.
+        public const int EVENT_TYPE_MIXED = 3;
 
         public const int TIMINGSYSTEM_UNKNOWN = -1;
 
@@ -111,6 +113,9 @@ namespace Chronokeep.Constants
         public const int DISTANCE_TYPE_UNOFFICIAL = 12;
         public const int DISTANCE_TYPE_VIRTUAL = 13;
         public const int DISTANCE_TYPE_LATE = 14;
+        public const int DISTANCE_TYPE_NOT_RANKED = 15;
+        // Not ranked linked distances sort after every ranked distance.
+        public const int DISTANCE_NOT_RANKED_RANKING = int.MaxValue;
         public const int API_TYPE_DNF = 30;
         public const int API_TYPE_DNS = 31;
 

@@ -499,7 +499,7 @@ namespace Chronokeep.Timing
                     {
                         Log.D("Timing.TimingWorker", $"Setting linked dictionaries. Ranking: {d.Ranking}");
                         // Set linked distance for ranking as the linked distance and set ranking int.
-                        Dictionary.LinkedDistanceDictionary[d.Name] = (distVal, d.Ranking);
+                        Dictionary.LinkedDistanceDictionary[d.Name] = (distVal, Constants.Timing.DISTANCE_TYPE_NOT_RANKED == d.Type ? Constants.Timing.DISTANCE_NOT_RANKED_RANKING : d.Ranking);
                         Dictionary.LinkedDistanceIdentifierDictionary[d.Identifier] = distVal.Identifier;
                         // Set end time for linked distance to linked distances end time.
                         Dictionary.DistanceEndDict[d.Identifier] = (Dictionary.DistanceStartDict[d.Identifier].Seconds + distVal.EndSeconds, Dictionary.DistanceStartDict[d.Identifier].Milliseconds);
@@ -515,6 +515,13 @@ namespace Chronokeep.Timing
                     Dictionary.MainDistances.Add(d);
                 }
             }
+            // How each distance is scored. Linked distances are scored like the distance they're linked to.
+            Dictionary.ScoringTypes.Clear();
+            foreach (Distance d in distances)
+            {
+                Dictionary.ScoringTypes[d.Identifier] = theEvent.ScoringType(d, id => Dictionary.DistanceDictionary.GetValueOrDefault(id));
+            }
+            Dictionary.UnknownScoringType = theEvent.ScoringType(null);
             Dictionary.AgeGroups.Clear();
             foreach (AgeGroup group in database.GetAgeGroups(theEvent.Identifier))
             {
@@ -683,6 +690,12 @@ namespace Chronokeep.Timing
                                     _ = BackyardUltraRoutine.ProcessRace(theEvent, database, Dictionary, window);
                                     touched = true;
                                     break;
+                                // Else RACE TYPE is MIXED, so each distance is scored its own way.
+                                case Constants.Timing.EVENT_TYPE_MIXED:
+                                    _ = DistanceRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    _ = TimeRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    touched = true;
+                                    break;
                             }
     #if DEBUG
                             DateTime end = DateTime.Now;
@@ -715,6 +728,13 @@ namespace Chronokeep.Timing
                                     _ = BackyardUltraRoutine.ProcessPlacements(theEvent, database, Dictionary);
                                     touched = true;
                                     break;
+                                // Else if RACE TYPE is MIXED
+                                case Constants.Timing.EVENT_TYPE_MIXED:
+                                    _ = DistanceRoutine.ProcessPlacements(theEvent, database, Dictionary);
+                                    TimeRoutine.ProcessLapTimes(theEvent, database);
+                                    _ = TimeRoutine.ProcessPlacements(theEvent, database, Dictionary);
+                                    touched = true;
+                                    break;
                             }
     #if DEBUG
                             DateTime end = DateTime.Now;
@@ -733,7 +753,7 @@ namespace Chronokeep.Timing
                             }
                             window.NetworkClearResults();
                         }
-                        if (Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.EventType) // && SMS set up && SMS enabled on event
+                        if (theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) // && SMS set up && SMS enabled on event
                         {
                             // Build list of potential SMS Alerts to send out.
                             // First check for any alerts already sent out.
@@ -745,7 +765,7 @@ namespace Chronokeep.Timing
                                 // Changing alerts hashset to locally based and pulled from the database each time we try to send alerts
                                 HashSet<(int, int)> alertsSent = [.. alerts];
                                 // Check the finish results for results we can send SMS messages for.
-                                List<TimeResult> smsResults = GetSmsResults(database.GetTimingResults(theEvent.Identifier), Dictionary.DistanceNameDictionary, alertsSent, fifteenPrior);
+                                List<TimeResult> smsResults = GetSmsResults(ScoringFilter.Only(theEvent, Dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE), Dictionary.DistanceNameDictionary, alertsSent, fifteenPrior);
                                 // Only process further if there are potential SMS results.
                                 if (smsResults.Count > 0)
                                 {
