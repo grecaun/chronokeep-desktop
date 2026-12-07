@@ -100,7 +100,9 @@ namespace Chronokeep.MemStore
                     foreach (Segment s in segments.Values.Where(s => s.EventId == seg.EventId
                                                                      && s.DistanceId == seg.DistanceId
                                                                      && s.LocationId == seg.LocationId
-                                                                     && s.Occurrence == seg.Occurrence))
+                                                                     && s.Occurrence == seg.Occurrence
+                                                                     && s.Type == seg.Type
+                                                                     && s.ParentId == seg.ParentId))
                     {
                         output = s.Identifier;
                         break;

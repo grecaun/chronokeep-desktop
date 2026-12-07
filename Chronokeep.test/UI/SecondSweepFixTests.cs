@@ -9,6 +9,7 @@ using Chronokeep.UI.Export;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 using System.Globalization;
 using System.Reflection;
 using TC = Chronokeep.Constants.Timing;
@@ -32,6 +33,28 @@ namespace Chronokeep.Test.UI
                 Assert.True(File.Exists(path));
                 Assert.StartsWith(ProgramFolders.Logs, path);
                 Assert.Contains("Something broke.", File.ReadAllText(path));
+            }
+            finally
+            {
+                ProgramFolders.DataOverride = null;
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task An_error_after_a_click_is_logged_and_shown_without_closing_the_program()
+        {
+            string data = Directory.CreateTempSubdirectory("ck-crash-").FullName;
+            ProgramFolders.DataOverride = data;
+            try
+            {
+                AllowDialogs();
+                App.KeepRunningAfterUiErrors();
+
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => throw new InvalidOperationException("The button broke."));
+                DialogBox dialog = await WaitForDialog("The button broke.");
+
+                Assert.Contains("still running", DialogText(dialog));
+                Assert.Contains(Directory.GetFiles(ProgramFolders.Logs, "*_crash_*.txt"), f => File.ReadAllText(f).Contains("The button broke."));
             }
             finally
             {

@@ -47,7 +47,7 @@ namespace Chronokeep.Objects
                 int output = 0;
                 if (LastLap != null)
                 {
-                    output = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType ? (LastLap.Occurrence + 1) / 2 : LastLap.Occurrence;
+                    output = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType ? (LastLap.Occurrence + 1) / 2 : LastLap.Lap;
                 }
                 return output;
             }

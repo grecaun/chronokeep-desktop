@@ -304,6 +304,24 @@ namespace Chronokeep.Test.Timing
             AssertSameWhenRecalculated();
         }
 
+        // 2026 Run the Bay: two readers at the finish, and the one that saw a runner first sent its read after the
+        // other's had already been used.
+        [Fact]
+        public void An_earlier_finish_read_that_arrives_late_is_the_finish()
+        {
+            SetupEvent(DISTANCE, e => e.CommonStartFinish = true);
+            var d = Day();
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 7.7);
+            ReadAt(Chip("1"), 7995.444);
+            Process();
+            ReadAt(Chip("1"), 7995.167);
+            Process();
+
+            Assert.Equal("2:13:15.167", FinishFor("1").Time);
+            AssertSameWhenRecalculated();
+        }
+
         [Fact]
         public void A_loop_that_arrives_late_takes_away_the_dnf()
         {
@@ -363,6 +381,31 @@ namespace Chronokeep.Test.Timing
             Process();
 
             Assert.Equal([2, 3], For("1").Where(r => r.LocationId == a).Select(r => r.Occurrence));
+            AssertSameWhenRecalculated();
+        }
+
+        // 2025 and 2026 Millersylvania: the 60k lap's segment was saved in miles, which sorted it after 95k, so the
+        // 12th lap was counted as the 13th and every lap after it was off by one.
+        [Fact]
+        public void A_segment_in_a_different_unit_does_not_skip_a_lap()
+        {
+            SetupEvent(DISTANCE, e => { e.CommonStartFinish = true; e.FinishIgnoreWithin = 600; e.FinishMaxOccurrences = 5; });
+            var d = AddRaceDistance("Laps", x => { x.FinishOccurrence = 5; x.DistanceValue = 25; x.DistanceUnit = Distances.KILOMETERS; });
+            AddSegment(TimingConstants.LOCATION_FINISH, 1, 5, "5k", Distances.KILOMETERS);
+            AddSegment(TimingConstants.LOCATION_FINISH, 2, 10, "10k", Distances.MILES);
+            AddSegment(TimingConstants.LOCATION_FINISH, 3, 15, "15k", Distances.KILOMETERS);
+            AddSegment(TimingConstants.LOCATION_FINISH, 4, 20, "20k", Distances.KILOMETERS);
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 5);
+            Process();
+            foreach (int t in new[] { 1800, 3600, 5400, 7200 })
+            {
+                ReadAt(Chip("1"), t);
+                Process();
+            }
+
+            Dictionary<int, string> names = Db.GetSegments(TheEvent.Identifier).ToDictionary(s => s.Identifier, s => s.Name);
+            Assert.Equal(["5k", "10k", "15k", "20k"], For("1").Where(r => names.ContainsKey(r.SegmentId)).Select(r => names[r.SegmentId]));
             AssertSameWhenRecalculated();
         }
 

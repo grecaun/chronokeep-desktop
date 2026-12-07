@@ -34,6 +34,12 @@ namespace Chronokeep.Constants
         public const int SEGMENT_START = -2;
         public const int SEGMENT_NONE = -3;
 
+        // A normal segment is one point on the course. A loop segment is a part of the course that's run more than once,
+        // with sub-segments (normal segments whose parent is the loop) for the points inside it.
+        public const int SEGMENT_TYPE_NORMAL = 0;
+        public const int SEGMENT_TYPE_LOOP = 1;
+        public const int SEGMENT_NO_PARENT = -1;
+
         public const int CHIPREAD_STATUS_NONE = 0; // If this value changes, SQLiteInterface version must be updated to reflect said change.
         public const int CHIPREAD_STATUS_UNUSEDSTART = 1;
         public const int CHIPREAD_STATUS_IGNORE = 2;

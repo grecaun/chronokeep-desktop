@@ -24,6 +24,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Timing;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
@@ -40,8 +41,13 @@ public partial class SegmentsPage : UserControl, IMainPage
     private readonly List<Distance> distances = [];
 
     private bool updateTimingWorker;
+    // The person was shown what's wrong with the segments and chose to leave anyway.
+    private bool askedToLeave;
 
     private readonly Dictionary<int, List<Segment>> allSegments = [];
+    // Loops that aren't saved yet get an identifier below this, so the points in them can say which loop they're in.
+    private const int NEW_LOOP_IDENTIFIER = -1000;
+    private int nextLoopIdentifier = NEW_LOOP_IDENTIFIER;
 
     public SegmentsPage(IMainWindow mWindow, IdbInterface database)
     {
@@ -99,6 +105,30 @@ public partial class SegmentsPage : UserControl, IMainPage
             items.AddRange(newHolder.SegmentItems);
         }
         SegmentsBox.ItemsSource = items;
+        UpdateLoopNotes();
+    }
+
+    /// <summary>Shows the note on each loop that starts at the start line, and hides it on the others.</summary>
+    internal void UpdateLoopNotes()
+    {
+        if (theEvent == null)
+        {
+            return;
+        }
+        List<Segment> shown = ShownSegments();
+        foreach (LoopSegmentPart part in SegmentsBox.Items.OfType<LoopSegmentPart>())
+        {
+            Segment loop = part.MySegment;
+            Distance? d = distances.Find(x => x.Identifier == loop.DistanceId);
+            CourseLayout layout = new(shown.Where(x => x.DistanceId == loop.DistanceId),
+                theEvent.ScoringType(d, id => distances.Find(x => x.Identifier == id)),
+                d?.FinishOccurrence ?? 1,
+                startReader: CourseLayout.StartReader(theEvent, d));
+            Segment? leaving = layout.StartsAtStartLine(loop.Identifier)
+                ? shown.Find(x => x.ParentId == loop.Identifier && x.LocationId == loop.LocationId && x.Occurrence == 1)
+                : null;
+            part.ShowStartNote(leaving?.Name);
+        }
     }
 
     private void UpdateSegments()
@@ -132,10 +162,40 @@ public partial class SegmentsPage : UserControl, IMainPage
     {
         Log.D("UI.MainPages.SegmentsPage", "Removing segment.");
         UpdateDatabase();
-        allSegments[mySegment.DistanceId].Remove(mySegment);
-        database.RemoveSegment(mySegment);
+        List<Segment> segments = allSegments[mySegment.DistanceId];
+        // A loop's points go with it.
+        List<Segment> removed = [mySegment, .. mySegment.IsLoop ? segments.Where(x => x.ParentId == mySegment.Identifier) : []];
+        foreach (Segment seg in removed)
+        {
+            segments.Remove(seg);
+            if (seg.Identifier > 0)
+            {
+                database.RemoveSegment(seg);
+            }
+        }
         updateTimingWorker = true;
         UpdateView();
+    }
+
+    /// <summary>The segments shown on the page, loops included, with what's been typed into them.</summary>
+    internal List<Segment> ShownSegments()
+    {
+        List<Segment> shown = [];
+        foreach (object? item in SegmentsBox.Items)
+        {
+            switch (item)
+            {
+                case SegmentPart part:
+                    part.UpdateSegment();
+                    shown.Add(part.MySegment);
+                    break;
+                case LoopSegmentPart loop:
+                    loop.UpdateSegment();
+                    shown.Add(loop.MySegment);
+                    break;
+            }
+        }
+        return shown;
     }
 
     /// <summary>
@@ -145,13 +205,24 @@ public partial class SegmentsPage : UserControl, IMainPage
     private void UpdateDatabase()
     {
         Dictionary<int, Segment> saved = database.GetSegments(theEvent!.Identifier).ToDictionary(s => s.Identifier);
+        List<Segment> shown = ShownSegments();
+        // New loops are saved first, so the points in them can be given the loop's identifier.
+        Dictionary<int, int> newLoops = [];
+        foreach (Segment loop in shown.Where(x => x is { IsLoop: true, Identifier: < 1 }))
+        {
+            int temporary = loop.Identifier;
+            loop.Identifier = database.AddSegment(loop);
+            newLoops[temporary] = loop.Identifier;
+            updateTimingWorker = true;
+        }
+        foreach (Segment sub in shown.Where(x => newLoops.ContainsKey(x.ParentId)))
+        {
+            sub.ParentId = newLoops[sub.ParentId];
+        }
         List<Segment> upSegments = [];
         List<Segment> newSegments = [];
-        foreach (object? seg in SegmentsBox.Items)
+        foreach (Segment thisSegment in shown.Where(x => !newLoops.ContainsValue(x.Identifier) || !x.IsLoop))
         {
-            if (seg is not SegmentPart tSeg) continue;
-            tSeg.UpdateSegment();
-            Segment thisSegment = tSeg.MySegment;
             if (thisSegment.Identifier < 1)
             {
                 newSegments.Add(thisSegment);
@@ -193,10 +264,45 @@ public partial class SegmentsPage : UserControl, IMainPage
         && one.LocationId == two.LocationId
         && one.Occurrence == two.Occurrence
         && one.CumulativeDistance.Equals(two.CumulativeDistance)
+        && one.SegmentDistance.Equals(two.SegmentDistance)
         && one.DistanceUnit == two.DistanceUnit
         && one.DistanceId == two.DistanceId
         && one.Gps == two.Gps
-        && one.MapLink == two.MapLink;
+        && one.MapLink == two.MapLink
+        && one.Type == two.Type
+        && one.ParentId == two.ParentId
+        && one.LoopCount == two.LoopCount;
+
+    /// <summary>
+    /// Checks how the segments on the page lay out each distance's course: errors are things that can't be scored, like a
+    /// segment on one of a loop's crossings, and warnings are things that might not be what was meant.
+    /// </summary>
+    internal (List<string> Errors, List<string> Warnings) CourseProblems()
+    {
+        List<string> errors = [];
+        List<string> warnings = [];
+        if (theEvent == null)
+        {
+            return (errors, warnings);
+        }
+        List<Segment> shown = ShownSegments();
+        Dictionary<int, int> maxOccurrences = database.GetTimingLocations(theEvent.Identifier).ToDictionary(loc => loc.Identifier, loc => loc.MaxOccurrences);
+        maxOccurrences[Constants.Timing.LOCATION_FINISH] = theEvent.FinishMaxOccurrences;
+        maxOccurrences[Constants.Timing.LOCATION_START] = theEvent.StartMaxOccurrences;
+        string LocationName(int id) => locations?.FirstOrDefault(loc => loc.Identifier == id)?.Name ?? "an unknown location";
+        // Segments every distance shares are checked against each distance, since each can be scored its own way.
+        foreach (Distance d in distances)
+        {
+            int segmentsFor = theEvent.DistanceSpecificSegments ? d.Identifier : Constants.Timing.COMMON_SEGMENTS_DISTANCEID;
+            List<Segment> course = [.. shown.Where(x => x.DistanceId == segmentsFor)];
+            if (course.Count == 0) continue;
+            int scoringType = theEvent.ScoringType(d, id => distances.Find(x => x.Identifier == id));
+            CourseLayout layout = new(course, scoringType, d.FinishOccurrence, maxOccurrences, LocationName, CourseLayout.StartReader(theEvent, d));
+            errors.AddRange(layout.Errors.Select(x => $"{d.Name}: {x}"));
+            warnings.AddRange(layout.Warnings.Select(x => $"{d.Name}: {x}"));
+        }
+        return ([.. errors.Distinct()], [.. warnings.Distinct()]);
+    }
 
     public void KeyboardCtrlA() { }
 
@@ -211,17 +317,68 @@ public partial class SegmentsPage : UserControl, IMainPage
         UpdateView();
     }
 
+    /// <summary>
+    /// Leaving the page saves the segments, so if anything's wrong with them they're shown first, with the choice to stay
+    /// and fix them or to leave anyway.
+    /// </summary>
+    public bool ReadyToLeave(Action leave)
+    {
+        if (askedToLeave || theEvent == null || database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value != Constants.Settings.SETTING_TRUE)
+        {
+            return true;
+        }
+        (List<string> errors, List<string> warnings) = CourseProblems();
+        string warning = MixedUnitsWarning();
+        if (warning.Length > 0)
+        {
+            warnings.Insert(0, warning);
+        }
+        if (errors.Count == 0 && warnings.Count == 0)
+        {
+            return true;
+        }
+        List<string> notes = [];
+        if (errors.Count > 0)
+        {
+            notes.Add("These segments can't be scored until they're fixed:\n\n" + string.Join("\n", errors));
+        }
+        notes.AddRange(warnings);
+        DialogBox.AsyncShow($"{string.Join("\n\n", notes)}\n\nLeaving saves the segments as they are.", "Leave Anyway", "Stay Here", () =>
+        {
+            askedToLeave = true;
+            leave();
+        });
+        return false;
+    }
+
     public void Closing()
     {
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
         {
+            // Leaving the page saves without asking, so the warnings and errors come after, unless they were shown before leaving.
+            string warning = askedToLeave ? "" : MixedUnitsWarning();
+            (List<string> errors, List<string> warnings) = askedToLeave ? (new List<string>(), new List<string>()) : CourseProblems();
             UpdateDatabase();
+            if (errors.Count > 0)
+            {
+                DialogBox.AsyncShow("These segments were saved, but they can't be scored until they're fixed:\n\n" + string.Join("\n", errors));
+            }
+            List<string> notes = [.. warnings];
+            if (warning.Length > 0)
+            {
+                notes.Insert(0, warning);
+            }
+            if (notes.Count > 0)
+            {
+                DialogBox.AsyncShow(string.Join("\n\n", notes));
+            }
             bool occurrenceError = false;
             foreach (object? seg in SegmentsBox.Items)
             {
                 if (seg is not SegmentPart part) continue;
                 Segment thisSegment = part.MySegment;
-                if (thisSegment.LocationId == Constants.Timing.LOCATION_FINISH && thisSegment.Occurrence >= theEvent!.FinishMaxOccurrences)
+                // A point in a loop counts its crossings from the start of the loop.
+                if (!thisSegment.IsSubSegment && thisSegment.LocationId == Constants.Timing.LOCATION_FINISH && thisSegment.Occurrence >= theEvent!.FinishMaxOccurrences)
                 {
                     occurrenceError = true;
                 }
@@ -241,8 +398,36 @@ public partial class SegmentsPage : UserControl, IMainPage
     public void AddSegment(int distanceId)
     {
         Log.D("UI.MainPages.SegmentsPage", "Adding segment.");
+        ShownSegments();
         Segment newSeg = new(theEvent!.Identifier, distanceId, Constants.Timing.LOCATION_FINISH, 0, 0.0, 0.0, Constants.Distances.MILES, "", "", "");
         allSegments[distanceId].Add(newSeg);
+        UpdateView();
+    }
+
+    /// <summary>Adds a loop: a part of the course run more than once. It's run once until it's told otherwise.</summary>
+    public void AddLoop(int distanceId)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Adding loop.");
+        // Keep what's been typed, the rows are made again.
+        ShownSegments();
+        allSegments[distanceId].Add(new Segment(theEvent!.Identifier, distanceId, Constants.Timing.LOCATION_FINISH, 1, 0.0, 0.0, Constants.Distances.MILES, "Loop", "", "")
+        {
+            Identifier = nextLoopIdentifier--,
+            Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+            LoopCount = 1,
+        });
+        UpdateView();
+    }
+
+    /// <summary>Adds a point inside a loop, the first crossing of the loop's reader until it's told otherwise.</summary>
+    public void AddSubSegment(Segment loop)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Adding a point in a loop.");
+        ShownSegments();
+        allSegments[loop.DistanceId].Add(new Segment(theEvent!.Identifier, loop.DistanceId, loop.LocationId, 1, 0.0, 0.0, loop.DistanceUnit, "", "", "")
+        {
+            ParentId = loop.Identifier,
+        });
         UpdateView();
     }
 
@@ -253,12 +438,20 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        database.RemoveSegments(allSegments[intoDistance]);
+        database.RemoveSegments([.. allSegments[intoDistance].Where(x => x.Identifier > 0)]);
         updateTimingWorker = true;
         allSegments[intoDistance].Clear();
+        // Copied loops are new, so their points are pointed at the copies.
+        Dictionary<int, int> loopCopies = [];
+        foreach (Segment loop in allSegments[fromDistance].Where(x => x.IsLoop))
+        {
+            loopCopies[loop.Identifier] = nextLoopIdentifier--;
+        }
         foreach (Segment newSeg in allSegments[fromDistance].Select(seg => new Segment(seg)
                  {
-                     DistanceId = intoDistance
+                     DistanceId = intoDistance,
+                     Identifier = seg.IsLoop ? loopCopies[seg.Identifier] : -1,
+                     ParentId = loopCopies.GetValueOrDefault(seg.ParentId, seg.ParentId),
                  }))
         {
             allSegments[intoDistance].Add(newSeg);
@@ -313,8 +506,17 @@ public partial class SegmentsPage : UserControl, IMainPage
             };
             // Convert Segments to APISegments
             List<ApiSegment> segments = [];
-            foreach (Segment seg in database.GetSegments(theEvent.Identifier))
+            List<Segment> written = [];
+            foreach (List<Segment> course in CourseLayout.Course(theEvent, database.GetSegments(theEvent.Identifier), database.GetDistances(theEvent.Identifier)).Values)
             {
+                written.AddRange(course);
+            }
+            foreach (Segment seg in written)
+            {
+                if (seg.LoopNumber > 0)
+                {
+                    seg.Name = $"{seg.Name} {seg.LoopNumber}";
+                }
                 if (!iLocations.TryGetValue(seg.LocationId, out TimingLocation? segmentLocation)) continue;
                 if (theEvent.DistanceSpecificSegments)
                 {
@@ -425,13 +627,58 @@ public partial class SegmentsPage : UserControl, IMainPage
         }
     }
 
+    /// <summary>
+    /// Describes the segments on the page whose unit isn't the one the rest of their distance uses, or "" when every
+    /// distance's segments are in one unit. One in the wrong unit is put out of order, which can make scoring skip a lap.
+    /// </summary>
+    internal string MixedUnitsWarning()
+    {
+        List<Segment> shown = ShownSegments();
+        Dictionary<int, int> distanceUnits = distances.ToDictionary(d => d.Identifier, d => d.DistanceUnit);
+        Dictionary<int, List<Segment>> mismatched = SegmentUnits.Mismatched(shown, distanceUnits);
+        if (mismatched.Count == 0)
+        {
+            return "";
+        }
+        List<string> lines = [];
+        foreach ((int distanceId, List<Segment> odd) in mismatched)
+        {
+            string distance = distances.FirstOrDefault(d => d.Identifier == distanceId)?.Name ?? "All distances";
+            int unit = SegmentUnits.MostUsed(shown.Where(x => x.DistanceId == distanceId).Select(x => x.DistanceUnit), distanceUnits.GetValueOrDefault(distanceId));
+            lines.Add($"{distance}: {string.Join(", ", odd.Select(x => $"{x.Name} ({Constants.Distances.DistanceString(x.DistanceUnit)})"))} - the others are in {Constants.Distances.DistanceString(unit)}");
+        }
+        return "These segments aren't in the same unit as the rest of their distance, which puts them out of order and can make scoring skip a lap:\n\n"
+            + string.Join("\n", lines);
+    }
+
     private void Update_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        (List<string> errors, List<string> warnings) = CourseProblems();
+        if (errors.Count > 0)
+        {
+            DialogBox.AsyncShow("These segments can't be saved:\n\n" + string.Join("\n", errors));
+            return;
+        }
+        string warning = MixedUnitsWarning();
+        if (warning.Length > 0)
+        {
+            warnings.Insert(0, warning);
+        }
+        if (warnings.Count > 0)
+        {
+            DialogBox.AsyncShow($"{string.Join("\n\n", warnings)}\n\nSave anyway?", "Save", "Cancel", SaveSegments);
+            return;
+        }
+        SaveSegments();
+    }
+
+    private void SaveSegments()
     {
         UpdateDatabase();
         UpdateSegments();
         foreach (object? seg in SegmentsBox.Items)
         {
-            if (seg is not SegmentPart segment) continue;
+            if (seg is not SegmentPart segment || segment.MySegment.IsSubSegment) continue;
             Segment thisSegment = segment.MySegment;
             switch (thisSegment.LocationId)
             {

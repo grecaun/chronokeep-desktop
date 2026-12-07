@@ -230,6 +230,9 @@ namespace Chronokeep.Timing.Routines
             // (Bib, Location), Last Chip Read
             Dictionary<(string, int), (ChipRead Read, int Occurrence)> bibLastReadDictionary = [];
             Dictionary<(string, int), (ChipRead Read, int Occurrence)> chipLastReadDictionary = [];
+            // How many times a bib or chip has crossed each reader that isn't the start or finish in the hour, since the course starts over every hour.
+            Dictionary<(string, int), (int Hour, int Count)> bibHourCrossings = [];
+            Dictionary<(string, int), (int Hour, int Count)> chipHourCrossings = [];
             // Keep a list of DNF participants so we can mark them as DNF in results.
             // Keep a record of the DNF chip read so we can link it with the TimeResult.
             Dictionary<string, int> dnfHourDictionary = [];
@@ -325,6 +328,10 @@ namespace Chronokeep.Timing.Routines
                         case Constants.Timing.CHIPREAD_STATUS_USED:
                         {
                             bibLastReadDictionary[(read.Bib, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, (hour * 2) + 1));
+                            if (Constants.Timing.LOCATION_FINISH != read.LocationId && Constants.Timing.LOCATION_START != read.LocationId)
+                            {
+                                CountInHour(bibHourCrossings, (read.Bib, read.LocationId), hour);
+                            }
                             // Check if we know the last hour they finished, if we do not know it, or we do, and it's before this hour
                             // then update the hour value
                             // Reads from other locations are used too, but they don't finish the loop.
@@ -385,6 +392,10 @@ namespace Chronokeep.Timing.Routines
                         case Constants.Timing.CHIPREAD_STATUS_USED:
                         {
                             chipLastReadDictionary[(read.ChipNumber, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, (hour * 2) + 1));
+                            if (Constants.Timing.LOCATION_FINISH != read.LocationId && Constants.Timing.LOCATION_START != read.LocationId)
+                            {
+                                CountInHour(chipHourCrossings, (read.ChipNumber, read.LocationId), hour);
+                            }
                             // Check if we know the last hour they finished, if we do not know it, or we do, and it's before this hour
                             // then update the hour value
                             // Reads from other locations are used too, but they don't finish the loop.
@@ -718,6 +729,9 @@ namespace Chronokeep.Timing.Routines
                                     {
                                         // These are results that are NOT at the finish line and are NOT finish times.
                                         bibLastReadDictionary[(bib, read.LocationId)] = (read, occurrence);
+                                        // Which point in the hour's loop this is.
+                                        CourseLayout.Spot spot = dictionary.LayoutOf(part == null ? null : dictionary.DistanceDictionary.GetValueOrDefault(part.EventSpecific.DistanceIdentifier))
+                                            .Locate(read.LocationId, CountInHour(bibHourCrossings, (bib, read.LocationId), hour));
                                         long chipSecondsDiff = secondsNoHour;
                                         int chipMillisecondsDiff = millisecondsDiff;
                                         if (bibLastLoopFinishDictionary.TryGetValue(bib, out TimeResult? lastFin) && lastFin.Occurrence < (hour * 2))
@@ -734,7 +748,7 @@ namespace Chronokeep.Timing.Routines
                                             read.ReadId,
                                             part == null ? Constants.Timing.TIMERESULT_DUMMYPERSON : part.EventSpecific.Identifier,
                                             read.LocationId,
-                                            Constants.Timing.SEGMENT_NONE,
+                                            spot.SegmentId,
                                             occurrence,
                                             secondsDiff,
                                             millisecondsDiff,
@@ -745,7 +759,7 @@ namespace Chronokeep.Timing.Routines
                                             bib,
                                             Constants.Timing.TIMERESULT_STATUS_NONE,
                                             part == null ? "" : part.EventSpecific.Division
-                                        );
+                                        ) { Loop = hour + 1 };
                                         newResults.Add(newResult);
                                         if (part != null)
                                         {
@@ -1026,6 +1040,7 @@ namespace Chronokeep.Timing.Routines
                                     else
                                     {
                                         chipLastReadDictionary[(chip, read.LocationId)] = (read, occurrence);
+                                        CourseLayout.Spot spot = dictionary.UnknownLayout.Locate(read.LocationId, CountInHour(chipHourCrossings, (chip, read.LocationId), hour));
                                         long chipSecondsDiff = secondsNoHour;
                                         int chipMillisecondsDiff = millisecondsDiff;
                                         if (chipLastLoopFinishDictionary.TryGetValue(chip, out TimeResult? lastFin) && lastFin.Occurrence < (hour * 2))
@@ -1042,7 +1057,7 @@ namespace Chronokeep.Timing.Routines
                                             read.ReadId,
                                             Constants.Timing.TIMERESULT_DUMMYPERSON,
                                             read.LocationId,
-                                            Constants.Timing.SEGMENT_NONE,
+                                            spot.SegmentId,
                                             occurrence,
                                             secondsDiff,
                                             millisecondsDiff,
@@ -1053,7 +1068,7 @@ namespace Chronokeep.Timing.Routines
                                             read.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? read.ReadBib : read.ChipBib,
                                             Constants.Timing.TIMERESULT_STATUS_NONE,
                                             ""
-                                        );
+                                        ) { Loop = hour + 1 };
                                         newResults.Add(newResult);
                                     }
                                     read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
@@ -1344,6 +1359,14 @@ namespace Chronokeep.Timing.Routines
             database.AddTimingResults(output);
             database.SetUploadedTimingResults(reUpload);
             return output;
+        }
+
+        /// <summary>Counts a crossing of a reader in an hour, and gives which crossing of it in that hour it is.</summary>
+        private static int CountInHour(Dictionary<(string, int), (int Hour, int Count)> counts, (string, int) key, int hour)
+        {
+            int count = counts.TryGetValue(key, out (int Hour, int Count) last) && last.Hour == hour ? last.Count + 1 : 1;
+            counts[key] = (hour, count);
+            return count;
         }
     }
 }

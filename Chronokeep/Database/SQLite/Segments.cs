@@ -30,8 +30,8 @@ namespace Chronokeep.Database.SQLite
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "INSERT INTO segments (event_id, distance_id, location_id, location_occurance, name, distance_segment, " +
-                "distance_cumulative, distance_unit, gps, map_link) " +
-                "VALUES (@event,@distance,@location,@occurance,@name,@dseg,@dcum,@dunit,@gps,@map)";
+                "distance_cumulative, distance_unit, gps, map_link, segment_type, parent_segment_id, loop_count) " +
+                "VALUES (@event,@distance,@location,@occurance,@name,@dseg,@dcum,@dunit,@gps,@map,@type,@parent,@loops)";
             command.Parameters.AddRange([
                 new SQLiteParameter("@event",seg.EventId),
                 new SQLiteParameter("@distance",seg.DistanceId),
@@ -42,21 +42,19 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@dcum",seg.CumulativeDistance),
                 new SQLiteParameter("@dunit",seg.DistanceUnit),
                 new SQLiteParameter("@gps",seg.Gps),
-                new SQLiteParameter("@map",seg.MapLink)
+                new SQLiteParameter("@map",seg.MapLink),
+                new SQLiteParameter("@type",seg.Type),
+                new SQLiteParameter("@parent",seg.ParentId),
+                new SQLiteParameter("@loops",seg.LoopCount)
             ]);
             command.ExecuteNonQuery();
             command.CommandText = "SELECT segment_id FROM segments " +
                 "WHERE event_id=@event " +
                 "AND distance_id=@distance " +
                 "AND location_id=@location " +
-                "AND location_occurance=@occurance;";
-            command.Parameters.AddRange(
-            [
-                new SQLiteParameter("@event",seg.EventId),
-                new SQLiteParameter("@distance",seg.DistanceId),
-                new SQLiteParameter("@location",seg.LocationId),
-                new SQLiteParameter("@occurance",seg.Occurrence),
-            ]);
+                "AND location_occurance=@occurance " +
+                "AND segment_type=@type " +
+                "AND parent_segment_id=@parent;";
             SQLiteDataReader reader = command.ExecuteReader();
             int outVal = -1;
             if (reader.Read())
@@ -81,7 +79,8 @@ namespace Chronokeep.Database.SQLite
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE segments SET event_id=@event, distance_id=@distance, location_id=@location, " +
-                "location_occurance=@occurance, name=@name, distance_segment=@dseg, distance_cumulative=@dcum, distance_unit=@dunit, gps=@gps, map_link=@map " +
+                "location_occurance=@occurance, name=@name, distance_segment=@dseg, distance_cumulative=@dcum, distance_unit=@dunit, gps=@gps, map_link=@map, " +
+                "segment_type=@type, parent_segment_id=@parent, loop_count=@loops " +
                 "WHERE segment_id=@id";
             command.Parameters.AddRange([
                 new SQLiteParameter("@event",seg.EventId),
@@ -94,7 +93,10 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@dunit",seg.DistanceUnit),
                 new SQLiteParameter("@id",seg.Identifier),
                 new SQLiteParameter("@gps",seg.Gps),
-                new SQLiteParameter("@map",seg.MapLink)
+                new SQLiteParameter("@map",seg.MapLink),
+                new SQLiteParameter("@type",seg.Type),
+                new SQLiteParameter("@parent",seg.ParentId),
+                new SQLiteParameter("@loops",seg.LoopCount)
             ]);
             command.ExecuteNonQuery();
         }
@@ -102,13 +104,16 @@ namespace Chronokeep.Database.SQLite
         internal static int GetSegmentId(Segment seg, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT segment_id FROM segments WHERE event_id=@event AND distance_id=@distance AND location_id=@location AND location_occurance=@occurance;";
+            command.CommandText = "SELECT segment_id FROM segments WHERE event_id=@event AND distance_id=@distance AND location_id=@location " +
+                "AND location_occurance=@occurance AND segment_type=@type AND parent_segment_id=@parent;";
             command.Parameters.AddRange(
             [
                 new SQLiteParameter("@event",seg.EventId),
                 new SQLiteParameter("@distance",seg.DistanceId),
                 new SQLiteParameter("@location",seg.LocationId),
                 new SQLiteParameter("@occurance",seg.Occurrence),
+                new SQLiteParameter("@type",seg.Type),
+                new SQLiteParameter("@parent",seg.ParentId),
             ]);
             SQLiteDataReader reader = command.ExecuteReader();
             int output = -1;
@@ -142,7 +147,12 @@ namespace Chronokeep.Database.SQLite
                     reader["name"].ToString()!,
                     reader["gps"].ToString()!,
                     reader["map_link"].ToString()!
-                    ));
+                    )
+                {
+                    Type = Convert.ToInt32(reader["segment_type"]),
+                    ParentId = Convert.ToInt32(reader["parent_segment_id"]),
+                    LoopCount = Convert.ToInt32(reader["loop_count"]),
+                });
             }
             reader.Close();
             return output;

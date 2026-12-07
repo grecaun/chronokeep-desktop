@@ -1,0 +1,438 @@
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+using Chronokeep.Objects;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Chronokeep.Timing
+{
+    /// <summary>
+    /// Where each crossing of each reader falls on one distance's course: which segment it is, and which time through a loop.
+    ///
+    /// A normal segment is one crossing of a reader. A loop segment is a part of the course that's run more than once. Each
+    /// reader it uses is crossed as many times in one time through as the loop says (its own occurrence at its start/finish
+    /// reader, and the highest sub-segment occurrence at any other reader), starting after the last normal segment before the
+    /// loop at that reader. So a loop crossing the finish twice, after a segment that's the first crossing of the finish, has
+    /// a sub-segment on crossing 2 and finishes its first time through on crossing 3.
+    ///
+    /// In a time based race without loop segments the whole course is the loop, run until time is up: the finish is crossed as
+    /// many times in a lap as the distance's finish occurrence, and other readers as many times as their highest segment.
+    /// </summary>
+    public class CourseLayout
+    {
+        /// <summary>A crossing's segment (or SEGMENT_NONE/SEGMENT_FINISH) and the lap or time through a loop it's in (0 for none).</summary>
+        public readonly record struct Spot(int SegmentId, int Loop);
+
+        // Most times through a loop that are written out for distance based scoring.
+        internal const int MAX_EXPANDED_LOOPS = 500;
+
+        private sealed class LoopRun(Segment loop)
+        {
+            public readonly Segment Loop = loop;
+            public readonly Dictionary<(int Location, int Position), Segment> Subs = [];
+            // Crossings of each reader before the loop starts, and how many each time through.
+            public readonly Dictionary<int, int> Before = [];
+            public readonly Dictionary<int, int> Each = [];
+            // A loop has to be run a set number of times. One that isn't, which saving doesn't allow, covers no crossings.
+            public int Times => Math.Max(0, Loop.LoopCount);
+            public int Last(int location) => Before[location] + Times * Each[location];
+            public bool Covers(int location, int crossing) =>
+                Each.ContainsKey(location) && crossing > Before[location] && crossing <= Last(location);
+        }
+
+        private readonly int scoringType;
+        private readonly int finishOccurrence;
+        // Normal segments that aren't in a loop, by reader and crossing.
+        private readonly Dictionary<(int Location, int Occurrence), Segment> points = [];
+        private readonly List<LoopRun> loops = [];
+        // Loops whose first crossing, the first time through, is the start line.
+        private readonly HashSet<int> fromStart = [];
+        // Time based without loop segments: how many times each reader is crossed in a lap.
+        private readonly Dictionary<int, int> perLap = [];
+
+        /// <summary>Things that make the segments impossible to score. Saving should be stopped.</summary>
+        public List<string> Errors { get; } = [];
+        /// <summary>Things that will score, but might not be what was meant.</summary>
+        public List<string> Warnings { get; } = [];
+        public bool HasLoops => loops.Count > 0;
+        /// <summary>
+        /// Whether a loop starts at the start line: the first time through it, its point at 0 into it is the start, not a crossing of its reader.
+        /// </summary>
+        public bool StartsAtStartLine(int loopId) => fromStart.Contains(loopId);
+        private bool Repeats => Constants.Timing.EVENT_TYPE_TIME == scoringType && loops.Count == 0;
+
+        /// <param name="segments">The distance's segments: normal ones, loops and their sub-segments.</param>
+        /// <param name="scoringType">How the distance is scored (distance, time or backyard).</param>
+        /// <param name="finishOccurrence">The distance's finish occurrence. For time based, how many times the finish is crossed in a lap.</param>
+        /// <param name="maxOccurrences">How many times each reader can be crossed, when known.</param>
+        /// <param name="locationName">Names a reader for messages.</param>
+        /// <param name="startReader">The reader the start is read on, from <see cref="StartReader"/>. Unknown, a loop is never taken to start at the start line.</param>
+        public CourseLayout(IEnumerable<Segment> segments, int scoringType, int finishOccurrence,
+            IReadOnlyDictionary<int, int>? maxOccurrences = null, Func<int, string>? locationName = null,
+            int startReader = Constants.Timing.LOCATION_DUMMY)
+        {
+            this.scoringType = scoringType;
+            this.finishOccurrence = Math.Max(1, finishOccurrence);
+            locationName ??= id => id == Constants.Timing.LOCATION_FINISH ? "Finish" : $"Location {id}";
+            List<Segment> all = [.. segments];
+            foreach (Segment seg in all.Where(s => s is { IsLoop: false, IsSubSegment: false }))
+            {
+                points.TryAdd((seg.LocationId, seg.Occurrence), seg);
+            }
+            foreach (Segment loop in all.Where(s => s.IsLoop).OrderBy(s => s.CumulativeDistance).ThenBy(s => s.Identifier))
+            {
+                LoopRun run = new(loop);
+                int each = Math.Max(1, loop.Occurrence);
+                run.Each[loop.LocationId] = each;
+                foreach (Segment sub in all.Where(s => s.ParentId == loop.Identifier && !s.IsLoop))
+                {
+                    if (sub.Occurrence < 1)
+                    {
+                        Errors.Add($"{sub.Name} has to be at least the first crossing of {locationName(sub.LocationId)} in {loop.Name}.");
+                        continue;
+                    }
+                    if (sub.LocationId == loop.LocationId && sub.Occurrence >= each)
+                    {
+                        Errors.Add($"{sub.Name} is crossing {sub.Occurrence} of {locationName(sub.LocationId)} in {loop.Name}, but {loop.Name} finishes on crossing {each} there.");
+                        continue;
+                    }
+                    if (!run.Subs.TryAdd((sub.LocationId, sub.Occurrence), sub))
+                    {
+                        Errors.Add($"{sub.Name} and {run.Subs[(sub.LocationId, sub.Occurrence)].Name} are both crossing {sub.Occurrence} of {locationName(sub.LocationId)} in {loop.Name}.");
+                        continue;
+                    }
+                    if (sub.LocationId != loop.LocationId)
+                    {
+                        run.Each[sub.LocationId] = Math.Max(run.Each.GetValueOrDefault(sub.LocationId), sub.Occurrence);
+                    }
+                }
+                loops.Add(run);
+            }
+            // Where each loop starts at each of its readers: after the normal segments before it, and the loops before it.
+            for (int i = 0; i < loops.Count; i++)
+            {
+                LoopRun run = loops[i];
+                foreach (int location in run.Each.Keys)
+                {
+                    int before = points.Values
+                        .Where(p => p.LocationId == location && p.CumulativeDistance <= run.Loop.CumulativeDistance)
+                        .Select(p => p.Occurrence)
+                        .DefaultIfEmpty(0).Max();
+                    for (int j = 0; j < i; j++)
+                    {
+                        if (loops[j].Each.ContainsKey(location))
+                        {
+                            before = Math.Max(before, loops[j].Last(location));
+                        }
+                    }
+                    run.Before[location] = before;
+                }
+                // A loop that starts the course on the start reader, with a point at 0 into it on that reader, leaves from the
+                // start line the first time through. The start read is that point, so the loop's first crossing of the reader
+                // is the end of the first time through. Only when the loop has a length, so 0 is a distance that was set.
+                if ((Constants.Timing.EVENT_TYPE_DISTANCE == scoringType || Constants.Timing.EVENT_TYPE_TIME == scoringType)
+                    && run.Loop.LocationId == startReader
+                    && run.Loop.SegmentDistance > 0
+                    && run.Loop.CumulativeDistance <= 0
+                    && run.Before[run.Loop.LocationId] == 0
+                    && run.Subs.TryGetValue((run.Loop.LocationId, 1), out Segment? leaving)
+                    && leaving.CumulativeDistance <= 0)
+                {
+                    run.Before[run.Loop.LocationId] = -1;
+                    fromStart.Add(run.Loop.Identifier);
+                }
+                CheckLoop(run, maxOccurrences, locationName);
+            }
+            CheckType(locationName);
+            if (Repeats)
+            {
+                foreach (Segment point in points.Values.Where(p => p.LocationId != Constants.Timing.LOCATION_FINISH))
+                {
+                    perLap[point.LocationId] = Math.Max(perLap.GetValueOrDefault(point.LocationId, 1), point.Occurrence);
+                }
+                perLap[Constants.Timing.LOCATION_FINISH] = this.finishOccurrence;
+            }
+        }
+
+        private void CheckLoop(LoopRun run, IReadOnlyDictionary<int, int>? maxOccurrences, Func<int, string> locationName)
+        {
+            Segment loop = run.Loop;
+            if (loop.LoopCount < 1)
+            {
+                Errors.Add($"{loop.Name} needs to be run at least once.");
+            }
+            if (loop.LoopCount > MAX_EXPANDED_LOOPS)
+            {
+                Errors.Add($"{loop.Name} is run {loop.LoopCount} times, the most is {MAX_EXPANDED_LOOPS}.");
+            }
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType || Constants.Timing.EVENT_TYPE_TIME == scoringType)
+            {
+                if (loop.CumulativeDistance <= 0 && points.Values.Any(p => p.CumulativeDistance > 0 && run.Each.ContainsKey(p.LocationId)))
+                {
+                    Warnings.Add($"{loop.Name} doesn't say how far into the course it starts, so the segments at its readers are all taken to be before it.");
+                }
+                if (loop.SegmentDistance <= 0)
+                {
+                    Warnings.Add($"{loop.Name} doesn't say how long it is, so the distances for each time through it can't be worked out.");
+                }
+            }
+            foreach ((int location, int each) in run.Each)
+            {
+                int before = run.Before[location];
+                foreach (Segment point in points.Values.Where(p => p.LocationId == location && p.Occurrence > Math.Max(0, before) && p.Occurrence <= run.Last(location)))
+                {
+                    Errors.Add($"{point.Name} is crossing {point.Occurrence} of {locationName(location)}, which is one of {loop.Name}'s crossings there ({Math.Max(1, before + 1)} to {run.Last(location)}).");
+                }
+                if (maxOccurrences != null && maxOccurrences.TryGetValue(location, out int max) && run.Last(location) > max)
+                {
+                    Errors.Add($"{loop.Name} needs {run.Last(location)} crossings of {locationName(location)}, but it only allows {max}.");
+                }
+            }
+        }
+
+        private void CheckType(Func<int, string> locationName)
+        {
+            switch (scoringType)
+            {
+                case Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA:
+                    // Each hour starts the course over, so the hour is the loop.
+                    foreach (LoopRun run in loops)
+                    {
+                        Errors.Add($"{run.Loop.Name} can't be used in a backyard ultra: every hour is already a loop, so use normal segments for the points in it.");
+                    }
+                    foreach (Segment point in points.Values.Where(p => p.LocationId == Constants.Timing.LOCATION_FINISH))
+                    {
+                        Errors.Add($"{point.Name} can't be at the finish in a backyard ultra, every crossing there starts or finishes an hour.");
+                    }
+                    break;
+                case Constants.Timing.EVENT_TYPE_TIME when loops.Count == 0:
+                    foreach (Segment point in points.Values.Where(p => p.LocationId == Constants.Timing.LOCATION_FINISH))
+                    {
+                        if (point.Occurrence > finishOccurrence)
+                        {
+                            Errors.Add($"{point.Name} is crossing {point.Occurrence} of the finish, but a lap is {finishOccurrence} crossing{(finishOccurrence == 1 ? "" : "s")} of it.");
+                        }
+                        else if (point.Occurrence == finishOccurrence)
+                        {
+                            Warnings.Add($"{point.Name} is never used, crossing {point.Occurrence} of the finish is the end of a lap.");
+                        }
+                    }
+                    break;
+                case Constants.Timing.EVENT_TYPE_TIME:
+                    if (finishOccurrence > 1)
+                    {
+                        Warnings.Add($"The finish occurrence ({finishOccurrence}) isn't used when there's a loop segment, the loop says how many times the finish is crossed.");
+                    }
+                    break;
+                case Constants.Timing.EVENT_TYPE_DISTANCE:
+                {
+                    List<int> used = [.. points.Values.Where(p => p.LocationId == Constants.Timing.LOCATION_FINISH).Select(p => p.Occurrence)];
+                    bool loopAtFinish = false;
+                    foreach (LoopRun run in loops.Where(r => r.Times > 0 && r.Each.ContainsKey(Constants.Timing.LOCATION_FINISH)))
+                    {
+                        loopAtFinish = true;
+                        used.Add(run.Last(Constants.Timing.LOCATION_FINISH));
+                    }
+                    // Without a loop, segments past the finish are normal: distances sharing segments finish on different crossings.
+                    if (!loopAtFinish)
+                    {
+                        break;
+                    }
+                    int last = used.Max();
+                    if (last > finishOccurrence)
+                    {
+                        Warnings.Add($"The segments use crossing {last} of the finish, but the distance finishes on crossing {finishOccurrence}.");
+                    }
+                    else if (last < finishOccurrence)
+                    {
+                        Warnings.Add($"The segments end on crossing {last} of the finish, but the distance finishes on crossing {finishOccurrence}, so there's more course after the last segment.");
+                    }
+                    break;
+                }
+            }
+        }
+
+        /// <summary>The segment and lap or loop for crossing number <paramref name="crossing"/> (from 1) of a reader.</summary>
+        public Spot Locate(int location, int crossing)
+        {
+            if (crossing < 1)
+            {
+                return new(Constants.Timing.SEGMENT_NONE, 0);
+            }
+            if (Repeats)
+            {
+                int each = perLap.GetValueOrDefault(location, 1);
+                int position = ((crossing - 1) % each) + 1;
+                int lap = ((crossing - 1) / each) + 1;
+                if (Constants.Timing.LOCATION_FINISH == location && position == each)
+                {
+                    return new(Constants.Timing.SEGMENT_FINISH, lap);
+                }
+                return new(points.TryGetValue((location, position), out Segment? point) ? point.Identifier : Constants.Timing.SEGMENT_NONE, lap);
+            }
+            Spot spot = InCourse(location, crossing);
+            // In a time based race every crossing of the finish that isn't a point on the course is a lap.
+            if (Constants.Timing.EVENT_TYPE_TIME == scoringType && Constants.Timing.LOCATION_FINISH == location && IsLap(spot))
+            {
+                int laps = 0;
+                for (int i = 1; i <= crossing; i++)
+                {
+                    if (IsLap(InCourse(location, i)))
+                    {
+                        laps++;
+                    }
+                }
+                return new(Constants.Timing.SEGMENT_FINISH, laps);
+            }
+            return spot;
+        }
+
+        /// <summary>
+        /// The crossing a read at <paramref name="location"/> should be when the person was last seen on crossing
+        /// <paramref name="seenCrossing"/> of <paramref name="seenLocation"/>. Reads are taken to be in order, so the next
+        /// crossing is used unless they've already been seen past it, which means a read here was missed. Only time based
+        /// laps without loop segments are worked out here, distance based scoring does it from the segment order. A point
+        /// without a distance can't be put in order, so it never pushes a crossing forward.
+        /// </summary>
+        public int CatchUp(int location, int crossing, int seenLocation, int seenCrossing)
+        {
+            if (!Repeats || location == seenLocation || Order(seenLocation, seenCrossing) is not { } seen)
+            {
+                return crossing;
+            }
+            int each = perLap.GetValueOrDefault(location, 1);
+            for (int next = crossing; next <= crossing + each; next++)
+            {
+                if (Order(location, next) is not { } here)
+                {
+                    return crossing;
+                }
+                if (here.CompareTo(seen) > 0)
+                {
+                    return next;
+                }
+            }
+            return crossing;
+        }
+
+        // How far along the course a crossing is: its lap, then how far into the lap. The end of a lap is past every point in it.
+        private (int Lap, double Into)? Order(int location, int crossing)
+        {
+            if (crossing < 1)
+            {
+                return null;
+            }
+            int each = perLap.GetValueOrDefault(location, 1);
+            int position = ((crossing - 1) % each) + 1;
+            int lap = ((crossing - 1) / each) + 1;
+            if (Constants.Timing.LOCATION_FINISH == location && position == each)
+            {
+                return (lap, double.MaxValue);
+            }
+            return points.TryGetValue((location, position), out Segment? point) && point.CumulativeDistance > 0
+                ? (lap, point.CumulativeDistance)
+                : null;
+        }
+
+        private bool IsLap(Spot spot) => spot.SegmentId == Constants.Timing.SEGMENT_NONE || loops.Any(r => r.Loop.Identifier == spot.SegmentId);
+
+        private Spot InCourse(int location, int crossing)
+        {
+            foreach (LoopRun run in loops)
+            {
+                if (!run.Covers(location, crossing)) continue;
+                int each = run.Each[location];
+                int into = crossing - run.Before[location] - 1;
+                int position = (into % each) + 1;
+                int time = (into / each) + 1;
+                if (location == run.Loop.LocationId && position == each)
+                {
+                    return new(run.Loop.Identifier, time);
+                }
+                return new(run.Subs.TryGetValue((location, position), out Segment? sub) ? sub.Identifier : Constants.Timing.SEGMENT_NONE, time);
+            }
+            return new(points.TryGetValue((location, crossing), out Segment? point) ? point.Identifier : Constants.Timing.SEGMENT_NONE, 0);
+        }
+
+        /// <summary>
+        /// Every point on the course in order, with each time through a loop written out: the normal segments, then for each time
+        /// through each loop, its sub-segments and the loop's finish. Each one made for a loop is a copy with the crossing it is,
+        /// how far into the course it is (in the loop's unit, when the loop has a length) and which time through it is.
+        /// </summary>
+        public List<Segment> Expand()
+        {
+            List<Segment> output = [.. points.Values];
+            foreach (LoopRun run in loops)
+            {
+                Segment loop = run.Loop;
+                int times = Math.Min(run.Times, MAX_EXPANDED_LOOPS);
+                for (int time = 1; time <= times; time++)
+                {
+                    double start = loop.CumulativeDistance + ((time - 1) * loop.SegmentDistance);
+                    foreach (((int location, int position), Segment sub) in run.Subs)
+                    {
+                        // Leaving from the start line the first time through is the start, not a crossing.
+                        if (run.Before[location] + ((time - 1) * run.Each[location]) + position < 1)
+                        {
+                            continue;
+                        }
+                        output.Add(Copy(sub, run.Before[location] + ((time - 1) * run.Each[location]) + position, time,
+                            loop.SegmentDistance > 0 ? start + sub.CumulativeDistance : 0, loop.DistanceUnit));
+                    }
+                    output.Add(Copy(loop, run.Last(loop.LocationId) - ((run.Times - time) * run.Each[loop.LocationId]), time,
+                        loop.SegmentDistance > 0 ? start + loop.SegmentDistance : 0, loop.DistanceUnit));
+                }
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Each distance's points on the course in order, with each time through a loop written out, by distance. Segments
+        /// every distance shares are under the common segments distance.
+        /// </summary>
+        public static Dictionary<int, List<Segment>> Course(Event theEvent, IEnumerable<Segment> segments, IEnumerable<Distance> distances)
+        {
+            Dictionary<int, Distance> byId = [];
+            foreach (Distance d in distances)
+            {
+                byId[d.Identifier] = d;
+            }
+            return segments.GroupBy(seg => seg.DistanceId).ToDictionary(g => g.Key,
+                g => new CourseLayout(g, Constants.Timing.EVENT_TYPE_DISTANCE, 1, startReader: StartReader(theEvent, byId.GetValueOrDefault(g.Key))).Expand());
+        }
+
+        /// <summary>The reader a distance's start is read on.</summary>
+        public static int StartReader(Event theEvent, Distance? distance) =>
+            theEvent.CommonStartFinish ? Constants.Timing.LOCATION_FINISH : distance?.StartLocation ?? Constants.Timing.LOCATION_START;
+
+        private static Segment Copy(Segment seg, int crossing, int time, double cumulative, int unit)
+        {
+            Segment copy = seg.Clone();
+            copy.Occurrence = crossing;
+            copy.LoopNumber = time;
+            copy.CumulativeDistance = cumulative;
+            if (cumulative > 0)
+            {
+                copy.DistanceUnit = unit;
+            }
+            return copy;
+        }
+    }
+}

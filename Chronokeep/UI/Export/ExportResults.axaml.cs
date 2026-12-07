@@ -25,6 +25,7 @@ using Chronokeep.Interfaces.IO;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -80,7 +81,8 @@ public partial class ExportResults : ChronokeepWindow
             // Get the maximum number of segments.
             // if greater than 0, add (SEGMENT 1...X GUN TIME, SEGMENT 1...X
             // CHIP TIME and SEGMENT 1...X NAME) to the list of common headers
-            int maxNumSegments1 = database.GetMaxSegments(theEvent.Identifier);
+            // Each time through a loop has its own columns.
+            int maxNumSegments1 = Course(theEvent).Values.Select(x => x.Count).DefaultIfEmpty(0).Max();
             if (maxNumSegments1 > 0)
             {
                 // Go backwards so we don't have to recalculate where the insert is each lap
@@ -185,6 +187,10 @@ public partial class ExportResults : ChronokeepWindow
     private static int ScoringType(Event theEvent, Dictionary<(int, string), List<TimeResult>> resultDictionary, (int, string) key)
         => resultDictionary.TryGetValue(key, out List<TimeResult>? scored) && scored.Count > 0 ? theEvent.ResultScoringType(scored[0]) : theEvent.ScoringType(null);
 
+    // Each distance's points on the course, with each time through a loop written out.
+    private Dictionary<int, List<Segment>> Course(Event theEvent) =>
+        CourseLayout.Course(theEvent, database.GetSegments(theEvent.Identifier), database.GetDistances(theEvent.Identifier));
+
     // The lap a result is the finish of, or 0 if it didn't finish one. Each loop of a backyard ultra has two
     // occurrences, an even one for its start and an odd one for its finish. DNF and DNS aren't laps.
     private static int GetLap(Event theEvent, TimeResult result)
@@ -192,7 +198,7 @@ public partial class ExportResults : ChronokeepWindow
         int output = 0;
         if (result.Finish && !result.IsDnf() && !result.IsDns())
         {
-            output = result.Occurrence;
+            output = result.Lap;
             if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType)
             {
                 output = result.Occurrence % 2 == 1 ? (result.Occurrence + 1) / 2 : 0;
@@ -250,17 +256,9 @@ public partial class ExportResults : ChronokeepWindow
             headers[headerIndex[header]] = header;
         }
         List<object[]> data = [];
-        Dictionary<int, List<Segment>> distanceSegmentDict = [];
-        foreach (Segment seg in database.GetSegments(theEvent.Identifier))
-        {
-            if (!distanceSegmentDict.TryGetValue(seg.DistanceId, out List<Segment>? value))
-            {
-                value = [];
-                distanceSegmentDict[seg.DistanceId] = value;
-            }
-            value.Add(seg);
-        }
-        Dictionary<int, int> segmentNumberDict = [];
+        Dictionary<int, List<Segment>> distanceSegmentDict = Course(theEvent);
+        // By segment and time through its loop (0 when it isn't in one).
+        Dictionary<(int, int), int> segmentNumberDict = [];
         foreach (List<Segment> segments in distanceSegmentDict.Values)
         {
             segments.Sort((a, b) =>
@@ -270,7 +268,7 @@ public partial class ExportResults : ChronokeepWindow
             int count = 1;
             foreach (Segment segment in segments)
             {
-                segmentNumberDict[segment.Identifier] = count;
+                segmentNumberDict[(segment.Identifier, segment.LoopNumber)] = count;
                 count += 1;
             }
         }
@@ -426,7 +424,7 @@ public partial class ExportResults : ChronokeepWindow
                             {
                                 if (Constants.Timing.SEGMENT_NONE != result.SegmentId)
                                 {
-                                    if (segmentNumberDict.TryGetValue(result.SegmentId, out int segNumber))
+                                    if (segmentNumberDict.TryGetValue((result.SegmentId, result.Loop), out int segNumber))
                                     {
                                         segmentNum = segNumber;
                                     }

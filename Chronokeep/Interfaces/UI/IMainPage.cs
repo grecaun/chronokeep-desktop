@@ -16,12 +16,19 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using System;
+
 namespace Chronokeep.Interfaces.UI
 {
     public interface IMainPage
     {
         void UpdateView();
         void Closing();
+        /// <summary>
+        /// Asked before leaving the page for another. Returns false to stay for now, and calls <paramref name="leave"/>
+        /// later if the person still wants to go.
+        /// </summary>
+        bool ReadyToLeave(Action leave) => true;
         void KeyboardCtrlA();
         void KeyboardCtrlS();
         void KeyboardCtrlZ();

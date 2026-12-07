@@ -390,7 +390,7 @@ namespace Chronokeep.IO.Pdf
             Constants.Timing.EVENT_TYPE_TIME == scoringType ? "Time" : "Finish (Chip)";
 
         private static string ClockValue(int scoringType, TimeResult result) =>
-            Constants.Timing.EVENT_TYPE_TIME == scoringType ? result.Occurrence.ToString(CultureInfo.InvariantCulture) : TrimTime(result.Time);
+            Constants.Timing.EVENT_TYPE_TIME == scoringType ? result.Lap.ToString(CultureInfo.InvariantCulture) : TrimTime(result.Time);
 
         private static string ChipValue(int scoringType, TimeResult result) =>
             TrimTime(Constants.Timing.EVENT_TYPE_TIME == scoringType ? result.Time : result.ChipTime);

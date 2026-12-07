@@ -62,6 +62,9 @@ namespace Chronokeep.Network
         private TaskCompletionSource resultsChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
         // How often an open results page is sent something when nothing has changed, so it knows it's still connected.
         internal static TimeSpan StreamPingInterval { get; set; } = TimeSpan.FromSeconds(30);
+        // How long a page gets to take what it's sent. One that stops reading (a phone that left the network, say)
+        // has its connection closed rather than kept open waiting for it.
+        internal static TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(30);
         private readonly Dictionary<string, byte[]> participantCache = [];
         private readonly Dictionary<string, byte[]> printableCache = [];
         private readonly Dictionary<string, byte[]> emailCache = [];
@@ -234,11 +237,33 @@ namespace Chronokeep.Network
                 try
                 {
                     HttpListenerContext context = listener!.GetContext();
-                    Process(context);
+                    // Each request is answered on its own, so a slow page can't hold up everyone else's.
+                    _ = Task.Run(() => Serve(context));
                 }
                 catch (Exception ex)
                 {
                     Log.E("Network.HttpServer", $"Exception caught trying to serve something.\n{ex.Message}");
+                }
+            }
+        }
+
+        private void Serve(HttpListenerContext context)
+        {
+            try
+            {
+                Process(context);
+            }
+            catch (Exception ex)
+            {
+                Log.E("Network.HttpServer", $"Exception caught trying to serve something.\n{ex.Message}");
+                // Otherwise the connection stays open with no answer coming.
+                try
+                {
+                    context.Response.Abort();
+                }
+                catch (Exception)
+                {
+                    // Already closed.
                 }
             }
         }
@@ -398,7 +423,7 @@ namespace Chronokeep.Network
                                     int laps = res.ScoringType switch
                                     {
                                         Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
-                                        Constants.Timing.EVENT_TYPE_TIME => res.Occurrence,
+                                        Constants.Timing.EVENT_TYPE_TIME => res.Lap,
                                         _ => 1,
                                     };
                                     HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d, laps);
@@ -517,8 +542,13 @@ namespace Chronokeep.Network
             context.Response.ContentLength64 = message.Length;
             try
             {
-                context.Response.OutputStream.Write(message, 0, message.Length);
-                context.Response.OutputStream.Flush();
+                Stream output = context.Response.OutputStream;
+                if (!output.WriteAsync(message, 0, message.Length).Wait(WriteTimeout) || !output.FlushAsync().Wait(WriteTimeout))
+                {
+                    Log.D("Network.HttpServer", $"Page stopped reading '{filename}', closing its connection.");
+                    context.Response.Abort();
+                    return;
+                }
             }
             catch (Exception ex)
             {
@@ -655,8 +685,9 @@ namespace Chronokeep.Network
         private static async Task WriteStreamEvent(Stream output, string name)
         {
             byte[] message = Encoding.UTF8.GetBytes($"event: {name}\ndata: {{}}\n\n");
-            await output.WriteAsync(message);
-            await output.FlushAsync();
+            // Throws when the page stops reading, which ends its stream.
+            await output.WriteAsync(message).AsTask().WaitAsync(WriteTimeout);
+            await output.FlushAsync().WaitAsync(WriteTimeout);
         }
 
         /// <summary>
@@ -748,6 +779,15 @@ namespace Chronokeep.Network
             // Test to ensure we can listen.
             listener = new HttpListener();
             listener.Prefixes.Add($"http://{host}:{port}/");
+            if (OperatingSystem.IsWindows())
+            {
+                // Don't wait long on a page that connects and doesn't finish asking, or leaves a connection idle.
+                // Elsewhere HttpListener uses its own, which can't be changed.
+                listener.TimeoutManager.HeaderWait = TimeSpan.FromSeconds(15);
+                listener.TimeoutManager.EntityBody = TimeSpan.FromSeconds(15);
+                listener.TimeoutManager.DrainEntityBody = TimeSpan.FromSeconds(15);
+                listener.TimeoutManager.IdleConnection = TimeSpan.FromSeconds(30);
+            }
             listener.Start();
 
             // A background thread, so a server that's still listening can't keep Chronokeep from exiting.

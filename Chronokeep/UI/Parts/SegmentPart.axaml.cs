@@ -36,6 +36,7 @@ public partial class SegmentPart : UserControl
     public readonly Segment MySegment;
     private readonly Dictionary<string, int> locationDictionary;
     private readonly Event theEvent;
+    private readonly int scoringType;
 
     [GeneratedRegex("[^0-9.]+")]
     private static partial Regex AllowedChars();
@@ -47,6 +48,7 @@ public partial class SegmentPart : UserControl
         CumDistance.FilterTyping(DoubleValidation);
         this.page = page;
         this.theEvent = theEvent;
+        this.scoringType = scoringType;
         MySegment = segment;
         locationDictionary = [];
 
@@ -70,9 +72,15 @@ public partial class SegmentPart : UserControl
             Location.SelectedItem = selected;
         }
         SegName.Text = MySegment.Name;
-        // Occurrence
+        // A point in a loop is moved in, and named for the time through the loop it's on.
+        if (MySegment.IsSubSegment)
+        {
+            SegmentPanel.Margin = new Avalonia.Thickness(40, 0, 0, 0);
+            SegmentPanel.Width = 1010;
+            SegName.Width = 150;
+        }
+        // Occurrence. In a time based race it's the crossing in a lap, and in a backyard ultra the crossing in the hour.
         Occurrence.Items.Clear();
-        if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType)
         {
             if (Location.SelectedItem == null || !locationDictionary.TryGetValue((string)((ComboBoxItem)Location.SelectedItem).Tag!, out int maxOccurrences))
             {
@@ -80,8 +88,9 @@ public partial class SegmentPart : UserControl
             }
             selected = null;
             int start = 1;
-            if ((theEvent.CommonStartFinish && MySegment.LocationId == Constants.Timing.LOCATION_FINISH)
-                || MySegment.LocationId == Constants.Timing.LOCATION_START)
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType && !MySegment.IsSubSegment
+                && ((theEvent.CommonStartFinish && MySegment.LocationId == Constants.Timing.LOCATION_FINISH)
+                || MySegment.LocationId == Constants.Timing.LOCATION_START))
             {
                 start = 0;
             }
@@ -118,6 +127,13 @@ public partial class SegmentPart : UserControl
         };
         Gps.Text = MySegment.Gps;
         MapLink.Text = MySegment.MapLink;
+        // A point in a loop can make the loop start at the start line.
+        if (MySegment.IsSubSegment)
+        {
+            Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+            Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+            CumDistance.LostFocus += (_, _) => page.UpdateLoopNotes();
+        }
     }
 
     public void UpdateSegment()
@@ -170,8 +186,9 @@ public partial class SegmentPart : UserControl
         // The location just picked, which isn't saved to the segment yet.
         int locationId = Location.SelectedItem != null && int.TryParse((string)((ComboBoxItem)Location.SelectedItem).Tag!, out int selectedId) ? selectedId : MySegment.LocationId;
         int start = 1;
-        if ((theEvent.CommonStartFinish && Constants.Timing.LOCATION_FINISH == locationId)
-            || Constants.Timing.LOCATION_START == locationId)
+        if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType && MySegment is { IsSubSegment: false }
+            && ((theEvent.CommonStartFinish && Constants.Timing.LOCATION_FINISH == locationId)
+            || Constants.Timing.LOCATION_START == locationId))
         {
             start = 0;
         }

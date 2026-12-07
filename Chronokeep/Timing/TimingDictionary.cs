@@ -52,6 +52,13 @@ namespace Chronokeep.Timing
         // Dictionaries for keeping track of Segments by distance
         public readonly Dictionary<int, List<Segment>> DistanceSegmentOrder = [];
         public readonly Dictionary<int, Segment> SegmentByIdDictionary = [];
+        // Where each crossing of each reader is on the course, by distance id.
+        public readonly Dictionary<int, CourseLayout> Layouts = [];
+        public CourseLayout UnknownLayout = new([], Constants.Timing.EVENT_TYPE_DISTANCE, 1);
+
+        /// <summary>The course layout for someone in a distance, or the one for people we can't place in a distance.</summary>
+        public CourseLayout LayoutOf(Distance? distance)
+            => distance != null && Layouts.TryGetValue(distance.Identifier, out CourseLayout? layout) ? layout : UnknownLayout;
 
         // HashSet to keep track of chips & bibs of DNS entries.
         public readonly HashSet<string> DnsChips = [];

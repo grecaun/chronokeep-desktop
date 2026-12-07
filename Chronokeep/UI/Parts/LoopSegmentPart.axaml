@@ -1,0 +1,134 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="80"
+             x:Class="Chronokeep.UI.Parts.LoopSegmentPart">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.Caption">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="2,6,2,0"/>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Width="1050" HorizontalAlignment="Center">
+        <DockPanel IsTabStop="False">
+            <TextBlock Classes="Caption" Width="140" Text="Loop start/finish"/>
+            <TextBlock Classes="Caption" Width="190" Text="Loop name"/>
+            <TextBlock Classes="Caption" Width="70" Text="Per loop" ToolTip.Tip="How many times the start/finish reader is crossed in one time through the loop."/>
+            <TextBlock Classes="Caption" Width="70" Text="Starts at" ToolTip.Tip="How far into the course the loop starts."/>
+            <TextBlock Classes="Caption" Width="90" Text="Unit"/>
+            <TextBlock Classes="Caption" Width="70" Text="Length" ToolTip.Tip="How long one time through the loop is."/>
+            <TextBlock Classes="Caption" Width="70" Text="Times" ToolTip.Tip="How many times the loop is run."/>
+            <TextBlock Classes="Caption" Text=""/>
+        </DockPanel>
+        <DockPanel Name="LoopPanel" LastChildFill="False">
+            <ComboBox Name="Location"
+                      SelectionChanged="Location_Changed"
+                      Width="140"
+                      Height="35"
+                      FontSize="16"
+                      Margin="2,2,2,0"
+                      VerticalAlignment="Center"/>
+            <TextBox Name="SegName"
+                     GotFocus="SelectAll"
+                     Width="190"
+                     Height="35"
+                     FontSize="14"
+                     Margin="2,2,2,0"
+                     VerticalAlignment="Center"
+                     VerticalContentAlignment="Center"/>
+            <ComboBox Name="Occurrence"
+                      Width="70"
+                      Height="35"
+                      FontSize="14"
+                      Margin="2,2,2,0"
+                      VerticalAlignment="Center"
+                      VerticalContentAlignment="Center"/>
+            <TextBox Name="CumDistance"
+                     GotFocus="SelectAll"
+                     Width="70"
+                     Height="35"
+                     FontSize="14"
+                     Margin="2,2,2,0"
+                     VerticalAlignment="Center"
+                     VerticalContentAlignment="Center"/>
+            <ComboBox Name="DistanceUnit"
+                      Width="90"
+                      Height="35"
+                      FontSize="14"
+                      Margin="2,2,2,0"
+                      SelectedIndex="0"
+                      VerticalContentAlignment="Center">
+                <ComboBoxItem Content="Miles"/>
+                <ComboBoxItem Content="Kilometers"/>
+                <ComboBoxItem Content="Meters"/>
+                <ComboBoxItem Content="Yards"/>
+                <ComboBoxItem Content="Feet"/>
+            </ComboBox>
+            <TextBox Name="LoopLength"
+                     GotFocus="SelectAll"
+                     Width="70"
+                     Height="35"
+                     FontSize="14"
+                     Margin="2,2,2,0"
+                     VerticalAlignment="Center"
+                     VerticalContentAlignment="Center"/>
+            <TextBox Name="LoopCount"
+                     GotFocus="SelectAll"
+                     Width="70"
+                     Height="35"
+                     FontSize="14"
+                     Margin="2,2,2,0"
+                     VerticalAlignment="Center"
+                     VerticalContentAlignment="Center"/>
+            <Button Name="RemoveButton"
+                    DockPanel.Dock="Right"
+                    Click="Remove_Click"
+                    Width="50"
+                    Height="35"
+                    Margin="2,2,2,0"
+                    VerticalAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center">
+                <PathIcon Data="{StaticResource delete_regular}"/>
+            </Button>
+            <Button Name="AddPointButton"
+                    DockPanel.Dock="Right"
+                    Content="Add point in loop"
+                    Click="AddPoint_Click"
+                    Height="35"
+                    FontSize="14"
+                    Margin="2,2,2,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    VerticalContentAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Name="StartNote"
+                   IsVisible="False"
+                   FontSize="12"
+                   FontStyle="Italic"
+                   TextWrapping="Wrap"
+                   Margin="4,4,4,0"/>
+    </StackPanel>
+</UserControl>

@@ -89,9 +89,9 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "INSERT INTO time_results (event_id, eventspecific_id, location_id, segment_id, " +
                 "timeresult_occurance, timeresult_time, timeresult_unknown_id, read_id, timeresult_chiptime," +
                 "timeresult_place, timeresult_age_place, timeresult_gender_place," +
-                "timeresult_status, timeresult_splittime, timeresult_uploaded, timeresult_division_place)" +
+                "timeresult_status, timeresult_splittime, timeresult_uploaded, timeresult_division_place, timeresult_loop)" +
                 " VALUES (@event,@specific,@location,@segment,@occ,@time,@unknown,@read,@chip,@place,@agplace," +
-                "@gendplace,@status,@split,@uploaded,@divPlace)";
+                "@gendplace,@status,@split,@uploaded,@divPlace,@loop)";
             command.Parameters.AddRange([
                 new SQLiteParameter("@event", tr.EventIdentifier),
                 new SQLiteParameter("@specific", tr.EventSpecificId),
@@ -108,7 +108,8 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@status", tr.Status),
                 new SQLiteParameter("@split", tr.LapTime),
                 new SQLiteParameter("@uploaded", tr.Uploaded),
-                new SQLiteParameter("@divPlace", tr.DivisionPlace)
+                new SQLiteParameter("@divPlace", tr.DivisionPlace),
+                new SQLiteParameter("@loop", tr.Loop)
             ]);
             command.ExecuteNonQuery();
         }
@@ -187,7 +188,8 @@ namespace Chronokeep.Database.SQLite
                     context.DistancesByName,
                     context.Event,
                     part != null ? part.EventSpecific.Division : "",
-                    Convert.ToInt32(reader["timeresult_division_place"])
+                    Convert.ToInt32(reader["timeresult_division_place"]),
+                    Convert.ToInt32(reader["timeresult_loop"])
                     )
                 {
                     Removed = part is { EventSpecific.IsRemoved: true },

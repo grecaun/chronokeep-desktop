@@ -166,7 +166,7 @@ public partial class NewEventWindow : ChronokeepWindow
                 newSegments.Add(s);
             }
             // Update database with new segments.
-            database.AddSegments(newSegments);
+            SegmentCopies.Add(database, newSegments);
             // Get age groups from database.
             List<AgeGroup> ageGroups = database.GetAgeGroups(oldEventId);
             List<AgeGroup> newAgeGroups = [];

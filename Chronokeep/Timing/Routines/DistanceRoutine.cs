@@ -408,18 +408,24 @@ namespace Chronokeep.Timing.Routines
                                 // Check if we know the last time the person was seen
                                 if (lastSeen.TryGetValue(part.EventSpecific.Identifier, out TimeResult? lastResult)
                                     && dictionary.DistanceSegmentOrder.TryGetValue(distanceId, out List<Segment>? distanceSegments)
-                                    && dictionary.SegmentByIdDictionary.TryGetValue(lastResult.SegmentId, out Segment? otherSeg))
+                                    // A point in a loop is in the list once for each time through, so find the time they were last seen on.
+                                    && (distanceSegments.FirstOrDefault(seg => seg.Identifier == lastResult.SegmentId && seg.LocationId == lastResult.LocationId && seg.Occurrence == lastResult.Occurrence)
+                                        ?? dictionary.SegmentByIdDictionary.GetValueOrDefault(lastResult.SegmentId)) is { } otherSeg
+                                    // Last seen here, the count of crossings here is already right.
+                                    && otherSeg.LocationId != read.LocationId)
                                 {
-                                    foreach (Segment seg in distanceSegments.Where(seg => seg.LocationId == read.LocationId && seg.SortDistance > otherSeg.SortDistance))
+                                    // The next crossing here is the lowest occurrence past where they were last seen. Taking the
+                                    // first segment by distance instead skips a lap when one segment's distance is in a
+                                    // different unit than the rest, which sorts it out of place.
+                                    int next = distanceSegments
+                                        .Where(seg => seg.LocationId == read.LocationId && seg.SortDistance > otherSeg.SortDistance)
+                                        .Select(seg => seg.Occurrence)
+                                        .DefaultIfEmpty(0)
+                                        .Min();
+                                    // if we are set to set the occurrence too low, set it properly
+                                    if (occurrence < next)
                                     {
-                                        // if we are set to set the occurrence too low
-                                        if (occurrence < seg.Occurrence)
-                                        {
-                                            // set it properly
-                                            occurrence = seg.Occurrence;
-                                        }
-                                        // break the loop since the occurrence is correct
-                                        break;
+                                        occurrence = next;
                                     }
                                 }
                             }
@@ -452,6 +458,8 @@ namespace Chronokeep.Timing.Routines
                                 bibLastReadDictionary[(bib, read.LocationId)] = (read, occurrence);
                                 // Find if there's a segment associated with this combination
                                 int segId = Constants.Timing.SEGMENT_NONE;
+                                // The time through a loop, when the segment is in one.
+                                int loop = 0;
                                 // With linked distances we want to ensure we use the Finish Occurrence and Segments from the linked
                                 // distance instead of the actual distance since those aren't set.
                                 int distanceId = d?.Identifier ?? 0;
@@ -469,11 +477,13 @@ namespace Chronokeep.Timing.Routines
                                 else if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, occurrence), out Segment? oSeg))
                                 {
                                     segId = oSeg.Identifier;
+                                    loop = oSeg.LoopNumber;
                                 }
                                 // Then check if we can find a segment
                                 else if (d != null && dictionary.SegmentDictionary.TryGetValue((distanceId, read.LocationId, occurrence), out Segment? dSeg))
                                 {
                                     segId = dSeg.Identifier;
+                                    loop = dSeg.LoopNumber;
                                 }
                                 string identifier = TimeResult.BibToIdentifier(bib);
                                 // Create a result for the start value.
@@ -529,7 +539,7 @@ namespace Chronokeep.Timing.Routines
                                         bib,
                                         Constants.Timing.TIMERESULT_STATUS_NONE,
                                         part == null ? "" : part.EventSpecific.Division
-                                    );
+                                    ) { Loop = loop };
                                     newResults.Add(newResult);
                                     if (Constants.Timing.SEGMENT_FINISH == segId)
                                     {
@@ -722,10 +732,12 @@ namespace Chronokeep.Timing.Routines
                                 chipLastReadDictionary[(chip, read.LocationId)] = (read, occurrence);
                                 // Find if there's a segment associated with this combination
                                 int segId = Constants.Timing.SEGMENT_NONE;
+                                int loop = 0;
                                 // First check if we're using Distance specific segments
                                 if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, occurrence), out Segment? oSeg))
                                 {
                                     segId = oSeg.Identifier;
+                                    loop = oSeg.LoopNumber;
                                 }
                                 string identifier = TimeResult.ChipToIdentifier(chip);
                                 // Create a result for the start value.
@@ -773,7 +785,7 @@ namespace Chronokeep.Timing.Routines
                                     read.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? read.ReadBib : read.ChipBib,
                                     Constants.Timing.TIMERESULT_STATUS_NONE,
                                     ""
-                                );
+                                ) { Loop = loop };
                                 read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                                 newResults.Add(newResult);
                                 if (Constants.Timing.SEGMENT_FINISH == segId)
@@ -982,7 +994,11 @@ namespace Chronokeep.Timing.Routines
                 Log.D("Timing.Routines.DistanceRoutine", $"Processing segment {segment.Name}");
                 if (segmentDictionary.TryGetValue(segment.Identifier, out List<TimeResult>? oSegResults))
                 {
-                    output.AddRange(ProcessSegmentPlacements(theEvent, oSegResults, dictionary));
+                    // Each time through a loop is placed on its own.
+                    foreach (IGrouping<int, TimeResult> loop in oSegResults.GroupBy(result => result.Loop))
+                    {
+                        output.AddRange(ProcessSegmentPlacements(theEvent, [.. loop], dictionary));
+                    }
                 }
             }
             Log.D("Timing.Routines.DistanceRoutine", "Processing finish results");

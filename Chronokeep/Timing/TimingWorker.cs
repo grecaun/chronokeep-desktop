@@ -375,19 +375,27 @@ namespace Chronokeep.Timing
             // Keep track of the list of Segments by distance
             Dictionary.DistanceSegmentOrder.Clear();
             Dictionary.SegmentByIdDictionary.Clear();
-            foreach (Segment seg in database.GetSegments(theEvent.Identifier))
+            List<Segment> allSegments = database.GetSegments(theEvent.Identifier);
+            foreach (Segment seg in allSegments)
             {
-                if (!Dictionary.SegmentDictionary.TryAdd((seg.DistanceId, seg.LocationId, seg.Occurrence), seg))
-                {
-                    Log.D("Timing.TimingWorker", "Multiples of a segment found in segment set.");
-                }
-                if (!Dictionary.DistanceSegmentOrder.TryGetValue(seg.DistanceId, out List<Segment>? segList))
-                {
-                    segList = [];
-                    Dictionary.DistanceSegmentOrder[seg.DistanceId] = segList;
-                }
-                segList.Add(seg);
                 Dictionary.SegmentByIdDictionary[seg.Identifier] = seg;
+            }
+            // Loops are written out one time through at a time, so distance based scoring finds each crossing in them.
+            foreach (List<Segment> course in CourseLayout.Course(theEvent, allSegments, database.GetDistances(theEvent.Identifier)).Values)
+            {
+                foreach (Segment seg in course)
+                {
+                    if (!Dictionary.SegmentDictionary.TryAdd((seg.DistanceId, seg.LocationId, seg.Occurrence), seg))
+                    {
+                        Log.D("Timing.TimingWorker", "Multiples of a segment found in segment set.");
+                    }
+                    if (!Dictionary.DistanceSegmentOrder.TryGetValue(seg.DistanceId, out List<Segment>? segList))
+                    {
+                        segList = [];
+                        Dictionary.DistanceSegmentOrder[seg.DistanceId] = segList;
+                    }
+                    segList.Add(seg);
+                }
             }
             // Add finish segments to DistanceSegmentOrder if distance is specified
             foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d.DistanceValue > 0))
@@ -522,6 +530,7 @@ namespace Chronokeep.Timing
                 Dictionary.ScoringTypes[d.Identifier] = theEvent.ScoringType(d, id => Dictionary.DistanceDictionary.GetValueOrDefault(id));
             }
             Dictionary.UnknownScoringType = theEvent.ScoringType(null);
+            RecalculateLayouts(theEvent, allSegments);
             Dictionary.AgeGroups.Clear();
             foreach (AgeGroup group in database.GetAgeGroups(theEvent.Identifier))
             {
@@ -575,6 +584,26 @@ namespace Chronokeep.Timing
                 Dictionary.DistanceSegmentOrder.Remove(distanceId);
             }
             RecalculateDns(theEvent);
+        }
+
+        /// <summary>Works out where each crossing of each reader is on every distance's course.</summary>
+        private void RecalculateLayouts(Event theEvent, List<Segment> allSegments)
+        {
+            Dictionary.Layouts.Clear();
+            Dictionary<int, int> maxOccurrences = Dictionary.LocationDictionary.ToDictionary(loc => loc.Key, loc => loc.Value.MaxOccurrences);
+            maxOccurrences[Constants.Timing.LOCATION_FINISH] = theEvent.FinishMaxOccurrences;
+            List<Segment> common = [.. allSegments.Where(seg => seg.DistanceId == Constants.Timing.COMMON_SEGMENTS_DISTANCEID)];
+            foreach (Distance d in Dictionary.DistanceDictionary.Values)
+            {
+                // Segments and the finish are set on the linked distance.
+                Distance course = d.LinkedDistance > 0 && Dictionary.DistanceDictionary.TryGetValue(d.LinkedDistance, out Distance? linked) ? linked : d;
+                List<Segment> segments = theEvent.DistanceSpecificSegments ? [.. allSegments.Where(seg => seg.DistanceId == course.Identifier)] : common;
+                Dictionary.Layouts[d.Identifier] = new CourseLayout(segments, Dictionary.ScoringTypes.GetValueOrDefault(d.Identifier, Dictionary.UnknownScoringType),
+                    course.FinishOccurrence, maxOccurrences, startReader: CourseLayout.StartReader(theEvent, course));
+            }
+            // Anyone not in a distance only gets the segments every distance shares.
+            Dictionary.UnknownLayout = new CourseLayout(theEvent.DistanceSpecificSegments ? [] : common, Dictionary.UnknownScoringType, 1, maxOccurrences,
+                startReader: CourseLayout.StartReader(theEvent, null));
         }
 
         private void RecalculateDns(Event theEvent)

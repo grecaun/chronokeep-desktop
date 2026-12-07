@@ -215,7 +215,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         try
         {
             // Get API to upload.
-            if (theEvent!.ApiId < 0 && theEvent.ApiEventId.Length > 1)
+            if (theEvent!.ApiId < 0 || theEvent.ApiEventId.Length < 1)
             {
                 Download.Content = "Download";
                 return;

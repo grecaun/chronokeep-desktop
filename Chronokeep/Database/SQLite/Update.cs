@@ -46,6 +46,29 @@ namespace Chronokeep.Database.SQLite
             ");";
 
         /// <summary>
+        /// The segments table. Sub-segments of a loop count their occurrence from the start of the loop, so they can share a
+        /// location and occurrence with a normal segment or another loop's sub-segment: the type and parent keep them apart.
+        /// </summary>
+        internal static string CreateSegmentsTable(string name) =>
+            $"CREATE TABLE IF NOT EXISTS {name} (" +
+            "segment_id INTEGER PRIMARY KEY," +
+            "event_id INTEGER NOT NULL REFERENCES events(event_id)," +
+            "distance_id INTEGER DEFAULT -1," +
+            "location_id INTEGER DEFAULT -1," +
+            "location_occurance INTEGER DEFAULT 1," +
+            "name VARCHAR DEFAULT ''," +
+            "distance_segment DECIMAL (10,2) DEFAULT 0.0," +
+            "distance_cumulative DECIMAL (10,2) DEFAULT 0.0," +
+            "distance_unit INTEGER DEFAULT 0," +
+            "gps VARCHAR NOT NULL DEFAULT ''," +
+            "map_link VARCHAR NOT NULL DEFAULT ''," +
+            $"segment_type INTEGER NOT NULL DEFAULT {Constants.Timing.SEGMENT_TYPE_NORMAL}," +
+            $"parent_segment_id INTEGER NOT NULL DEFAULT {Constants.Timing.SEGMENT_NO_PARENT}," +
+            "loop_count INTEGER NOT NULL DEFAULT 0," +
+            "UNIQUE (event_id, distance_id, location_id, location_occurance, segment_type, parent_segment_id) ON CONFLICT IGNORE" +
+            ");";
+
+        /// <summary>
         /// Rewrites every participant birthdate as yyyy/MM/dd (<see cref="Birthdates.Format"/>).
         /// participants is UNIQUE(first, last, street, zip, birthday) ON CONFLICT IGNORE, so two rows
         /// for one person stored as 01/02/1990 and 1/2/1990 would collide once normalized and the
@@ -81,6 +104,50 @@ namespace Chronokeep.Database.SQLite
                 update.Parameters.Add(new SQLiteParameter("@date", normalized));
                 update.Parameters.Add(new SQLiteParameter("@id", id));
                 update.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Puts every segment of a distance in the unit most of them use. Mixed units are typos (a "60k" saved in miles),
+        /// and since segments are put in order by how far along they are, one in the wrong unit sorts out of place and
+        /// scoring can skip a lap. Segments without a unit are left alone.
+        /// </summary>
+        internal static void FixMixedSegmentUnits(SQLiteConnection connection)
+        {
+            Dictionary<long, int> distanceUnits = [];
+            using (SQLiteCommand read = connection.CreateCommand())
+            {
+                read.CommandText = "SELECT distance_id, distance_distance_unit FROM distances;";
+                using SQLiteDataReader reader = read.ExecuteReader();
+                while (reader.Read())
+                {
+                    distanceUnits[Convert.ToInt64(reader["distance_id"])] = reader["distance_distance_unit"] is DBNull ? Constants.Distances.UNKNOWN : Convert.ToInt32(reader["distance_distance_unit"]);
+                }
+            }
+            List<(long Id, long EventId, long DistanceId, int Unit)> segments = [];
+            using (SQLiteCommand read = connection.CreateCommand())
+            {
+                read.CommandText = "SELECT segment_id, event_id, distance_id, distance_unit FROM segments;";
+                using SQLiteDataReader reader = read.ExecuteReader();
+                while (reader.Read())
+                {
+                    segments.Add((Convert.ToInt64(reader["segment_id"]), Convert.ToInt64(reader["event_id"]),
+                        Convert.ToInt64(reader["distance_id"]), reader["distance_unit"] is DBNull ? Constants.Distances.UNKNOWN : Convert.ToInt32(reader["distance_unit"])));
+                }
+            }
+            // Segments shared by every distance have a distance identifier of their own in each event.
+            foreach (var distance in segments.GroupBy(s => (s.EventId, s.DistanceId)))
+            {
+                int unit = SegmentUnits.MostUsed(distance.Select(s => s.Unit), distanceUnits.GetValueOrDefault(distance.Key.DistanceId, Constants.Distances.UNKNOWN));
+                foreach (var segment in distance.Where(s => s.Unit != Constants.Distances.UNKNOWN && s.Unit != unit))
+                {
+                    Log.D("Database.SQLite.Update", $"Segment {segment.Id} changed from unit {segment.Unit} to {unit}.");
+                    using SQLiteCommand update = connection.CreateCommand();
+                    update.CommandText = "UPDATE segments SET distance_unit=@unit WHERE segment_id=@id;";
+                    update.Parameters.Add(new SQLiteParameter("@unit", unit));
+                    update.Parameters.Add(new SQLiteParameter("@id", segment.Id));
+                    update.ExecuteNonQuery();
+                }
             }
         }
 
@@ -1823,6 +1890,37 @@ namespace Chronokeep.Database.SQLite
                             "WHERE EXISTS (SELECT 1 FROM events WHERE events.event_id=distances.event_id);" +
                             $"UPDATE settings SET value='77' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
+                        goto case 77;
+                    case 77:
+                        // Version 78: each distance's segments in one unit.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 77.");
+                        FixMixedSegmentUnits(connection);
+                        command = connection.CreateCommand();
+                        command.CommandText = $"UPDATE settings SET value='78' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 78;
+                    case 78:
+                        // Version 79: loop segments, and the loop each result was in.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 78.");
+                        command = connection.CreateCommand();
+                        command.CommandText = CreateSegmentsTable("segments_new") +
+                            "INSERT INTO segments_new (segment_id, event_id, distance_id, location_id, location_occurance, name, " +
+                            "distance_segment, distance_cumulative, distance_unit, gps, map_link) " +
+                            "SELECT segment_id, event_id, distance_id, location_id, location_occurance, name, " +
+                            "distance_segment, distance_cumulative, distance_unit, gps, map_link FROM segments;" +
+                            "DROP TABLE segments;" +
+                            "ALTER TABLE segments_new RENAME TO segments;" +
+                            "CREATE INDEX IF NOT EXISTS idx_segment_id ON segments(segment_id);" +
+                            $"UPDATE settings SET value='79' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        command = connection.CreateCommand();
+                        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('time_results') WHERE name='timeresult_loop';";
+                        if (Convert.ToInt64(command.ExecuteScalar()) == 0)
+                        {
+                            command = connection.CreateCommand();
+                            command.CommandText = "ALTER TABLE time_results ADD COLUMN timeresult_loop INT NOT NULL DEFAULT 0;";
+                            command.ExecuteNonQuery();
+                        }
                         break;
 
                 }

@@ -48,7 +48,12 @@ namespace Chronokeep.Objects
             seg.DistanceUnit,
             seg.Name,
             seg.Gps,
-            seg.MapLink) { }
+            seg.MapLink)
+        {
+            Type = seg.Type;
+            ParentId = seg.ParentId;
+            LoopCount = seg.LoopCount;
+        }
 
         public Segment(
             int e,
@@ -65,7 +70,7 @@ namespace Chronokeep.Objects
 
         public string Name { get; set; } = n;
         public int DistanceUnit { get; set; } = dunit;
-        public double SegmentDistance { get; private set; } = dseg;
+        public double SegmentDistance { get; set; } = dseg;
         public double CumulativeDistance { get; set; } = dcum;
         public int EventId { get; set; } = e;
         public int DistanceId { get; set; } = d;
@@ -74,6 +79,21 @@ namespace Chronokeep.Objects
         public int Identifier { get; set; } = id;
         public string Gps { get; set; } = gps;
         public string MapLink { get; set; } = ml;
+        /// <summary>
+        /// Normal or loop. A loop's LocationId is its start/finish reader, Occurrence is how many times that reader
+        /// is crossed in one loop, SegmentDistance is the length of one loop and CumulativeDistance is where it starts.
+        /// </summary>
+        public int Type { get; set; } = Constants.Timing.SEGMENT_TYPE_NORMAL;
+        /// <summary>
+        /// The loop a sub-segment is part of. A sub-segment's Occurrence and CumulativeDistance count from the start of the loop.
+        /// </summary>
+        public int ParentId { get; set; } = Constants.Timing.SEGMENT_NO_PARENT;
+        /// <summary>How many times a loop is run, at least once.</summary>
+        public int LoopCount { get; set; }
+        public bool IsLoop => Type == Constants.Timing.SEGMENT_TYPE_LOOP;
+        public bool IsSubSegment => ParentId != Constants.Timing.SEGMENT_NO_PARENT;
+        /// <summary>Which time through its loop a segment made for scoring stands for. 0 when it isn't in a loop.</summary>
+        public int LoopNumber { get; set; }
 
         public int CompareTo(Segment? other)
         {
@@ -99,7 +119,9 @@ namespace Chronokeep.Objects
             return EventId == other.EventId &&
                 DistanceId == other.DistanceId &&
                 LocationId == other.LocationId &&
-                Occurrence == other.Occurrence;
+                Occurrence == other.Occurrence &&
+                Type == other.Type &&
+                ParentId == other.ParentId;
         }
 
         /// <summary>A copy, id included, that can be changed without changing this one.</summary>
@@ -117,6 +139,9 @@ namespace Chronokeep.Objects
             DistanceUnit = other.DistanceUnit;
             Gps = other.Gps;
             MapLink = other.MapLink;
+            Type = other.Type;
+            ParentId = other.ParentId;
+            LoopCount = other.LoopCount;
         }
     }
 }

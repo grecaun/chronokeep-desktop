@@ -21,8 +21,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Fonts;
+using Avalonia.Threading;
 using Chronokeep.Helpers;
 using Chronokeep.UI;
+using Chronokeep.UI.Util;
 using Sentry;
 using System;
 using System.IO;
@@ -71,6 +73,7 @@ namespace Chronokeep
 
         public override void OnFrameworkInitializationCompleted()
         {
+            KeepRunningAfterUiErrors();
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 bool safeMode = false;
@@ -124,6 +127,31 @@ namespace Chronokeep
                     fontManager.AddFontCollection(new ChronokeepFontCollection());
                 })
                 .LogToTrace();
+
+        private static bool keepingRunning;
+
+        /// <summary>
+        /// Something going wrong after a click shouldn't close the program, possibly in the middle of a race. Errors
+        /// on the UI thread are written to a crash log the same as one that closed it, and the user is told, but it
+        /// keeps running. Errors on other threads still close it, after writing the crash log.
+        /// </summary>
+        internal static void KeepRunningAfterUiErrors()
+        {
+            if (keepingRunning)
+            {
+                return;
+            }
+            keepingRunning = true;
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                e.Handled = true;
+                Log.E("App", $"Error on the UI thread. {e.Exception}");
+                string path = CaptureException(e.Exception);
+                DialogBox.AsyncShow(path.Length > 0
+                    ? $"Something went wrong: {e.Exception.Message}\n\nChronokeep is still running. Details were saved to {path}"
+                    : $"Something went wrong: {e.Exception.Message}\n\nChronokeep is still running.");
+            };
+        }
 
         /// <summary>
         /// Writes a crash log (the error and where it happened) to the logs folder and sends it to Sentry.

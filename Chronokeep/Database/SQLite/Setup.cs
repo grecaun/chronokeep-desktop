@@ -200,20 +200,7 @@ namespace Chronokeep.Database.SQLite
                     "UNIQUE (participant_id, event_id, distance_id, eventspecific_bib) ON CONFLICT REPLACE" +
                     ");");
                 queries.Add(Update.CreateRegistrationDistancesTable);
-                queries.Add("CREATE TABLE IF NOT EXISTS segments (" +
-                    "segment_id INTEGER PRIMARY KEY," +
-                    "event_id INTEGER NOT NULL REFERENCES events(event_id)," +
-                    "distance_id INTEGER DEFAULT -1," +
-                    "location_id INTEGER DEFAULT -1," +
-                    "location_occurance INTEGER DEFAULT 1," +
-                    "name VARCHAR DEFAULT ''," +
-                    "distance_segment DECIMAL (10,2) DEFAULT 0.0," +
-                    "distance_cumulative DECIMAL (10,2) DEFAULT 0.0," +
-                    "distance_unit INTEGER DEFAULT 0," +
-                    "gps VARCHAR NOT NULL DEFAULT ''," +
-                    "map_link VARCHAR NOT NULL DEFAULT ''," +
-                    "UNIQUE (event_id, distance_id, location_id, location_occurance) ON CONFLICT IGNORE" +
-                    ");");
+                queries.Add(Update.CreateSegmentsTable("segments"));
                 queries.Add("CREATE TABLE IF NOT EXISTS chipreads (" +
                     "read_id INTEGER PRIMARY KEY," +
                     "event_id INTEGER NOT NULL REFERENCES events(event_id)," +
@@ -255,6 +242,7 @@ namespace Chronokeep.Database.SQLite
                     $"timeresult_division_place INT NOT NULL DEFAULT {Constants.Timing.TIMERESULT_DUMMYPLACE}," +
                     $"timeresult_status INT NOT NULL DEFAULT {Constants.Timing.CHIPREAD_STATUS_NONE}," +
                     $"timeresult_uploaded INT NOT NULL DEFAULT {Constants.Timing.TIMERESULT_UPLOADED_FALSE}," +
+                    "timeresult_loop INT NOT NULL DEFAULT 0," +
                     "UNIQUE (event_id, eventspecific_id, location_id, timeresult_occurance, timeresult_unknown_id) ON CONFLICT REPLACE" +
                     ");");
                 queries.Add("INSERT INTO participants (participant_id, participant_first, participant_last," +

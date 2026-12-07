@@ -4,6 +4,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -186,6 +187,164 @@ namespace Chronokeep.Test.UI
         private int AddSavedSegment(Event e, string name, int occurrence = 0) =>
             Db.AddSegment(new Segment(e.Identifier, Constants.Timing.COMMON_SEGMENTS_DISTANCEID, Constants.Timing.LOCATION_FINISH,
                 occurrence, 0.0, 3.1, Constants.Distances.MILES, name, "", ""));
+
+        private void AddSavedSegment(Event e, string name, int occurrence, double distance, int unit) =>
+            Db.AddSegment(new Segment(e.Identifier, Constants.Timing.COMMON_SEGMENTS_DISTANCEID, Constants.Timing.LOCATION_FINISH,
+                occurrence, 0.0, distance, unit, name, "", ""));
+
+        private static List<LoopSegmentPart> LoopRows(SegmentsPage page) =>
+            [.. (Find<ItemsControl>(page, "SegmentsBox").ItemsSource ?? Array.Empty<object>()).OfType<LoopSegmentPart>()];
+
+        [AvaloniaFact]
+        public void A_loop_and_a_point_in_it_are_saved_together()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 2;
+            Db.UpdateDistance(d);
+            AllowDialogs();
+            SegmentsPage page = OpenSegments();
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            LoopSegmentPart loop = Assert.Single(LoopRows(page));
+            Find<TextBox>(loop, "SegName").Text = "Pigtail";
+            Find<ComboBox>(loop, "Occurrence").SelectedIndex = 1;
+            Find<TextBox>(loop, "LoopLength").Text = "5";
+            Click(Find<Button>(loop, "AddPointButton"));
+            // Adding the point keeps what was typed into the loop.
+            Assert.Equal("Pigtail", Find<TextBox>(Assert.Single(LoopRows(page)), "SegName").Text);
+            Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName").Text = "Halfway";
+            Find<TextBox>(Assert.Single(SegmentRows(page)), "CumDistance").Text = "2.5";
+            Click(Find<Button>(page, "UpdateBtn"));
+
+            Assert.Equal("", string.Join(" | ", OpenDialogs().Select(DialogText)));
+            List<Segment> saved = Db.GetSegments(e.Identifier);
+            Segment savedLoop = Assert.Single(saved, s => s.IsLoop);
+            Segment point = Assert.Single(saved, s => s.Name == "Halfway");
+            Assert.Equal(("Pigtail", 2, 1), (savedLoop.Name, savedLoop.Occurrence, savedLoop.LoopCount));
+            Assert.Equal((savedLoop.Identifier, 1), (point.ParentId, point.Occurrence));
+        }
+
+        [AvaloniaFact]
+        public void The_start_line_note_only_shows_when_a_loop_leaves_from_the_start()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 3;
+            Db.UpdateDistance(d);
+            SegmentsPage page = OpenSegments();
+            TextBlock Note() => Find<TextBlock>(Assert.Single(LoopRows(page)), "StartNote");
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            Find<ComboBox>(Assert.Single(LoopRows(page)), "Occurrence").SelectedIndex = 1;
+            Click(Find<Button>(Assert.Single(LoopRows(page)), "AddPointButton"));
+            Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName").Text = "Out";
+            page.UpdateLoopNotes();
+            // Without a length, 0 into the loop could just be a distance nobody set.
+            Assert.False(Note().IsVisible);
+
+            Find<TextBox>(Assert.Single(LoopRows(page)), "LoopLength").Text = "5";
+            page.UpdateLoopNotes();
+            Assert.True(Note().IsVisible);
+            Assert.Contains("Out is the start line", Note().Text);
+
+            Find<TextBox>(Assert.Single(SegmentRows(page)), "CumDistance").Text = "2";
+            page.UpdateLoopNotes();
+            Assert.False(Note().IsVisible);
+        }
+
+        [AvaloniaFact]
+        public async Task Leaving_with_problems_asks_to_stay_or_leave()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 2;
+            Db.UpdateDistance(d);
+            AllowDialogs();
+            SegmentsPage page = OpenSegments();
+            // A loop without a length warns.
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            int left = 0;
+
+            Assert.False(page.ReadyToLeave(() => left++));
+            DialogBox dialog = await WaitForDialog("doesn't say how long");
+            Assert.Equal(("Leave Anyway", "Stay Here"), ((string?)Find<Button>(dialog, "LeftButton").Content, (string?)Find<Button>(dialog, "RightButton").Content));
+            Answer(dialog, false);
+            Assert.Equal(0, left);
+
+            Assert.False(page.ReadyToLeave(() => left++));
+            Answer(await WaitForDialog("doesn't say how long"), true);
+            Assert.Equal(1, left);
+            // Once they've said to leave, it doesn't ask again.
+            Assert.True(page.ReadyToLeave(() => left++));
+        }
+
+        [AvaloniaFact]
+        public void Leaving_without_problems_doesnt_ask()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            AddSavedSegment(e, "Mile 1", 1, 1, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+
+            Assert.True(page.ReadyToLeave(() => { }));
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaFact]
+        public async Task A_segment_on_a_loops_crossing_stops_the_save()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 2;
+            Db.UpdateDistance(d);
+            AllowDialogs();
+            AddSavedSegment(e, "Mile 10", 2, 10, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            Find<TextBox>(Assert.Single(LoopRows(page)), "LoopCount").Text = "2";
+            Click(Find<Button>(page, "UpdateBtn"));
+            DialogBox dialog = await WaitForDialog("can't be saved");
+
+            Assert.Contains("Mile 10", DialogText(dialog));
+            Assert.DoesNotContain(Db.GetSegments(e.Identifier), s => s.IsLoop);
+        }
+
+        [AvaloniaFact]
+        public async Task Saving_segments_in_mixed_units_asks_first()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            AllowDialogs();
+            AddSavedSegment(e, "55k", 1, 55, Constants.Distances.KILOMETERS);
+            AddSavedSegment(e, "60k", 2, 60, Constants.Distances.MILES);
+            AddSavedSegment(e, "65k", 3, 65, Constants.Distances.KILOMETERS);
+            SegmentsPage page = OpenSegments();
+            Find<TextBox>(SegmentRows(page).First(), "SegName").Text = "Renamed";
+
+            Click(Find<Button>(page, "UpdateBtn"));
+            DialogBox dialog = await WaitForDialog("60k (Miles)");
+
+            Assert.Contains("the others are in Kilometers", DialogText(dialog));
+            Assert.DoesNotContain(Db.GetSegments(e.Identifier), s => s.Name == "Renamed");
+            Answer(dialog, yes: true);
+            Assert.Contains(Db.GetSegments(e.Identifier), s => s.Name == "Renamed");
+        }
+
+        [AvaloniaFact]
+        public void Saving_segments_in_one_unit_does_not_ask()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 4);
+            AllowDialogs();
+            AddSavedSegment(e, "Mile 3", 1, 3, Constants.Distances.MILES);
+            AddSavedSegment(e, "Mile 6", 2, 6, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+            Find<TextBox>(SegmentRows(page).First(), "SegName").Text = "Renamed";
+
+            Click(Find<Button>(page, "UpdateBtn"));
+
+            Assert.Empty(OpenDialogs());
+            Assert.Contains(Db.GetSegments(e.Identifier), s => s.Name == "Renamed");
+        }
 
         [AvaloniaFact]
         public void Adding_a_segment_and_updating_saves_it()

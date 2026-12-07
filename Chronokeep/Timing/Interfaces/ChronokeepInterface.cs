@@ -77,9 +77,18 @@ namespace Chronokeep.Timing.Interfaces
                     if (!int.TryParse(match.Groups["PORTAL_PORT"].Value, out int port))
                     {
                         Log.E("Timing.Interfaces.ChronokeepInterface", "Error parsing port.");
+                        sock.Close();
                         return null;
                     }
-                    sock.Connect(ipAddress, port);
+                    // Without a timeout, a portal that answered but can't be reached holds things up for the system's
+                    // own timeout, which can be 20 seconds or more.
+                    IAsyncResult result = sock.BeginConnect(ipAddress, port, null, null);
+                    result.AsyncWaitHandle.WaitOne(Constants.Readers.TIMEOUT, true);
+                    if (!sock.Connected)
+                    {
+                        throw new ApplicationException("Failed to connect to reader.");
+                    }
+                    sock.EndConnect(result);
                     SendMessage(JsonSerializer.Serialize(new ConnectRequest()
                     {
                         Reads = true,
@@ -89,12 +98,14 @@ namespace Chronokeep.Timing.Interfaces
                 else
                 {
                     Log.E("Timing.Interfaces.ChronokeepInterface", $"Unable to parse message from server. Unknown value. '{response}'");
+                    sock.Close();
                     return null;
                 }
             }
             catch
             {
                 Log.E("Timing.Interfaces.ChronokeepInterface", "Error connecting to reader.");
+                sock.Close();
                 return null;
             }
             Log.D("Timing.Interfaces.ChronokeepInterface", "Connected. Returning socket.");

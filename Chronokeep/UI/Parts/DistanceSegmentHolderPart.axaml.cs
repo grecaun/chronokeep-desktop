@@ -64,17 +64,38 @@ public partial class DistanceSegmentHolderPart : UserControl
         SegmentItems.Add(new SegmentHeaderPart(scoringType));
         //segmentHolder.Items.Add(new ASegmentHeader(theEvent));
         segments.Sort((x1, x2) => x1.CompareTo(x2));
-        foreach (Segment s in segments)
+        HashSet<int> loopIds = [.. segments.Where(s => s.IsLoop).Select(s => s.Identifier)];
+        // Loops are in course order with the other segments, and each one's points are listed under it.
+        foreach (Segment s in segments.Where(s => !s.IsSubSegment))
         {
+            if (s.IsLoop)
+            {
+                SegmentItems.Add(new LoopSegmentPart(page, s, locations));
+                foreach (Segment sub in segments.Where(sub => sub.ParentId == s.Identifier && !sub.IsLoop))
+                {
+                    SegmentItems.Add(new SegmentPart(theEvent, scoringType, page, sub, locations));
+                }
+                continue;
+            }
             SegmentPart newSeg = new(theEvent, scoringType, page, s, locations);
             SegmentItems.Add(newSeg);
-            //segmentHolder.Items.Add(newSeg);
             if (s.LocationId == Constants.Timing.LOCATION_FINISH || s.LocationId == Constants.Timing.LOCATION_START)
             {
                 finishOccurrences = s.Occurrence > finishOccurrences ? s.Occurrence : finishOccurrences;
             }
             finishOccurrences++;
         }
+        // Points whose loop is gone are left at the end so they can be removed.
+        foreach (Segment sub in segments.Where(sub => sub.IsSubSegment && !loopIds.Contains(sub.ParentId)))
+        {
+            SegmentItems.Add(new SegmentPart(theEvent, scoringType, page, sub, locations));
+        }
+    }
+
+    private void AddLoopClick(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Add loop clicked.");
+        page.AddLoop(distance?.Identifier ?? Constants.Timing.COMMON_SEGMENTS_DISTANCEID);
     }
 
     private void AddClick(object? sender, RoutedEventArgs e)

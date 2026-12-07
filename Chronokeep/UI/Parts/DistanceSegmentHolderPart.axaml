@@ -33,7 +33,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         </Style>
     </UserControl.Styles>
     <StackPanel IsTabStop="False">
-	    <Grid ColumnDefinitions="*,50,50,auto">
+	    <Grid ColumnDefinitions="*,50,50,auto,auto">
 		    <TextBlock Name="DistanceName"
 		               FontSize="20"
 		               Margin="10,5,0,5"
@@ -61,7 +61,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     Grid.Column="2">
                 <PathIcon Data="{StaticResource add_regular}"/>
             </Button>
-            <DockPanel Name="CopyPanel" Grid.Column="3" LastChildFill="True">
+            <Button Name="AddLoopButton"
+                    Content="Add loop"
+                    FontSize="14"
+                    VerticalAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Height="35"
+                    Margin="6,5,2,2"
+                    Click="AddLoopClick"
+                    ToolTip.Tip="A part of the course that's run more than once, with points in it."
+                    Grid.Column="3"/>
+            <DockPanel Name="CopyPanel" Grid.Column="4" LastChildFill="True">
 			    <TextBlock Text="Copy from"
                            FontSize="14"
                            VerticalAlignment="Center"

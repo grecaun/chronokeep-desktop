@@ -168,6 +168,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>The results page on the built-in web server looks like Chronokeep's results website, with search, sorting, a tab for each distance, 25 results to a page (or all of them), and a Live badge listing the latest finishers. It updates by itself as results come in.</li>
                             <li>The database gives back the space left by deleted data when Chronokeep starts, so it doesn't keep growing. The first start after updating may take a little longer on a large database while this is turned on.</li>
                             <li>The lists of email addresses and phone numbers that asked not to be contacted are downloaded with the key from a Chronokeep results API, which the results server now needs. Set up a Chronokeep results API on the Manage API page to send certificate emails and text alerts.</li>
+                            <li>Saving segments for a distance in more than one unit (a 60k segment saved in miles, say) asks first, since a segment in the wrong unit is put out of order and can make scoring skip a lap. Updating puts the segments already saved for each distance in the unit most of them use.</li>
+                            <li>Added loop segments: a part of the course that's run more than once, like the pigtails on a course that starts with an out and back. A loop has a start/finish reader, how many times that reader is crossed in one time through, how many times it's run, and points inside it, which are named for the time through the loop they're from (Aid 1, Aid 2...). Each time through is placed on its own and uploaded as its own segment. Saving stops when a segment is on one of a loop's crossings or a loop needs more crossings than its reader allows, and warns when the loops don't end on the distance's finish.</li>
+                            <li>Time based laps can cross the finish more than once: the distance's finish occurrence is how many crossings make a lap, and segments are the crossings in a lap, named for the lap they're in. Segments at other readers repeat every lap, and when a runner is seen further along the lap than a reader's next crossing, the read missed there is skipped over instead of throwing off the laps after it.</li>
+                            <li>Backyard ultras can have segments at readers out on the course, counted from the start of each hour and named for the hour.</li>
                         </ul>
                         <h5>Fixes</h5>
                         <ul class="px-5">
@@ -261,6 +265,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where backing up the database before an update could make a broken backup if timing was saving at the same time, and showed nothing when there was no database to back up.</li>
                             <li>Fixed an issue where the Windows installer downloaded for an update was left in the Documents folder.</li>
                             <li>Fixed an issue where a custom award group with the same name as an age group or another custom group was mixed in with it, listing winners twice or leaving a group out. Custom groups now need a name of their own.</li>
+                            <li>Fixed an issue where an error after clicking something closed the program. The error is saved to the crash log and shown, and Chronokeep keeps running.</li>
+                            <li>Fixed an issue where one phone or tablet that stopped loading a page held up the web server for everyone else and kept its connection open. Each page is now answered on its own, and one that stops reading is disconnected after 30 seconds.</li>
+                            <li>Fixed an issue where connecting to a Chronokeep portal that answered but couldn't be reached held things up for 20 seconds or more. It now gives up after 3 seconds, the same as other readers.</li>
                             <li>Fixed several spelling mistakes.</li>
                         </ul>
                         <hr>

@@ -209,6 +209,52 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task PageThatStopsReading_IsClosedWithoutHoldingUpOthers()
+        {
+            TimeSpan previous = HttpServer.WriteTimeout;
+            HttpServer.WriteTimeout = TimeSpan.FromMilliseconds(500);
+            try
+            {
+                // Asks for a big file and never reads it, so the server can't finish sending it.
+                using Socket stalled = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 1024 };
+                await stalled.ConnectAsync(IPAddress.Loopback, port);
+                await stalled.SendAsync(System.Text.Encoding.ASCII.GetBytes($"GET /js/bootstrap.bundle.js.map HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
+
+                var (status, _, _) = await Get("results/data");
+                Assert.Equal(HttpStatusCode.OK, status);
+
+                // Once it's given up on, the connection ends: reading what was sent gets to the end of it.
+                byte[] buffer = new byte[64 * 1024];
+                long total = 0;
+                using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+                await Task.Delay(1000);
+                while (true)
+                {
+                    int read;
+                    try
+                    {
+                        read = await stalled.ReceiveAsync(buffer, SocketFlags.None, timeout.Token);
+                    }
+                    catch (SocketException)
+                    {
+                        // Closed abruptly, which is fine too.
+                        break;
+                    }
+                    if (read == 0)
+                    {
+                        break;
+                    }
+                    total += read;
+                }
+                Assert.True(total < 432306, $"Expected the transfer to be cut off, read {total} bytes.");
+            }
+            finally
+            {
+                HttpServer.WriteTimeout = previous;
+            }
+        }
+
+        [Fact]
         public async Task ParticipantPage_ShowsThatRunner()
         {
             var (status, body, _) = await Get("part/14");

@@ -430,9 +430,21 @@ namespace Chronokeep.UI
 
         public void SwitchPage(IMainPage iPage)
         {
+            // The page can ask to stay, then it leaves when the person says to.
+            if (currentPage != null && !currentPage.ReadyToLeave(() => ChangePage(iPage)))
+            {
+                CheckPageButton();
+                return;
+            }
+            ChangePage(iPage);
+        }
+
+        private void ChangePage(IMainPage iPage)
+        {
             currentPage?.Closing();
             currentPage = iPage;
             CurrentContent.Content = currentPage;
+            CheckPageButton();
         }
 
         private void DashboardButton_Click(object sender, RoutedEventArgs e)
@@ -860,6 +872,13 @@ namespace Chronokeep.UI
                 // Pull alarms from the database.
                 Alarm.AddAlarms(database.GetAlarms(theEvent.Identifier));
             }
+            CheckPageButton();
+            UpdateTimingBadge();
+        }
+
+        // Checks the button for the page that's showing.
+        private void CheckPageButton()
+        {
             DashboardButton.IsChecked = currentPage is DashboardPage;
             TimingButton.IsChecked = currentPage is TimingPage;
             AnnouncerButton.IsChecked = AnnouncerOpen();
@@ -871,7 +890,6 @@ namespace Chronokeep.UI
             AgeGroupsButton.IsChecked = currentPage is AgeGroupsPage;
             SettingsButton.IsChecked = currentPage is SettingsPage;
             AboutButton.IsChecked = currentPage is AboutPage;
-            UpdateTimingBadge();
         }
 
         private void UpdateTimingBadge()

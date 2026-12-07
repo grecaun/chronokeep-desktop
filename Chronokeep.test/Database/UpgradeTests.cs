@@ -10,7 +10,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 77;
+        private const int CurrentVersion = 79;
 
         private void Exec(string sql)
         {
@@ -38,8 +38,34 @@ namespace Chronokeep.Test.Database
             return db;
         }
 
-        /// <summary>Undoes upgrade step 76 (each distance's scoring type).</summary>
-        private void DowngradeTo76() => Exec("ALTER TABLE distances DROP COLUMN distance_scoring_type;");
+        /// <summary>Undoes upgrade step 78 (loop segments, and the loop each result was in).</summary>
+        private void DowngradeTo78() => Exec(
+            "CREATE TABLE segments_old (" +
+            "segment_id INTEGER PRIMARY KEY," +
+            "event_id INTEGER NOT NULL REFERENCES events(event_id)," +
+            "distance_id INTEGER DEFAULT -1," +
+            "location_id INTEGER DEFAULT -1," +
+            "location_occurance INTEGER DEFAULT 1," +
+            "name VARCHAR DEFAULT ''," +
+            "distance_segment DECIMAL (10,2) DEFAULT 0.0," +
+            "distance_cumulative DECIMAL (10,2) DEFAULT 0.0," +
+            "distance_unit INTEGER DEFAULT 0," +
+            "gps VARCHAR NOT NULL DEFAULT ''," +
+            "map_link VARCHAR NOT NULL DEFAULT ''," +
+            "UNIQUE (event_id, distance_id, location_id, location_occurance) ON CONFLICT IGNORE);" +
+            "INSERT INTO segments_old SELECT segment_id, event_id, distance_id, location_id, location_occurance, name, " +
+            "distance_segment, distance_cumulative, distance_unit, gps, map_link FROM segments;" +
+            "DROP TABLE segments;" +
+            "ALTER TABLE segments_old RENAME TO segments;" +
+            "CREATE INDEX idx_segment_id ON segments(segment_id);" +
+            "ALTER TABLE time_results DROP COLUMN timeresult_loop;");
+
+        /// <summary>Undoes upgrade steps 76 and 78 (each distance's scoring type, and loops).</summary>
+        private void DowngradeTo76()
+        {
+            DowngradeTo78();
+            Exec("ALTER TABLE distances DROP COLUMN distance_scoring_type;");
+        }
 
         /// <summary>Undoes upgrade steps 75 and 76 (75 is the Runsignup registration schema; birthdates need no undo).</summary>
         private void DowngradeTo75()
@@ -110,6 +136,87 @@ namespace Chronokeep.Test.Database
 
             Assert.Equal(CurrentVersion, StoredVersion());
             Assert.Equal(Constants.Timing.EVENT_TYPE_TIME, upgraded.GetDistance(distanceId)!.ScoringType);
+        }
+
+        private int SegmentUnit(string name) => Convert.ToInt32(Scalar($"SELECT distance_unit FROM segments WHERE name='{name}';"));
+
+        [Fact]
+        public void Version77_PutsEachDistancesSegmentsInTheUnitMostOfThemUse()
+        {
+            Event e = AddEvent();
+            Distance laps = AddDistance(e.Identifier);
+            laps.DistanceUnit = Constants.Distances.KILOMETERS;
+            Db.UpdateDistance(laps);
+            Distance other = AddDistance(e.Identifier, "Other");
+            other.DistanceUnit = Constants.Distances.KILOMETERS;
+            Db.UpdateDistance(other);
+            Db.AddSegments([
+                new Segment(e.Identifier, laps.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 55, Constants.Distances.KILOMETERS, "55k", "", ""),
+                new Segment(e.Identifier, laps.Identifier, Constants.Timing.LOCATION_FINISH, 2, 0, 60, Constants.Distances.MILES, "60k", "", ""),
+                new Segment(e.Identifier, laps.Identifier, Constants.Timing.LOCATION_FINISH, 3, 0, 65, Constants.Distances.KILOMETERS, "65k", "", ""),
+                new Segment(e.Identifier, laps.Identifier, Constants.Timing.LOCATION_FINISH, 4, 0, 0, Constants.Distances.UNKNOWN, "No unit", "", ""),
+                // Tied, so the distance's own unit is used.
+                new Segment(e.Identifier, other.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 5, Constants.Distances.MILES, "Other 5", "", ""),
+                new Segment(e.Identifier, other.Identifier, Constants.Timing.LOCATION_FINISH, 2, 0, 10, Constants.Distances.KILOMETERS, "Other 10", "", ""),
+            ]);
+            DowngradeTo78();
+            SetVersion(77);
+
+            Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("55k"));
+            Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("60k"));
+            Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("65k"));
+            Assert.Equal(Constants.Distances.UNKNOWN, SegmentUnit("No unit"));
+            Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 5"));
+            Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 10"));
+        }
+
+        [Fact]
+        public void Version78_KeepsSegmentsAndAddsLoops()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            Db.AddSegments([new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 3, Constants.Distances.MILES, "Mile 3", "", "")]);
+            DowngradeTo78();
+            SetVersion(78);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Segment kept = Assert.Single(db.GetSegments(e.Identifier));
+            Assert.Equal(("Mile 3", Constants.Timing.SEGMENT_TYPE_NORMAL, Constants.Timing.SEGMENT_NO_PARENT, 0), (kept.Name, kept.Type, kept.ParentId, kept.LoopCount));
+            Assert.True(ColumnExists("time_results", "timeresult_loop"));
+            // A loop and a point in it can use the same reader and occurrence as a normal segment.
+            int loop = db.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 5, 3, Constants.Distances.MILES, "Loop", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            });
+            db.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 1, Constants.Distances.MILES, "In loop", "", "") { ParentId = loop });
+            List<Segment> all = db.GetSegments(e.Identifier);
+            Assert.Equal(3, all.Count);
+            Assert.Equal((Constants.Timing.SEGMENT_TYPE_LOOP, 2), (all.Single(x => x.Name == "Loop").Type, all.Single(x => x.Name == "Loop").LoopCount));
+            Assert.Equal(loop, all.Single(x => x.Name == "In loop").ParentId);
+        }
+
+        [Fact]
+        public void Version77_LeavesSegmentsInOneUnitAlone()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            Db.AddSegments([
+                new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 3, Constants.Distances.MILES, "Mile 3", "", ""),
+                new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 2, 0, 6, Constants.Distances.MILES, "Mile 6", "", ""),
+            ]);
+            DowngradeTo78();
+            SetVersion(77);
+
+            Reopen();
+
+            Assert.Equal(Constants.Distances.MILES, SegmentUnit("Mile 3"));
+            Assert.Equal(Constants.Distances.MILES, SegmentUnit("Mile 6"));
         }
 
         [Fact]

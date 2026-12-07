@@ -417,8 +417,8 @@ public partial class DashboardPage : UserControl, IMainPage
         Log.D("UI.DashboardPage", "Adding segments");
         List<Segment> segments = [];
         Dictionary<int, int> segmentIdTranslator = [];
-        // key here is DISTANCE_ID, LOCATION_ID, OCCURRENCE (new values)
-        Dictionary<(int, int, int), int> oldSegmentDictionary = [];
+        // key here is DISTANCE_ID, LOCATION_ID, OCCURRENCE, TYPE, PARENT (new values, old parent)
+        Dictionary<(int, int, int, int, int), int> oldSegmentDictionary = [];
         foreach (Segment item in loadFrom.GetSegments(oldEvent.Identifier))
         {
             item.EventId = newEvent.Identifier;
@@ -436,14 +436,24 @@ public partial class DashboardPage : UserControl, IMainPage
                 item.DistanceId = tDistId;
                 item.LocationId = yLocId;
             }
-            oldSegmentDictionary[(item.DistanceId, item.LocationId, item.Occurrence)] = item.Identifier;
             segments.Add(item);
         }
-        saveTo.AddSegments(segments);
-        // Update our segmentIDTranslator
-        foreach (Segment item in saveTo.GetSegments(newEvent.Identifier))
+        // Results point at segments by id, so the copies are matched to the old ones by what they are.
+        foreach (Segment item in segments)
         {
-            if (oldSegmentDictionary.TryGetValue((item.DistanceId, item.LocationId, item.Occurrence), out int oSegId))
+            oldSegmentDictionary[(item.DistanceId, item.LocationId, item.Occurrence, item.Type, item.ParentId)] = item.Identifier;
+        }
+        Dictionary<int, int> loopCopies = SegmentCopies.Add(saveTo, segments);
+        foreach ((int oldLoop, int newLoop) in loopCopies)
+        {
+            segmentIdTranslator[oldLoop] = newLoop;
+        }
+        Dictionary<int, int> newToOldLoops = loopCopies.ToDictionary(x => x.Value, x => x.Key);
+        // Update our segmentIDTranslator
+        foreach (Segment item in saveTo.GetSegments(newEvent.Identifier).Where(x => !x.IsLoop))
+        {
+            int oldParent = newToOldLoops.GetValueOrDefault(item.ParentId, item.ParentId);
+            if (oldSegmentDictionary.TryGetValue((item.DistanceId, item.LocationId, item.Occurrence, item.Type, oldParent), out int oSegId))
             {
                 segmentIdTranslator[oSegId] = item.Identifier;
             }
