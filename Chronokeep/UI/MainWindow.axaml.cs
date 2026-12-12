@@ -535,6 +535,26 @@ namespace Chronokeep.UI
         private void AboutButton_Click(object sender, RoutedEventArgs e)
         {
             Log.D("UI.MainWindow", "About button clicked.");
+            OpenAbout();
+        }
+
+        /// <summary>
+        /// Opens the About page from the Mac menu bar, which can be used when the About button can't be.
+        /// </summary>
+        internal void ShowAbout()
+        {
+            // The page behind a dialog has to stay as it is until the dialog is finished with.
+            if (!AboutButton.IsEnabled || OwnedWindows.Any(x => x.IsDialog)) return;
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            Activate();
+            OpenAbout();
+        }
+
+        private void OpenAbout()
+        {
             UncheckAll();
             AboutButton.IsChecked = true;
             if (currentPage is AboutPage) return;

@@ -28,6 +28,7 @@ using Chronokeep.UI.Util;
 using Sentry;
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -74,6 +75,10 @@ namespace Chronokeep
         public override void OnFrameworkInitializationCompleted()
         {
             KeepRunningAfterUiErrors();
+            if (OperatingSystem.IsMacOS())
+            {
+                MacDockIcon.Set();
+            }
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 bool safeMode = false;
@@ -85,10 +90,29 @@ namespace Chronokeep
                         safeMode = true;
                     }
                 }
+                if (safeMode && NativeMenu.GetMenu(this) is { } menu)
+                {
+                    // There's no About page in safe mode.
+                    foreach (NativeMenuItem item in menu.Items.OfType<NativeMenuItem>())
+                    {
+                        item.IsEnabled = false;
+                    }
+                }
                 desktop.MainWindow = FirstWindow(safeMode, IsWindows && !SingleInstance.Claim(), () => desktop.Shutdown());
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>
+        /// About Chronokeep in the Mac menu bar. Opens the About page.
+        /// </summary>
+        private void About_Click(object? sender, EventArgs e)
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow window })
+            {
+                window.ShowAbout();
+            }
         }
 
         /// <summary>
