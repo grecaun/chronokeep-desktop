@@ -540,6 +540,10 @@ namespace Chronokeep.Objects
         public string Country { get; private set; }
         public string Street2 { get; private set; }
         public string Gender { get; private set; }
+        /// <summary>Whether there's a gender to rank them by, which gender and age group places need. Older databases can have "ns" instead of Not Specified.</summary>
+        public bool HasGender => !string.IsNullOrWhiteSpace(Gender)
+            && !Gender.Equals("Not Specified", StringComparison.OrdinalIgnoreCase)
+            && !Gender.Equals("ns", StringComparison.OrdinalIgnoreCase);
         public bool Anonymous => EventSpecific.Anonymous;
         public string Division => EventSpecific.Division;
 

@@ -132,6 +132,28 @@ namespace Chronokeep.Test.Logic
             Assert.Contains("Jane", html);
             Assert.Contains("min/mile", html);
         }
+
+        [Fact]
+        public void Gender_and_age_group_places_are_only_on_the_certificate_if_there_are_any()
+        {
+            var d = new Distance("5K", 1) { DistanceValue = 3.1, DistanceUnit = Constants.Distances.MILES };
+            TimeResult result = Result();
+            result.Place = 4;
+            result.AgePlace = 2;
+            result.GenderPlace = 3;
+            string ranked = new HtmlPrintableTemplate(result, 10, 5, 2, d).TransformText();
+            Assert.Contains(">3<", ranked);
+            Assert.Contains(">2<", ranked);
+            Assert.Contains(">Women<", ranked);
+
+            result.GenderPlace = TimingConstants.TIMERESULT_DUMMYPLACE;
+            result.AgePlace = TimingConstants.TIMERESULT_DUMMYPLACE;
+            string html = new HtmlPrintableTemplate(result, 10, 5, 2, d).TransformText();
+
+            Assert.DoesNotContain(">-1<", html);
+            Assert.DoesNotContain(">Women<", html);
+            Assert.Contains(">Overall<", html);
+        }
     }
 
     public class ResultsTemplateTests

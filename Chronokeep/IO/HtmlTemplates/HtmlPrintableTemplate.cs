@@ -216,8 +216,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             
             #line default
             #line hidden
-            this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">Overall</div>\n\t\t\t\t</div>\n\t\t\t\t" +
-                    "<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
+            this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">Overall</div>\n\t\t\t\t</div>\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ if (result.GenderPlace > 0) { 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t\t<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(result.GenderPlace));
@@ -239,8 +245,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             
             #line default
             #line hidden
-            this.Write("</div>\n\t\t\t\t</div>\n\t\t\t\t<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text" +
-                    "-center d-2 m-0\">");
+            this.Write("</div>\n\t\t\t\t</div>\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ if (result.AgePlace > 0) { 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t\t<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(result.AgePlace));
@@ -262,7 +281,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             
             #line default
             #line hidden
-            this.Write("</div>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t</div>\n\t</body>\n</html>");
+            this.Write("</div>\n\t\t\t\t</div>\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t</div>\n\t\t</div>\n\t</body>\n</html>");
             return this.GenerationEnvironment.ToString();
         }
     }

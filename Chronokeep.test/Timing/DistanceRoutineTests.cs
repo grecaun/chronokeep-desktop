@@ -671,7 +671,7 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void Runners_without_a_gender_are_ranked_together()
+        public void Runners_without_a_gender_have_no_gender_place()
         {
             SetupEvent();
             var d = AddRaceDistance();
@@ -684,9 +684,10 @@ namespace Chronokeep.Test.Timing
 
             ProcessDistance();
 
-            Assert.Equal(1, FinishFor("1").GenderPlace);
-            Assert.Equal(2, FinishFor("3").GenderPlace);
+            Assert.Equal(TimingConstants.TIMERESULT_DUMMYPLACE, FinishFor("1").GenderPlace);
+            Assert.Equal(TimingConstants.TIMERESULT_DUMMYPLACE, FinishFor("3").GenderPlace);
             Assert.Equal(1, FinishFor("2").GenderPlace);
+            Assert.Equal((2, 3), (FinishFor("1").Place, FinishFor("3").Place));
         }
 
         [Fact]

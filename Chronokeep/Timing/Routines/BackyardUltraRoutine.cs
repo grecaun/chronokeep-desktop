@@ -1323,14 +1323,14 @@ namespace Chronokeep.Timing.Routines
                     continue;
                 }
                 string gender = person.Gender.ToLower();
-                if (gender.Length < 1)
-                {
-                    gender = "not specified";
-                }
                 result.Place = places.Next(result, Tied);
-                result.GenderPlace = Places.Next(genderPlaceDictionary, gender, result, Tied);
+                // People whose gender isn't specified get no gender or age group place, since age groups are ranked by gender.
+                result.GenderPlace = person.HasGender
+                    ? Places.Next(genderPlaceDictionary, gender, result, Tied)
+                    : Constants.Timing.TIMERESULT_DUMMYPLACE;
                 int ageGroupId = person.EventSpecific.AgeGroupId;
-                if (ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
+                result.AgePlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+                if (person.HasGender && ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
                 {
                     result.AgePlace = Places.Next(ageGroupPlaceDictionary, (ageGroupId, gender), result, Tied);
                 }

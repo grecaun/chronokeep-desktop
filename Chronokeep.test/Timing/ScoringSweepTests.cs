@@ -688,6 +688,43 @@ namespace Chronokeep.Test.Timing
             Assert.Equal(expected, PlacesOf(r => r.DivisionPlace));
         }
 
+        // ---- Gender ----
+
+        [Theory]
+        [InlineData(DISTANCE, RankingType.Clock)]
+        [InlineData(DISTANCE, RankingType.Chip)]
+        [InlineData(DISTANCE, RankingType.Mixed)]
+        [InlineData(TIME, RankingType.Clock)]
+        [InlineData(TIME, RankingType.Chip)]
+        [InlineData(BACKYARD, RankingType.Clock)]
+        [InlineData(BACKYARD, RankingType.Chip)]
+        public void Not_specified_takes_an_overall_place_but_no_gender_or_age_group_place(int type, RankingType ranking)
+        {
+            SetupEvent(type, e => { e.CommonStartFinish = true; e.StartWindow = 300; e.FinishIgnoreWithin = 60; e.RankedBy = ranking; });
+            var d = Day();
+            int ageGroup = Db.AddAgeGroup(new AgeGroup(TheEvent.Identifier, d.Identifier, 0, 99));
+            string[] genders = ["Not Specified", "Woman", "", "Non-Binary", "ns", "Woman"];
+            for (int i = 0; i < genders.Length; i++)
+            {
+                string bib = $"{i + 1}";
+                Participant runner = AddRunner(d, bib, first: "R" + bib, gender: genders[i]);
+                runner.EventSpecific.AgeGroupId = ageGroup;
+                Db.UpdateParticipant(runner);
+                ReadAt(Chip(bib), 5);
+                ReadAt(Chip(bib), 1500 + (i * 10));
+            }
+
+            Process();
+
+            Assert.Equal([1, 2, 3, 4, 5, 6], PlacesOf(r => r.Place));
+            Assert.Equal([-1, 1, -1, 1, -1, 2], PlacesOf(r => r.GenderPlace));
+            Assert.Equal([-1, 1, -1, 1, -1, 2], PlacesOf(r => r.AgePlace));
+            // Without a gender place there's no gender award, not even one without a name.
+            List<string> awarded = [.. PrintableResults.Awards(Results(), TheEvent, [], OneWinner, []).Results
+                .SelectMany(d => d.Value).SelectMany(g => g.Value).Select(r => r.First).Distinct().Order()];
+            Assert.Equal(["R2", "R4"], awarded.Where(name => name != "R6"));
+        }
+
         [Fact]
         public void Only_the_time_they_are_ranked_by_has_to_be_identical()
         {

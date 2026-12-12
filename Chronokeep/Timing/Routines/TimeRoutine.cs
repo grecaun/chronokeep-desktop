@@ -929,13 +929,13 @@ namespace Chronokeep.Timing.Routines
                 // is the fastest/best and if we can't find the key, add one starting at 0
                 result.Place = Places.Next(placeDictionary, distanceId, result, Tied);
                 string gender = person.Gender.ToLower();
-                if (gender.Length < 1)
-                {
-                    gender = "not specified";
-                }
                 int ageGroupId = dictionary.GetAgeGroupId(theEvent, person, distanceId);
-                result.GenderPlace = Places.Next(genderPlaceDictionary, (distanceId, gender), result, Tied);
-                if (ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
+                // People whose gender isn't specified get no gender or age group place, since age groups are ranked by gender.
+                result.GenderPlace = person.HasGender
+                    ? Places.Next(genderPlaceDictionary, (distanceId, gender), result, Tied)
+                    : Constants.Timing.TIMERESULT_DUMMYPLACE;
+                result.AgePlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+                if (person.HasGender && ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
                 {
                     result.AgePlace = Places.Next(ageGroupPlaceDictionary, (distanceId, ageGroupId, gender), result, Tied);
                 }

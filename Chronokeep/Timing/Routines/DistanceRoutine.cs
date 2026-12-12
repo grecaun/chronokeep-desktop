@@ -1078,10 +1078,6 @@ namespace Chronokeep.Timing.Routines
                         distanceId = person.EventSpecific.DistanceIdentifier;
                     }
                     string gender = person.Gender.ToLower();
-                    if (gender.Length < 1)
-                    {
-                        gender = "not specified";
-                    }
                     int ageGroupId = dictionary.GetAgeGroupId(theEvent, person, distanceId);
                     // Results are sorted before the start. If no value found in the dictionary then none exist.
                     if (!placeDictionary.TryGetValue(distanceId, out List<TimeResult>? overallRankingList))
@@ -1091,15 +1087,20 @@ namespace Chronokeep.Timing.Routines
                     result.Place = Places.Next(overallPlaces, distanceId, result, Tied);
                     overallRankingList.Add(result);
                     placeDictionary[distanceId] = overallRankingList;
-                    if (!genderPlaceDictionary.TryGetValue((distanceId, gender), out List<TimeResult>? genderRankingList))
+                    // People whose gender isn't specified get no gender or age group place, since age groups are ranked by gender.
+                    result.GenderPlace = Constants.Timing.TIMERESULT_DUMMYPLACE;
+                    if (person.HasGender)
                     {
-                        genderRankingList = [];
+                        if (!genderPlaceDictionary.TryGetValue((distanceId, gender), out List<TimeResult>? genderRankingList))
+                        {
+                            genderRankingList = [];
+                        }
+                        result.GenderPlace = Places.Next(genderPlaces, (distanceId, gender), result, Tied);
+                        genderRankingList.Add(result);
+                        genderPlaceDictionary[(distanceId, gender)] = genderRankingList;
                     }
-                    result.GenderPlace = Places.Next(genderPlaces, (distanceId, gender), result, Tied);
-                    genderRankingList.Add(result);
-                    genderPlaceDictionary[(distanceId, gender)] = genderRankingList;
                     result.AgePlace = -1;
-                    if (ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
+                    if (person.HasGender && ageGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP)
                     {
                         if (!ageGroupPlaceDictionary.TryGetValue((distanceId, ageGroupId, gender), out List<TimeResult>? ageRankingList))
                         {

@@ -99,18 +99,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 					<div class="roboto text-center d-2 m-0"><#= numOverall #></div>
 					<div class="roboto text-center d-2 m-0">Overall</div>
 				</div>
+				<# if (result.GenderPlace > 0) { #>
 				<div class="col-auto min-col">
 					<div class="roboto text-center d-2 m-0"><#= result.GenderPlace #></div>
 					<div class="divider mx-auto"></div>
 					<div class="roboto text-center d-2 m-0"><#= numGender #></div>
 					<div class="roboto text-center d-2 m-0"><#= System.Net.WebUtility.HtmlEncode(GenderStr) #></div>
 				</div>
+				<# } #>
+				<# if (result.AgePlace > 0) { #>
 				<div class="col-auto min-col">
 					<div class="roboto text-center d-2 m-0"><#= result.AgePlace #></div>
 					<div class="divider mx-auto"></div>
 					<div class="roboto text-center d-2 m-0"><#= numAgeGroup #></div>
 					<div class="roboto text-center d-2 m-0"><#= System.Net.WebUtility.HtmlEncode(AgeGroupStr) #></div>
 				</div>
+				<# } #>
 			</div>
 		</div>
 	</body>
