@@ -521,6 +521,48 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Halfway", Assert.Single(Db.GetSegments(e.Identifier)).Name);
         }
 
+        private static DistanceSegmentHolderPart HolderOf(SegmentsPage page, string distance) =>
+            Find<ItemsControl>(page, "SegmentsBox").ItemsSource!.OfType<DistanceSegmentHolderPart>().Single(h => Find<TextBlock>(h, "DistanceName").Text == distance);
+
+        [AvaloniaFact]
+        public async Task Clearing_a_distance_removes_only_its_segments()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 6);
+            Distance half = AddDistance(e.Identifier, "Half");
+            Distance full = AddDistance(e.Identifier, "Full");
+            AllowDialogs();
+            foreach (Distance d in new[] { half, full })
+            {
+                Db.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 3, Constants.Distances.MILES, $"{d.Name} 3", "", ""));
+            }
+            int loop = Db.AddSegment(new Segment(e.Identifier, half.Identifier, Constants.Timing.LOCATION_FINISH, 2, 5, 3, Constants.Distances.MILES, "Loop", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 1,
+            });
+            Db.AddSegment(new Segment(e.Identifier, half.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 1, Constants.Distances.MILES, "In loop", "", "") { ParentId = loop });
+            SegmentsPage page = OpenSegments();
+            // One that isn't saved goes too, and what's typed for the other distance stays.
+            Click(Find<Button>(HolderOf(page, "Half"), "AddButton"));
+            Find<TextBox>(SegmentRows(page).Single(r => r.MySegment.DistanceId == full.Identifier), "SegName").Text = "Typed";
+
+            Click(Find<Button>(HolderOf(page, "Half"), "ClearButton"));
+            Answer(await WaitForDialog("segments and loops for Half"), yes: false);
+            Assert.Equal(4, Db.GetSegments(e.Identifier).Count);
+
+            Click(Find<Button>(HolderOf(page, "Half"), "ClearButton"));
+            Answer(await WaitForDialog("segments and loops for Half"), yes: true);
+
+            Assert.Equal("Full 3", Assert.Single(Db.GetSegments(e.Identifier)).Name);
+            Assert.Empty(LoopRows(page));
+            Assert.Equal("Typed", Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName").Text);
+            Assert.False(Find<Button>(HolderOf(page, "Half"), "ClearButton").IsEnabled);
+            Assert.True(Find<Button>(HolderOf(page, "Full"), "ClearButton").IsEnabled);
+
+            page.Closing();
+            Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
+        }
+
         [AvaloniaFact]
         public void Every_distance_has_a_section()
         {

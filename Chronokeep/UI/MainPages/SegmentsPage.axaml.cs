@@ -188,6 +188,22 @@ public partial class SegmentsPage : UserControl, IMainPage
         UpdateView();
     }
 
+    /// <summary>Removes all of a distance's segments and loops.</summary>
+    internal void ClearSegments(int distanceId)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Clearing a distance's segments.");
+        // Keep what's been typed for the other distances, the rows are made again.
+        ShownSegments();
+        List<Segment> saved = [.. allSegments[distanceId].Where(x => x.Identifier > 0)];
+        allSegments[distanceId].Clear();
+        if (saved.Count > 0)
+        {
+            database.RemoveSegments(saved);
+            updateTimingWorker = true;
+        }
+        UpdateView();
+    }
+
     /// <summary>The segments shown on the page, loops included, with what's been typed into them and the loops where they start.</summary>
     internal List<Segment> ShownSegments()
     {

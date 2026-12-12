@@ -21,6 +21,7 @@ using Avalonia.Interactivity;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,6 +45,7 @@ public partial class DistanceSegmentHolderPart : UserControl
         List<Distance> otherDistances1 = [.. distances];
         otherDistances1.RemoveAll(x => x.Identifier == distance.Identifier);
         DistanceName.Text = distance.Name;
+        ClearButton.IsEnabled = segments.Count > 0;
         CopyFromDistance.Items.Add(new ComboBoxItem()
         {
             Content = "",
@@ -105,6 +107,13 @@ public partial class DistanceSegmentHolderPart : UserControl
         {
             page.AddSegment(distance.Identifier);
         }
+    }
+
+    private void ClearClick(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Clear segments clicked.");
+        DialogBox.AsyncShow($"Remove all of the segments and loops for {distance.Name}? This can't be undone.", "Remove", "Cancel",
+            () => page.ClearSegments(distance.Identifier));
     }
 
     private void CopyFromDistanceSelected(object? sender, SelectionChangedEventArgs e)
