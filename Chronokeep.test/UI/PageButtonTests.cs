@@ -101,7 +101,11 @@ namespace Chronokeep.Test.UI
 
             Click(raw);
             Assert.IsType<TimingRawReadsPage>(Frame(page));
-            Assert.Equal("Refresh Data", ContentText(raw));
+            Assert.Equal("Raw Data", ContentText(raw));
+            // Clicking it again leaves the open page alone.
+            object? open = Frame(page);
+            Click(raw);
+            Assert.Same(open, Frame(page));
 
             Click(Find<Button>(page, "AlarmButton"));
             Assert.IsType<AlarmsPage>(Frame(page));

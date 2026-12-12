@@ -692,15 +692,9 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         return sys.Status == SYSTEM_STATUS.DISCONNECTED;
     }
 
-    private void SetRawReadsFinished()
-    {
-        RawButton.Content = "Raw Data";
-    }
-
     public void LoadMainDisplay()
     {
         Log.D("UI.MainPages.TimingPage", "Going back to main display.");
-        SetRawReadsFinished();
         subPage = new TimingResultsPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -916,7 +910,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void AlarmButton_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Alarms selected.");
-        SetRawReadsFinished();
         subPage = new AlarmsPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -1173,7 +1166,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
             return;
         }
         Log.D("UI.MainPages.TimingPage", $"Stats double clicked. Distance is {selected.DistanceName}");
-        SetRawReadsFinished();
         subPage = new DistanceStatsPage(this, mWindow, database, selected.DistanceId, selected.DistanceName, CondenseSwitch.IsChecked == false);
         TimingFrame.Content = subPage;
     }
@@ -1497,21 +1489,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void RawReads_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Raw Reads selected.");
-        if (RawButton.Content!.ToString()!.Equals("Raw Data", StringComparison.OrdinalIgnoreCase))
-        {
-            RawButton.Content = "Refresh Data";
-            subPage = new TimingRawReadsPage(this, database, mWindow);
-            TimingFrame.Content = subPage;
-        }
-        else if (subPage is TimingRawReadsPage rawReadsPage)
-        {
-            // Refresh data
-            rawReadsPage.UpdateReads();
-        }
-        else
-        {
-            SetRawReadsFinished();
-        }
+        // It updates by itself, so when it's already open it's left as it is.
+        if (subPage is TimingRawReadsPage) return;
+        subPage = new TimingRawReadsPage(this, database, mWindow);
+        TimingFrame.Content = subPage;
     }
 
     private void HTMLServerButton_Click(object? sender, RoutedEventArgs e)
@@ -1552,7 +1533,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void Print_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Print clicked.");
-        SetRawReadsFinished();
         subPage = new PrintPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -1560,7 +1540,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void Award_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Awards clicked.");
-        SetRawReadsFinished();
         subPage = new AwardPage(this, database);
         TimingFrame.Content = subPage;
     }
