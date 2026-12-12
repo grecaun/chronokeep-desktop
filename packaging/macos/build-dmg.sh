@@ -48,15 +48,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 ditto "$PUBLISH_DIR" "$APP/Contents/MacOS"
 sed "s/__VERSION__/$BUNDLE_VERSION/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
 
-# Make the app icon from the 512x512 PNG.
+# Make the app icon from the 1024x1024 PNG. It's the program's icon in the shape Apple uses (a rounded 824x824
+# square with a margin around it), since macOS shrinks any other shape and puts it on a plain background.
 ICONSET="$WORK_DIR/Chronokeep.iconset"
 mkdir -p "$ICONSET"
 for size in 16 32 128 256 512; do
-    sips -z $size $size Chronokeep/help/icons/icon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    sips -z $size $size Chronokeep/icon-mac.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
     double=$((size * 2))
-    if [ $double -le 512 ]; then
-        sips -z $double $double Chronokeep/help/icons/icon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
-    fi
+    sips -z $double $double Chronokeep/icon-mac.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Chronokeep.icns"
 

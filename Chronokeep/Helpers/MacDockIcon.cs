@@ -16,8 +16,6 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using Avalonia;
-using Avalonia.Media.Imaging;
 using Chronokeep.Updates;
 using System;
 using System.IO;
@@ -35,10 +33,8 @@ namespace Chronokeep.Helpers
     internal static class MacDockIcon
     {
         private const string ObjC = "/usr/lib/libobjc.dylib";
-        private const string IconResource = "Chronokeep.icon.png";
-        private const int Size = 1024;
-        // Mac icons leave a margin around them. Ours doesn't, so it'd be larger than everything else in the Dock.
-        private const int Margin = 100;
+        // Chronokeep.app's icon is made from the same file, see packaging/macos/build-dmg.sh.
+        private const string IconResource = "Chronokeep.icon-mac.png";
 
         /// <summary>Sets the icon if this isn't running from Chronokeep.app. Has to be called on the UI thread.</summary>
         public static void Set()
@@ -46,7 +42,9 @@ namespace Chronokeep.Helpers
             if (UpdatePackage.MacAppBundle(AppContext.BaseDirectory).Length > 0) return;
             try
             {
-                byte[] png = IconWithMargin();
+                using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(IconResource)!;
+                byte[] png = new byte[stream.Length];
+                stream.ReadExactly(png);
                 IntPtr data = objc_msgSend(objc_getClass("NSData"), sel_registerName("dataWithBytes:length:"), png, png.Length);
                 IntPtr image = objc_msgSend(objc_msgSend(objc_getClass("NSImage"), sel_registerName("alloc")), sel_registerName("initWithData:"), data);
                 if (IntPtr.Zero == image) return;
@@ -59,21 +57,6 @@ namespace Chronokeep.Helpers
                 // It's only an icon, the program works without it.
                 Log.E("Helpers.MacDockIcon", $"Unable to set the Dock icon. {e.Message}");
             }
-        }
-
-        /// <summary>The program's icon as a PNG, with the margin Mac icons have.</summary>
-        internal static byte[] IconWithMargin()
-        {
-            using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(IconResource)!;
-            using Bitmap icon = new(stream);
-            using RenderTargetBitmap output = new(new PixelSize(Size, Size));
-            using (var context = output.CreateDrawingContext())
-            {
-                context.DrawImage(icon, new Rect(Margin, Margin, Size - (2 * Margin), Size - (2 * Margin)));
-            }
-            using MemoryStream png = new();
-            output.Save(png, new PngBitmapEncoderOptions());
-            return png.ToArray();
         }
 
         [DllImport(ObjC, CharSet = CharSet.Ansi)]
