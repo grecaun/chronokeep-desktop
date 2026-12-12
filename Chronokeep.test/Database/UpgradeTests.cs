@@ -38,8 +38,13 @@ namespace Chronokeep.Test.Database
             return db;
         }
 
+        /// <summary>Sets an event up the way older versions did when its distances shared segments.</summary>
+        private void Share(Event e) => Exec($"UPDATE events SET event_distance_specific_segments=0 WHERE event_id={e.Identifier};");
+
         /// <summary>Undoes upgrade step 78 (loop segments, and the loop each result was in).</summary>
-        private void DowngradeTo78() => Exec(
+        private void DowngradeTo78()
+        {
+            Exec(
             "CREATE TABLE segments_old (" +
             "segment_id INTEGER PRIMARY KEY," +
             "event_id INTEGER NOT NULL REFERENCES events(event_id)," +
@@ -59,6 +64,7 @@ namespace Chronokeep.Test.Database
             "ALTER TABLE segments_old RENAME TO segments;" +
             "CREATE INDEX idx_segment_id ON segments(segment_id);" +
             "ALTER TABLE time_results DROP COLUMN timeresult_loop;");
+        }
 
         /// <summary>Undoes upgrade steps 76 and 78 (each distance's scoring type, and loops).</summary>
         private void DowngradeTo76()
@@ -217,6 +223,116 @@ namespace Chronokeep.Test.Database
 
             Assert.Equal(Constants.Distances.MILES, SegmentUnit("Mile 3"));
             Assert.Equal(Constants.Distances.MILES, SegmentUnit("Mile 6"));
+        }
+
+        private void AddResult(int eventId, int eventSpecificId, int occurrence, int segmentId, string unknown = "") => Exec(
+            "INSERT INTO time_results (event_id, eventspecific_id, location_id, segment_id, timeresult_occurance, timeresult_time, timeresult_chiptime, timeresult_unknown_id) " +
+            $"VALUES ({eventId}, {eventSpecificId}, {Constants.Timing.LOCATION_FINISH}, {segmentId}, {occurrence}, '0:10:00.000', '0:10:00.000', '{unknown}');");
+
+        private int ResultSegment(int eventId, int eventSpecificId, int occurrence, string unknown = "") => Convert.ToInt32(Scalar(
+            $"SELECT segment_id FROM time_results WHERE event_id={eventId} AND eventspecific_id={eventSpecificId} AND timeresult_occurance={occurrence} AND timeresult_unknown_id='{unknown}';"));
+
+        private static Segment Shared(int eventId, int occurrence, string name, int distanceId = -1) =>
+            new(eventId, distanceId, Constants.Timing.LOCATION_FINISH, occurrence, 1.5, 3, Constants.Distances.MILES, name, "45,-122", "https://example.com");
+
+        [Fact]
+        public void Opening_GivesEachDistanceACopyOfTheSharedSegments()
+        {
+            Event e = AddEvent();
+            Distance half = AddDistance(e.Identifier, "Half");
+            Distance full = AddDistance(e.Identifier, "Full");
+            Distance early = AddDistance(e.Identifier, "Half Early");
+            early.LinkedDistance = half.Identifier;
+            Db.UpdateDistance(early);
+            int lap = Db.AddSegment(Shared(e.Identifier, 1, "Lap"));
+            Segment loopSegment = Shared(e.Identifier, 2, "Loop");
+            loopSegment.Type = Constants.Timing.SEGMENT_TYPE_LOOP;
+            loopSegment.LoopCount = 3;
+            int loop = Db.AddSegment(loopSegment);
+            Segment inside = Shared(e.Identifier, 1, "In loop");
+            inside.ParentId = loop;
+            int point = Db.AddSegment(inside);
+            Participant a = AddParticipant(e.Identifier, half, "1", first: "A");
+            Participant b = AddParticipant(e.Identifier, full, "2", first: "B");
+            Participant c = AddParticipant(e.Identifier, early, "3", first: "C");
+            foreach (Participant p in new[] { a, b, c })
+            {
+                AddResult(e.Identifier, p.EventSpecific.Identifier, 1, lap);
+                AddResult(e.Identifier, p.EventSpecific.Identifier, 2, point);
+                AddResult(e.Identifier, p.EventSpecific.Identifier, 3, Constants.Timing.SEGMENT_FINISH);
+                Db.AddSmsAlert(e.Identifier, p.EventSpecific.Identifier, lap);
+            }
+            AddResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYPERSON, 1, lap, "Chip:X");
+            Share(e);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            // Older versions show each distance's own segments too.
+            Assert.Equal(1, Count("events", $"event_id={e.Identifier} AND event_distance_specific_segments=1"));
+            List<Segment> segments = db.GetSegments(e.Identifier);
+            // The linked distance uses the half's.
+            Assert.Equal(6, segments.Count);
+            foreach (Distance d in new[] { half, full })
+            {
+                List<Segment> own = [.. segments.Where(s => s.DistanceId == d.Identifier)];
+                Assert.Equal(["In loop", "Lap", "Loop"], own.Select(s => s.Name).Order());
+                Assert.Equal(own.Single(s => s.IsLoop).Identifier, own.Single(s => s.Name == "In loop").ParentId);
+                Assert.Equal(3, own.Single(s => s.IsLoop).LoopCount);
+                Segment copied = own.Single(s => s.Name == "Lap");
+                Assert.Equal((1.5, 3.0, Constants.Distances.MILES, "45,-122", "https://example.com", 1),
+                    (copied.SegmentDistance, copied.CumulativeDistance, copied.DistanceUnit, copied.Gps, copied.MapLink, copied.Occurrence));
+            }
+            foreach ((Participant p, Distance d) in new[] { (a, half), (b, full), (c, half) })
+            {
+                int Own(string name) => segments.Single(s => s.DistanceId == d.Identifier && s.Name == name).Identifier;
+                Assert.Equal(Own("Lap"), ResultSegment(e.Identifier, p.EventSpecific.Identifier, 1));
+                Assert.Equal(Own("In loop"), ResultSegment(e.Identifier, p.EventSpecific.Identifier, 2));
+                Assert.Equal(Constants.Timing.SEGMENT_FINISH, ResultSegment(e.Identifier, p.EventSpecific.Identifier, 3));
+                // Nobody is sent the same text again.
+                Assert.Equal(1, Count("sms_alert", $"eventspecific_id={p.EventSpecific.Identifier} AND segment_id={Own("Lap")}"));
+            }
+            Assert.Equal(3, Count("sms_alert", $"event_id={e.Identifier}"));
+            // Opening it again doesn't copy them again.
+            Assert.Equal(segments.Select(x => x.Identifier), Reopen().GetSegments(e.Identifier).Select(x => x.Identifier));
+            // It can't be told which distance a chip nobody has is in.
+            Assert.Equal(Constants.Timing.SEGMENT_NONE, ResultSegment(e.Identifier, Constants.Timing.TIMERESULT_DUMMYPERSON, 1, "Chip:X"));
+        }
+
+        [Fact]
+        public void Opening_WithOneDistanceKeepsTheSegmentsOfChipsNobodyHas()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            int lap = Db.AddSegment(Shared(e.Identifier, 1, "Lap"));
+            AddResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYPERSON, 1, lap, "Chip:X");
+            Share(e);
+
+            Segment copied = Assert.Single(Reopen().GetSegments(e.Identifier));
+
+            Assert.Equal(d.Identifier, copied.DistanceId);
+            Assert.Equal(copied.Identifier, ResultSegment(e.Identifier, Constants.Timing.TIMERESULT_DUMMYPERSON, 1, "Chip:X"));
+        }
+
+        [Fact]
+        public void Opening_LeavesSegmentsThatArentSharedAlone()
+        {
+            Event own = AddEvent("Own");
+            Distance d = AddDistance(own.Identifier);
+            int kept = Db.AddSegment(Shared(own.Identifier, 1, "Kept", d.Identifier));
+            Db.AddSegment(Shared(own.Identifier, 1, "Never used"));
+            Event sharing = AddEvent("Sharing");
+            Distance other = AddDistance(sharing.Identifier);
+            Db.AddSegment(Shared(sharing.Identifier, 1, "Shared"));
+            Db.AddSegment(Shared(sharing.Identifier, 1, "Replaced", other.Identifier));
+            int leftover = Db.AddSegment(Shared(sharing.Identifier, 2, "Leftover", other.Identifier));
+            Share(sharing);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(kept, Assert.Single(db.GetSegments(own.Identifier)).Identifier);
+            Assert.Equal(["Leftover", "Shared"], db.GetSegments(sharing.Identifier).Select(s => s.Name).Order());
+            Assert.Equal(leftover, db.GetSegments(sharing.Identifier).Single(s => s.Name == "Leftover").Identifier);
         }
 
         [Fact]

@@ -154,11 +154,9 @@ public partial class NewEventWindow : ChronokeepWindow
             List<Segment> newSegments = [];
             foreach (Segment s in segments)
             {
+                if (!distanceTranslationDict.TryGetValue(s.DistanceId, out int tDistId)) continue;
                 s.EventId = newEvent.Identifier;
-                if (newEvent.DistanceSpecificSegments && distanceTranslationDict.TryGetValue(s.DistanceId, out int tDistId))
-                {
-                    s.DistanceId = tDistId;
-                }
+                s.DistanceId = tDistId;
                 if (Constants.Timing.LOCATION_FINISH != s.LocationId && Constants.Timing.LOCATION_START != s.LocationId && locationTranslationDict.TryGetValue(s.LocationId, out int tLocId))
                 {
                     s.LocationId = tLocId;

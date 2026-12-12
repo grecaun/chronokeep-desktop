@@ -137,10 +137,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <Label>Common Start/Finish Location</Label>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Classes="toggle">
-                    <ToggleSwitch Name="SegmentCheckBox" IsEnabled="False"/>
-                    <Label>Distance Specific Segments</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Classes="toggle">
                     <ToggleSwitch Name="PlacementsCheckBox" IsEnabled="False"/>
                     <Label>Display Participant Placements</Label>
                 </StackPanel>

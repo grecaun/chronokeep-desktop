@@ -592,17 +592,19 @@ namespace Chronokeep.Timing
             Dictionary.Layouts.Clear();
             Dictionary<int, int> maxOccurrences = Dictionary.LocationDictionary.ToDictionary(loc => loc.Key, loc => loc.Value.MaxOccurrences);
             maxOccurrences[Constants.Timing.LOCATION_FINISH] = theEvent.FinishMaxOccurrences;
-            List<Segment> common = [.. allSegments.Where(seg => seg.DistanceId == Constants.Timing.COMMON_SEGMENTS_DISTANCEID)];
+            HashSet<int> courses = [];
             foreach (Distance d in Dictionary.DistanceDictionary.Values)
             {
                 // Segments and the finish are set on the linked distance.
                 Distance course = d.LinkedDistance > 0 && Dictionary.DistanceDictionary.TryGetValue(d.LinkedDistance, out Distance? linked) ? linked : d;
-                List<Segment> segments = theEvent.DistanceSpecificSegments ? [.. allSegments.Where(seg => seg.DistanceId == course.Identifier)] : common;
+                courses.Add(course.Identifier);
+                List<Segment> segments = [.. allSegments.Where(seg => seg.DistanceId == course.Identifier)];
                 Dictionary.Layouts[d.Identifier] = new CourseLayout(segments, Dictionary.ScoringTypes.GetValueOrDefault(d.Identifier, Dictionary.UnknownScoringType),
                     course.FinishOccurrence, maxOccurrences, startReader: CourseLayout.StartReader(theEvent, course));
             }
-            // Anyone not in a distance only gets the segments every distance shares.
-            Dictionary.UnknownLayout = new CourseLayout(theEvent.DistanceSpecificSegments ? [] : common, Dictionary.UnknownScoringType, 1, maxOccurrences,
+            // Anyone not in a distance only gets segments when there's one distance they could be in.
+            Dictionary.UnknownDistance = courses.Count == 1 ? courses.First() : Constants.Timing.DISTANCE_DUMMYIDENTIFIER;
+            Dictionary.UnknownLayout = new CourseLayout(allSegments.Where(seg => seg.DistanceId == Dictionary.UnknownDistance), Dictionary.UnknownScoringType, 1, maxOccurrences,
                 startReader: CourseLayout.StartReader(theEvent, null));
         }
 

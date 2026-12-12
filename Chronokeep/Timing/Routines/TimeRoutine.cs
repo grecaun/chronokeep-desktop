@@ -572,7 +572,7 @@ namespace Chronokeep.Timing.Routines
                             else
                             {
                                 chipLastReadDictionary[(chip, read.LocationId)] = (read, occurrence);
-                                // Unknown chips only have the segments every distance shares.
+                                // Unknown chips only have segments when there's one distance they could be in.
                                 CourseLayout.Spot spot = dictionary.UnknownLayout.Locate(read.LocationId, occurrence);
                                 int segId = spot.SegmentId;
                                 string identifier = TimeResult.ChipToIdentifier(chip);

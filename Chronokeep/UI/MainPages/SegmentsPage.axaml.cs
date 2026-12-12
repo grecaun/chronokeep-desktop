@@ -100,17 +100,8 @@ public partial class SegmentsPage : UserControl, IMainPage
             return;
         }
         List<UserControl> items = [];
-        if (theEvent.DistanceSpecificSegments)
+        foreach (DistanceSegmentHolderPart newHolder in distances.Select(d => new DistanceSegmentHolderPart(theEvent, this, d, distances, allSegments[d.Identifier], locations!)))
         {
-            foreach (DistanceSegmentHolderPart newHolder in distances.Select(d => new DistanceSegmentHolderPart(theEvent, this, d, distances, allSegments[d.Identifier], locations!)))
-            {
-                items.Add(newHolder);
-                items.AddRange(newHolder.SegmentItems);
-            }
-        }
-        else
-        {
-            DistanceSegmentHolderPart newHolder = new(theEvent, this, null, distances, allSegments[Constants.Timing.COMMON_SEGMENTS_DISTANCEID], locations!);
             items.Add(newHolder);
             items.AddRange(newHolder.SegmentItems);
         }
@@ -151,10 +142,8 @@ public partial class SegmentsPage : UserControl, IMainPage
         foreach (IGrouping<int, Segment> course in shown.GroupBy(x => x.DistanceId).Where(g => g.Any(x => x.IsLoop)))
         {
             Distance? d = distances.Find(x => x.Identifier == course.Key);
-            // Segments every distance shares go as far as the one that finishes on the latest crossing.
-            int finish = d?.FinishOccurrence ?? distances.Select(x => x.FinishOccurrence).DefaultIfEmpty(1).Max();
             foreach ((Segment loop, Segment? at) in CourseLayout.PlaceLoops([.. course], theEvent!.ScoringType(d, id => distances.Find(x => x.Identifier == id)),
-                         finish, maxOccurrences, CourseLayout.StartReader(theEvent, d)))
+                         d?.FinishOccurrence ?? 1, maxOccurrences, CourseLayout.StartReader(theEvent, d)))
             {
                 loopStarts[loop] = at;
             }
@@ -165,26 +154,18 @@ public partial class SegmentsPage : UserControl, IMainPage
     {
         allSegments.Clear();
         List<Segment> segments = database.GetSegments(theEvent!.Identifier);
-        if (theEvent.DistanceSpecificSegments)
+        foreach (Distance d in distances)
         {
-            foreach (Distance d in distances)
-            {
-                allSegments[d.Identifier] = [];
-            }
-            foreach (Segment seg in segments)
-            {
-                if (!allSegments.TryGetValue(seg.DistanceId, out List<Segment>? segList))
-                {
-                    segList = [];
-                    allSegments[seg.DistanceId] = segList;
-                }
-                segList.Add(seg);
-            }
+            allSegments[d.Identifier] = [];
         }
-        else
+        foreach (Segment seg in segments)
         {
-            allSegments[Constants.Timing.COMMON_SEGMENTS_DISTANCEID] = segments;
-            allSegments[Constants.Timing.COMMON_SEGMENTS_DISTANCEID].RemoveAll(x => x.DistanceId != Constants.Timing.COMMON_SEGMENTS_DISTANCEID);
+            if (!allSegments.TryGetValue(seg.DistanceId, out List<Segment>? segList))
+            {
+                segList = [];
+                allSegments[seg.DistanceId] = segList;
+            }
+            segList.Add(seg);
         }
     }
 
@@ -318,11 +299,9 @@ public partial class SegmentsPage : UserControl, IMainPage
         }
         List<Segment> shown = ShownSegments();
         string LocationName(int id) => locations?.FirstOrDefault(loc => loc.Identifier == id)?.Name ?? "an unknown location";
-        // Segments every distance shares are checked against each distance, since each can be scored its own way.
         foreach (Distance d in distances)
         {
-            int segmentsFor = theEvent.DistanceSpecificSegments ? d.Identifier : Constants.Timing.COMMON_SEGMENTS_DISTANCEID;
-            List<Segment> course = [.. shown.Where(x => x.DistanceId == segmentsFor)];
+            List<Segment> course = [.. shown.Where(x => x.DistanceId == d.Identifier)];
             if (course.Count == 0) continue;
             int scoringType = theEvent.ScoringType(d, id => distances.Find(x => x.Identifier == id));
             CourseLayout layout = new(course, scoringType, d.FinishOccurrence, maxOccurrences, LocationName, CourseLayout.StartReader(theEvent, d));
@@ -548,35 +527,17 @@ public partial class SegmentsPage : UserControl, IMainPage
                     seg.Name = $"{seg.Name} {seg.LoopNumber}";
                 }
                 if (!iLocations.TryGetValue(seg.LocationId, out TimingLocation? segmentLocation)) continue;
-                if (theEvent.DistanceSpecificSegments)
+                if (!iDistances.TryGetValue(seg.DistanceId, out Distance? segmentDistance)) continue;
+                segments.Add(new ApiSegment
                 {
-                    if (iDistances.TryGetValue(seg.DistanceId, out Distance? segmentDistance))
-                    {
-                        segments.Add(new ApiSegment
-                        {
-                            Location = segmentLocation.Name,
-                            DistanceName = segmentDistance.Name,
-                            Name = seg.Name,
-                            DistanceValue = seg.CumulativeDistance,
-                            DistanceUnit = distanceUnits[seg.DistanceUnit],
-                            Gps = seg.Gps,
-                            MapLink = seg.MapLink,
-                        });
-                    }
-                }
-                else
-                {
-                    segments.AddRange(iDistances.Values.Select(dist => new ApiSegment
-                    {
-                        Location = segmentLocation.Name,
-                        DistanceName = dist.Name,
-                        Name = seg.Name,
-                        DistanceValue = seg.CumulativeDistance,
-                        DistanceUnit = distanceUnits[seg.DistanceUnit],
-                        Gps = seg.Gps,
-                        MapLink = seg.MapLink,
-                    }));
-                }
+                    Location = segmentLocation.Name,
+                    DistanceName = segmentDistance.Name,
+                    Name = seg.Name,
+                    DistanceValue = seg.CumulativeDistance,
+                    DistanceUnit = distanceUnits[seg.DistanceUnit],
+                    Gps = seg.Gps,
+                    MapLink = seg.MapLink,
+                });
             }
             // add finish segments
             foreach (Distance d in iDistances.Values)

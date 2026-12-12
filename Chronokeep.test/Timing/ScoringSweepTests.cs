@@ -27,7 +27,8 @@ namespace Chronokeep.Test.Timing
         }
 
         private void AddSegment(int location, int occurrence, double distance, string name, int unit = Distances.MILES) =>
-            Db.AddSegments([new Segment(TheEvent.Identifier, -1, location, occurrence, 0, distance, unit, name, "", "")]);
+            Db.AddSegments([.. Db.GetDistances(TheEvent.Identifier).Where(d => d.LinkedDistance < 1)
+                .Select(d => new Segment(TheEvent.Identifier, d.Identifier, location, occurrence, 0, distance, unit, name, "", ""))]);
 
         private Distance Day(string name = "Race") => AddRaceDistance(name, d => d.EndSeconds = DISTANCE == TheEvent.EventType ? 0 : 86400);
 

@@ -155,7 +155,7 @@ namespace Chronokeep.Test.UI
                 CultureInfo.CurrentCulture = new CultureInfo("de-DE");
                 OpenDistances(out DistancesPage page);
                 page.Closing();
-                Db.AddSegment(new Segment(Ev.Identifier, -1, TC.LOCATION_FINISH, 1, 0, 1.5, 1, "S", "", ""));
+                Db.AddSegment(new Segment(Ev.Identifier, Dist.Identifier, TC.LOCATION_FINISH, 1, 0, 1.5, 1, "S", "", ""));
                 SegmentsPage segments = new(MainWindow, Db);
                 Host(segments);
                 segments.Closing();
@@ -192,7 +192,7 @@ namespace Chronokeep.Test.UI
         {
             Seed();
             int location = Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "Mile 1"));
-            Db.AddSegment(new Segment(Ev.Identifier, -1, location, 1, 0, 1, 1, "Old", "", ""));
+            Db.AddSegment(new Segment(Ev.Identifier, Dist.Identifier, location, 1, 0, 1, 1, "Old", "", ""));
             AddScoredRead();
             SegmentsPage page = new(MainWindow, Db);
             Host(page);
@@ -255,7 +255,6 @@ namespace Chronokeep.Test.UI
         [AvaloniaTheory]
         [InlineData("CommonAgeCheckBox")]
         [InlineData("CommonStartCheckBox")]
-        [InlineData("SegmentCheckBox")]
         public void Changing_how_an_event_is_set_up_recalculates(string box)
         {
             Seed();

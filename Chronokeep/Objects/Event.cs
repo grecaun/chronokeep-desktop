@@ -31,7 +31,7 @@ namespace Chronokeep.Objects
 
     public class Event : IEquatable<Event>, IComparable<Event>
     {
-        private int commonAgeGroups = 1, commonStartFinish = 1, distanceSpecificSegments;
+        private int commonAgeGroups = 1, commonStartFinish = 1;
         private int displayPlacements = 1, divisionsEnabled, uploadSpecific, useMaleFemale = 0;
 
         public Event() { }
@@ -56,14 +56,13 @@ namespace Chronokeep.Objects
             FinishIgnoreWithin = 600;
         }
 
-        public Event(string n, long d, int age, int start, int seg, int gun)
+        public Event(string n, long d, int age, int start, int gun)
         {
             DateTime time = new(d);
             Date = EventDates.From(time);
             Name = n;
             commonAgeGroups = age;
             commonStartFinish = start;
-            distanceSpecificSegments = seg;
             RankedBy = gun switch
             {
                 0 => RankingType.Chip,
@@ -74,7 +73,7 @@ namespace Chronokeep.Objects
             FinishIgnoreWithin = 600;
         }
 
-        public Event(int id, string n, long d, int age, int start, int seg, int gun)
+        public Event(int id, string n, long d, int age, int start, int gun)
         {
             Identifier = id;
             Name = n;
@@ -82,7 +81,6 @@ namespace Chronokeep.Objects
             Date = EventDates.From(time);
             commonAgeGroups = age;
             commonStartFinish = start;
-            distanceSpecificSegments = seg;
             RankedBy = gun switch
             {
                 0 => RankingType.Chip,
@@ -93,7 +91,7 @@ namespace Chronokeep.Objects
             FinishIgnoreWithin = 600;
         }
 
-        public Event(int id, string n, string d, int age, int start, int seg,
+        public Event(int id, string n, string d, int age, int start,
             int gun, string yearCode, int maxOcc, int ignWith, int window,
             long startSec, int startMill, int type, int apiId,
             string apiEventId, int displayPlacements, int ageGroupsAsDivisions,
@@ -105,7 +103,6 @@ namespace Chronokeep.Objects
             Date = d;
             commonAgeGroups = age;
             commonStartFinish = start;
-            distanceSpecificSegments = seg;
             RankedBy = gun switch
             {
                 0 => RankingType.Chip,
@@ -139,7 +136,6 @@ namespace Chronokeep.Objects
         public string LongDate => EventDates.Display(Date);
         public bool CommonAgeGroups { get => commonAgeGroups != 0; set => commonAgeGroups = value ? 1 : 0; }
         public bool CommonStartFinish { get => commonStartFinish != 0; set => commonStartFinish = value ? 1 : 0; }
-        public bool DistanceSpecificSegments { get => distanceSpecificSegments != 0; set => distanceSpecificSegments = value ? 1 : 0; }
         public string YearCode { get; set; } = "";
         public string Year => EventDates.TryParse(Date, out DateTime date) ? date.Year.ToString() : "";
         public int StartWindow { get; set; } = -1;
@@ -244,7 +240,6 @@ namespace Chronokeep.Objects
             FinishMaxOccurrences = other.FinishMaxOccurrences;
             CommonAgeGroups = other.CommonAgeGroups;
             CommonStartFinish = other.CommonStartFinish;
-            DistanceSpecificSegments = other.DistanceSpecificSegments;
             DisplayPlacements = other.DisplayPlacements;
             DivisionsEnabled = other.DivisionsEnabled;
             DaysAllowed = other.DaysAllowed;
@@ -259,7 +254,6 @@ namespace Chronokeep.Objects
             Date = other.Date;
             CommonAgeGroups = other.CommonAgeGroups;
             CommonStartFinish = other.CommonStartFinish;
-            DistanceSpecificSegments = other.DistanceSpecificSegments;
             RankedBy = other.RankedBy;
             YearCode = other.YearCode;
             StartWindow = other.StartWindow;

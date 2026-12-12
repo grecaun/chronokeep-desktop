@@ -183,6 +183,7 @@ namespace Chronokeep.Test.Timing
         private Segment Save(Segment seg)
         {
             seg.EventId = TheEvent.Identifier;
+            seg.DistanceId = Assert.Single(Db.GetDistances(TheEvent.Identifier)).Identifier;
             seg.Identifier = Db.AddSegment(seg);
             return seg;
         }

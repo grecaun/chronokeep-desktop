@@ -395,13 +395,8 @@ namespace Chronokeep.Timing.Routines
                             {
                                 // The distanceId is either the participant's current distance
                                 int distanceId = d.Identifier;
-                                // the common distance ID
-                                if (!theEvent.DistanceSpecificSegments)
-                                {
-                                    distanceId = Constants.Timing.COMMON_SEGMENTS_DISTANCEID;
-                                }
                                 // or the main (linked) distance for the person's distance
-                                else if (dictionary.LinkedDistanceIdentifierDictionary.TryGetValue(distanceId, out int linkedDistance))
+                                if (dictionary.LinkedDistanceIdentifierDictionary.TryGetValue(distanceId, out int linkedDistance))
                                 {
                                     distanceId = linkedDistance;
                                 }
@@ -472,12 +467,6 @@ namespace Chronokeep.Timing.Routines
                                 if (d != null && occurrence == finishOccurrence && Constants.Timing.LOCATION_FINISH == read.LocationId)
                                 {
                                     segId = Constants.Timing.SEGMENT_FINISH;
-                                }
-                                // Then check if we're using Distance specific segments
-                                else if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, occurrence), out Segment? oSeg))
-                                {
-                                    segId = oSeg.Identifier;
-                                    loop = oSeg.LoopNumber;
                                 }
                                 // Then check if we can find a segment
                                 else if (d != null && dictionary.SegmentDictionary.TryGetValue((distanceId, read.LocationId, occurrence), out Segment? dSeg))
@@ -733,8 +722,7 @@ namespace Chronokeep.Timing.Routines
                                 // Find if there's a segment associated with this combination
                                 int segId = Constants.Timing.SEGMENT_NONE;
                                 int loop = 0;
-                                // First check if we're using Distance specific segments
-                                if (!theEvent.DistanceSpecificSegments && dictionary.SegmentDictionary.TryGetValue((Constants.Timing.COMMON_SEGMENTS_DISTANCEID, read.LocationId, occurrence), out Segment? oSeg))
+                                if (dictionary.SegmentDictionary.TryGetValue((dictionary.UnknownDistance, read.LocationId, occurrence), out Segment? oSeg))
                                 {
                                     segId = oSeg.Identifier;
                                     loop = oSeg.LoopNumber;

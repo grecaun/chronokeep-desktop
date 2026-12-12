@@ -507,8 +507,7 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
-        /// Each distance's points on the course in order, with each time through a loop written out, by distance. Segments
-        /// every distance shares are under the common segments distance.
+        /// Each distance's points on the course in order, with each time through a loop written out, by distance.
         /// </summary>
         public static Dictionary<int, List<Segment>> Course(Event theEvent, IEnumerable<Segment> segments, IEnumerable<Distance> distances)
         {

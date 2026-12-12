@@ -184,7 +184,7 @@ namespace Chronokeep.Test.Timing
             var d = AddRaceDistance();
             AddRunner(d, "1");
             int mile = Db.AddTimingLocation(new TimingLocation(TheEvent.Identifier, "Mile 1"));
-            int segId = Db.AddSegment(new Segment(TheEvent.Identifier, TimingConstants.COMMON_SEGMENTS_DISTANCEID, mile, 1, 1.0, 1.0,
+            int segId = Db.AddSegment(new Segment(TheEvent.Identifier, d.Identifier, mile, 1, 1.0, 1.0,
                 Constants.Distances.MILES, "Mile 1", "", ""));
             ReadAt(Chip("1"), 480, mile);
             ReadAt(Chip("1"), 1500);
@@ -807,9 +807,9 @@ namespace Chronokeep.Test.Timing
             var d = AddRaceDistance();
             AddRunner(d, "1");
             int loop = Db.AddTimingLocation(new TimingLocation(TheEvent.Identifier, "Loop") { MaxOccurrences = 2, IgnoreWithin = 60 });
-            int first = Db.AddSegment(new Segment(TheEvent.Identifier, TimingConstants.COMMON_SEGMENTS_DISTANCEID, loop, 1, 1.0, 1.0,
+            int first = Db.AddSegment(new Segment(TheEvent.Identifier, d.Identifier, loop, 1, 1.0, 1.0,
                 Constants.Distances.MILES, "Loop 1", "", ""));
-            int second = Db.AddSegment(new Segment(TheEvent.Identifier, TimingConstants.COMMON_SEGMENTS_DISTANCEID, loop, 2, 2.0, 1.0,
+            int second = Db.AddSegment(new Segment(TheEvent.Identifier, d.Identifier, loop, 2, 2.0, 1.0,
                 Constants.Distances.MILES, "Loop 2", "", ""));
             ReadAt(Chip("1"), 480, loop);
             var tooSoon = ReadAt(Chip("1"), 500, loop);

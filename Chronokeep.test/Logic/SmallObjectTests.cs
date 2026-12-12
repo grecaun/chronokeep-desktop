@@ -125,7 +125,7 @@ namespace Chronokeep.Test.Logic
             var source = new Event
             {
                 Name = "Copied", Date = D(2026, 7, 4), YearCode = "26", RankedBy = RankingType.Mixed,
-                CommonAgeGroups = false, CommonStartFinish = false, DistanceSpecificSegments = true,
+                CommonAgeGroups = false, CommonStartFinish = false,
                 StartWindow = 5, FinishMaxOccurrences = 2, FinishIgnoreWithin = 3, StartSeconds = 100,
                 StartMaxOccurrences = 4, StartMilliseconds = 50, EventType = TimingConstants.EVENT_TYPE_TIME,
                 ApiId = 9, ApiEventId = "api", DisplayPlacements = false, UploadSpecific = true, UseMaleFemale = true,
@@ -141,7 +141,6 @@ namespace Chronokeep.Test.Logic
             Assert.Equal(RankingType.Mixed, target.RankedBy);
             Assert.False(target.CommonAgeGroups);
             Assert.False(target.CommonStartFinish);
-            Assert.True(target.DistanceSpecificSegments);
             Assert.Equal(100, target.StartSeconds);
             Assert.Equal(50, target.StartMilliseconds);
             Assert.Equal(4, target.StartMaxOccurrences);

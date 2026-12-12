@@ -151,6 +151,104 @@ namespace Chronokeep.Database.SQLite
             }
         }
 
+        /// <summary>
+        /// Gives every distance its own copy of the segments its event's distances shared. This is looked for every time a
+        /// database is opened, since older versions can open it too and share them again.
+        /// </summary>
+        internal static void MoveSharedSegments(string connectionInfo)
+        {
+            using SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
+            connection.Open();
+            using (SQLiteCommand find = connection.CreateCommand())
+            {
+                find.CommandText = "SELECT EXISTS (SELECT 1 FROM events WHERE event_distance_specific_segments=0) OR EXISTS (SELECT 1 FROM segments WHERE distance_id=-1);";
+                if (Convert.ToInt64(find.ExecuteScalar()) == 0) return;
+            }
+            Log.D("Database.SQLite.Update", "Giving each distance its own copy of shared segments.");
+            using SQLiteTransaction transaction = connection.BeginTransaction();
+            CopySharedSegments(connection);
+            transaction.Commit();
+        }
+
+        // Also points the results and the texts already sent at the copy for each person's distance. Linked distances use the
+        // segments of the one they're linked to.
+        private static void CopySharedSegments(SQLiteConnection connection)
+        {
+            const string shared = "distance_id=-1 AND event_id=@event";
+            // A linked distance whose distance is gone is on its own.
+            const string mainDistance = "CASE WHEN d.distance_linked_id IN (SELECT distance_id FROM distances) THEN d.distance_linked_id ELSE d.distance_id END";
+            void Run(string sql, params (string Name, object Value)[] values)
+            {
+                using SQLiteCommand run = connection.CreateCommand();
+                run.CommandText = sql;
+                foreach ((string name, object value) in values)
+                {
+                    run.Parameters.Add(new SQLiteParameter(name, value));
+                }
+                run.ExecuteNonQuery();
+            }
+            List<long> Ids(string sql, params (string Name, object Value)[] values)
+            {
+                List<long> output = [];
+                using SQLiteCommand read = connection.CreateCommand();
+                read.CommandText = sql;
+                foreach ((string name, object value) in values)
+                {
+                    read.Parameters.Add(new SQLiteParameter(name, value));
+                }
+                using SQLiteDataReader reader = read.ExecuteReader();
+                while (reader.Read())
+                {
+                    output.Add(Convert.ToInt64(reader[0]));
+                }
+                return output;
+            }
+            // Shared segments left over in an event that doesn't share them were never used.
+            Run("DELETE FROM segments WHERE distance_id=-1 AND event_id IN (SELECT event_id FROM events WHERE event_distance_specific_segments<>0);");
+            foreach (long eventId in Ids("SELECT DISTINCT event_id FROM segments WHERE distance_id=-1;"))
+            {
+                List<long> distances = Ids($"SELECT DISTINCT {mainDistance} FROM distances d WHERE d.event_id=@event;", ("@event", eventId));
+                List<long> loops = Ids($"SELECT segment_id FROM segments WHERE {shared} AND segment_type={Constants.Timing.SEGMENT_TYPE_LOOP};", ("@event", eventId));
+                // Loops first, so the points in them can be given the copied loop.
+                List<long> segments = [.. loops, .. Ids($"SELECT segment_id FROM segments WHERE {shared} AND segment_type<>{Constants.Timing.SEGMENT_TYPE_LOOP};", ("@event", eventId))];
+                foreach (long distanceId in distances)
+                {
+                    Dictionary<long, long> copies = [];
+                    foreach (long segmentId in segments)
+                    {
+                        long parent = Ids("SELECT parent_segment_id FROM segments WHERE segment_id=@id;", ("@id", segmentId))[0];
+                        // A distance can have a segment of its own left over. The shared one was used over it.
+                        Run("DELETE FROM segments WHERE distance_id=@distance AND parent_segment_id=@parent AND (event_id, location_id, location_occurance, segment_type)=" +
+                            "(SELECT event_id, location_id, location_occurance, segment_type FROM segments WHERE segment_id=@id);" +
+                            "INSERT INTO segments (event_id, distance_id, location_id, location_occurance, name, distance_segment, distance_cumulative, " +
+                            "distance_unit, gps, map_link, segment_type, parent_segment_id, loop_count) " +
+                            "SELECT event_id, @distance, location_id, location_occurance, name, distance_segment, distance_cumulative, " +
+                            "distance_unit, gps, map_link, segment_type, @parent, loop_count FROM segments WHERE segment_id=@id;",
+                            ("@distance", distanceId), ("@parent", copies.GetValueOrDefault(parent, parent)), ("@id", segmentId));
+                        copies[segmentId] = connection.LastInsertRowId;
+                    }
+                    string people = $"eventspecific_id IN (SELECT e.eventspecific_id FROM eventspecific e JOIN distances d ON d.distance_id=e.distance_id WHERE {mainDistance}=@distance)";
+                    foreach ((long old, long copy) in copies)
+                    {
+                        Run($"UPDATE time_results SET segment_id=@copy WHERE event_id=@event AND segment_id=@old AND {people};" +
+                            $"UPDATE sms_alert SET segment_id=@copy WHERE event_id=@event AND segment_id=@old AND {people};",
+                            ("@copy", copy), ("@old", old), ("@event", eventId), ("@distance", distanceId));
+                        // With one distance, chips nobody has are taken to be in it.
+                        if (distances.Count == 1)
+                        {
+                            Run("UPDATE time_results SET segment_id=@copy WHERE event_id=@event AND segment_id=@old;", ("@copy", copy), ("@old", old), ("@event", eventId));
+                        }
+                    }
+                }
+                foreach (long segmentId in segments)
+                {
+                    Run($"UPDATE time_results SET segment_id={Constants.Timing.SEGMENT_NONE} WHERE event_id=@event AND segment_id=@old;" +
+                        "DELETE FROM segments WHERE segment_id=@old;", ("@old", segmentId), ("@event", eventId));
+                }
+            }
+            Run("UPDATE events SET event_distance_specific_segments=1 WHERE event_distance_specific_segments=0;");
+        }
+
         internal static void NormalizeBirthdates(SQLiteConnection connection)
         {
             List<(long Id, string? First, string? Last, string? Street, string? Zip, string Birthday, string Normalized)> rows = [];

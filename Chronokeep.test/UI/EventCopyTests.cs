@@ -68,10 +68,9 @@ namespace Chronokeep.Test.UI
         private (Event Old, Distance Half, Distance Relay) BuildOldEvent(bool common)
         {
             Event old = AddEvent("Harvest Half");
-            Fill(old, "Identifier", "Name", "Date", "YearCode", "CommonAgeGroups", "DistanceSpecificSegments",
+            Fill(old, "Identifier", "Name", "Date", "YearCode", "CommonAgeGroups",
                 "EventType", "StartSeconds", "StartMilliseconds", "ApiId", "RegistrationApiId");
             old.CommonAgeGroups = common;
-            old.DistanceSpecificSegments = !common;
             Db.UpdateEvent(old);
             Distance half = AddDistance(old.Identifier, "Half");
             Fill(half, "Identifier", "Name", "EventIdentifier", "LinkedDistance", "StartLocation", "FinishLocation");
@@ -82,11 +81,10 @@ namespace Chronokeep.Test.UI
             Db.UpdateDistance(relay);
             TimingLocation mile = new(old.Identifier, "Mile 6") { MaxOccurrences = 4, IgnoreWithin = 77 };
             mile.Identifier = Db.AddTimingLocation(mile);
-            int segmentDistance = common ? Constants.Timing.COMMON_SEGMENTS_DISTANCEID : half.Identifier;
             Db.AddSegments(
             [
-                new(old.Identifier, segmentDistance, mile.Identifier, 2, 6.2, 6.2, Constants.Distances.KILOMETERS, "Mile Six", "45.1,-122.2", "https://example.com/1"),
-                new(old.Identifier, segmentDistance, Constants.Timing.LOCATION_FINISH, 1, 13.1, 6.9, Constants.Distances.KILOMETERS, "Finish Segment", "45.2,-122.3", "https://example.com/2"),
+                new(old.Identifier, half.Identifier, mile.Identifier, 2, 6.2, 6.2, Constants.Distances.KILOMETERS, "Mile Six", "45.1,-122.2", "https://example.com/1"),
+                new(old.Identifier, half.Identifier, Constants.Timing.LOCATION_FINISH, 1, 13.1, 6.9, Constants.Distances.KILOMETERS, "Finish Segment", "45.2,-122.3", "https://example.com/2"),
             ]);
             int ageGroupDistance = common ? Constants.Timing.COMMON_AGEGROUPS_DISTANCEID : half.Identifier;
             Db.AddAgeGroups(

@@ -14,11 +14,10 @@ namespace Chronokeep.Test.UI
     /// </summary>
     public class AgeGroupsAndSegmentsTests : UiTestBase
     {
-        private Event SeedEvent(bool commonAgeGroups = true, bool distanceSpecificSegments = false, int finishMaxOccurrences = 3)
+        private Event SeedEvent(bool commonAgeGroups = true, int finishMaxOccurrences = 3)
         {
             Event e = AddEvent(makeCurrent: true);
             e.CommonAgeGroups = commonAgeGroups;
-            e.DistanceSpecificSegments = distanceSpecificSegments;
             e.FinishMaxOccurrences = finishMaxOccurrences;
             Db.UpdateEvent(e);
             return Db.GetCurrentEvent()!;
@@ -171,8 +170,11 @@ namespace Chronokeep.Test.UI
             Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
         }
 
+        private Distance FirstDistance(Event e) => Db.GetDistances(e.Identifier).FirstOrDefault() ?? AddDistance(e.Identifier);
+
         private SegmentsPage OpenSegments()
         {
+            FirstDistance(Db.GetCurrentEvent()!);
             SegmentsPage page = new(MainWindow, Db);
             Host(page);
             return page;
@@ -185,11 +187,11 @@ namespace Chronokeep.Test.UI
             (Find<ItemsControl>(page, "SegmentsBox").ItemsSource ?? Array.Empty<object>()).OfType<DistanceSegmentHolderPart>().First();
 
         private int AddSavedSegment(Event e, string name, int occurrence = 0) =>
-            Db.AddSegment(new Segment(e.Identifier, Constants.Timing.COMMON_SEGMENTS_DISTANCEID, Constants.Timing.LOCATION_FINISH,
+            Db.AddSegment(new Segment(e.Identifier, FirstDistance(e).Identifier, Constants.Timing.LOCATION_FINISH,
                 occurrence, 0.0, 3.1, Constants.Distances.MILES, name, "", ""));
 
         private void AddSavedSegment(Event e, string name, int occurrence, double distance, int unit) =>
-            Db.AddSegment(new Segment(e.Identifier, Constants.Timing.COMMON_SEGMENTS_DISTANCEID, Constants.Timing.LOCATION_FINISH,
+            Db.AddSegment(new Segment(e.Identifier, FirstDistance(e).Identifier, Constants.Timing.LOCATION_FINISH,
                 occurrence, 0.0, distance, unit, name, "", ""));
 
         private static List<LoopSegmentPart> LoopRows(SegmentsPage page) =>
@@ -520,9 +522,9 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Distance_specific_segments_show_a_section_per_distance()
+        public void Every_distance_has_a_section()
         {
-            Event e = SeedEvent(distanceSpecificSegments: true);
+            Event e = SeedEvent();
             AddDistance(e.Identifier, "5K");
             AddDistance(e.Identifier, "10K");
 

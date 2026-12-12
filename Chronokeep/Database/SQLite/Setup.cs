@@ -104,7 +104,8 @@ namespace Chronokeep.Database.SQLite
                     "event_rank_by_gun INTEGER DEFAULT 1," +
                     "event_common_age_groups INTEGER DEFAULT 1," +
                     "event_common_start_finish INTEGER DEFAULT 1," +
-                    "event_distance_specific_segments INTEGER DEFAULT 0," +
+                    // Every distance has its own segments. Older versions could share them, and still read this.
+                    "event_distance_specific_segments INTEGER DEFAULT 1," +
                     "event_start_time_seconds INTEGER NOT NULL DEFAULT -1," +
                     "event_start_time_milliseconds INTEGER NOT NULL DEFAULT 0," +
                     "event_finish_max_occurances INTEGER NOT NULL DEFAULT 1," +
@@ -381,6 +382,7 @@ namespace Chronokeep.Database.SQLite
             {
                 Update.UpdateClient(version, maxVers);
             }
+            Update.MoveSharedSegments(connectionInfo);
         }
 
         /// <summary>

@@ -55,6 +55,8 @@ namespace Chronokeep.Timing
         // Where each crossing of each reader is on the course, by distance id.
         public readonly Dictionary<int, CourseLayout> Layouts = [];
         public CourseLayout UnknownLayout = new([], Constants.Timing.EVENT_TYPE_DISTANCE, 1);
+        // The distance a chip nobody has is taken to be in, when there's only one it could be.
+        public int UnknownDistance = Constants.Timing.DISTANCE_DUMMYIDENTIFIER;
 
         /// <summary>The course layout for someone in a distance, or the one for people we can't place in a distance.</summary>
         public CourseLayout LayoutOf(Distance? distance)

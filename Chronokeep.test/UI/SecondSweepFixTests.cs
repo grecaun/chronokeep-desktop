@@ -157,8 +157,8 @@ namespace Chronokeep.Test.UI
         {
             var (ev, _) = SeedEvent();
             int loc = Db.AddTimingLocation(new TimingLocation(ev.Identifier, "Mile 1"));
-            Db.AddSegment(new Segment(ev.Identifier, -1, loc, 1, 0, 1, 1, "A", "", ""));
-            Db.AddSegment(new Segment(ev.Identifier, -1, loc, 2, 0, 2, 1, "B", "", ""));
+            Db.AddSegment(new Segment(ev.Identifier, Db.GetDistances(ev.Identifier)[0].Identifier, loc, 1, 0, 1, 1, "A", "", ""));
+            Db.AddSegment(new Segment(ev.Identifier, Db.GetDistances(ev.Identifier)[0].Identifier, loc, 2, 0, 2, 1, "B", "", ""));
             Segment b = Db.GetSegments(ev.Identifier).First(s => s.Name == "B");
 
             b.Occurrence = 1;
@@ -203,8 +203,8 @@ namespace Chronokeep.Test.UI
         {
             var (ev, _) = SeedEvent();
             int loc = Db.AddTimingLocation(new TimingLocation(ev.Identifier, "Mile 1"));
-            Db.AddSegment(new Segment(ev.Identifier, -1, loc, 1, 0, 1, 1, "Mile 1", "", ""));
-            Db.AddSegment(new Segment(ev.Identifier, -1, TC.LOCATION_FINISH, 1, 0, 3, 1, "Turn", "", ""));
+            Db.AddSegment(new Segment(ev.Identifier, Db.GetDistances(ev.Identifier)[0].Identifier, loc, 1, 0, 1, 1, "Mile 1", "", ""));
+            Db.AddSegment(new Segment(ev.Identifier, Db.GetDistances(ev.Identifier)[0].Identifier, TC.LOCATION_FINISH, 1, 0, 3, 1, "Turn", "", ""));
 
             Db.RemoveTimingLocation(loc);
 
@@ -331,7 +331,7 @@ namespace Chronokeep.Test.UI
         {
             var (ev, _) = SeedEvent();
             int loc = Db.AddTimingLocation(new TimingLocation(ev.Identifier, "Mile 1"));
-            Db.AddSegment(new Segment(ev.Identifier, -1, loc, 1, 0, 1, 1, "Mile 1", "", ""));
+            Db.AddSegment(new Segment(ev.Identifier, Db.GetDistances(ev.Identifier)[0].Identifier, loc, 1, 0, 1, 1, "Mile 1", "", ""));
             SegmentsPage page = new(MainWindow, Db);
             Host(page);
             SegmentPart part = Find<ItemsControl>(page, "SegmentsBox").Items.OfType<SegmentPart>().First();

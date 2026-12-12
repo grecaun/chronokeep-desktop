@@ -117,7 +117,6 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         CommonAgeCheckBox.IsChecked = theEvent.CommonAgeGroups;
         CommonStartCheckBox.IsChecked = theEvent.CommonStartFinish;
-        SegmentCheckBox.IsChecked = theEvent.DistanceSpecificSegments;
         PlacementsCheckBox.IsChecked = theEvent.DisplayPlacements;
         UploadSpecificDistanceResults.IsChecked = theEvent.UploadSpecific;
         if (TypeBox.Items.Count < 1)
@@ -186,7 +185,6 @@ public partial class DashboardPage : UserControl, IMainPage
         RankBox.IsEnabled = false;
         CommonAgeCheckBox.IsEnabled = false;
         CommonStartCheckBox.IsEnabled = false;
-        SegmentCheckBox.IsEnabled = false;
         PlacementsCheckBox.IsEnabled = false;
         UploadSpecificDistanceResults.IsEnabled = false;
         TypeBox.IsEnabled = false;
@@ -202,13 +200,11 @@ public partial class DashboardPage : UserControl, IMainPage
         if (TypeBox.SelectedItem != null && (int)((ComboBoxItem)TypeBox.SelectedItem).Tag! == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)
         {
             CommonAgeCheckBox.IsEnabled = false;
-            SegmentCheckBox.IsEnabled = false;
             CommonStartCheckBox.IsEnabled = false;
         }
         else
         {
             CommonAgeCheckBox.IsEnabled = true;
-            SegmentCheckBox.IsEnabled = true;
             CommonStartCheckBox.IsEnabled = true;
         }
         TypeBox.IsEnabled = true;
@@ -423,19 +419,10 @@ public partial class DashboardPage : UserControl, IMainPage
         {
             item.EventId = newEvent.Identifier;
             // only insert segments when there were no issues with the distance and location translations
-            // Make sure to check if we're using common segments.
-            if (item.DistanceId == Constants.Timing.COMMON_SEGMENTS_DISTANCEID)
-            {
-                if (!locationIdTranslation.TryGetValue(item.LocationId, out int tLocIt)) continue;
-                item.LocationId = tLocIt;
-            }
-            else
-            {
-                if (!distanceIdTranslation.TryGetValue(item.DistanceId, out int tDistId) ||
-                    !locationIdTranslation.TryGetValue(item.LocationId, out int yLocId)) continue;
-                item.DistanceId = tDistId;
-                item.LocationId = yLocId;
-            }
+            if (!distanceIdTranslation.TryGetValue(item.DistanceId, out int tDistId) ||
+                !locationIdTranslation.TryGetValue(item.LocationId, out int tLocId)) continue;
+            item.DistanceId = tDistId;
+            item.LocationId = tLocId;
             segments.Add(item);
         }
         // Results point at segments by id, so the copies are matched to the old ones by what they are.
@@ -913,7 +900,6 @@ public partial class DashboardPage : UserControl, IMainPage
         catch
         {
             CommonAgeCheckBox.IsEnabled = true;
-            SegmentCheckBox.IsEnabled = true;
             CommonStartCheckBox.IsEnabled = true;
         }
         // Common age groups when backyard ultra is the event type.
@@ -922,8 +908,6 @@ public partial class DashboardPage : UserControl, IMainPage
         {
             CommonAgeCheckBox.IsEnabled = false;
             CommonAgeCheckBox.IsChecked = true;
-            SegmentCheckBox.IsEnabled = false;
-            SegmentCheckBox.IsChecked = false;
             CommonStartCheckBox.IsEnabled = false;
             CommonStartCheckBox.IsChecked = true;
             RankBox.Items.Add(new ComboBoxItem
@@ -946,7 +930,6 @@ public partial class DashboardPage : UserControl, IMainPage
         else if (EditButton != null && EditButton.Content!.ToString() == Constants.DashboardLabels.SAVE)
         {
             CommonAgeCheckBox.IsEnabled = true;
-            SegmentCheckBox.IsEnabled = true;
             CommonStartCheckBox.IsEnabled = true;
             RankBox.Items.Add(new ComboBoxItem
             {
@@ -1020,7 +1003,6 @@ public partial class DashboardPage : UserControl, IMainPage
             };
             theEvent.CommonAgeGroups = CommonAgeCheckBox.IsChecked ?? false;
             theEvent.CommonStartFinish = CommonStartCheckBox.IsChecked ?? false;
-            theEvent.DistanceSpecificSegments = SegmentCheckBox.IsChecked ?? false;
             theEvent.DisplayPlacements = PlacementsCheckBox.IsChecked ?? true;
             theEvent.UploadSpecific = UploadSpecificDistanceResults.IsChecked ?? false;
             bool useMaleFemale = GenderBox.SelectedIndex == 1;
@@ -1061,13 +1043,6 @@ public partial class DashboardPage : UserControl, IMainPage
                     database.UpdateDistance(d);
                 }
             }
-            // If distance specific segments are being enabled/disabled then reset all segments
-            // so no residual segments stay around.
-            if (oldEvent.DistanceSpecificSegments != theEvent.DistanceSpecificSegments)
-            {
-                Log.D("UI.DashboardPage", "Distance Specific Segments value has changed.");
-                database.ResetSegments(theEvent.Identifier);
-            }
             bool ageGroupsChanged = oldEvent.CommonAgeGroups != theEvent.CommonAgeGroups;
             if (ageGroupsChanged)
             {
@@ -1091,7 +1066,6 @@ public partial class DashboardPage : UserControl, IMainPage
             }
             // Anything that changes how results are worked out starts them over.
             if (ageGroupsChanged
-                || oldEvent.DistanceSpecificSegments != theEvent.DistanceSpecificSegments
                 || oldEvent.CommonStartFinish != theEvent.CommonStartFinish
                 || oldEvent.RankedBy != theEvent.RankedBy
                 || oldEvent.EventType != theEvent.EventType

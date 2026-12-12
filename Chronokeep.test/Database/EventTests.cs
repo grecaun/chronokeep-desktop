@@ -22,7 +22,6 @@ namespace Chronokeep.Test.Database
                 RankedBy = RankingType.Chip,
                 CommonAgeGroups = false,
                 CommonStartFinish = false,
-                DistanceSpecificSegments = true,
                 StartSeconds = 3600,
                 StartMilliseconds = 250,
                 FinishMaxOccurrences = 3,
@@ -44,7 +43,6 @@ namespace Chronokeep.Test.Database
             Assert.Equal(RankingType.Chip, stored.RankedBy);
             Assert.False(stored.CommonAgeGroups);
             Assert.False(stored.CommonStartFinish);
-            Assert.True(stored.DistanceSpecificSegments);
             Assert.Equal(3600, stored.StartSeconds);
             Assert.Equal(250, stored.StartMilliseconds);
             Assert.Equal(3, stored.FinishMaxOccurrences);

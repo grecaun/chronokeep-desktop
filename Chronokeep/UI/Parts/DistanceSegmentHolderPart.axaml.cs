@@ -29,11 +29,11 @@ namespace Chronokeep.UI.Parts;
 
 public partial class DistanceSegmentHolderPart : UserControl
 {
-    private readonly Distance? distance;
+    private readonly Distance distance;
     private readonly SegmentsPage page;
     public readonly List<UserControl> SegmentItems = [];
 
-    public DistanceSegmentHolderPart(Event theEvent, SegmentsPage page, Distance? distance,
+    public DistanceSegmentHolderPart(Event theEvent, SegmentsPage page, Distance distance,
                 List<Distance> distances, List<Segment> segments, List<TimingLocation> locations)
     {
         InitializeComponent();
@@ -42,8 +42,8 @@ public partial class DistanceSegmentHolderPart : UserControl
         this.distance = distance;
         this.page = page;
         List<Distance> otherDistances1 = [.. distances];
-        otherDistances1.RemoveAll(x => x.Identifier == (distance?.Identifier ?? -1));
-        DistanceName.Text = distance == null ? "All Distances" : distance.Name;
+        otherDistances1.RemoveAll(x => x.Identifier == distance.Identifier);
+        DistanceName.Text = distance.Name;
         CopyFromDistance.Items.Add(new ComboBoxItem()
         {
             Content = "",
@@ -59,7 +59,6 @@ public partial class DistanceSegmentHolderPart : UserControl
         }
         CopyFromDistance.SelectedIndex = 0;
         int finishOccurrences = 0;
-        // Segments for every distance in a mixed event are set up like a distance based one.
         int scoringType = theEvent.ScoringType(distance, id => distances.Find(d => d.Identifier == id));
         SegmentItems.Add(new SegmentHeaderPart(scoringType));
         //segmentHolder.Items.Add(new ASegmentHeader(theEvent));
@@ -95,28 +94,23 @@ public partial class DistanceSegmentHolderPart : UserControl
     private void AddLoopClick(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.SegmentsPage", "Add loop clicked.");
-        page.AddLoop(distance?.Identifier ?? Constants.Timing.COMMON_SEGMENTS_DISTANCEID);
+        page.AddLoop(distance.Identifier);
     }
 
     private void AddClick(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.SegmentsPage", "Add segment clicked.");
-        int selectedDistance = Constants.Timing.COMMON_SEGMENTS_DISTANCEID;
-        if (distance != null)
-        {
-            selectedDistance = distance.Identifier;
-        }
         _ = int.TryParse(NumAdd.Text, out int count);
         for (int i = 0; i < count; i++)
         {
-            page.AddSegment(selectedDistance);
+            page.AddSegment(distance.Identifier);
         }
     }
 
     private void CopyFromDistanceSelected(object? sender, SelectionChangedEventArgs e)
     {
         Log.D("UI.MainPages.SegmentsPage", "Copy from distance changed.");
-        if (distance == null || CopyFromDistance.SelectedIndex < 1)
+        if (CopyFromDistance.SelectedIndex < 1)
         {
             return;
         }

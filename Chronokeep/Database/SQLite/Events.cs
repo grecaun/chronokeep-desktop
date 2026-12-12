@@ -40,7 +40,7 @@ namespace Chronokeep.Database.SQLite
                 "event_start_time_seconds, event_start_time_milliseconds, event_finish_max_occurances, event_finish_ignore_within, " +
                 "event_start_window, event_type, event_display_placements, event_age_groups_as_divisions, event_days_allowed, event_upload_specific_distance_results, " +
                 "event_start_max_occurrences, event_use_male_female)" +
-                " VALUES(@name,@date,@yearcode,@gun,@age,@start,@sepseg,@startsec,@startmill,@occ,@ign,@window," +
+                " VALUES(@name,@date,@yearcode,@gun,@age,@start,1,@startsec,@startmill,@occ,@ign,@window," +
                 "@type,@display,@agDiv,@daysAllowed,@uploadSpecific,@startOcc,@useMaleFemale)";
             command.Parameters.AddRange([
                 new SQLiteParameter("@name", anEvent.Name),
@@ -49,7 +49,6 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@gun", rankingType),
                 new SQLiteParameter("@age", anEvent.CommonAgeGroups),
                 new SQLiteParameter("@start", anEvent.CommonStartFinish),
-                new SQLiteParameter("@sepseg", anEvent.DistanceSpecificSegments),
                 new SQLiteParameter("@startsec", anEvent.StartSeconds),
                 new SQLiteParameter("@startmill", anEvent.StartMilliseconds),
                 new SQLiteParameter("@occ", anEvent.FinishMaxOccurrences),
@@ -111,7 +110,6 @@ namespace Chronokeep.Database.SQLite
                 "event_common_age_groups=@age," +
                 "event_common_start_finish=@start," +
                 "event_rank_by_gun=@gun," +
-                "event_distance_specific_segments=@seg," +
                 "event_start_time_seconds=@startsec," +
                 "event_start_time_milliseconds=@startmill," +
                 "event_type=@type," +
@@ -138,7 +136,6 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@age", anEvent.CommonAgeGroups),
                 new SQLiteParameter("@start", anEvent.CommonStartFinish),
                 new SQLiteParameter("@gun", rankingType),
-                new SQLiteParameter("@seg", anEvent.DistanceSpecificSegments),
                 new SQLiteParameter("@startsec", anEvent.StartSeconds),
                 new SQLiteParameter("@startmill", anEvent.StartMilliseconds),
                 new SQLiteParameter("@type", anEvent.EventType),
@@ -181,7 +178,6 @@ namespace Chronokeep.Database.SQLite
                 reader["event_date"].ToString()!,
                 Convert.ToInt32(reader["event_common_age_groups"]),
                 Convert.ToInt32(reader["event_common_start_finish"]),
-                Convert.ToInt32(reader["event_distance_specific_segments"]),
                 Convert.ToInt32(reader["event_rank_by_gun"]),
                 reader["event_yearcode"].ToString()!,
                 Convert.ToInt32(reader["event_finish_max_occurances"]),
