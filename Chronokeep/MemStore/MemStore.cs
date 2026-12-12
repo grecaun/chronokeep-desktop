@@ -331,6 +331,13 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.MINIMUM_COMPATIBLE_DATABASE] = database.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!;
             // Settings 5
             settings[Constants.Settings.PROGRAM_UNIQUE_MODIFIER] = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
+            // Certificate margins and size
+            settings[Constants.Settings.CERTIFICATE_TOP_MARGIN] = database.GetAppSetting(Constants.Settings.CERTIFICATE_TOP_MARGIN)!;
+            settings[Constants.Settings.CERTIFICATE_LEFT_MARGIN] = database.GetAppSetting(Constants.Settings.CERTIFICATE_LEFT_MARGIN)!;
+            settings[Constants.Settings.CERTIFICATE_SCALE] = database.GetAppSetting(Constants.Settings.CERTIFICATE_SCALE)!;
+            // List columns
+            settings[Constants.Settings.RESULTS_COLUMNS] = database.GetAppSetting(Constants.Settings.RESULTS_COLUMNS)!;
+            settings[Constants.Settings.RAW_READS_COLUMNS] = database.GetAppSetting(Constants.Settings.RAW_READS_COLUMNS)!;
             // Twilio
             settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
             settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;

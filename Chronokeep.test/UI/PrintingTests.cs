@@ -5,6 +5,7 @@ using Chronokeep.IO.HtmlTemplates.Printables;
 using Chronokeep.IO.Pdf;
 using Chronokeep.Objects;
 using Chronokeep.Test.Logic;
+using Chronokeep.Test.MemStore;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Util;
 
@@ -159,7 +160,8 @@ namespace Chronokeep.Test.UI
             HtmlPrintableTemplate.TopMargin = 0;
             HtmlPrintableTemplate.LeftMargin = 0;
             HtmlPrintableTemplate.Scale = 1.0;
-            PrintSettingsWindow.LoadSettings(Db);
+            // The same as starting the program again, when they come from what was saved.
+            PrintSettingsWindow.LoadSettings(MemStoreTestBase.CreateStore(SavedDb));
             Assert.Equal((12, 8, 1.5), (HtmlPrintableTemplate.TopMargin, HtmlPrintableTemplate.LeftMargin, HtmlPrintableTemplate.Scale));
         }
 

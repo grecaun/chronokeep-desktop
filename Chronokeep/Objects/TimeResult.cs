@@ -195,6 +195,12 @@ namespace Chronokeep.Objects
         public string Time { get; set; }
         public string LocationName { get; set; } = "";
         public string SegmentName { get; set; } = "";
+        private string distanceCompleted = "";
+        /// <summary>
+        /// How far into the race the result is, such as 3.1 Miles. Blank at the start, for DNF and DNS, and where the distance isn't known.
+        /// It's worked out with the final values rather than each time it's shown.
+        /// </summary>
+        public string DistanceCompleted => IsDnf() || IsDns() ? "" : distanceCompleted;
         public string First { get; private set; } = "";
         public string Last { get; private set; } = "";
         public string ParticipantName => $"{First} {Last}".Trim();
@@ -458,7 +464,54 @@ namespace Chronokeep.Objects
                 }
             }
             SegmentName = SegmentName.Trim();
+            distanceCompleted = FindDistanceCompleted(segments, lapDistance);
             theEvent = iEvent;
+        }
+
+        private string FindDistanceCompleted(Dictionary<int, Segment> segments, Distance? distance)
+        {
+            // How many times the whole distance was covered before this one: laps, or hours of a backyard ultra.
+            int before = ScoringType switch
+            {
+                Constants.Timing.EVENT_TYPE_TIME => Lap - 1,
+                Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => Constants.Timing.SEGMENT_FINISH == SegmentId ? Occurrence / 2 : Loop - 1,
+                _ => 0,
+            };
+            double covered = 0;
+            int unit = Constants.Distances.UNKNOWN;
+            if (Constants.Timing.SEGMENT_FINISH == SegmentId)
+            {
+                covered = (before + 1) * (distance?.DistanceValue ?? 0);
+                unit = distance?.DistanceUnit ?? unit;
+            }
+            else if (before >= 0 && segments.TryGetValue(SegmentId, out Segment? segment))
+            {
+                unit = segment.DistanceUnit;
+                if (Constants.Timing.EVENT_TYPE_DISTANCE == ScoringType && (segment.IsLoop || segment.IsSubSegment))
+                {
+                    Segment? loop = segment.IsLoop ? segment : segments.GetValueOrDefault(segment.ParentId);
+                    if (Loop > 0 && loop is { SegmentDistance: > 0 })
+                    {
+                        // Points inside a loop are in the loop's unit, the same as when the course is laid out for scoring.
+                        unit = loop.DistanceUnit;
+                        covered = loop.CumulativeDistance + ((Loop - 1) * loop.SegmentDistance)
+                            + (segment.IsLoop ? loop.SegmentDistance : segment.CumulativeDistance);
+                    }
+                }
+                else if (before == 0)
+                {
+                    covered = segment.CumulativeDistance;
+                }
+                else if (segment.CumulativeDistance > 0 && distance != null)
+                {
+                    // The segment can be in another unit than the distance.
+                    double lap = distance.DistanceUnit == unit ? distance.DistanceValue
+                        : Distances.Meters(unit) > 0 ? distance.DistanceValue * Distances.Meters(distance.DistanceUnit) / Distances.Meters(unit)
+                        : 0;
+                    covered = lap > 0 ? (before * lap) + segment.CumulativeDistance : 0;
+                }
+            }
+            return covered > 0 ? $"{covered:0.##} {Distances.DistanceString(unit)}".Trim() : "";
         }
 
         public int Age(string eventDate)

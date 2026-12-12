@@ -5,6 +5,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -100,8 +101,8 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => grid.ItemsSource!.Cast<TimeResult>().Count() == 2, because: "results to load");
             await Settle(100);
 
-            Grid RowFor(string bib) => (Grid)((ListBoxItem)grid.ContainerFromItem(grid.ItemsSource!.Cast<TimeResult>().Single(r => r.Bib == bib))!)
-                .GetVisualDescendants().OfType<Grid>().First(g => g.Name == "ResultRow");
+            Control RowFor(string bib) => ((ListBoxItem)grid.ContainerFromItem(grid.ItemsSource!.Cast<TimeResult>().Single(r => r.Bib == bib))!)
+                .GetVisualDescendants().OfType<ColumnRow<TimeResult>>().Single();
             Assert.True(RowFor("3").Classes.Contains("removed"));
             Assert.Equal("Removed in Runsignup: Transferred", ToolTip.GetTip(RowFor("3")));
             Assert.False(RowFor("1").Classes.Contains("removed"));

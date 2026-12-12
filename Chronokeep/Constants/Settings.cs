@@ -60,6 +60,9 @@ namespace Chronokeep.Constants
         public const string CERTIFICATE_TOP_MARGIN      = "SETTING_CERTIFICATE_TOP_MARGIN";
         public const string CERTIFICATE_LEFT_MARGIN     = "SETTING_CERTIFICATE_LEFT_MARGIN";
         public const string CERTIFICATE_SCALE           = "SETTING_CERTIFICATE_SCALE";
+        // Columns hidden or resized on the Timing page's lists, default is not set (how they start out)
+        public const string RESULTS_COLUMNS             = "SETTING_RESULTS_COLUMNS";
+        public const string RAW_READS_COLUMNS           = "SETTING_RAW_READS_COLUMNS";
         // Twilio
         public const string TWILIO_ACCOUNT_SID    = "TWILIO_ACCOUNT_SID";
         public const string TWILIO_AUTH_TOKEN     = "TWILIO_AUTH_TOKEN";

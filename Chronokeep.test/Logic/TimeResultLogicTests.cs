@@ -117,6 +117,63 @@ namespace Chronokeep.Test.Logic
             Assert.Equal("8.33 Miles - Hour 2", r.SegmentName);
         }
 
+        private static readonly Dictionary<int, Segment> courseSegments = new()
+        {
+            [7] = new(7, 1, 1, 5, 1, 2, 2, Constants.Distances.MILES, "Aid", "", ""),
+            // Starts at 5 miles and is 3 miles long, with a point 1 mile in.
+            [8] = new(8, 1, 1, 5, 1, 3, 5, Constants.Distances.MILES, "Loop", "", "") { Type = TimingConstants.SEGMENT_TYPE_LOOP, LoopCount = 4 },
+            [9] = new(9, 1, 1, 6, 1, 1, 1, Constants.Distances.MILES, "Top", "", "") { ParentId = 8 },
+            [10] = new(10, 1, 1, 6, 1, 0, 0, Constants.Distances.MILES, "Unmeasured", "", ""),
+        };
+
+        [Theory]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, TimingConstants.SEGMENT_FINISH, 1, 0, "10 Kilometers")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, TimingConstants.SEGMENT_START, 0, 0, "")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, TimingConstants.SEGMENT_NONE, 1, 0, "")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, 7, 1, 0, "2 Miles")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, 10, 1, 0, "")]
+        // Once and three times through the loop, then its point on the third time through.
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, 8, 1, 1, "8 Miles")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, 8, 3, 3, "14 Miles")]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, 9, 3, 3, "12 Miles")]
+        // Laps, and a point in a lap that's in another unit: 10 km is 6.21 miles.
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, TimingConstants.SEGMENT_FINISH, 3, 0, "30 Kilometers")]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, 7, 1, 1, "2 Miles")]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, 7, 3, 3, "14.43 Miles")]
+        // A backyard ultra's hours end on odd occurrences and start on even ones.
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, TimingConstants.SEGMENT_FINISH, 3, 0, "20 Kilometers")]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, TimingConstants.SEGMENT_START, 2, 0, "")]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, 7, 2, 2, "8.21 Miles")]
+        public void DistanceCompleted_IsHowFarIntoTheRaceTheResultIs(int type, int segment, int occurrence, int loop, string expected)
+        {
+            var r = Make(segment: segment, occurrence: occurrence);
+            r.Loop = loop;
+            r.SetParticipant(Runner("10K"));
+            var dists = new Dictionary<string, Distance> { ["10K"] = new("10K", 1) { DistanceValue = 10, DistanceUnit = Constants.Distances.KILOMETERS } };
+            r.SetFinalValues(Locations(), courseSegments, dists, NewEvent(type));
+            Assert.Equal(expected, r.DistanceCompleted);
+        }
+
+        [Theory]
+        [InlineData(TimingConstants.TIMERESULT_STATUS_DNF)]
+        [InlineData(TimingConstants.TIMERESULT_STATUS_DNS)]
+        public void DistanceCompleted_IsBlankForDnfAndDns(int status)
+        {
+            var r = Make(status: status);
+            r.SetParticipant(Runner());
+            var dists = new Dictionary<string, Distance> { ["5K"] = new("5K", 1) { DistanceValue = 5, DistanceUnit = Constants.Distances.KILOMETERS } };
+            r.SetFinalValues(Locations(), [], dists, NewEvent(TimingConstants.EVENT_TYPE_DISTANCE));
+            Assert.Equal("", r.DistanceCompleted);
+        }
+
+        [Fact]
+        public void DistanceCompleted_IsBlankWithoutADistance()
+        {
+            var r = Make();
+            r.SetFinalValues(Locations(), [], [], NewEvent(TimingConstants.EVENT_TYPE_DISTANCE));
+            Assert.Equal("", r.DistanceCompleted);
+        }
+
         [Fact]
         public void SetParticipant_And_SetBlankParticipant()
         {

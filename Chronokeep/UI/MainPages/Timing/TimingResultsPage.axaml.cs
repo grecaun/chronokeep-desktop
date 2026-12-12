@@ -23,9 +23,9 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Participants;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,7 +38,7 @@ public partial class TimingResultsPage : UserControl, ISubPage
     private readonly IdbInterface database;
     private readonly Event? theEvent;
 
-    private readonly ObservableCollection<TimeResult> results = [];
+    private int resultCount;
 
     public TimingResultsPage(TimingPage parent, IdbInterface database)
     {
@@ -46,20 +46,47 @@ public partial class TimingResultsPage : UserControl, ISubPage
         this.parent = parent;
         this.database = database;
         theEvent = database.GetCurrentEvent();
-        if (theEvent is { EventType: Constants.Timing.EVENT_TYPE_TIME or Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA })
-        {
-            ChipTimeHeader.Text = "Lap Time";
-        }
-        else if (theEvent is { IsMixed: true })
-        {
-            ChipTimeHeader.Text = "Chip / Lap Time";
-        }
-        if (!theEvent!.DisplayPlacements)
-        {
-            HidePlacements();
-        }
-        UpdateListView.ItemsSource = results;
+        new ListColumns(database, Constants.Settings.RESULTS_COLUMNS, Columns(theEvent!)).Attach<TimeResult>(UpdateListView, HeaderPanel, ShowRemoved);
         UpdateView();
+    }
+
+    private static List<ListColumn> Columns(Event theEvent)
+    {
+        string chipTime = theEvent switch
+        {
+            { EventType: Constants.Timing.EVENT_TYPE_TIME or Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA } => "Lap Time",
+            { IsMixed: true } => "Chip / Lap Time",
+            _ => "Chip Time",
+        };
+        // Places are left out when the event doesn't show them.
+        bool places = theEvent.DisplayPlacements;
+        return
+        [
+            new ListColumn<TimeResult>("Location", "Loc", "Location", 90, r => r.LocationName),
+            new ListColumn<TimeResult>("Occurrence", "Occ", "Occurrence", 32, r => r.Occurrence.ToString()),
+            new ListColumn<TimeResult>("SystemTime", "System Time", "System Time", 140, r => r.SysTime),
+            new ListColumn<TimeResult>("Time", "Time", "Time", 90, r => r.Time),
+            new ListColumn<TimeResult>("ChipTime", chipTime, chipTime, 90, r => r.ChipLapTime),
+            new ListColumn<TimeResult>("Bib", "Bib", "Bib", 50, r => r.Bib),
+            new ListColumn<TimeResult>("Name", "Name", "Name", 130, r => r.ParticipantName),
+            new ListColumn<TimeResult>("Place", "Pl", "Place", 40, r => r.PlaceStr) { Available = places },
+            new ListColumn<TimeResult>("Gender", "G", "Gender", 25, r => r.PrettyGender),
+            new ListColumn<TimeResult>("GenderPlace", "GP", "Gender Place", 40, r => r.GenderPlaceStr) { Available = places },
+            new ListColumn<TimeResult>("AgeGroup", "Age Grp", "Age Group", 60, r => r.AgeGroupName),
+            new ListColumn<TimeResult>("AgeGroupPlace", "AP", "Age Group Place", 40, r => r.AgePlaceStr) { Available = places },
+            new ListColumn<TimeResult>("Division", "Division", "Division", 80, r => r.Division, hidden: true),
+            new ListColumn<TimeResult>("DivisionPlace", "DP", "Division Place", 40, r => r.DivisionPlaceStr, hidden: true) { Available = places },
+            new ListColumn<TimeResult>("Distance", "Distance", "Distance", 110, r => r.DistanceName),
+            new ListColumn<TimeResult>("Type", "T", "Type", 20, r => r.PrettyType),
+            new ListColumn<TimeResult>("Segment", "Segment", "Segment", 120, r => r.SegmentName),
+            new ListColumn<TimeResult>("DistanceCompleted", "Completed", "Distance Completed", 100, r => r.DistanceCompleted),
+        ];
+    }
+
+    private static void ShowRemoved(ColumnRow<TimeResult> row, TimeResult result)
+    {
+        row.Classes.Set("removed", result.Removed);
+        ToolTip.SetTip(row, result.RemovedTip);
     }
 
     public void Closing() { }
@@ -184,17 +211,15 @@ public partial class TimingResultsPage : UserControl, ISubPage
             {
                 Customize(sortType, peopleType, newResults, search, location);
             });
-            int oldCount = results.Count;
-            results.Clear();
-            foreach (TimeResult timeResult in newResults)
-            {
-                results.Add(timeResult);
-            }
+            int oldCount = resultCount;
+            resultCount = newResults.Count;
+            // Replaced all at once, so the list is only laid out once.
+            UpdateListView.ItemsSource = newResults;
             if (newResults.Count > 0 && newResults.Count > oldCount)
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    UpdateListView.ScrollIntoView(results.Count - 1);
+                    UpdateListView.ScrollIntoView(newResults.Count - 1);
                 });
             }
         }
@@ -202,14 +227,6 @@ public partial class TimingResultsPage : UserControl, ISubPage
         {
             Log.D("UI.Timing.TimingResultsPage", "Error updating view.");
         }
-    }
-
-    private void HidePlacements()
-    {
-        PlaceHeader.IsVisible = false;
-        GenderPlaceHeader.IsVisible = false;
-        AgePlaceHeader.IsVisible = false;
-        DivisionPlaceHeader.IsVisible = false;
     }
 
     public void CancelableUpdateView(CancellationToken token)

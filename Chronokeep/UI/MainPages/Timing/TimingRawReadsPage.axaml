@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:objects="using:Chronokeep.Objects"
+             xmlns:util="using:Chronokeep.UI.Util"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Chronokeep.UI.MainPages.Timing.TimingRawReadsPage">
     <UserControl.Styles>
@@ -65,57 +65,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                     ScrollViewer.VerticalScrollBarVisibility="Auto"
                     Grid.Row="1"
-                    Margin="0,0,0,0"
-                    >
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="objects:ChipRead">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="80"/>  <!-- Box -->
-                                    <ColumnDefinition Width="80"/>  <!-- Location Name -->
-                                    <ColumnDefinition Width="120"/> <!-- Chip Number -->
-                                    <ColumnDefinition Width="70"/>  <!-- Bib -->
-                                    <ColumnDefinition Width="140"/> <!-- Name -->
-                                    <ColumnDefinition Width="170"/> <!-- Clock Time -->
-                                    <ColumnDefinition Width="100"/> <!-- Net Time -->
-                                    <ColumnDefinition Width="100"/> <!-- Status -->
-                                    <ColumnDefinition Width="100"/> <!-- Type -->
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Margin="4,4" Text="{Binding Box}"/>
-                                <TextBlock Grid.Column="1" Margin="4,4" Text="{Binding LocationName}"/>
-                                <TextBlock Grid.Column="2" Margin="4,4" Text="{Binding ChipNumber}"/>
-                                <TextBlock Grid.Column="3" Margin="4,4" Text="{Binding Bib}"/>
-                                <TextBlock Grid.Column="4" Margin="4,4" Text="{Binding Name}"/>
-                                <TextBlock Grid.Column="5" Margin="4,4" Text="{Binding TimeString}"/>
-                                <TextBlock Grid.Column="6" Margin="4,4" Text="{Binding NetTime}"/>
-                                <TextBlock Grid.Column="7" Margin="4,4" Text="{Binding StatusName}"/>
-                                <TextBlock Grid.Column="8" Margin="4,4" Text="{Binding TypeName}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <Grid Margin="0" Grid.Row="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="80"/>  <!-- Box -->
-                        <ColumnDefinition Width="80"/>  <!-- Location Name -->
-                        <ColumnDefinition Width="120"/> <!-- Chip Number -->
-                        <ColumnDefinition Width="70"/>  <!-- Bib -->
-                        <ColumnDefinition Width="140"/> <!-- Name -->
-                        <ColumnDefinition Width="170"/> <!-- Clock Time -->
-                        <ColumnDefinition Width="100"/> <!-- Net Time -->
-                        <ColumnDefinition Width="100"/> <!-- Status -->
-                        <ColumnDefinition Width="100"/> <!-- Type -->
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Margin="4,4" Text="Box"/>
-                    <TextBlock Grid.Column="1" Margin="4,4" Text="Location"/>
-                    <TextBlock Grid.Column="2" Margin="4,4" Text="Chip"/>
-                    <TextBlock Grid.Column="3" Margin="4,4" Text="Bib"/>
-                    <TextBlock Grid.Column="4" Margin="4,4" Text="Name"/>
-                    <TextBlock Grid.Column="5" Margin="4,4" Text="Clock"/>
-                    <TextBlock Grid.Column="6" Margin="4,4" Text="Net Time"/>
-                    <TextBlock Grid.Column="7" Margin="4,4" Text="Status"/>
-                    <TextBlock Grid.Column="8" Margin="4,4" Text="Type"/>
-                </Grid>
+                    Margin="0,0,0,0"/>
+                <util:ColumnHeader Name="HeaderPanel" Grid.Row="0"/>
             </Grid>
         </ScrollViewer>
         <StackPanel Orientation="Horizontal" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">

@@ -48,6 +48,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         this.mWindow = mWindow;
         theEvent = database.GetCurrentEvent();
         Log.D("UI.Timing.TimingRawReadsPage", "Current event fetched.");
+        new ListColumns(database, Constants.Settings.RAW_READS_COLUMNS, Columns()).Attach<ChipRead>(UpdateListView, HeaderPanel);
         switch (parent)
         {
             case TimingPage:
@@ -63,6 +64,19 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         DoneButton.IsEnabled = false;
         DoneButton.IsVisible = false;
     }
+
+    private static List<ListColumn> Columns() =>
+    [
+        new ListColumn<ChipRead>("Box", "Box", "Box", 80, r => r.Box),
+        new ListColumn<ChipRead>("Location", "Location", "Location", 80, r => r.LocationName),
+        new ListColumn<ChipRead>("Chip", "Chip", "Chip", 120, r => r.ChipNumber),
+        new ListColumn<ChipRead>("Bib", "Bib", "Bib", 70, r => r.Bib),
+        new ListColumn<ChipRead>("Name", "Name", "Name", 140, r => r.Name),
+        new ListColumn<ChipRead>("Clock", "Clock", "Clock", 170, r => r.TimeString),
+        new ListColumn<ChipRead>("NetTime", "Net Time", "Net Time", 100, r => r.NetTime),
+        new ListColumn<ChipRead>("Status", "Status", "Status", 100, r => r.StatusName),
+        new ListColumn<ChipRead>("Type", "Type", "Type", 100, r => r.TypeName),
+    ];
 
     public void UpdateView()
     {
