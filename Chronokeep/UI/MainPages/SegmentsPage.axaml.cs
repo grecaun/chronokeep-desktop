@@ -48,6 +48,10 @@ public partial class SegmentsPage : UserControl, IMainPage
     // Loops that aren't saved yet get an identifier below this, so the points in them can say which loop they're in.
     private const int NEW_LOOP_IDENTIFIER = -1000;
     private int nextLoopIdentifier = NEW_LOOP_IDENTIFIER;
+    // What each loop starts at: the segment or loop before it at its reader, or null for the start.
+    private readonly Dictionary<Segment, Segment?> loopStarts = new(ReferenceEqualityComparer.Instance);
+    // How many times each reader can be crossed.
+    private readonly Dictionary<int, int> maxOccurrences = [];
 
     public SegmentsPage(IMainWindow mWindow, IdbInterface database)
     {
@@ -58,6 +62,12 @@ public partial class SegmentsPage : UserControl, IMainPage
         if (theEvent != null)
         {
             locations = database.GetTimingLocations(theEvent.Identifier);
+            foreach (TimingLocation loc in locations)
+            {
+                maxOccurrences[loc.Identifier] = loc.MaxOccurrences;
+            }
+            maxOccurrences[Constants.Timing.LOCATION_FINISH] = theEvent.FinishMaxOccurrences;
+            maxOccurrences[Constants.Timing.LOCATION_START] = theEvent.StartMaxOccurrences;
             if (theEvent.CommonStartFinish)
             {
                 locations.Insert(0, new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Start/Finish", theEvent.FinishMaxOccurrences - 1, theEvent.FinishIgnoreWithin));
@@ -108,10 +118,12 @@ public partial class SegmentsPage : UserControl, IMainPage
         UpdateLoopNotes();
     }
 
-    /// <summary>Shows the note on each loop that starts at the start line, and hides it on the others.</summary>
+    /// <summary>
+    /// Shows where each loop starts, and the note on each loop that starts at the start line.
+    /// </summary>
     internal void UpdateLoopNotes()
     {
-        if (theEvent == null)
+        if (theEvent == null || !SegmentsBox.Items.OfType<LoopSegmentPart>().Any())
         {
             return;
         }
@@ -119,6 +131,7 @@ public partial class SegmentsPage : UserControl, IMainPage
         foreach (LoopSegmentPart part in SegmentsBox.Items.OfType<LoopSegmentPart>())
         {
             Segment loop = part.MySegment;
+            part.ShowStart(loopStarts.GetValueOrDefault(loop));
             Distance? d = distances.Find(x => x.Identifier == loop.DistanceId);
             CourseLayout layout = new(shown.Where(x => x.DistanceId == loop.DistanceId),
                 theEvent.ScoringType(d, id => distances.Find(x => x.Identifier == id)),
@@ -128,6 +141,23 @@ public partial class SegmentsPage : UserControl, IMainPage
                 ? shown.Find(x => x.ParentId == loop.Identifier && x.LocationId == loop.LocationId && x.Occurrence == 1)
                 : null;
             part.ShowStartNote(leaving?.Name);
+        }
+    }
+
+    // Moves the loops to where they start, going by the rest of the segments.
+    private void PlaceLoops(List<Segment> shown)
+    {
+        loopStarts.Clear();
+        foreach (IGrouping<int, Segment> course in shown.GroupBy(x => x.DistanceId).Where(g => g.Any(x => x.IsLoop)))
+        {
+            Distance? d = distances.Find(x => x.Identifier == course.Key);
+            // Segments every distance shares go as far as the one that finishes on the latest crossing.
+            int finish = d?.FinishOccurrence ?? distances.Select(x => x.FinishOccurrence).DefaultIfEmpty(1).Max();
+            foreach ((Segment loop, Segment? at) in CourseLayout.PlaceLoops([.. course], theEvent!.ScoringType(d, id => distances.Find(x => x.Identifier == id)),
+                         finish, maxOccurrences, CourseLayout.StartReader(theEvent, d)))
+            {
+                loopStarts[loop] = at;
+            }
         }
     }
 
@@ -177,7 +207,7 @@ public partial class SegmentsPage : UserControl, IMainPage
         UpdateView();
     }
 
-    /// <summary>The segments shown on the page, loops included, with what's been typed into them.</summary>
+    /// <summary>The segments shown on the page, loops included, with what's been typed into them and the loops where they start.</summary>
     internal List<Segment> ShownSegments()
     {
         List<Segment> shown = [];
@@ -195,6 +225,7 @@ public partial class SegmentsPage : UserControl, IMainPage
                     break;
             }
         }
+        PlaceLoops(shown);
         return shown;
     }
 
@@ -286,9 +317,6 @@ public partial class SegmentsPage : UserControl, IMainPage
             return (errors, warnings);
         }
         List<Segment> shown = ShownSegments();
-        Dictionary<int, int> maxOccurrences = database.GetTimingLocations(theEvent.Identifier).ToDictionary(loc => loc.Identifier, loc => loc.MaxOccurrences);
-        maxOccurrences[Constants.Timing.LOCATION_FINISH] = theEvent.FinishMaxOccurrences;
-        maxOccurrences[Constants.Timing.LOCATION_START] = theEvent.StartMaxOccurrences;
         string LocationName(int id) => locations?.FirstOrDefault(loc => loc.Identifier == id)?.Name ?? "an unknown location";
         // Segments every distance shares are checked against each distance, since each can be scored its own way.
         foreach (Distance d in distances)
@@ -410,7 +438,9 @@ public partial class SegmentsPage : UserControl, IMainPage
         Log.D("UI.MainPages.SegmentsPage", "Adding loop.");
         // Keep what's been typed, the rows are made again.
         ShownSegments();
-        allSegments[distanceId].Add(new Segment(theEvent!.Identifier, distanceId, Constants.Timing.LOCATION_FINISH, 1, 0.0, 0.0, Constants.Distances.MILES, "Loop", "", "")
+        // It goes after the loops there already are.
+        double after = allSegments[distanceId].Where(x => x.IsLoop).Select(x => x.CumulativeDistance).DefaultIfEmpty(0).Max();
+        allSegments[distanceId].Add(new Segment(theEvent!.Identifier, distanceId, Constants.Timing.LOCATION_FINISH, 1, 0.0, after, Constants.Distances.MILES, "Loop", "", "")
         {
             Identifier = nextLoopIdentifier--,
             Type = Constants.Timing.SEGMENT_TYPE_LOOP,

@@ -36,9 +36,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <TextBlock Classes="Caption" Width="140" Text="Loop start/finish"/>
             <TextBlock Classes="Caption" Width="190" Text="Loop name"/>
             <TextBlock Classes="Caption" Width="70" Text="Per loop" ToolTip.Tip="How many times the start/finish reader is crossed in one time through the loop."/>
-            <TextBlock Classes="Caption" Width="70" Text="Starts at" ToolTip.Tip="How far into the course the loop starts."/>
-            <TextBlock Classes="Caption" Width="90" Text="Unit"/>
+            <TextBlock Classes="Caption" Width="210" Text="Starts at" ToolTip.Tip="The start, or the segment before the loop at its start/finish reader. It's worked out from the crossings the segments there are on."/>
             <TextBlock Classes="Caption" Width="70" Text="Length" ToolTip.Tip="How long one time through the loop is."/>
+            <TextBlock Classes="Caption" Width="90" Text="Unit"/>
             <TextBlock Classes="Caption" Width="70" Text="Times" ToolTip.Tip="How many times the loop is run."/>
             <TextBlock Classes="Caption" Text=""/>
         </DockPanel>
@@ -65,7 +65,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                       Margin="2,2,2,0"
                       VerticalAlignment="Center"
                       VerticalContentAlignment="Center"/>
-            <TextBox Name="CumDistance"
+            <TextBlock Name="StartsAt"
+                       Width="210"
+                       FontSize="14"
+                       Margin="2,2,2,0"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center"/>
+            <TextBox Name="LoopLength"
                      GotFocus="SelectAll"
                      Width="70"
                      Height="35"
@@ -86,14 +93,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 <ComboBoxItem Content="Yards"/>
                 <ComboBoxItem Content="Feet"/>
             </ComboBox>
-            <TextBox Name="LoopLength"
-                     GotFocus="SelectAll"
-                     Width="70"
-                     Height="35"
-                     FontSize="14"
-                     Margin="2,2,2,0"
-                     VerticalAlignment="Center"
-                     VerticalContentAlignment="Center"/>
             <TextBox Name="LoopCount"
                      GotFocus="SelectAll"
                      Width="70"

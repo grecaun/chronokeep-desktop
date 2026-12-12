@@ -46,7 +46,6 @@ public partial class LoopSegmentPart : UserControl
     public LoopSegmentPart(SegmentsPage page, Segment segment, List<TimingLocation> locations)
     {
         InitializeComponent();
-        CumDistance.FilterTyping(DoubleValidation);
         LoopLength.FilterTyping(DoubleValidation);
         LoopCount.FilterTyping(NumberValidation);
         this.page = page;
@@ -75,7 +74,6 @@ public partial class LoopSegmentPart : UserControl
         }
         FillOccurrences();
         SegName.Text = MySegment.Name;
-        CumDistance.Text = MySegment.CumulativeDistance.ToString(CultureInfo.InvariantCulture);
         LoopLength.Text = MySegment.SegmentDistance.ToString(CultureInfo.InvariantCulture);
         LoopCount.Text = MySegment.LoopCount.ToString(CultureInfo.InvariantCulture);
         DistanceUnit.SelectedIndex = MySegment.DistanceUnit switch
@@ -86,10 +84,31 @@ public partial class LoopSegmentPart : UserControl
             Constants.Distances.FEET => 4,
             _ => 0
         };
-        // Whether the loop starts at the start line depends on its reader, where it starts and its length.
+        // Where the loop starts depends on its reader and how many crossings it takes, and a loop after it starts where it's done.
         Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-        CumDistance.LostFocus += (_, _) => page.UpdateLoopNotes();
+        Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+        SegName.LostFocus += (_, _) => page.UpdateLoopNotes();
         LoopLength.LostFocus += (_, _) => page.UpdateLoopNotes();
+        LoopCount.LostFocus += (_, _) => page.UpdateLoopNotes();
+        DistanceUnit.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+    }
+
+    /// <summary>Shows where the loop starts.</summary>
+    /// <param name="at">The segment or loop it starts at, or null for the start.</param>
+    public void ShowStart(Segment? at)
+    {
+        if (at == null)
+        {
+            StartsAt.Text = "Start";
+        }
+        else
+        {
+            string name = string.IsNullOrWhiteSpace(at.Name) ? $"Crossing {at.Occurrence}" : at.Name.Trim();
+            string distance = MySegment.CumulativeDistance > 0
+                ? $" ({MySegment.CumulativeDistance:0.##} {Constants.Distances.DistanceString(MySegment.DistanceUnit)})" : "";
+            StartsAt.Text = $"{(at.IsLoop ? "End of " : "")}{name}{distance}";
+        }
+        ToolTip.SetTip(StartsAt, StartsAt.Text);
     }
 
     /// <summary>Says the point is the start line the first time through the loop, or hides that when there's no point.</summary>
@@ -132,7 +151,6 @@ public partial class LoopSegmentPart : UserControl
             MySegment.Name = SegName.Text ?? "";
             MySegment.LocationId = Location.SelectedItem is ComboBoxItem { Tag: string tag } ? Convert.ToInt32(tag) : Constants.Timing.LOCATION_DUMMY;
             MySegment.Occurrence = Occurrence.SelectedItem is ComboBoxItem { Tag: string occ } ? Convert.ToInt32(occ) : 1;
-            MySegment.CumulativeDistance = double.TryParse(CumDistance.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double start) ? start : 0;
             MySegment.SegmentDistance = double.TryParse(LoopLength.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double length) ? length : 0;
             MySegment.LoopCount = int.TryParse(LoopCount.Text, out int count) ? count : 0;
             MySegment.DistanceUnit = DistanceUnit.SelectedIndex switch

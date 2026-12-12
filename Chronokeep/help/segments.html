@@ -149,7 +149,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 </div>
                             </div>
                         </div>
-                        <p>Click + to add a segment. Copy from replaces a distance's segments with the ones from another. If Distance Specific Segments is off on the <a href="dashboard.html">Dashboard</a> there is one list for every distance.</p>
+                        <p>Click Add segment to add one, or as many as the number next to it. Copy from replaces a distance's segments with the ones from another. If Distance Specific Segments is off on the <a href="dashboard.html">Dashboard</a> there is one list for every distance.</p>
                         <ul class="px-5">
                             <li>Where - The location.</li>
                             <li>Name - What the segment is called.</li>
@@ -157,6 +157,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Dist and Unit - How far from the start the segment is. Used to put segments in order.</li>
                             <li>GPS and Map Link - Where the location is. Sent to the results website.</li>
                         </ul>
+                        <p>Add loop adds a part of the course that's run more than once.</p>
+                        <ul class="px-5">
+                            <li>Loop start/finish - The location where the loop starts and finishes.</li>
+                            <li>Loop name - What finishing each time through is called. The number of the time through is added to it.</li>
+                            <li>Per loop - How many times the start/finish is crossed in one time through.</li>
+                            <li>Starts at - Worked out for you: the start, or the segment or loop just before this one at its start/finish. It goes by the crossings, so a loop takes the first ones in a row that no segment there has. To name the place a loop starts, add a segment there.</li>
+                            <li>Length, Unit and Times - How long one time through is, and how many times it's run.</li>
+                            <li>Add point in loop - Adds a segment inside the loop. Its crossing and distance count from the start of the loop.</li>
+                        </ul>
+                        <p>A segment that isn't a point in the loop can't be partway through it, and two loops can't overlap. These have to be fixed before you can save.</p>
                         <p>The number of crossings you can pick comes from Max Occurrences on the <a href="locations.html">Locations</a> page. At the finish it is one less, because the last crossing is the finish.</p>
                         <p>Click Save to save or Reset to undo changes you haven't saved. Changes recalculate results, and clear uploaded results if the event is linked. Upload and Delete Uploaded send the segments to, or remove them from, the results API. Segments without a distance aren't uploaded. A distance can only have one segment at each location and occurrence, so moving a segment onto one that's taken isn't saved.</p>
                     </div>

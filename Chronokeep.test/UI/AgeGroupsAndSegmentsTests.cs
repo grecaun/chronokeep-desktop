@@ -253,6 +253,105 @@ namespace Chronokeep.Test.UI
             Assert.False(Note().IsVisible);
         }
 
+        private static string? StartOf(LoopSegmentPart loop) => Find<TextBlock>(loop, "StartsAt").Text;
+
+        private void Leave(Control box)
+        {
+            box.Focus();
+            Pump();
+            TopLevel.GetTopLevel(box)!.FocusManager!.Focus(null);
+            Pump();
+        }
+
+        [AvaloniaFact]
+        public void A_loop_starts_at_the_segment_before_it_and_follows_it()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 5);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 4;
+            Db.UpdateDistance(d);
+            AllowDialogs();
+            AddSavedSegment(e, "Out and back", 1, 5, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            LoopSegmentPart loop = Assert.Single(LoopRows(page));
+            Assert.Equal("Out and back (5 Miles)", StartOf(loop));
+            Find<TextBox>(loop, "LoopLength").Text = "5";
+            Find<TextBox>(loop, "LoopCount").Text = "3";
+
+            TextBox distance = Find<TextBox>(Assert.Single(SegmentRows(page)), "CumDistance");
+            distance.Text = "6";
+            Leave(distance);
+            Assert.Equal("Out and back (6 Miles)", StartOf(loop));
+
+            // Saving works it out too, without leaving the box first.
+            distance.Text = "7";
+            Click(Find<Button>(page, "UpdateBtn"));
+
+            Assert.Equal("", string.Join(" | ", OpenDialogs().Select(DialogText)));
+            Assert.Equal(7, Db.GetSegments(e.Identifier).Single(s => s.IsLoop).CumulativeDistance);
+            Assert.Equal("Out and back (7 Miles)", StartOf(Assert.Single(LoopRows(page))));
+            Assert.Equal("Out and back (7 Miles)", StartOf(Assert.Single(LoopRows(OpenSegments()))));
+        }
+
+        [AvaloniaFact]
+        public async Task A_segment_partway_through_a_loop_stops_the_save()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 5);
+            Distance d = AddDistance(e.Identifier);
+            d.FinishOccurrence = 4;
+            Db.UpdateDistance(d);
+            AllowDialogs();
+            AddSavedSegment(e, "Mile 10", 4, 10, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            LoopSegmentPart loop = Assert.Single(LoopRows(page));
+            Find<TextBox>(loop, "LoopLength").Text = "5";
+            Find<TextBox>(loop, "LoopCount").Text = "3";
+            Click(Find<Button>(page, "UpdateBtn"));
+
+            Assert.Contains("partway through Loop", DialogText(await WaitForDialog("can't be saved")));
+            Assert.DoesNotContain(Db.GetSegments(e.Identifier), s => s.IsLoop);
+        }
+
+        [AvaloniaFact]
+        public void Removing_what_a_loop_starts_at_moves_it_back_to_the_start()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 5);
+            AddDistance(e.Identifier);
+            AllowDialogs();
+            AddSavedSegment(e, "Out and back", 1, 5, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+
+            Click(Find<Button>(Assert.Single(SegmentRows(page)), "RemoveButton"));
+
+            LoopSegmentPart loop = Assert.Single(LoopRows(page));
+            Assert.Equal("Start", StartOf(loop));
+            Assert.Equal(0, loop.MySegment.CumulativeDistance);
+        }
+
+        [AvaloniaFact]
+        public void A_second_loop_starts_where_the_first_is_done()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 9);
+            AddDistance(e.Identifier);
+            SegmentsPage page = OpenSegments();
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            Segment first = Assert.Single(LoopRows(page)).MySegment;
+            Find<TextBox>(LoopRows(page)[0], "SegName").Text = "Short";
+            Find<TextBox>(LoopRows(page)[0], "LoopLength").Text = "5";
+            Find<TextBox>(LoopRows(page)[0], "LoopCount").Text = "3";
+
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+
+            LoopSegmentPart second = LoopRows(page).Single(x => !ReferenceEquals(x.MySegment, first));
+            Assert.Equal("End of Short (15 Miles)", StartOf(second));
+            Assert.Equal("Start", StartOf(LoopRows(page).Single(x => ReferenceEquals(x.MySegment, first))));
+        }
+
         [AvaloniaFact]
         public async Task Leaving_with_problems_asks_to_stay_or_leave()
         {

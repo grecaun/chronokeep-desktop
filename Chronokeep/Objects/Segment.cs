@@ -81,7 +81,8 @@ namespace Chronokeep.Objects
         public string MapLink { get; set; } = ml;
         /// <summary>
         /// Normal or loop. A loop's LocationId is its start/finish reader, Occurrence is how many times that reader
-        /// is crossed in one loop, SegmentDistance is the length of one loop and CumulativeDistance is where it starts.
+        /// is crossed in one loop, SegmentDistance is the length of one loop and CumulativeDistance is where it starts: 0 for the
+        /// start, or the distance of the segment before it at its reader.
         /// </summary>
         public int Type { get; set; } = Constants.Timing.SEGMENT_TYPE_NORMAL;
         /// <summary>
@@ -109,6 +110,11 @@ namespace Chronokeep.Objects
             if (Math.Abs(CumulativeDistance - other.CumulativeDistance) > 0.001)
             {
                 return CumulativeDistance.CompareTo(other.CumulativeDistance);
+            }
+            // A loop comes after the segment it starts at.
+            if (IsLoop != other.IsLoop)
+            {
+                return IsLoop.CompareTo(other.IsLoop);
             }
             return LocationId != other.LocationId ? LocationId.CompareTo(other.LocationId) : Occurrence.CompareTo(other.Occurrence);
         }

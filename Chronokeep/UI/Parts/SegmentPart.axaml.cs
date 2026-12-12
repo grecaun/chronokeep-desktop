@@ -127,13 +127,12 @@ public partial class SegmentPart : UserControl
         };
         Gps.Text = MySegment.Gps;
         MapLink.Text = MySegment.MapLink;
-        // A point in a loop can make the loop start at the start line.
-        if (MySegment.IsSubSegment)
-        {
-            Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-            Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-            CumDistance.LostFocus += (_, _) => page.UpdateLoopNotes();
-        }
+        // A loop can start at this segment, and a point in a loop can make the loop start at the start line.
+        SegName.LostFocus += (_, _) => page.UpdateLoopNotes();
+        Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+        Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+        CumDistance.LostFocus += (_, _) => page.UpdateLoopNotes();
+        DistanceUnit.SelectionChanged += (_, _) => page.UpdateLoopNotes();
     }
 
     public void UpdateSegment()

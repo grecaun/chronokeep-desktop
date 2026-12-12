@@ -206,6 +206,117 @@ namespace Chronokeep.Test.Timing
             Assert.Contains(layout.Warnings, w => w.Contains("doesn't say how long it is"));
         }
 
+        // ---- Where loops start ----
+
+        [Fact]
+        public void A_segment_partway_through_a_loop_is_an_error_at_any_reader()
+        {
+            Segment first = Point(FINISH, 1, "Out and back", 5);
+            Segment loop = Loop(FINISH, 1, 3, start: 5, length: 5);
+            CourseLayout layout = new([first, loop, Point(7, 1, "Before", 2), Point(7, 2, "Inside", 12), Point(8, 1, "After", 22), Point(8, 2, "At the end", 20)], DISTANCE, 4);
+
+            string error = Assert.Single(layout.Errors);
+            Assert.Contains("Inside is 12 Miles into the course, partway through Loop, which goes from 5 to 20 Miles", error);
+        }
+
+        private static Dictionary<Segment, Segment?> Place(int finish, params Segment[] segments) =>
+            CourseLayout.PlaceLoops(segments, DISTANCE, finish, new Dictionary<int, int> { [FINISH] = 50, [7] = 50 }, FINISH);
+
+        [Fact]
+        public void A_loop_starts_at_the_segment_before_the_crossings_nobody_has()
+        {
+            Segment first = Point(FINISH, 1, "Out and back", 5);
+            Segment last = Point(FINISH, 5, "Last bit", 22);
+            Segment loop = Loop(FINISH, 1, 3, length: 5);
+
+            Assert.Same(first, Place(6, first, last, loop)[loop]);
+            Assert.Equal(5, loop.CumulativeDistance);
+            Assert.Empty(new CourseLayout([first, last, loop], DISTANCE, 6).Errors);
+
+            // Nothing before it, so it's the start.
+            Assert.Null(Place(3, loop)[loop]);
+            Assert.Equal(0, loop.CumulativeDistance);
+
+            // Crossings nobody named that aren't enough for the loop are skipped.
+            Segment third = Point(FINISH, 3, "Third", 9);
+            Assert.Same(third, Place(6, first, third, loop)[loop]);
+
+            // Segments at other readers don't matter.
+            Assert.Same(first, Place(4, first, loop, Point(7, 1, "Aid", 6))[loop]);
+        }
+
+        [Fact]
+        public void A_loop_isnt_moved_past_the_finish_to_get_around_a_segment_partway_through_it()
+        {
+            Segment first = Point(FINISH, 1, "Out and back", 5);
+            Segment inside = Point(FINISH, 3, "Inside", 12);
+            Segment loop = Loop(FINISH, 1, 3, length: 5);
+
+            Assert.Same(first, Place(4, first, inside, loop)[loop]);
+
+            Assert.Contains(new CourseLayout([first, inside, loop], DISTANCE, 4).Errors, e => e.Contains("Inside is 12 Miles into the course, partway through Loop"));
+        }
+
+        [Fact]
+        public void Loops_are_placed_one_after_another()
+        {
+            Segment first = Loop(FINISH, 1, 3, "Short", length: 5);
+            Segment second = Loop(FINISH, 1, 2, "Long", length: 10);
+
+            Dictionary<Segment, Segment?> starts = Place(5, second, first);
+
+            Assert.Null(starts[first]);
+            Assert.Same(first, starts[second]);
+            Assert.Equal(15, second.CumulativeDistance);
+        }
+
+        [Fact]
+        public void A_loop_from_the_start_line_takes_one_less_crossing()
+        {
+            (Segment loop, Segment @out) = FromTheStart();
+
+            Assert.Null(Place(32, loop, @out, Point(FINISH, 32, "Last bit", 155))[loop]);
+        }
+
+        [Fact]
+        public void A_loop_can_start_where_another_one_is_done_but_not_before_it()
+        {
+            Segment first = Loop(FINISH, 1, 3, "Short", length: 5);
+            Segment second = Loop(FINISH, 1, 2, "Long", start: 15, length: 10);
+            CourseLayout layout = new([first, second], DISTANCE, 5);
+
+            Assert.Empty(layout.Errors);
+            Assert.Equal([(first.Identifier, 3), (second.Identifier, 1)], Walk(layout, FINISH, 4).Skip(2));
+
+            Assert.Contains(new CourseLayout([first, Loop(FINISH, 1, 2, "Long", start: 10, length: 10)], DISTANCE, 5).Errors,
+                e => e.Contains("Long starts 10 Miles into the course, before Short is done at 15 Miles"));
+            Assert.Contains(new CourseLayout([first, Loop(FINISH, 1, 2, "Long", length: 10)], DISTANCE, 5).Errors, e => e.Contains("before"));
+        }
+
+        [Fact]
+        public void A_loop_starts_at_a_segment_in_another_unit()
+        {
+            Segment first = Point(FINISH, 1, "5K", 5);
+            first.DistanceUnit = Distances.KILOMETERS;
+            Segment loop = Loop(FINISH, 1, 2, length: 3);
+
+            Place(3, first, loop);
+
+            Assert.Equal(3.107, loop.CumulativeDistance, 3);
+            CourseLayout layout = new([first, loop], DISTANCE, 3);
+            Assert.Empty(layout.Errors);
+            Assert.Equal([(first.Identifier, 0), (loop.Identifier, 1), (loop.Identifier, 2)], Walk(layout, FINISH, 3));
+        }
+
+        [Fact]
+        public void A_segment_before_a_loop_without_a_distance_warns()
+        {
+            CourseLayout layout = new([Point(FINISH, 1, "Out and back"), Loop(FINISH, 1, 3, length: 5)], DISTANCE, 4);
+
+            Assert.Contains(layout.Warnings, w => w.Contains("Out and back is before Loop but doesn't have a distance"));
+            Assert.Empty(layout.Errors);
+        }
+
         // ---- Loops that start at the start line ----
 
         // Sixteen loops from the start line: out through the start/finish, then back in.

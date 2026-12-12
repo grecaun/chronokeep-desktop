@@ -32,6 +32,9 @@ namespace Chronokeep.Timing
     /// loop at that reader. So a loop crossing the finish twice, after a segment that's the first crossing of the finish, has
     /// a sub-segment on crossing 2 and finishes its first time through on crossing 3.
     ///
+    /// A loop starts at the start, or where the segment or loop before it at its reader is, which <see cref="PlaceLoops"/> works
+    /// out from the crossings. Nothing outside it can be partway through it.
+    ///
     /// In a time based race without loop segments the whole course is the loop, run until time is up: the finish is crossed as
     /// many times in a lap as the distance's finish occurrence, and other readers as many times as their highest segment.
     /// </summary>
@@ -42,6 +45,8 @@ namespace Chronokeep.Timing
 
         // Most times through a loop that are written out for distance based scoring.
         internal const int MAX_EXPANDED_LOOPS = 500;
+        // Distances closer than this, in meters, are the same spot. Distances in different units don't convert exactly.
+        private const double SAME_SPOT = 0.01;
 
         private sealed class LoopRun(Segment loop)
         {
@@ -96,7 +101,7 @@ namespace Chronokeep.Timing
             {
                 points.TryAdd((seg.LocationId, seg.Occurrence), seg);
             }
-            foreach (Segment loop in all.Where(s => s.IsLoop).OrderBy(s => s.CumulativeDistance).ThenBy(s => s.Identifier))
+            foreach (Segment loop in all.Where(s => s.IsLoop).OrderBy(Meters).ThenBy(s => s.Identifier))
             {
                 LoopRun run = new(loop);
                 int each = Math.Max(1, loop.Occurrence);
@@ -132,7 +137,7 @@ namespace Chronokeep.Timing
                 foreach (int location in run.Each.Keys)
                 {
                     int before = points.Values
-                        .Where(p => p.LocationId == location && p.CumulativeDistance <= run.Loop.CumulativeDistance)
+                        .Where(p => p.LocationId == location && Meters(p) <= Meters(run.Loop) + SAME_SPOT)
                         .Select(p => p.Occurrence)
                         .DefaultIfEmpty(0).Max();
                     for (int j = 0; j < i; j++)
@@ -149,16 +154,19 @@ namespace Chronokeep.Timing
                 // is the end of the first time through. Only when the loop has a length, so 0 is a distance that was set.
                 if ((Constants.Timing.EVENT_TYPE_DISTANCE == scoringType || Constants.Timing.EVENT_TYPE_TIME == scoringType)
                     && run.Loop.LocationId == startReader
-                    && run.Loop.SegmentDistance > 0
                     && run.Loop.CumulativeDistance <= 0
                     && run.Before[run.Loop.LocationId] == 0
                     && run.Subs.TryGetValue((run.Loop.LocationId, 1), out Segment? leaving)
-                    && leaving.CumulativeDistance <= 0)
+                    && LeavesFromStart(run.Loop, leaving))
                 {
                     run.Before[run.Loop.LocationId] = -1;
                     fromStart.Add(run.Loop.Identifier);
                 }
                 CheckLoop(run, maxOccurrences, locationName);
+            }
+            if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType || Constants.Timing.EVENT_TYPE_TIME == scoringType)
+            {
+                CheckWhereLoopsAre(locationName);
             }
             CheckType(locationName);
             if (Repeats)
@@ -184,9 +192,10 @@ namespace Chronokeep.Timing
             }
             if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType || Constants.Timing.EVENT_TYPE_TIME == scoringType)
             {
-                if (loop.CumulativeDistance <= 0 && points.Values.Any(p => p.CumulativeDistance > 0 && run.Each.ContainsKey(p.LocationId)))
+                if (loop.CumulativeDistance <= 0
+                    && points.Values.Where(p => p.LocationId == loop.LocationId && p.Occurrence > 0 && p.CumulativeDistance <= 0).MaxBy(p => p.Occurrence) is { } before)
                 {
-                    Warnings.Add($"{loop.Name} doesn't say how far into the course it starts, so the segments at its readers are all taken to be before it.");
+                    Warnings.Add($"{before.Name} is before {loop.Name} but doesn't have a distance, so how far into the course {loop.Name} starts can't be worked out.");
                 }
                 if (loop.SegmentDistance <= 0)
                 {
@@ -206,6 +215,100 @@ namespace Chronokeep.Timing
                 }
             }
         }
+
+        // Nothing outside a loop can be partway through it.
+        private void CheckWhereLoopsAre(Func<int, string> locationName)
+        {
+            foreach (LoopRun run in loops)
+            {
+                Segment loop = run.Loop;
+                double start = Meters(loop);
+                double end = EndMeters(loop);
+                foreach (Segment point in points.Values.Where(p => Meters(p) > start + SAME_SPOT && Meters(p) < end - SAME_SPOT).OrderBy(Meters))
+                {
+                    Errors.Add($"{point.Name} is {At(point, point.CumulativeDistance)} into the course, partway through {loop.Name}, which goes from {loop.CumulativeDistance:0.##} to {At(loop, End(loop))}. "
+                        + $"Add it as a point in {loop.Name} or change its distance.");
+                }
+                // Loops are in the order they start in.
+                foreach (Segment other in loops.Skip(loops.IndexOf(run) + 1).Select(r => r.Loop).Where(l => Meters(l) < end - SAME_SPOT))
+                {
+                    Errors.Add($"{other.Name} starts {At(other, other.CumulativeDistance)} into the course, before {loop.Name} is done at {At(loop, End(loop))}.");
+                }
+            }
+        }
+
+        private static string At(Segment seg, double distance) => $"{distance:0.##} {Constants.Distances.DistanceString(seg.DistanceUnit)}".Trim();
+
+        private static double UnitMeters(Segment seg) =>
+            Constants.Distances.Meters(seg.DistanceUnit) is > 0 and var meters ? meters : Constants.Distances.Meters(Constants.Distances.MILES);
+
+        private static double Meters(Segment seg) => seg.CumulativeDistance * UnitMeters(seg);
+
+        // Where a segment is, or where a loop is done, in its own unit.
+        private static double End(Segment seg) =>
+            seg.IsLoop ? seg.CumulativeDistance + (Math.Max(0, seg.LoopCount) * seg.SegmentDistance) : seg.CumulativeDistance;
+
+        private static double EndMeters(Segment seg) => End(seg) * UnitMeters(seg);
+
+        /// <summary>
+        /// Puts each loop of a course where it starts: where the segment or loop before it at its reader is, or the start when
+        /// nothing is. The crossings say which that is, since the loop takes the first ones in a row that no segment has. One
+        /// that only fits past the last crossing goes on the first crossing without a segment, so what's in its way is an error.
+        /// </summary>
+        /// <param name="segments">One distance's segments. The loops' distances are changed.</param>
+        /// <param name="finishOccurrence">The crossing of the finish a distance based race ends on.</param>
+        /// <param name="maxOccurrences">How many times each reader can be crossed.</param>
+        /// <returns>What each loop starts at, null for the start.</returns>
+        public static Dictionary<Segment, Segment?> PlaceLoops(IReadOnlyCollection<Segment> segments, int scoringType, int finishOccurrence,
+            IReadOnlyDictionary<int, int> maxOccurrences, int startReader)
+        {
+            Dictionary<Segment, Segment?> output = new(ReferenceEqualityComparer.Instance);
+            // The last loop at each reader, and the crossing it's done on.
+            Dictionary<int, (int Crossing, Segment Loop)> done = [];
+            // Loops stay in the order they're in. New ones are counted down from a negative identifier.
+            foreach (Segment loop in segments.Where(s => s.IsLoop).OrderBy(Meters).ThenBy(s => Math.Abs((long)s.Identifier)).ToList())
+            {
+                int location = loop.LocationId;
+                List<Segment> there = [.. segments
+                    .Where(s => s is { IsLoop: false, IsSubSegment: false, Occurrence: > 0 } && s.LocationId == location)
+                    .OrderBy(s => s.Occurrence)];
+                HashSet<int> taken = [.. there.Select(s => s.Occurrence)];
+                int highest = there.Count > 0 ? there[^1].Occurrence : 0;
+                int last = maxOccurrences.GetValueOrDefault(location, int.MaxValue);
+                // A finish crossing before the last segment isn't set up for this course.
+                if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType && Constants.Timing.LOCATION_FINISH == location && finishOccurrence >= highest)
+                {
+                    last = Math.Min(last, finishOccurrence);
+                }
+                int crossings = Math.Max(1, loop.Occurrence) * Math.Clamp(loop.LoopCount, 1, MAX_EXPANDED_LOOPS);
+                bool fromStartLine = location == startReader && segments.Any(s => LeavesFromStart(loop, s));
+                // The last crossing the loop would take if it started after another one.
+                int LastAfter(int crossing) => crossing + crossings - (crossing == 0 && fromStartLine ? 1 : 0);
+                bool hasLoop = done.TryGetValue(location, out (int Crossing, Segment Loop) before);
+                List<(int Crossing, Segment? At)> places = [(hasLoop ? before.Crossing : 0, hasLoop ? before.Loop : null),
+                    .. there.Where(s => !hasLoop || s.Occurrence > before.Crossing).Select(s => (s.Occurrence, (Segment?)s))];
+                int place = places.FindIndex(p => LastAfter(p.Crossing) <= last && !taken.Any(t => t > p.Crossing && t <= LastAfter(p.Crossing)));
+                if (place < 0)
+                {
+                    place = places.FindIndex(p => !taken.Contains(p.Crossing + 1));
+                }
+                (int start, Segment? at) = places[place];
+                double distance = at == null ? 0 : at.DistanceUnit == loop.DistanceUnit ? End(at) : EndMeters(at) / UnitMeters(loop);
+                // Converting between units doesn't change a loop that's already there.
+                if (Math.Abs((distance * UnitMeters(loop)) - Meters(loop)) > SAME_SPOT)
+                {
+                    loop.CumulativeDistance = distance;
+                }
+                output[loop] = at;
+                done[location] = (LastAfter(start), loop);
+            }
+            return output;
+        }
+
+        // Whether a segment is the point that makes a loop starting the course leave from the start line.
+        private static bool LeavesFromStart(Segment loop, Segment point) =>
+            point.ParentId == loop.Identifier && !point.IsLoop && point.LocationId == loop.LocationId && point.Occurrence == 1
+            && point.CumulativeDistance <= 0 && loop.SegmentDistance > 0;
 
         private void CheckType(Func<int, string> locationName)
         {
