@@ -155,6 +155,31 @@ namespace Chronokeep.Objects
                 && LocationId == other.LocationId && Type.Equals(other.Type);
         }
 
+        /// <summary>
+        /// The order readers are listed in: connected ones first, then by address. Addresses are compared
+        /// as numbers, so 10.0.0.9 comes before 10.0.0.10.
+        /// </summary>
+        public static int CompareForList(TimingSystem x, TimingSystem y)
+        {
+            int output = x.Status.CompareTo(y.Status);
+            if (output == 0) output = AddressNumber(x.IpAddress).CompareTo(AddressNumber(y.IpAddress));
+            return output == 0 ? x.Port.CompareTo(y.Port) : output;
+        }
+
+        // Anything that isn't an address goes last.
+        private static long AddressNumber(string address)
+        {
+            string[] parts = address.Trim().Split('.');
+            if (parts.Length != 4) return long.MaxValue;
+            long output = 0;
+            foreach (string part in parts)
+            {
+                if (!byte.TryParse(part, out byte value)) return long.MaxValue;
+                output = (output << 8) | value;
+            }
+            return output;
+        }
+
         public bool Saved()
         {
             return SystemIdentifier != Constants.Timing.TIMINGSYSTEM_UNKNOWN;

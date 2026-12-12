@@ -219,6 +219,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         }
 
         List<TimingSystem> systems = mWindow.GetConnectedSystems();
+        // Blank rows are added after sorting, so they're always below the readers.
+        systems.Sort(TimingSystem.CompareForList);
         int numSystems = systems.Count;
         string system;
         try
@@ -238,7 +240,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
                 systems.Add(new TimingSystem(string.Format(IpFormat, baseIp[0], baseIp[1], baseIp[2], baseIp[3]), system));
             }
         }
-        systems.Sort((x, y) => x.Status == y.Status ? string.Compare(x.IpAddress, y.IpAddress, StringComparison.Ordinal) : x.Status.CompareTo(y.Status));
         systems.Add(new TimingSystem(string.Format(IpFormat, baseIp[0], baseIp[1], baseIp[2], baseIp[3]), system));
         known = 0;
         foreach (TimingSystem sys in systems)

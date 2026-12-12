@@ -262,6 +262,32 @@ namespace Chronokeep.Test.UI
         private static List<ReaderPart> Rows(MinTimingPage page) =>
             [.. Find<ListBox>(page, "ReadersBox").Items.Cast<ReaderPart>()];
 
+        [AvaloniaFact]
+        public async Task Readers_are_listed_connected_first_then_by_address_with_blank_rows_last()
+        {
+            TimingSystem Saved(int id, string ip) => new(id, ip, 23, TimingConstants.LOCATION_FINISH, Readers.SYSTEM_RFID);
+            TimingSystem working = Saved(1, "250.0.0.200");
+            working.Status = SYSTEM_STATUS.WORKING;
+            // As text, .10 comes before .9. Two or fewer readers get extra blank rows.
+            MainWindow.ConnectedSystems.AddRange([Saved(2, "250.0.0.10"), working]);
+            MinTimingPage page = new(MainWindow, Db);
+            Host(page);
+            await Settle();
+
+            List<string> shown = [.. Find<ListBox>(page, "ReadersBox").Items.Cast<ReaderPart>().Select(row => row.Reader.IpAddress)];
+            Assert.Equal(["250.0.0.200", "250.0.0.10"], shown.Take(2));
+            Assert.Equal(4, shown.Count);
+
+            MainWindow.ConnectedSystems.Add(Saved(3, "250.0.0.9"));
+            MinTimingPage again = new(MainWindow, Db);
+            Host(again);
+            await Settle();
+
+            shown = [.. Find<ListBox>(again, "ReadersBox").Items.Cast<ReaderPart>().Select(row => row.Reader.IpAddress)];
+            Assert.Equal(["250.0.0.200", "250.0.0.9", "250.0.0.10"], shown.Take(3));
+            Assert.Equal(4, shown.Count);
+        }
+
         private static List<string> LocationNames(ReaderPart row) =>
             [.. Find<ComboBox>(row, "ReaderLocation").Items.Cast<ComboBoxItem>().Select(i => i.Content!.ToString()!)];
 

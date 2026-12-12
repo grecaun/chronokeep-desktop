@@ -110,6 +110,8 @@ public partial class MinTimingPage : UserControl, IMainPage, ITimingPage
             locations.Insert(0, new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Start/Finish", theEvent.FinishMaxOccurrences, theEvent.FinishIgnoreWithin));
         }
         List<TimingSystem> systems = mWindow.GetConnectedSystems();
+        // Blank rows are added after sorting, so they're always below the readers.
+        systems.Sort(TimingSystem.CompareForList);
         int numSystems = systems.Count;
         string system;
         try
