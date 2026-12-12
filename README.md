@@ -80,6 +80,9 @@ dotnet build Chronokeep.sln
 dotnet run --project Chronokeep
 ```
 
+On a Mac this also makes `Chronokeep.app` in `Chronokeep/bin/Debug/net10.0`. Open that one, since opening the
+`Chronokeep` program next to it opens Terminal as well.
+
 To build a self-contained copy for one system (`win-x64`, `osx-x64`, `osx-arm64` for Apple Silicon Macs, or
 `linux-x64`):
 

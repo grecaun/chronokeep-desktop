@@ -260,4 +260,8 @@
   <Target Name="PreBuild" AfterTargets="PreBuildEvent">
     <Exec Command="git describe --tag &gt; &quot;$(ProjectDir)version.txt&quot;" />
   </Target>
+  <!-- On a Mac, also make a Chronokeep.app next to the program. Opening the program on its own opens Terminal too. Releases make their own with build-dmg.sh. -->
+  <Target Name="BuildMacApp" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(CI)' != 'true' And Exists('$(OutDir)$(AssemblyName)')">
+    <Exec Command="bash packaging/macos/build-app.sh &quot;%24(cat Chronokeep/version.txt)&quot; &quot;$([System.IO.Path]::GetFullPath('$(OutDir)', '$(ProjectDir)'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(OutDir)', '$(ProjectDir)'))Chronokeep.app&quot;" WorkingDirectory="$(ProjectDir).." ContinueOnError="true" />
+  </Target>
 </Project>
