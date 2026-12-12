@@ -1,0 +1,95 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:helpers="using:Chronokeep.Helpers"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="450" d:DesignHeight="300"
+        x:Class="Chronokeep.UI.Timing.Notifications.ReaderErrorWindow"
+        WindowStartupLocation="CenterScreen"
+        Title="Reader Messages"
+        Width="450"
+        CanResize="False"
+        Topmost="True"
+        ShowActivated="False"
+        SizeToContent="Height"
+        >
+    <Grid RowDefinitions="auto,*">
+        <Border Grid.Row="0"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped"
+                Name="ChronokeepToolBar"
+                >
+            <DockPanel Margin="0">
+               <StackPanel DockPanel.Dock="Right"
+                           Orientation="Horizontal"
+                           HorizontalAlignment="Right">
+                    <Button WindowDecorationProperties.ElementRole="CloseButton"
+                            Name="CloseButton"
+                            Click="OnClose"
+                            Classes="title close">
+                    <PathIcon Classes="title"
+                              Data="{OnPlatform Linux={StaticResource close_linux_regular}, Default={StaticResource close_win_regular}}"
+                              />
+                   </Button>
+               </StackPanel> 
+            </DockPanel>
+        </Border>
+        <StackPanel Margin="0" VerticalAlignment="Center" Grid.Row="1">
+            <ScrollViewer Name="MessageScroll"
+                          MaxHeight="400"
+                          Margin="15,15,15,0">
+                <ItemsControl Name="MessageList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="helpers:ReaderMessage">
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="{Binding When}"
+                                           FontSize="12"
+                                           TextAlignment="Center"/>
+                                <TextBlock Text="{Binding DialogBoxString}"
+                                           FontSize="16"
+                                           TextWrapping="Wrap"
+                                           TextAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Name="AllMessagesButton"
+                        Content="All Messages"
+                        Click="AllMessagesButton_Click"
+                        Width="150"
+                        Height="35"
+                        Margin="15,5,5,15"/>
+                <Button Name="DoneButton"
+                        Content="OK"
+                        Click="DoneButton_Click"
+                        Width="150"
+                        Height="35"
+                        Margin="5,5,15,15"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

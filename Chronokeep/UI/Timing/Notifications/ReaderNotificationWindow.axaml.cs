@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using System.Collections.Generic;
@@ -35,7 +36,16 @@ public partial class ReaderNotificationWindow : ChronokeepWindow
         ChronokeepInitialize();
         this.window = window;
         UpdateNotificationsBox();
+        // Messages that come in while the list is open are added to it.
+        ReaderMessageAdded += OnReaderMessageAdded;
+        Closed += (_, _) => ReaderMessageAdded -= OnReaderMessageAdded;
     }
+
+    // Readers send messages from their own threads.
+    private void OnReaderMessageAdded() => Dispatcher.UIThread.Post(() =>
+    {
+        if (IsVisible) UpdateNotificationsBox();
+    });
 
     public static ReaderNotificationWindow NewWindow(IWindowCallback window)
     {

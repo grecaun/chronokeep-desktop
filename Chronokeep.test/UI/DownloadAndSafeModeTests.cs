@@ -260,6 +260,32 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Readers_that_disconnect_together_share_one_message_box()
+        {
+            Globals.ClearReaderMessages();
+            FakeUltra first = new(), second = new();
+            MinWindow safe = Open();
+            safe.ConnectTimingSystem(new TimingSystem(0, "127.0.0.1", first.Port, Constants.Timing.LOCATION_START, Constants.Readers.SYSTEM_RFID));
+            safe.ConnectTimingSystem(new TimingSystem(0, "127.0.0.1", second.Port, Constants.Timing.LOCATION_FINISH, Constants.Readers.SYSTEM_RFID));
+            await WaitUntil(() => safe.GetConnectedSystems().Count == 2 && TimingController.IsRunning(), because: "both readers to connect");
+            first.Send("Connected,\n");
+            second.Send("Connected,\n");
+            await Settle();
+
+            first.Dispose();
+            second.Dispose();
+            await WaitUntil(() => Globals.GetReaderMessages().Count == 2, 10000, "both disconnects");
+            await Settle();
+
+            Window box = Assert.Single(safe.OwnedWindows, w => w.IsVisible);
+            Assert.IsType<global::Chronokeep.UI.Timing.Notifications.ReaderErrorWindow>(box);
+            Assert.Equal(2, Find<ItemsControl>(box, "MessageList").ItemCount);
+            Globals.ClearReaderMessages();
+            box.Close();
+            Pump();
+        }
+
+        [AvaloniaFact]
         public async Task Closing_while_timing_asks_and_yes_closes()
         {
             using FakeUltra reader = new();

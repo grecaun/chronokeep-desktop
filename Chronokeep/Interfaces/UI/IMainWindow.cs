@@ -74,7 +74,8 @@ namespace Chronokeep.Interfaces.UI
         void StopRemote();
         RemoteStatus IsRemoteRunning();
         int RemoteErrors();
-        void ShowNotificationDialog(string readerName, string address, RemoteNotification notification);
+        /// <param name="alwaysPopUp">Pops the message up even if it isn't an important one.</param>
+        void ShowNotificationDialog(string readerName, string address, RemoteNotification notification, bool alwaysPopUp = false);
 
         // Theme related calls
         void UpdateTheme(string theme);

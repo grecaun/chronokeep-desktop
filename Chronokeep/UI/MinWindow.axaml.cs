@@ -24,11 +24,13 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronokeepPortal;
 using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Timing;
 using Chronokeep.Timing.Remote;
 using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Timing.Notifications;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -326,8 +328,11 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
         {
             if (!system.SystemInterface!.WasShutdown())
             {
-                DialogBox.AsyncShow(
-                    $"Reader at {system.LocationName} has unexpectedly disconnected. IP Address was {system.IpAddress}.");
+                ShowNotificationDialog(system.LocationName, system.IpAddress, new RemoteNotification
+                {
+                    Type = PortalNotification.READER_DISCONNECTED,
+                    When = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                });
             }
             system.Status = SYSTEM_STATUS.DISCONNECTED;
             UpdateTiming();
@@ -368,7 +373,7 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
         }
     }
 
-    public void ShowNotificationDialog(string readerName, string address, RemoteNotification notification)
+    public void ShowNotificationDialog(string readerName, string address, RemoteNotification notification, bool alwaysPopUp = false)
     {
         Log.D("UI.MinWindow", $"Show Notification Dialog called. When '{notification.When}' - Type '{notification.Type}' - ReaderName '{readerName}' - Address '{address}'");
         ReaderMessage msg = new()
@@ -386,23 +391,12 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
     public void UpdateTimingNonBlocking()
     {
         Log.D("UI.MinWindow", "UpdateTimingNonBlocking called.");
-        List<ReaderMessage> toShow = [];
-        List<ReaderMessage> readerMsgs = GetReaderMessages();
-        foreach (ReaderMessage message in readerMsgs.Where(message => message is { Severity: ReaderMessage.SeverityLevel.High, Notified: false }))
-        {
-            toShow.Add(message);
-            message.Notified = true;
-            UpdateReaderMessage(message);
-        }
         // Queue the work for the UI thread without waiting on it. A thread blocked waiting on the UI
         // can never finish once the window has closed, and would keep Chronokeep running.
         Application.Current!.Dispatcher.Post(() =>
         {
-            // show any dialog boxes that need to be shown due to importance
-            foreach (ReaderMessage message in toShow)
-            {
-                DialogBox.AsyncShow(message.DialogBoxString);
-            }
+            // Pop up any messages that are important enough to.
+            ReaderErrorWindow.ShowUnseen();
             page?.UpdateView();
         });
     }

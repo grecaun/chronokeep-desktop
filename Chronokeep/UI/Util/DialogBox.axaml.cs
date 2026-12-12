@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using System;
+using System.Linq;
 using Avalonia.Controls;
 using Chronokeep.Helpers;
 
@@ -28,6 +29,9 @@ public partial class DialogBox : ChronokeepWindow
     private string copyText = "";
 
     private bool Exiting = false;
+
+    // The open box with only a message in it, if there is one.
+    private static DialogBox? openMessage;
 
     /// <param name="rightClick">Runs when the right button is clicked or the window is closed without clicking a button.</param>
     public DialogBox(string message, string leftButtonContent, string rightButtonContent, bool showLeftButton, ClickDelegate leftClick, ClickDelegate? rightClick = null)
@@ -118,10 +122,23 @@ public partial class DialogBox : ChronokeepWindow
         }
     }
 
+    /// <summary>
+    /// Shows a message. If another message is already open this one is added to it, because dialogs opened
+    /// together take the focus from each other endlessly on macOS.
+    /// </summary>
     public static async void AsyncShow(string message)
     {
         try
         {
+            if (openMessage is { IsVisible: true } open && open.Owner == MainWindow.MWindow)
+            {
+                string shown = open.MessageBox.Text ?? "";
+                if (!shown.Split("\n\n").Contains(message))
+                {
+                    open.MessageBox.Text = $"{shown}\n\n{message}";
+                }
+                return;
+            }
             DialogBox output = new(
                 message,
                 "",
@@ -129,6 +146,11 @@ public partial class DialogBox : ChronokeepWindow
                 false,
                 () => { }
             );
+            openMessage = output;
+            output.Closed += (_, _) =>
+            {
+                if (openMessage == output) openMessage = null;
+            };
             await output.ShowDialog(MainWindow.MWindow!);
         }
         catch (Exception)

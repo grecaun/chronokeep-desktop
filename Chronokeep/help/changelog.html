@@ -269,6 +269,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where one phone or tablet that stopped loading a page held up the web server for everyone else and kept its connection open. Each page is now answered on its own, and one that stops reading is disconnected after 30 seconds.</li>
                             <li>Fixed an issue where connecting to a Chronokeep portal that answered but couldn't be reached held things up for 20 seconds or more. It now gives up after 3 seconds, the same as other readers.</li>
                             <li>Fixed several spelling mistakes.</li>
+                            <li>Fixed an issue where several readers disconnecting or shutting down together opened message boxes that flickered and kept taking the focus, which could make a Mac unusable. Reader messages now share one box that leaves the rest of Chronokeep usable, and they can all be looked up from the message count on the Timing page.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

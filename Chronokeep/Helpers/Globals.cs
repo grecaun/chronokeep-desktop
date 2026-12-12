@@ -155,6 +155,9 @@ namespace Chronokeep.Helpers
             }
         }
 
+        /// <summary>Raised after a message is added, on the thread that added it.</summary>
+        public static event Action? ReaderMessageAdded;
+
         public static bool AddReaderMessage(ReaderMessage msg)
         {
             if (!readerMessageLock.TryEnter(1000)) return false;
@@ -166,6 +169,7 @@ namespace Chronokeep.Helpers
             {
                 readerMessageLock.Exit();
             }
+            ReaderMessageAdded?.Invoke();
             return true;
         }
     }
@@ -174,6 +178,8 @@ namespace Chronokeep.Helpers
         public SeverityLevel Severity;
         public RemoteNotification Message = new();
         public bool Notified;
+        /// <summary>Pops up even when the severity alone wouldn't make it.</summary>
+        public bool AlwaysPopUp;
         public string SystemName = "";
         public string Address = "";
 
@@ -184,6 +190,7 @@ namespace Chronokeep.Helpers
             Low
         }
 
+        public bool ShouldPopUp => AlwaysPopUp || Severity == SeverityLevel.High;
         public string Who => SystemName;
         public string Where => Address;
         public string When => Message.When;

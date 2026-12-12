@@ -34,6 +34,8 @@ namespace Chronokeep.Objects.ChronokeepPortal
         public const string MAX_TEMP = "MAX_TEMP";
         public const string BATTERY_LOW = "BATTERY_LOW";
         public const string BATTERY_CRITICAL = "BATTERY_CRITICAL";
+        /// <summary>Not sent by a portal. Chronokeep adds it when it loses the connection to any reader.</summary>
+        public const string READER_DISCONNECTED = "READER_DISCONNECTED";
 
         public static string GetRemoteNotificationMessage(string reader, string address, RemoteNotification message)
         {
@@ -70,6 +72,7 @@ namespace Chronokeep.Objects.ChronokeepPortal
                 MAX_TEMP => $"Notification from '{reader}-{address}'\nTemperature is very high. Throttling will most likely occur.",
                 BATTERY_LOW => $"Notification from '{reader}-{address}'\nBattery level is low.",
                 BATTERY_CRITICAL => $"Notification from '{reader}-{address}'\nBattery level is critical.",
+                READER_DISCONNECTED => $"Reader at {reader} has unexpectedly disconnected. IP Address was {address}.",
                 _ => $"Notification from '{reader}-{address}'\nUnknown notification '{message.Type}'",
             };
         }
@@ -105,6 +108,7 @@ namespace Chronokeep.Objects.ChronokeepPortal
                 MAX_TEMP => $"Temperature is very high. Throttling will most likely occur.",
                 BATTERY_LOW => $"Battery level is low.",
                 BATTERY_CRITICAL => $"Battery level is critical.",
+                READER_DISCONNECTED => "Reader unexpectedly disconnected.",
                 _ => $"Unknown notification. {type}",
             };
         }

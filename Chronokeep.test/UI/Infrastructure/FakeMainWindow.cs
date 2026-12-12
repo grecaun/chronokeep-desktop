@@ -119,7 +119,10 @@ namespace Chronokeep.Test.UI.Infrastructure
         public void StopRemote() => StopRemoteCalls++;
         public RemoteStatus IsRemoteRunning() => RemoteState;
         public int RemoteErrors() => RemoteErrorCount;
-        public void ShowNotificationDialog(string readerName, string address, RemoteNotification notification) { }
+        /// <summary>Messages readers asked the main window to show, and whether they have to pop up.</summary>
+        public List<(RemoteNotification Notification, bool AlwaysPopUp)> Notifications { get; } = [];
+        public void ShowNotificationDialog(string readerName, string address, RemoteNotification notification, bool alwaysPopUp = false) =>
+            Notifications.Add((notification, alwaysPopUp));
 
         // Theme related calls
         public void UpdateTheme(string theme) => Themes.Add(theme);

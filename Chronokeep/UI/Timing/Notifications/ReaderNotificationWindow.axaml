@@ -27,7 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         x:Class="Chronokeep.UI.Timing.Notifications.ReaderNotificationWindow"
         Background="{DynamicResource PrimaryBackground}"
         WindowStartupLocation="CenterScreen"
-        Title="Change Event"
+        Title="Reader Messages"
         Width="700"
         MaxHeight="800"
         Topmost="True"
@@ -59,6 +59,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         </Border>
         <StackPanel Margin="0" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="1">
             <ListBox Name="NotificationsList"
+                     MaxHeight="650"
                      Margin="0,5"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      Background="Transparent">

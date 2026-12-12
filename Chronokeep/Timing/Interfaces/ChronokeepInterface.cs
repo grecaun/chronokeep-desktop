@@ -605,25 +605,12 @@ namespace Chronokeep.Timing.Interfaces
                             try
                             {
                                 NotificationResponse notRes = JsonSerializer.Deserialize<NotificationResponse>(message)!;
-                                string msg = notRes.Type switch
+                                // These all pop up, as the portal only sends them to the computers connected to it.
+                                window?.ShowNotificationDialog(readerName, readerIp, new RemoteNotification
                                 {
-                                    PortalNotification.UPS_DISCONNECTED => $"Portal at {readerIp} UPS has been disconnected.",
-                                    PortalNotification.UPS_CONNECTED => $"Portal at {readerIp} UPS connection has been re-established.",
-                                    PortalNotification.UPS_ON_BATTERY => $"Portal at {readerIp} UPS is working from battery power.",
-                                    PortalNotification.UPS_LOW_BATTERY => $"Portal at {readerIp} UPS battery is low. Shutdown imminent.",
-                                    PortalNotification.UPS_ONLINE => $"Portal at {readerIp} UPS is back on line power.",
-                                    PortalNotification.SHUTTING_DOWN => $"Portal at {readerIp} is shutting down.",
-                                    PortalNotification.RESTARTING => $"Portal at {readerIp} is restarting.",
-                                    PortalNotification.HIGH_TEMP => $"Portal at {readerIp} temperature is high.",
-                                    PortalNotification.MAX_TEMP => $"Portal at {readerIp} temperature is very high. Throttling will most likely occur.",
-                                    PortalNotification.BATTERY_LOW => $"Portal at {readerIp} is indicating the battery is low.",
-                                    PortalNotification.BATTERY_CRITICAL => $"Portal at {readerIp} is indicating the battery is critical.",
-                                    _ => ""
-                                };
-                                Application.Current!.Dispatcher.Invoke(() =>
-                                {
-                                    DialogBox.AsyncShow(msg);
-                                });
+                                    Type = notRes.Type,
+                                    When = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                                }, alwaysPopUp: true);
                             }
                             catch (Exception e)
                             {
