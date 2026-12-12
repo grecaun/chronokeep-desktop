@@ -215,10 +215,17 @@ namespace Chronokeep.Test.Network
             HttpServer.WriteTimeout = TimeSpan.FromMilliseconds(500);
             try
             {
-                // Asks for a big file and never reads it, so the server can't finish sending it.
+                // Keeps asking for a big file and never reads it, so the server can't finish sending it. Asking once isn't
+                // enough on a Mac, which holds on to about half a megabyte for a page that isn't reading: the whole file.
+                // They're asked for one at a time, since off Windows only the first of several sent together is answered.
+                const int requests = 10;
                 using Socket stalled = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 1024 };
                 await stalled.ConnectAsync(IPAddress.Loopback, port);
-                await stalled.SendAsync(System.Text.Encoding.ASCII.GetBytes($"GET /js/bootstrap.bundle.js.map HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
+                for (int i = 0; i < requests; i++)
+                {
+                    await stalled.SendAsync(System.Text.Encoding.ASCII.GetBytes($"GET /js/bootstrap.bundle.js.map HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
+                    await Task.Delay(20);
+                }
 
                 var (status, _, _) = await Get("results/data");
                 Assert.Equal(HttpStatusCode.OK, status);
@@ -246,7 +253,7 @@ namespace Chronokeep.Test.Network
                     }
                     total += read;
                 }
-                Assert.True(total < 432306, $"Expected the transfer to be cut off, read {total} bytes.");
+                Assert.True(total < requests * 432306, $"Expected the transfer to be cut off, read {total} bytes.");
             }
             finally
             {
