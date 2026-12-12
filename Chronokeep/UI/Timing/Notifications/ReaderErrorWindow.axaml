@@ -76,20 +76,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Name="AllMessagesButton"
-                        Content="All Messages"
-                        Click="AllMessagesButton_Click"
-                        Width="150"
-                        Height="35"
-                        Margin="15,5,5,15"/>
-                <Button Name="DoneButton"
-                        Content="OK"
-                        Click="DoneButton_Click"
-                        Width="150"
-                        Height="35"
-                        Margin="5,5,15,15"/>
-            </StackPanel>
+            <Button Name="DoneButton"
+                    Content="OK"
+                    Click="DoneButton_Click"
+                    Width="150"
+                    Height="35"
+                    Margin="15,5,15,15"
+                    HorizontalAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

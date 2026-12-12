@@ -20,7 +20,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Chronokeep.Helpers;
-using Chronokeep.Interfaces.UI;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -121,19 +120,6 @@ public partial class ReaderErrorWindow : ChronokeepWindow
 
     private void DoneButton_Click(object? sender, RoutedEventArgs e)
     {
-        Close();
-    }
-
-    private void AllMessagesButton_Click(object? sender, RoutedEventArgs e)
-    {
-        if (MainWindow.MWindow is IMainWindow mainWindow)
-        {
-            // The list has every message in it, so none of them need to be shown again.
-            addedWhileOpen.Clear();
-            ReaderNotificationWindow list = ReaderNotificationWindow.NewWindow(mainWindow);
-            mainWindow.AddWindow(list);
-            list.Show();
-        }
         Close();
     }
 

@@ -150,21 +150,6 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void All_messages_opens_the_full_list_in_place_of_the_box()
-        {
-            ReaderErrorWindow.TimeToNotice = TimeSpan.FromMinutes(1);
-            Receive("Earlier", PortalNotification.UPS_ONLINE, ReaderMessage.SeverityLevel.Low);
-            Receive("Start");
-            Receive("Finish");
-
-            Click(Find<Button>(Assert.Single(Boxes()), "AllMessagesButton"));
-
-            Assert.Empty(Boxes());
-            ReaderNotificationWindow list = AddedWindow<ReaderNotificationWindow>();
-            Assert.Equal(3, Find<ListBox>(list, "NotificationsList").ItemCount);
-        }
-
-        [AvaloniaFact]
         public void The_open_list_adds_new_messages_instead_of_popping_them_up()
         {
             ReaderNotificationWindow list = Show(ReaderNotificationWindow.NewWindow(MainWindow));
