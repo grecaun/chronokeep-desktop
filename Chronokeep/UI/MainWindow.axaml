@@ -54,7 +54,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <!-- ToggleButton -->
 		<Style Selector="ToggleButton.nav">
             <Setter Property="Padding" Value="4,0"/>
-            <Setter Property="Background" Value="{x:Null}"/>
+            <!-- Not x:Null, the mouse goes through a button without a background everywhere but its icon and label. -->
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>

@@ -55,15 +55,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorDark1}"/>
         </Style>
         <Style Selector="HyperlinkButton.link:focus /template/ ContentPresenter">
-			<Setter Property="Background" Value="{x:Null}"/>
+			<Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorLight1}"/>
         </Style>
         <Style Selector="HyperlinkButton.link:pointerover /template/ ContentPresenter">
-			<Setter Property="Background" Value="{x:Null}"/>
+			<Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorLight1}"/>
         </Style>
         <Style Selector="HyperlinkButton.link:visited /template/ ContentPresenter">
-			<Setter Property="Background" Value="{x:Null}"/>
+			<Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorDark1}"/>
         </Style>
     </UserControl.Styles>
