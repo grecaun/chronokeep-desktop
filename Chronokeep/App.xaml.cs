@@ -140,6 +140,10 @@ namespace Chronokeep
                     CaptureException(ex);
                 }
             };
+            if (OperatingSystem.IsMacOS())
+            {
+                MacScreen.WaitUntilOn();
+            }
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
 
