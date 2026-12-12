@@ -61,6 +61,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 <ListBox 
                     x:Name="UpdateListView"
                     SelectionMode="Multiple"
+                    AutoScrollToSelectedItem="False"
                     FontSize="12"
                     ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                     ScrollViewer.VerticalScrollBarVisibility="Auto"

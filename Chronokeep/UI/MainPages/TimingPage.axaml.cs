@@ -96,6 +96,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private static partial Regex FileSaveRegex();
 
     private readonly bool loaded;
+    private bool settingReaders;
 
     public TimingPage(IMainWindow window, IdbInterface database)
     {
@@ -804,13 +805,24 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     public void SetReaders(string[] readers, bool visible)
     {
-        ReaderSelectionBox.Items.Clear();
-        foreach (string reader in readers)
-        {
-            ReaderSelectionBox.Items.Add(reader);
-        }
-        ReaderSelectionBox.SelectedIndex = 0;
         ReaderSelectionBox.IsVisible = visible;
+        if (ReaderSelectionBox.Items.Cast<string>().SequenceEqual(readers)) return;
+        // The reader picked stays picked, and filling the box isn't picking one.
+        string picked = GetReader();
+        settingReaders = true;
+        try
+        {
+            ReaderSelectionBox.Items.Clear();
+            foreach (string reader in readers)
+            {
+                ReaderSelectionBox.Items.Add(reader);
+            }
+            ReaderSelectionBox.SelectedIndex = Math.Max(0, Array.IndexOf(readers, picked));
+        }
+        finally
+        {
+            settingReaders = false;
+        }
     }
 
     public string GetReader()
@@ -1103,7 +1115,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     private void ReaderSelectionBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!loaded) { return; }
+        if (!loaded || settingReaders) { return; }
         cts = null;
         cts = new CancellationTokenSource();
         try
@@ -1494,7 +1506,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         else if (subPage is TimingRawReadsPage rawReadsPage)
         {
             // Refresh data
-            rawReadsPage.PrivateUpdateView();
+            rawReadsPage.UpdateReads();
         }
         else
         {

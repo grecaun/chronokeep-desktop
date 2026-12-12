@@ -230,8 +230,11 @@ public partial class MinTimingPage : UserControl, IMainPage, ITimingPage
             }
         }
 
-        subPage.SafeModeUpdateView();
+        subPage.UpdateReads();
     }
+
+    /// <summary>Shows reads that came in.</summary>
+    public void UpdateReads() => subPage?.UpdateReads();
 
     public void DatasetChanged()
     {

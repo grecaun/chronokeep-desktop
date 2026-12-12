@@ -173,6 +173,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Time based laps can cross the finish more than once: the distance's finish occurrence is how many crossings make a lap, and segments are the crossings in a lap, named for the lap they're in. Segments at other readers repeat every lap, and when a runner is seen further along the lap than a reader's next crossing, the read missed there is skipped over instead of throwing off the laps after it.</li>
                             <li>Backyard ultras can have segments at readers out on the course, counted from the start of each hour and named for the hour.</li>
                             <li>The columns of the results and raw reads on the Timing page can be resized by dragging the edge of a heading, and hidden by right-clicking the headings. They're kept for next time. The results have a new column for the distance completed, the division columns start out hidden, and the list takes less time to update.</li>
+                            <li>Raw Data updates by itself as reads come in, in safe mode too. The reads you've selected stay selected and the list stays where it is, unless nothing is selected and it's at the end, when it follows the newest reads. Changing reads no longer jumps to the end of the list.</li>
                         </ul>
                         <h5>Fixes</h5>
                         <ul class="px-5">
@@ -276,6 +277,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where the Mac menu bar said Avalonia Application and About Avalonia instead of Chronokeep, and the Dock showed a generic icon when the program wasn't opened from Chronokeep.app. Chronokeep.app's icon is now the same shape and size as other Mac icons.</li>
                             <li>Fixed an issue where Chronokeep crashed if it was opened on a Mac while the screen was off. It now turns the screen on.</li>
                             <li>Fixed an issue where the blank part of the buttons on the left side of the main window didn't always react to the mouse, and links on the Timing and About pages flickered under it.</li>
+                            <li>Fixed an issue where picking a reader on the raw reads page emptied the list of readers and didn't show only that reader's reads.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

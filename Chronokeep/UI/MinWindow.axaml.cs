@@ -339,7 +339,8 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
         });
     }
 
-    public void NotifyTimingWorker() { }
+    // Nothing is scored in safe mode, but reads that come in are shown. Called by readers on their own thread, which shouldn't wait.
+    public void NotifyTimingWorker() => Avalonia.Threading.Dispatcher.UIThread.Post(() => page?.UpdateReads());
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {

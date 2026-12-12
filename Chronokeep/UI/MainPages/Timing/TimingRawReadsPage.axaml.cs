@@ -16,7 +16,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Selection;
+using Avalonia.Threading;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -27,6 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Chronokeep.UI.MainPages.Timing;
 
@@ -37,7 +43,17 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
     private readonly Event? theEvent;
     private readonly IMainWindow mWindow;
 
-    private readonly List<ChipRead> chipReads = [];
+    // The most places the list is changed in before it's quicker to replace it.
+    private const int MAX_ROW_CHANGES = 100;
+    /// <summary>The least time between updates while reads come in.</summary>
+    internal static TimeSpan UpdateEvery { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    private readonly ListColumns columns;
+    private AvaloniaList<ChipRead> shown = [];
+    private bool updating;
+    private bool updateAgain;
+    // Goes up when something else is picked to show.
+    private int filterVersion;
 
     public TimingRawReadsPage(ITimingPage parent, IdbInterface database, IMainWindow mWindow)
     {
@@ -48,16 +64,9 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         this.mWindow = mWindow;
         theEvent = database.GetCurrentEvent();
         Log.D("UI.Timing.TimingRawReadsPage", "Current event fetched.");
-        new ListColumns(database, Constants.Settings.RAW_READS_COLUMNS, Columns()).Attach<ChipRead>(UpdateListView, HeaderPanel);
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        columns = new ListColumns(database, Constants.Settings.RAW_READS_COLUMNS, Columns());
+        columns.Attach<ChipRead>(UpdateListView, HeaderPanel);
+        ShowReads();
         Log.D("UI.Timing.TimingRawReadsPage", "View updated.");
         this.mWindow = mWindow;
         if (parent is not MinTimingPage) return;
@@ -81,67 +90,215 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
     public void UpdateView()
     {
         Log.D("UI.Timing.TimingRawReadsPage", "Update View called.");
+        UpdateReads();
     }
 
-    public void CancelableUpdateView(CancellationToken token) { }
+    // Called each time reads are processed.
+    public void CancelableUpdateView(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        UpdateReads();
+    }
 
     public void Search(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        PrivateUpdateView();
+        ShowReads();
     }
 
-    internal void PrivateUpdateView()
+    /// <summary>What's picked on the Timing page and this one to choose which reads show. Safe mode only has what's on this one.</summary>
+    private sealed record Filters(SortType Sort, PeopleType People, string Search, bool ManualOnly, string Location, bool IgnoredOnly, string Reader);
+
+    private Filters CurrentFilters() => new(parent.GetSortType(), parent.GetPeopleType(), parent.GetSearchValue(),
+        OnlyManualBox.IsChecked == true, parent.GetLocation(), OnlyIgnoreBox.IsChecked == true, parent.GetReader());
+
+    private List<ChipRead> FetchReads() => parent is MinTimingPage
+        ? database.GetChipReadsSafemode(theEvent!.Identifier)
+        : database.GetChipReads(theEvent!.Identifier);
+
+    private static string[] ReaderNames(List<ChipRead> reads) => ["All Readers", .. reads.Select(read => read.Box).Distinct()];
+
+    /// <summary>Shows the reads for what's picked now, from the end of the list, with nothing selected.</summary>
+    private void ShowReads() => ReloadReads(toEnd: true);
+
+    /// <summary>Shows the reads again after changing the ones selected, without leaving the spot in the list.</summary>
+    private void ShowChangedReads() => ReloadReads(toEnd: false);
+
+    private void ReloadReads(bool toEnd)
     {
-        List<ChipRead> reads = [];
-        SortType sortType = parent.GetSortType();
-        PeopleType peopleType = parent.GetPeopleType();
-        string location = parent.GetLocation();
-        string readerName = parent.GetReader();
-        reads.AddRange(database.GetChipReads(theEvent!.Identifier));
-        chipReads.Clear();
-        chipReads.AddRange(reads);
-        HashSet<string> readerNames = [];
-        foreach (ChipRead read in chipReads)
-        {
-            readerNames.Add(read.Box);
-        }
-        parent.SetReaders(["All Readers", .. readerNames], true);
-        string search = parent.GetSearchValue();
-        bool manualOnly = OnlyManualBox.IsChecked == true;
-        bool ignoredOnly = OnlyIgnoreBox.IsChecked == true;
-        SortWorker(reads, sortType, peopleType, search, manualOnly, location, ignoredOnly, readerName);
+        if (theEvent == null) return;
+        // Anything still being fetched is for what was picked before.
+        filterVersion++;
+        List<ChipRead> reads = FetchReads();
+        parent.SetReaders(ReaderNames(reads), true);
+        SortWorker(reads, CurrentFilters());
         UpdateListView.SelectedItems?.Clear();
-        UpdateListView.ItemsSource = reads;
-        if (reads.Count > 0)
+        ApplyReads(reads);
+        if (toEnd)
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { UpdateListView.ScrollIntoView(reads.Count - 1); });
+            ScrollToEnd();
         }
     }
 
-    internal void SafeModeUpdateView()
+    /// <summary>
+    /// Adds new reads to the list while it's open. The reads are fetched and sorted in the background and only the rows
+    /// that are different are changed, so what's selected and the spot in the list stay as they are.
+    /// </summary>
+    internal async void UpdateReads()
     {
-        if (theEvent == null)
+        if (theEvent == null) return;
+        updateAgain = true;
+        // Reads can come in faster than it's worth showing them, so anything more is shown by the update that's going.
+        if (updating) return;
+        updating = true;
+        try
         {
-            return;
+            while (updateAgain && TopLevel.GetTopLevel(this) != null)
+            {
+                updateAgain = false;
+                int version = filterVersion;
+                Filters filters = CurrentFilters();
+                (List<ChipRead> reads, string[] readers) = await Task.Run(() =>
+                {
+                    List<ChipRead> fetched = FetchReads();
+                    string[] names = ReaderNames(fetched);
+                    SortWorker(fetched, filters);
+                    return (fetched, names);
+                });
+                // Left for another page while these were fetched.
+                if (TopLevel.GetTopLevel(this) == null) return;
+                if (version != filterVersion)
+                {
+                    // Something else was picked while these were fetched, which showed every read there was then.
+                    updateAgain = true;
+                    continue;
+                }
+                // There's nothing but All Readers when the reads couldn't be fetched because the database was busy.
+                if (readers.Length > 1)
+                {
+                    parent.SetReaders(readers, true);
+                    bool follow = IsAtEnd() && UpdateListView.SelectedItems is not { Count: > 0 };
+                    ApplyReads(reads);
+                    if (follow)
+                    {
+                        ScrollToEnd();
+                    }
+                }
+                await Task.Delay(UpdateEvery);
+            }
         }
-        List<ChipRead> reads = [];
-        SortType sortType = parent.GetSortType();
-        PeopleType peopleType = parent.GetPeopleType();
-        reads.AddRange(database.GetChipReadsSafemode(theEvent.Identifier));
-        chipReads.Clear();
-        chipReads.AddRange(reads);
-        string search = parent.GetSearchValue();
-        string location = parent.GetLocation();
-        string readerName = parent.GetReader();
-        bool manualOnly = OnlyManualBox.IsChecked == true;
-        bool ignoredOnly = OnlyIgnoreBox.IsChecked == true;
-        SortWorker(reads, sortType, peopleType, search, manualOnly, location, ignoredOnly, readerName);
-        UpdateListView.SelectedItems?.Clear();
-        UpdateListView.ItemsSource = reads;
-        if (reads.Count > 0)
+        catch (Exception ex)
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { UpdateListView.ScrollIntoView(reads.Count - 1); });
+            Log.E("UI.Timing.TimingRawReadsPage", $"Error updating the reads. {ex.Message}");
+        }
+        finally
+        {
+            updating = false;
+        }
+    }
+
+    private bool IsAtEnd() => UpdateListView.Scroll is not { } scroll || scroll.Offset.Y + scroll.Viewport.Height >= scroll.Extent.Height - 1;
+
+    private void ScrollToEnd()
+    {
+        if (shown.Count < 1) return;
+        Dispatcher.UIThread.Post(() => UpdateListView.ScrollIntoView(shown.Count - 1));
+    }
+
+    private void ApplyReads(List<ChipRead> reads)
+    {
+        // Every row is the same height, so the ones in view are held in place by how many rows were put in or taken out above them.
+        IScrollable? scroll = UpdateListView.Scroll;
+        double spot = scroll?.Offset.Y ?? 0;
+        double rowHeight = shown.Count > 0 ? (scroll?.Extent.Height ?? 0) / shown.Count : 0;
+        int top = rowHeight > 0 ? (int)Math.Ceiling(spot / rowHeight) : 0;
+        List<ChipRead> inView = spot > 0 ? [.. shown.Skip(top)] : [];
+        bool replaced = !ChangeRows(reads);
+        if (replaced)
+        {
+            ReplaceRows(reads);
+        }
+        if (inView.Count > 0)
+        {
+            // The first one in view that's still there.
+            HashSet<ChipRead> still = new(reads, ReferenceEqualityComparer.Instance);
+            int kept = inView.FindIndex(still.Contains);
+            int moved = kept < 0 ? 0 : reads.IndexOf(inView[kept]) - (top + kept);
+            if (replaced || moved != 0)
+            {
+                UpdateListView.UpdateLayout();
+                scroll!.Offset = scroll.Offset.WithY(Math.Max(0, spot + (moved * rowHeight)));
+            }
+        }
+        // Processing a read changes its status, and the read itself is the same one.
+        columns.RefreshRows();
+    }
+
+    /// <summary>
+    /// Takes out the rows that are gone and puts in the new ones. The list keeps everything else about itself.
+    /// </summary>
+    /// <returns>False if nothing was done since the rows are too different, or the ones that stay changed places.</returns>
+    private bool ChangeRows(List<ChipRead> reads)
+    {
+        if (shown.Count < 1) return false;
+        HashSet<ChipRead> wanted = new(reads, ReferenceEqualityComparer.Instance);
+        HashSet<ChipRead> had = new(shown, ReferenceEqualityComparer.Instance);
+        // Nothing can be changed in place unless the ones that stay are in the same order.
+        using (IEnumerator<ChipRead> kept = shown.Where(wanted.Contains).GetEnumerator())
+        {
+            int changes = shown.Count(read => !wanted.Contains(read));
+            bool adding = false;
+            foreach (ChipRead read in reads)
+            {
+                if (had.Contains(read))
+                {
+                    adding = false;
+                    if (!kept.MoveNext() || !ReferenceEquals(kept.Current, read)) return false;
+                }
+                else if (!adding)
+                {
+                    adding = true;
+                    changes++;
+                }
+            }
+            if (changes > MAX_ROW_CHANGES) return false;
+        }
+        for (int i = shown.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(shown[i]))
+            {
+                shown.RemoveAt(i);
+            }
+        }
+        for (int i = 0; i < reads.Count; i++)
+        {
+            if (had.Contains(reads[i])) continue;
+            int start = i;
+            while (i + 1 < reads.Count && !had.Contains(reads[i + 1]))
+            {
+                i++;
+            }
+            shown.InsertRange(start, reads.GetRange(start, i - start + 1));
+        }
+        return true;
+    }
+
+    /// <summary>Puts in a whole new list, then selects the same reads.</summary>
+    private void ReplaceRows(List<ChipRead> reads)
+    {
+        HashSet<int> selected = [.. UpdateListView.SelectedItems?.OfType<ChipRead>().Select(read => read.ReadId) ?? []];
+        shown = [.. reads];
+        UpdateListView.ItemsSource = shown;
+        if (selected.Count < 1) return;
+        using (UpdateListView.Selection.BatchUpdate())
+        {
+            for (int i = 0; i < reads.Count; i++)
+            {
+                if (selected.Contains(reads[i].ReadId))
+                {
+                    UpdateListView.Selection.Select(i);
+                }
+            }
         }
     }
 
@@ -157,15 +314,10 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
 
     private static void SortWorker(
         List<ChipRead> reads,
-        SortType sortType,
-        PeopleType peopleType,
-        string search,
-        bool manualOnly,
-        string location,
-        bool ignoredOnly,
-        string reader
+        Filters filters
         )
     {
+        (SortType sortType, PeopleType peopleType, string search, bool manualOnly, string location, bool ignoredOnly, string reader) = filters;
         if (peopleType == PeopleType.UNKNOWN)
         {
             reads.RemoveAll(read => read.Name.Length > 0);
@@ -193,40 +345,27 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         if (sortType == SortType.BIB)
         {
-            reads.Sort(ChipRead.CompareByBib);
+            reads.Sort((one, two) => InOrder(ChipRead.CompareByBib(one, two), one, two));
         }
         else
         {
-            reads.Sort();
+            reads.Sort((one, two) => InOrder(one.CompareTo(two), one, two));
         }
     }
+
+    // Reads at the same time go in the order they were saved, so they don't trade places each time they're sorted.
+    private static int InOrder(int compared, ChipRead one, ChipRead two) => compared != 0 ? compared : one.ReadId.CompareTo(two.ReadId);
 
     private void OnlyIgnoreBox_Unchecked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.Timing.TimingRawReadsPage", "Manual entries only box checked status changed.");
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        ShowReads();
     }
 
     private void OnlyManualBox_Unchecked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.Timing.TimingRawReadsPage", "Manual entries only box checked status changed.");
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        ShowReads();
     }
 
     private void DeleteButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -244,15 +383,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
                 readsToDelete.AddRange(UpdateListView.SelectedItems.Cast<ChipRead>());
                 database.DeleteChipReads(readsToDelete);
                 database.ResetTimingResultsEvent(theEvent!.Identifier);
-                switch (parent)
-                {
-                    case TimingPage:
-                        PrivateUpdateView();
-                        break;
-                    case MinTimingPage:
-                        SafeModeUpdateView();
-                        break;
-                }
+                ShowChangedReads();
                 parent.NotifyTimingWorker();
             });
     }
@@ -303,15 +434,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        ShowChangedReads();
         parent.NotifyTimingWorker();
     }
 
@@ -331,15 +454,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        ShowChangedReads();
         parent.NotifyTimingWorker();
     }
 
@@ -359,15 +474,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
-        switch (parent)
-        {
-            case TimingPage:
-                PrivateUpdateView();
-                break;
-            case MinTimingPage:
-                SafeModeUpdateView();
-                break;
-        }
+        ShowChangedReads();
         parent.NotifyTimingWorker();
     }
 

@@ -99,6 +99,11 @@ internal sealed class ListColumns
     public event Action? Resized;
     /// <summary>A column was hidden or shown.</summary>
     public event Action? VisibleChanged;
+    /// <summary>The items in the list may show something else now.</summary>
+    public event Action? ItemsChanged;
+
+    /// <summary>Has the rows on screen show their items again, for when something about them changed.</summary>
+    public void RefreshRows() => ItemsChanged?.Invoke();
 
     private List<ListColumn> FindVisible() => [.. All.Where(c => c is { Available: true, Hidden: false })];
 
@@ -288,6 +293,7 @@ internal sealed class ColumnRow<T> : Panel where T : class
         base.OnAttachedToVisualTree(e);
         columns.Resized += InvalidateMeasure;
         columns.VisibleChanged += Build;
+        columns.ItemsChanged += Fill;
         if (!ReferenceEquals(built, columns.Visible))
         {
             Build();
@@ -300,6 +306,7 @@ internal sealed class ColumnRow<T> : Panel where T : class
         base.OnDetachedFromVisualTree(e);
         columns.Resized -= InvalidateMeasure;
         columns.VisibleChanged -= Build;
+        columns.ItemsChanged -= Fill;
     }
 
     protected override Size MeasureOverride(Size availableSize)
