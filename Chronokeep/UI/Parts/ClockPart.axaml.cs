@@ -24,6 +24,7 @@ using Chronokeep.Objects;
 using Chronokeep.UI.Timing.Windows;
 using Chronokeep.UI.Util;
 using System;
+using System.Globalization;
 
 namespace Chronokeep.UI.Parts;
 
@@ -115,7 +116,7 @@ public partial class ClockPart : UserControl
         {
             DateTime countupdown = Constants.Timing.UtcToLocalDate(info.CountUpDownTimestamp, 0);
             CountDatePicker.SelectedDate = countupdown;
-            ChangeCountTimeBox(countupdown.ToString("HH:mm:ss"));
+            ChangeCountTimeBox(countupdown.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
         }
         else if (theEvent.StartSeconds >= 0)
         {
@@ -248,7 +249,7 @@ public partial class ClockPart : UserControl
             }
             else
             {
-                if (!DateTime.TryParse($"{CountDatePicker.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {CountTimeBox.Text!.Replace('_', '0')}", out countDate))
+                if (!DateTime.TryParse($"{CountDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {CountTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out countDate))
                 {
                     countDate = DateTime.Now;
                 }

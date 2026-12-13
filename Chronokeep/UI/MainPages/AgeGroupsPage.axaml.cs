@@ -37,6 +37,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
     private readonly Event? theEvent;
 
     private bool touched;
+    private bool fillingDistances;
     private int currentDistanceId = Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
 
     public AgeGroupsPage(IMainWindow mWindow, IdbInterface database)
@@ -67,6 +68,9 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         {
             return;
         }
+        // The distance picked stays picked, and filling the box isn't picking one.
+        int picked = currentDistanceId;
+        fillingDistances = true;
         DistancesBox.Items.Clear();
         List<Distance> distances = database.GetDistances(theEvent.Identifier);
         distances.Sort();
@@ -79,8 +83,29 @@ public partial class AgeGroupsPage : UserControl, IMainPage
                 Tag = d.Identifier.ToString()
             });
         }
-        DistancesBox.SelectedIndex = 0;
+        DistancesBox.SelectedItem = DistancesBox.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == picked.ToString())
+            ?? DistancesBox.Items.FirstOrDefault();
+        fillingDistances = false;
+        currentDistanceId = SelectedDistance() ?? Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
         DistancesBox.IsVisible = !theEvent.CommonAgeGroups;
+    }
+
+    /// <summary>The distance picked, or null when there aren't any to pick.</summary>
+    private int? SelectedDistance() =>
+        DistancesBox.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out int distanceId) ? distanceId : null;
+
+    /// <summary>
+    /// Gets which distance's age groups are being changed.
+    /// </summary>
+    /// <param name="distanceId">The distance's id, or the one for every distance when they share age groups.</param>
+    /// <returns>False if each distance has its own age groups and there aren't any distances.</returns>
+    private bool TryGetGroupsDistance(out int distanceId)
+    {
+        distanceId = Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
+        if (theEvent!.CommonAgeGroups) return true;
+        if (SelectedDistance() is not int selected) return false;
+        distanceId = selected;
+        return true;
     }
 
     private void UpdateAgeGroupsList()
@@ -95,7 +120,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         if (!theEvent.CommonAgeGroups)
         {
             Log.D("Age groups", "Attempting to figure out which distance we're looking for.");
-            if (int.TryParse(((ComboBoxItem)DistancesBox.SelectedItem!).Tag!.ToString(), out int distanceId))
+            if (SelectedDistance() is int distanceId)
             {
                 Log.D("Age groups", $"Distance found {distanceId}");
                 ageGroups.RemoveAll(x => x.DistanceId != distanceId);
@@ -204,7 +229,8 @@ public partial class AgeGroupsPage : UserControl, IMainPage
     private void Update_Click(object? sender, RoutedEventArgs? e)
     {
         Log.D("UI.MainPages.AgeGroupsPage", "Update age groups button clicked.");
-        if (theEvent == null || theEvent.Identifier < 0)
+        // Without a distance there are no groups here to save.
+        if (theEvent == null || theEvent.Identifier < 0 || !TryGetGroupsDistance(out _))
         {
             return;
         }
@@ -282,16 +308,17 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         {
             return;
         }
-        int divId = Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
-        if (!theEvent.CommonAgeGroups)
+        if (!TryGetGroupsDistance(out int divId))
         {
-            divId = Convert.ToInt32((string)((ComboBoxItem)DistancesBox.SelectedItem!).Tag!);
+            DialogBox.AsyncShow("Add a distance before adding age groups.");
+            return;
         }
         AgeGroupsBox.Items.Add(new AgeGroupPart(this, new AgeGroup(theEvent.Identifier, divId, 0, 0)));
     }
 
     private void Distances_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (fillingDistances || SelectedDistance() is not int selected) return;
         Log.D("UI.MainPages.AgeGroupsPage", "Distance changed.");
         // Save the distance being left, but not on the first selection when the page loads.
         if (e.RemovedItems.Count > 0
@@ -300,7 +327,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
             UpdateDatabase();
         }
         // Change this after updating the database.
-        currentDistanceId = Convert.ToInt32((string)((ComboBoxItem)DistancesBox.SelectedItem!).Tag!);
+        currentDistanceId = selected;
         UpdateAgeGroupsList();
     }
 
@@ -311,10 +338,10 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         {
             return;
         }
-        int divId = Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
-        if (!theEvent.CommonAgeGroups)
+        if (!TryGetGroupsDistance(out int divId))
         {
-            divId = Convert.ToInt32((string)((ComboBoxItem)DistancesBox.SelectedItem!).Tag!);
+            DialogBox.AsyncShow("Add a distance before adding age groups.");
+            return;
         }
         database.RemoveAgeGroups(theEvent.Identifier, divId);
         int increment = 5;

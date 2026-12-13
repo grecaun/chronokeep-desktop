@@ -179,8 +179,48 @@ namespace Chronokeep.Database.SQLite
             command.ExecuteNonQuery();
         }
 
+        /// <summary>
+        /// Two people can't be saved with the same name, address, and birthdate, so entries with the same ones share a person.
+        /// Sets which person an entry belongs to before its details are saved, so that a change to the details is neither
+        /// refused because somebody already has them nor made to someone else in the event.
+        /// </summary>
+        private static void UsePersonWithDetails(Participant person, SQLiteConnection connection)
+        {
+            int known = GetParticipantId(person, connection);
+            if (known == person.Identifier && known > 0) return;
+            // Somebody already has these details, so it's their entry.
+            if (known > 0)
+            {
+                person.Identifier = known;
+                return;
+            }
+            if (person.Identifier > 0)
+            {
+                using SQLiteCommand shared = connection.CreateCommand();
+                shared.CommandText = "SELECT COUNT(*) FROM eventspecific WHERE participant_id=@participant AND event_id=@event AND eventspecific_id<>@eventspecific;";
+                shared.Parameters.AddRange([
+                    new SQLiteParameter("@participant", person.Identifier),
+                    new SQLiteParameter("@event", person.EventSpecific.EventIdentifier),
+                    new SQLiteParameter("@eventspecific", person.EventSpecific.Identifier) ]);
+                if (Convert.ToInt32(shared.ExecuteScalar()) < 1) return;
+            }
+            // Only what makes a person different is needed here. The rest is saved with the update.
+            using SQLiteCommand add = connection.CreateCommand();
+            add.CommandText = "INSERT INTO participants (participant_first, participant_last, participant_street, participant_zip, participant_birthday) " +
+                "VALUES (@first, @last, @street, @zip, @birthdate);";
+            add.Parameters.AddRange([
+                new SQLiteParameter("@first", person.FirstName),
+                new SQLiteParameter("@last", person.LastName),
+                new SQLiteParameter("@street", person.Street),
+                new SQLiteParameter("@zip", person.Zip),
+                new SQLiteParameter("@birthdate", person.Birthdate) ]);
+            add.ExecuteNonQuery();
+            person.Identifier = (int)connection.LastInsertRowId;
+        }
+
         internal static void UpdateParticipant(Participant person, SQLiteConnection connection)
         {
+            UsePersonWithDetails(person, connection);
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE participants SET " +
@@ -223,6 +263,7 @@ namespace Chronokeep.Database.SQLite
             command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE eventspecific SET " +
+                "participant_id=@participantid, " +
                 "distance_id=@distanceId, " +
                 "eventspecific_bib=@bib, " +
                 "eventspecific_checkedin=@checkedin, " +
@@ -242,6 +283,7 @@ namespace Chronokeep.Database.SQLite
                 "eventspecific_removed=@removed " +
                 "WHERE eventspecific_id=@eventspecid";
             command.Parameters.AddRange([
+                    new SQLiteParameter("@participantid", person.Identifier),
                     new SQLiteParameter("@distanceId", person.EventSpecific.DistanceIdentifier),
                     new SQLiteParameter("@bib", person.EventSpecific.Bib),
                     new SQLiteParameter("@checkedin", person.EventSpecific.CheckedIn),

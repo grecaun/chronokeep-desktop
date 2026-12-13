@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:globalization="using:System.Globalization"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="450"
@@ -88,6 +89,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 Margin="2"
                                 IsEnabled="False"/>
             <MaskedTextBox Name="CountTimeBox"
+                           Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                            Mask="00:00:00"
                            Margin="2"
                            VerticalAlignment="Center"

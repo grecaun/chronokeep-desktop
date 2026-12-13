@@ -376,6 +376,14 @@ namespace Chronokeep.Timing.Routines
                             // Ensure when there's separate start finish lines that there is no finish within the ignore period after a start.
                             else if (!theEvent.CommonStartFinish && Constants.Timing.LOCATION_FINISH == read.LocationId && startResult != null)
                             {
+                                // A late distance's times are counted from when the distance it's linked to started.
+                                if (d is { Type: Constants.Timing.DISTANCE_TYPE_LATE }
+                                    && d.LinkedDistance != Constants.Timing.DISTANCE_DUMMYIDENTIFIER
+                                    && dictionary.DistanceStartDict.TryGetValue(d.LinkedDistance, out (long sec, int mill) gun))
+                                {
+                                    minSeconds = gun.sec;
+                                    minMilliseconds = gun.mill;
+                                }
                                 minSeconds += startResult.Seconds + occursWithin;
                                 minMilliseconds += startResult.Milliseconds;
                                 if (minMilliseconds >= 1000)

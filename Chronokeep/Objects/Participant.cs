@@ -728,6 +728,8 @@ namespace Chronokeep.Objects
 
         public void CopyFrom(Participant other)
         {
+            // Saving can change which person an entry belongs to.
+            Identifier = other.Identifier;
             EventSpecific.CopyFrom(other.EventSpecific);
             FirstName = other.FirstName;
             LastName = other.LastName;

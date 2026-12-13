@@ -250,6 +250,7 @@ public partial class SettingsPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.SettingsPage", hard ? "Error rebuilding database." : "Error resetting database.");
+            DialogBox.AsyncShow(hard ? "Unable to rebuild the database." : "Unable to reset the database.");
         }
         finally
         {

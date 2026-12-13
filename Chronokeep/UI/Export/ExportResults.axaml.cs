@@ -632,7 +632,7 @@ public partial class ExportResults : ChronokeepWindow
         IDataExporter exporter;
         string extension = Path.GetExtension(path);
         Log.D("UI.Export.ExportResults", $"Extension is '{extension}'");
-        if (extension.Contains("xls", StringComparison.CurrentCulture))
+        if (extension.Contains("xls", StringComparison.OrdinalIgnoreCase))
         {
             exporter = new ExcelExporter();
         }

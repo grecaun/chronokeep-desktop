@@ -60,6 +60,7 @@ namespace Chronokeep.Network.Registration
         private readonly ConcurrentQueue<Socket> failedClients = [];
         private const int SendTimeout = 5000;
         private readonly Dictionary<Socket, StringBuilder> bufferDictionary = [];
+        private readonly Dictionary<Socket, Decoder> decoderDictionary = [];
         private readonly Dictionary<string, Distance> distanceDictionary = [];
 
         [GeneratedRegex(@"^[^\n]*\n")]
@@ -205,7 +206,9 @@ namespace Chronokeep.Network.Registration
                             }
                             else
                             {
-                                string msg = Encoding.UTF8.GetString(recvd, 0, numRecvd);
+                                // A letter can be split between two receives, so the decoder keeps the first part of it.
+                                char[] decoded = new char[Encoding.UTF8.GetMaxCharCount(numRecvd)];
+                                string msg = new(decoded, 0, decoderDictionary[sock].GetChars(recvd, 0, numRecvd, decoded, 0));
                                 StringBuilder buffer = bufferDictionary[sock];
                                 buffer.Append(msg);
                                 Log.D("Network.Registration.RegistrationWorker", $"Message received: {msg.Trim()}");
@@ -326,17 +329,7 @@ namespace Chronokeep.Network.Registration
                                                     else
                                                     {
                                                         HashSet<string> bibs = [updatedPart.Bib, addReq.Participant.Bib.Trim()];
-                                                        updatedPart.Update(
-                                                            addReq.Participant.FirstName,
-                                                            addReq.Participant.LastName,
-                                                            addReq.Participant.Gender,
-                                                            addReq.Participant.Birthdate,
-                                                            tDist,
-                                                            addReq.Participant.Bib,
-                                                            addReq.Participant.SmsEnabled,
-                                                            addReq.Participant.Mobile
-                                                            );
-                                                        if (addReq.Participant.CheckedIn) updatedPart.EventSpecific.CheckIn();
+                                                        Change(updatedPart, addReq.Participant, tDist);
                                                         database.UpdateParticipant(updatedPart);
                                                         ParticipantsChanged(theEvent, bibs);
                                                     }
@@ -415,34 +408,14 @@ namespace Chronokeep.Network.Registration
                                                             {
                                                                 Log.D("Network.Registration.RegistrationWorker", $"Updated Part - Bib: {part.Bib}");
                                                                 bibs.UnionWith([updatedPart.Bib, part.Bib.Trim()]);
-                                                                updatedPart.Update(
-                                                                    part.FirstName,
-                                                                    part.LastName,
-                                                                    part.Gender,
-                                                                    part.Birthdate,
-                                                                    distance,
-                                                                    part.Bib,
-                                                                    part.SmsEnabled,
-                                                                    part.Mobile
-                                                                );
-                                                                if (part.CheckedIn) updatedPart.EventSpecific.CheckIn();
+                                                                Change(updatedPart, part, distance);
                                                                 updParts.Add(updatedPart);
                                                             }
                                                             else if (partDictionary.TryGetValue((part.FirstName, part.LastName, part.Birthdate, part.Distance), out Objects.Participant? oldTwo))
                                                             {
                                                                 Log.D("Network.Registration.RegistrationWorker", $"Updated Part2 - Bib: {part.Bib}");
                                                                 bibs.UnionWith([oldTwo.Bib, part.Bib.Trim()]);
-                                                                oldTwo.Update(
-                                                                    part.FirstName,
-                                                                    part.LastName,
-                                                                    part.Gender,
-                                                                    part.Birthdate,
-                                                                    distance,
-                                                                    part.Bib,
-                                                                    part.SmsEnabled,
-                                                                    part.Mobile
-                                                                );
-                                                                if (part.CheckedIn) oldTwo.EventSpecific.CheckIn();
+                                                                Change(oldTwo, part, distance);
                                                                 updParts.Add(oldTwo);
                                                             }
                                                         }
@@ -567,6 +540,7 @@ namespace Chronokeep.Network.Registration
             BlockingCollection<string> queue = [];
             clients.Add(sock);
             bufferDictionary[sock] = new StringBuilder();
+            decoderDictionary[sock] = Encoding.UTF8.GetDecoder();
             sendQueues[sock] = queue;
             Thread sender = new(() => SendQueued(sock, queue)) { IsBackground = true, Name = "Registration sender" };
             sender.Start();
@@ -576,6 +550,7 @@ namespace Chronokeep.Network.Registration
         {
             clients.Remove(sock);
             bufferDictionary.Remove(sock);
+            decoderDictionary.Remove(sock);
             if (sendQueues.Remove(sock, out BlockingCollection<string>? queue))
             {
                 queue.CompleteAdding();
@@ -637,6 +612,31 @@ namespace Chronokeep.Network.Registration
         }
 
         // Results are worked out again if anyone who's been read was added or changed.
+        /// <summary>
+        /// Gives a person the details sent by a registration app. If that changes any, they're marked as changed here so
+        /// downloading participants doesn't put the old ones back.
+        /// </summary>
+        private static void Change(Objects.Participant person, Participant sent, Distance distance)
+        {
+            Objects.Participant before = person.Clone();
+            person.Update(
+                sent.FirstName,
+                sent.LastName,
+                sent.Gender,
+                sent.Birthdate,
+                distance,
+                sent.Bib,
+                sent.SmsEnabled,
+                sent.Mobile
+            );
+            if (!person.Matches(before) || person.Birthdate != before.Birthdate || person.EventSpecific.SmsEnabled != before.EventSpecific.SmsEnabled)
+            {
+                person.EventSpecific.Version += 1;
+            }
+            // Checking in isn't a change to their details, and downloads never undo it.
+            if (sent.CheckedIn) person.EventSpecific.CheckIn();
+        }
+
         private void ParticipantsChanged(Event theEvent, HashSet<string> bibs)
         {
             bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);

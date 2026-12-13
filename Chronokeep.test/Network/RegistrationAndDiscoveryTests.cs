@@ -161,6 +161,48 @@ namespace Chronokeep.Test.Network
             }
         }
 
+        private static string Person(string id, string bib, string first) =>
+            $$"""{"id":"{{id}}","bib":"{{bib}}","first":"{{first}}","last":"Runner","birthdate":"1990/01/02","gender":"Woman","distance":"5K","mobile":"","sms":false,"apparel":""}""";
+
+        [Fact]
+        public void Accented_names_are_kept_however_the_message_is_split()
+        {
+            string people = string.Join(",", Enumerable.Range(1, 200).Select(i => Person("", i.ToString(), $"Éé{i}ñöü{new string('é', i % 7)}")));
+
+            Connect().Send($$"""{"command":"participant_add_update","participants":[{{people}}]}""");
+
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Count == 200));
+            Assert.DoesNotContain(Db.GetParticipants(theEvent.Identifier), p => p.FirstName.Contains('\uFFFD'));
+        }
+
+        [Theory]
+        [InlineData("participant_update")]
+        [InlineData("participant_add_update")]
+        public void A_change_from_the_app_counts_as_edited_here(string command)
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            string Message(string bib)
+            {
+                string person = Person(p.EventSpecific.Identifier.ToString(), bib, "Jane");
+                return command == "participant_update"
+                    ? $$"""{"command":"{{command}}","participant":{{person}}}"""
+                    : $$"""{"command":"{{command}}","participants":[{{person}}]}""";
+            }
+            EventSpecific Saved() => Db.GetParticipants(theEvent.Identifier)[0].EventSpecific;
+            App app = Connect();
+
+            app.Send(Message("70"));
+            Assert.True(WaitFor(() => Saved().Bib == "70"));
+            Assert.True(Saved().UploadedVersion < Saved().Version);
+
+            // Sending the same details again isn't another edit.
+            int version = Saved().Version;
+            app.Send(Message("70"));
+            app.Send(Message("71"));
+            Assert.True(WaitFor(() => Saved().Bib == "71"));
+            Assert.Equal(version + 1, Saved().Version);
+        }
+
         [Fact]
         public void Connect_RepliesWithTheServerName()
         {

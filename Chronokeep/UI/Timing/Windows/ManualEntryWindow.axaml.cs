@@ -25,6 +25,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Util;
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -201,7 +202,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
             }
             else
             {
-                time = DateTime.Parse($"{DateBox.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} 00:00:00.000");
+                time = DateTime.Parse($"{DateBox.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} 00:00:00.000", CultureInfo.InvariantCulture);
                 if (hours > 23)
                 {
                     hours = 23;
@@ -255,7 +256,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
         }
         else
         {
-            time = DateTime.Parse($"{DateBox.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} 00:00:00.000");
+            time = DateTime.Parse($"{DateBox.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} 00:00:00.000", CultureInfo.InvariantCulture);
             if (hours > 23)
             {
                 hours = 23;

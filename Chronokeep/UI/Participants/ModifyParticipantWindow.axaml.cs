@@ -499,7 +499,11 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         {
             offendingBib = database.GetParticipantBib(theEvent!.Identifier, newPart.Bib);
         }
-        if (offendingBib != null && newPart.Identifier != offendingBib.Identifier)
+        // People with the same name and no other details are saved as the same person, so their entries are compared. One
+        // person can also have two entries that share a bib, which is only asked about when the bib is being changed.
+        bool samePerson = offendingBib != null && newPart.Identifier == offendingBib.Identifier;
+        if (offendingBib != null && newPart.EventSpecific.Identifier != offendingBib.EventSpecific.Identifier
+            && (!samePerson || (!offendingBib.EventSpecific.IsRemoved && newPart.Bib != person.Bib)))
         {
             // bib is taken - person object holds old bib #
             bool modifyBibs = false;
@@ -510,13 +514,18 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
                 () =>
                 {
                     modifyBibs = true;
-                    offendingBib.EventSpecific.Bib = person.EventSpecific.Bib;
+                    string oldBib = person.EventSpecific.Bib;
                     string newBib = newPart.EventSpecific.Bib;
-                    newPart.EventSpecific.Bib = Constants.Timing.CHIPREAD_DUMMYBIB;
                     // Both participants are being updated, so increment their version numbers.
                     newPart.EventSpecific.Version += 1;
                     offendingBib.EventSpecific.Version += 1;
-                    //database.UpdateParticipant(newPart);
+                    // One person can't have two entries with the same bib, even for a moment, or one replaces the other.
+                    if (samePerson)
+                    {
+                        newPart.EventSpecific.Bib = $"swap-{newPart.EventSpecific.Identifier}";
+                        database.UpdateParticipant(newPart);
+                    }
+                    offendingBib.EventSpecific.Bib = oldBib;
                     database.UpdateParticipant(offendingBib);
                     newPart.EventSpecific.Bib = newBib;
                     database.UpdateParticipant(newPart);

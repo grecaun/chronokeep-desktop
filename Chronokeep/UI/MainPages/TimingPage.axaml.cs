@@ -104,7 +104,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private int selectedWave = -1;
     private readonly List<TimeRelativeWave> relativeToWaveList = [];
 
-    [GeneratedRegex(@"[^a-z0-9\-]")]
+    [GeneratedRegex(@"[^\p{L}\p{M}\p{N}\-.]")]
     private static partial Regex FileSaveRegex();
 
     private readonly bool loaded;
@@ -899,11 +899,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             // Get results to upload.
             List<TimeResult> results = database.GetNonUploadedResults(theEvent.Identifier);
-            // Remove all results to upload that don't have a place set, are not DNF/DNS results, and are also not start times.
-            results.RemoveAll(x => x.Place < 1
-                                   && x.Status != Constants.Timing.TIMERESULT_STATUS_DNF
-                                   && x.Status != Constants.Timing.TIMERESULT_STATUS_DNS
-                                   && x.SegmentId != Constants.Timing.SEGMENT_START);
+            // Leave out results that are still waiting for a place.
+            results.RemoveAll(x => !ApiController.IsReady(x));
             if (results.Count < 1)
             {
                 Log.D("UI.MainPages.TimingPage", "Nothing to upload.");
@@ -1007,7 +1004,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private async void StartRaceClick(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Starting race.");
-        StartTime.Text = DateTime.Now.ToString("HH:mm:ss.fff");
+        StartTime.Text = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsEnabled = true;
         ElapsedRelativeToBox.IsVisible = waves.Count > 1;
@@ -1104,6 +1101,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             {
                 Log.E("UI.MainPages.TimingPage", "Something went wrong when trying to read the CSV file.");
                 Log.E("UI.MainPages.TimingPage", ex.StackTrace!);
+                DialogBox.AsyncShow("Unable to read the log.");
             }
         }
         catch (Exception)
@@ -1177,13 +1175,14 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             // Multiple locations, save each individually.
             else
             {
+                HashSet<string> used = [];
                 foreach (string key in locationReadDict.Keys)
                 {
                     List<object[]> data = [];
                     data.AddRange(locationReadDict[key].Select(read => (object[])[read.Status, read.ChipNumber, read.Seconds, read.Milliseconds, read.TimeSeconds, read.TimeMilliseconds, read.Antenna, read.Reader, read.Box, read.LogId, read.Rssi, read.IsRewind, read.ReaderTime, read.StartTime, read.ReadBib, read.Type]));
                     CsvExporter exporter = new();
                     exporter.SetData(headers, data);
-                    string outFileName = LocationLogPath(file.TryGetLocalPath()!, key);
+                    string outFileName = LocationLogPath(file.TryGetLocalPath()!, key, used);
                     Log.D("UI.MainPages.TimingPage", $"Saving file to: {outFileName}");
                     exporter.ExportData(outFileName);
                 }
@@ -1193,6 +1192,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         catch (Exception)
         {
             Log.D("UI.MainPages.TimingPage", "Error saving log.");
+            DialogBox.AsyncShow("Unable to save the log.");
         }
     }
 
@@ -1201,10 +1201,18 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     /// </summary>
     /// <param name="chosenPath">The file picked in the save window.</param>
     /// <param name="locationName">The location the reads are from.</param>
+    /// <param name="used">The names already given to this log's other locations. The one returned is added.</param>
     /// <returns>A file in the same folder with the location's name added to the front of the file's name.</returns>
-    internal static string LocationLogPath(string chosenPath, string locationName)
+    internal static string LocationLogPath(string chosenPath, string locationName, HashSet<string> used)
     {
-        string location = FileSaveRegex().Replace(locationName.ToLower(), "");
+        // A name can't start with a period, which would hide the file.
+        string name = FileSaveRegex().Replace(locationName.ToLowerInvariant(), "").TrimStart('.');
+        if (name.Length < 1) name = "location";
+        string location = name;
+        for (int i = 2; !used.Add(location); i++)
+        {
+            location = $"{name}-{i}";
+        }
         return Path.Combine(Path.GetDirectoryName(chosenPath) ?? "", $"{location}-{Path.GetFileName(chosenPath)}");
     }
 
@@ -1309,8 +1317,24 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         TimingFrame.Content = subPage;
     }
 
+    /// <summary>Lets results be uploaded again after recalculating.</summary>
+    private static Task AllowUploads() => Task.Run(() =>
+    {
+        int counter = 0;
+        while (!ApiController.SetUploadableTrue(UploadTimer))
+        {
+            counter++;
+            if (counter > 5)
+            {
+                break;
+            }
+        }
+    });
+
     private async void Recalculate_Click(object? sender, RoutedEventArgs e)
     {
+        // Whether uploads are stopped and haven't been allowed again yet.
+        bool stopped = false;
         try
         {
             Log.D("UI.MainPages.TimingPage", "Recalculate results clicked.");
@@ -1322,6 +1346,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             alreadyRecalculating = true;
             if (ApiController.SetUploadableFalse(UploadTimer))
             {
+                stopped = true;
                 bool canRecalculate = await Task.Run(() =>
                 {
                     int counter = 0;
@@ -1342,18 +1367,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
                 });
                 if (!canRecalculate)
                 {
-                    await Task.Run(() =>
-                    {
-                        int counter = 0;
-                        while (!ApiController.SetUploadableTrue(UploadTimer))
-                        {
-                            counter++;
-                            if (counter > 5)
-                            {
-                                break;
-                            }
-                        }
-                    });
+                    stopped = false;
+                    await AllowUploads();
                     RecalculateButton.Content = "Recalculate";
                     alreadyRecalculating = false;
                     DialogBox.AsyncShow("Unable to recalculate results.");
@@ -1406,18 +1421,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             // the auto uploader to start uploading any more results so we don't upload
             // old results over our brand-new results.
             database.ResetTimingResultsEvent(theEvent.Identifier);
-            await Task.Run(() =>
-            {
-                int counter = 0;
-                while (!ApiController.SetUploadableTrue(UploadTimer))
-                {
-                    counter++;
-                    if (counter > 5)
-                    {
-                        break;
-                    }
-                }
-            });
+            stopped = false;
+            await AllowUploads();
             RecalculateButton.Content = "Recalculate";
             alreadyRecalculating = false;
             UpdateSubView();
@@ -1427,6 +1432,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         catch (Exception)
         {
             Log.D("UI.MainPages.TimingPage", "Error recalculating.");
+            if (stopped) await AllowUploads();
+            RecalculateButton.Content = "Recalculate";
+            alreadyRecalculating = false;
+            DialogBox.AsyncShow("Unable to recalculate results.");
         }
     }
 

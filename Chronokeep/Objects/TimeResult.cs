@@ -780,7 +780,9 @@ namespace Chronokeep.Objects
             return other != null && EventSpecificId == other.EventSpecificId
                 && LocationId == other.LocationId
                 && SegmentId == other.SegmentId
-                && Occurrence == other.Occurrence;
+                && Occurrence == other.Occurrence
+                // Chips and bibs that aren't anybody's all share the same person, so this tells them apart.
+                && UnknownId == other.UnknownId;
         }
 
         public void UpdateEvent(Event newEvent)

@@ -294,6 +294,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where Chronokeep crashed if it was opened on a Mac while the screen was off. It now turns the screen on.</li>
                             <li>Fixed an issue where the blank part of the buttons on the left side of the main window didn't always react to the mouse, and links on the Timing and About pages flickered under it.</li>
                             <li>Fixed an issue where picking a reader on the raw reads page emptied the list of readers and didn't show only that reader's reads.</li>
+                            <li>Results for people in Not Ranked distances are now uploaded to the website, without a place.</li>
+                            <li>Fixed an issue where a late read from the first hour of a backyard ultra didn't score the event again, which could leave a runner marked DNF.</li>
+                            <li>Fixed an issue where fast finishers in a late start distance could be ignored as finishing too soon when the start and finish were separate.</li>
+                            <li>Fixed an issue where changing someone's details to match a person already in the database was lost after a restart, and where naming or giving a bib to one of two people with the same details changed or removed the other.</li>
+                            <li>Fixed several issues on computers that use a comma for decimals or a period in times: Start Race didn't save the start, and setting wave starts cleared them.</li>
+                            <li>Fixed an issue where changes from the registration app could be undone by downloading participants, and accented names could be garbled.</li>
+                            <li>Fixed an issue where downloading participants didn't update results for people already scored, and changes made during an upload were marked as uploaded.</li>
+                            <li>Fixed an issue where saving a log with several locations could save one location over another.</li>
+                            <li>Fixed an issue where one unreadable line stopped a log from being imported. It's skipped now, and Chronokeep says how many were.</li>
+                            <li>Fixed an issue where the age groups page showed an error when each distance had its own age groups.</li>
+                            <li>Fixed an issue where unknown chips could lose their start, and where Chronokeep could keep running after it was closed while downloading remote reads.</li>
+                            <li>Fixed an issue where the participants page paused with thousands of participants.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

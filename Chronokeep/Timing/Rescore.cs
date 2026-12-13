@@ -69,7 +69,7 @@ namespace Chronokeep.Timing
                     // A read from before one that's already been scored, unless it's from before their start.
                     case Constants.Timing.CHIPREAD_STATUS_NONE:
                         if (lastScored.TryGetValue(person, out DateTime last) && read.Time < last
-                            && !dictionary.DnsBibs.Contains(read.Bib) && !IsBeforeStart(read, dictionary))
+                            && !dictionary.DnsBibs.Contains(read.Bib) && !IsBeforeStart(theEvent, read, dictionary))
                         {
                             Log.D("Timing.Rescore", "Late read found.");
                             return true;
@@ -141,6 +141,44 @@ namespace Chronokeep.Timing
             return false;
         }
 
+        /// <summary>
+        /// Gets the bib and what scoring uses about everyone, to compare with after downloading people.
+        /// </summary>
+        public static Dictionary<int, (string Bib, string Details)> GetPeople(Event theEvent, IdbInterface database)
+        {
+            Dictionary<int, (string, string)> output = [];
+            foreach (Participant person in database.GetParticipants(theEvent.Identifier))
+            {
+                output[person.EventSpecific.Identifier] = (person.Bib,
+                    $"{person.Bib}\u001f{person.FirstName}\u001f{person.LastName}\u001f{person.Gender}\u001f{person.Birthdate}\u001f{person.EventSpecific.DistanceIdentifier}\u001f{person.EventSpecific.IsRemoved}");
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Checks if people with reads were added, changed, or removed, so their results have to be worked out again.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="before">Everyone before the change, from <see cref="GetPeople"/>.</param>
+        /// <returns>True if the event needs to be scored again.</returns>
+        public static bool PeopleChanged(Event theEvent, IdbInterface database, Dictionary<int, (string Bib, string Details)> before)
+        {
+            Dictionary<int, (string Bib, string Details)> after = GetPeople(theEvent, database);
+            HashSet<string> bibs = [];
+            foreach (int id in before.Keys.Union(after.Keys))
+            {
+                bool was = before.TryGetValue(id, out (string Bib, string Details) old);
+                bool still = after.TryGetValue(id, out (string Bib, string Details) now);
+                if (was && still && old.Details == now.Details) continue;
+                if (was) bibs.Add(old.Bib);
+                if (still) bibs.Add(now.Bib);
+            }
+            bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);
+            bibs.Remove("");
+            return bibs.Count > 0 && database.GetChipReads(theEvent.Identifier).Exists(read => bibs.Contains(read.Bib));
+        }
+
         private static string Identifier(ChipRead read)
         {
             string output = "";
@@ -155,10 +193,12 @@ namespace Chronokeep.Timing
             return output;
         }
 
-        private static bool IsBeforeStart(ChipRead read, TimingDictionary dictionary)
+        private static bool IsBeforeStart(Event theEvent, ChipRead read, TimingDictionary dictionary)
         {
             (long Seconds, int Milliseconds) start = dictionary.DistanceStartDict[0];
-            if (dictionary.ParticipantBibDictionary.TryGetValue(read.Bib, out Participant? person)
+            // The start offset of a backyard ultra is its interval, so everyone there starts with the event.
+            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType
+                && dictionary.ParticipantBibDictionary.TryGetValue(read.Bib, out Participant? person)
                 && dictionary.DistanceStartDict.TryGetValue(person.EventSpecific.DistanceIdentifier, out (long Seconds, int Milliseconds) distanceStart))
             {
                 start = distanceStart;

@@ -168,6 +168,19 @@ namespace Chronokeep.Timing.API
         }
 
         /// <summary>
+        /// Checks if a result is finished being worked out. Results get their place after they're saved, so one without
+        /// a place is still waiting for it unless it never gets one.
+        /// </summary>
+        /// <param name="result">The result.</param>
+        /// <returns>True if the result can be uploaded.</returns>
+        internal static bool IsReady(TimeResult result) =>
+            result.Place > 0
+            || result.Status is Constants.Timing.TIMERESULT_STATUS_DNF or Constants.Timing.TIMERESULT_STATUS_DNS
+            || Constants.Timing.SEGMENT_START == result.SegmentId
+            // People in a not ranked distance never take a place.
+            || (Constants.Timing.DISTANCE_TYPE_NOT_RANKED == result.Type && Constants.Timing.TIMERESULT_STATUS_NONE != result.Status);
+
+        /// <summary>
         /// Checks if a result is one we want on the website.
         /// </summary>
         /// <param name="theEvent">The event.</param>
@@ -534,11 +547,8 @@ namespace Chronokeep.Timing.API
                         await SendChangedDistances(api, eventIds, database, theEvent);
                         // Get results to upload.
                         List<TimeResult> results = database.GetNonUploadedResults(theEvent.Identifier);
-                        // Remove all results to upload that don't have a place set, are not DNF/DNS results, and are also not start times.
-                        results.RemoveAll(x => x.Place < 1
-                                               && x.Status != Constants.Timing.TIMERESULT_STATUS_DNF
-                                               && x.Status != Constants.Timing.TIMERESULT_STATUS_DNS
-                                               && x.SegmentId != Constants.Timing.SEGMENT_START);
+                        // Leave out results that are still waiting for a place.
+                        results.RemoveAll(x => !IsReady(x));
                         Log.D("API.APIController", $"Results count: {results.Count}");
                         bool upload = false;
                         if (ApiLock.TryEnter(3000))

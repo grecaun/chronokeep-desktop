@@ -29,6 +29,7 @@ using Chronokeep.Network.API;
 using Chronokeep.Network.Runsignup;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Timing;
 using Chronokeep.UI.Import;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Util;
@@ -118,31 +119,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
             }
             // Conflicts are found before the list is shown so their rows can be tinted.
             conflicts.Clear();
-            HashSet<(int, int)> conflictParticipantIdentifiers = [];
-            // Removed entries (an old transfer, a changed bib) aren't conflicts with the people who replaced them.
-            List<Participant> inRace = [.. allParticipants.Where(p => !p.EventSpecific.IsRemoved)];
-            foreach (Participant outer in inRace)
-            {
-                foreach (Participant inner in inRace)
-                {
-                    if (outer.Equals(inner)) continue;
-                    // Check for bib conflicts
-                    // Check if the bib matches (and isn't empty string) and they don't have the same Basic (FirstName, LastName, Gender, and Birthday) values.
-                    if ((outer.Bib.Equals(inner.Bib, StringComparison.OrdinalIgnoreCase) && outer.Bib.Length > 0 && !outer.IsBasicMatch(inner))
-                        // Or they do have the same Basic Values but their Distance or Bib has changed.
-                        || (outer.IsBasicMatch(inner) && !(outer.Distance.Equals(inner.Distance, StringComparison.OrdinalIgnoreCase) && outer.Bib.Equals(inner.Bib, StringComparison.OrdinalIgnoreCase))))
-                    {
-                        // 
-                        if (!conflictParticipantIdentifiers.Contains((outer.Identifier, inner.Identifier))) {
-                            conflicts.Add(outer);
-                            conflicts.Add(inner);
-                        }
-                        // Add both values to the list of conflicts so it always matches the previous line when checked later.
-                        conflictParticipantIdentifiers.Add((outer.Identifier, inner.Identifier));
-                        conflictParticipantIdentifiers.Add((inner.Identifier, outer.Identifier));
-                    }
-                }
-            }
+            conflicts.AddRange(FindConflicts(allParticipants));
             // By entry rather than object: filtering by distance loads its own copies of each participant.
             conflictEntries.Clear();
             conflictEntries.UnionWith(conflicts.Select(p => p.EventSpecific.Identifier));
@@ -162,6 +139,60 @@ public partial class ParticipantsPage : UserControl, IMainPage
         {
             Log.D("UI.MainPages.ParticipantsPage", "Error updating view.");
         }
+    }
+
+    /// <summary>
+    /// Finds entries that share a bib but are different people, or are the same person with another distance or bib.
+    /// </summary>
+    /// <param name="people">Everyone in the event.</param>
+    /// <returns>The entries in pairs, one after the other.</returns>
+    internal static List<Participant> FindConflicts(List<Participant> people)
+    {
+        List<Participant> output = [];
+        // Removed entries (an old transfer, a changed bib) aren't conflicts with the people who replaced them.
+        List<Participant> inRace = [.. people.Where(p => !p.EventSpecific.IsRemoved)];
+        // Only people with the same bib or the same details can conflict, so nobody else has to be compared.
+        static string Details(Participant p) => string.Join('\u001f', p.FirstName, p.LastName, p.Gender, p.Birthdate);
+        Dictionary<string, List<int>> byBib = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<int>> byDetails = new(StringComparer.OrdinalIgnoreCase);
+        static void Add(Dictionary<string, List<int>> groups, string key, int index)
+        {
+            if (!groups.TryGetValue(key, out List<int>? group))
+            {
+                groups[key] = group = [];
+            }
+            group.Add(index);
+        }
+        for (int i = 0; i < inRace.Count; i++)
+        {
+            if (inRace[i].Bib.Length > 0) Add(byBib, inRace[i].Bib, i);
+            Add(byDetails, Details(inRace[i]), i);
+        }
+        HashSet<(int, int)> found = [];
+        foreach (Participant outer in inRace)
+        {
+            List<int> sameBib = outer.Bib.Length > 0 ? byBib[outer.Bib] : [];
+            List<int> sameDetails = byDetails[Details(outer)];
+            if (sameBib.Count < 2 && sameDetails.Count < 2) continue;
+            foreach (Participant inner in sameBib.Union(sameDetails).Order().Select(i => inRace[i]))
+            {
+                if (outer.Equals(inner)) continue;
+                bool samePerson = outer.IsBasicMatch(inner);
+                bool sameEntry = outer.Distance.Equals(inner.Distance, StringComparison.OrdinalIgnoreCase)
+                    && outer.Bib.Equals(inner.Bib, StringComparison.OrdinalIgnoreCase);
+                // Either someone else has the bib, or they're in the race twice.
+                if (samePerson && sameEntry) continue;
+                // Each pair is only listed once.
+                if (!found.Contains((outer.Identifier, inner.Identifier)))
+                {
+                    output.Add(outer);
+                    output.Add(inner);
+                }
+                found.Add((outer.Identifier, inner.Identifier));
+                found.Add((inner.Identifier, outer.Identifier));
+            }
+        }
+        return output;
     }
 
     private void UpdateDistancesBox()
@@ -246,7 +277,13 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 Log.D("UI.MainPages.ParticipantsPage", $"{newPersons.Count} total participants downloaded.");
                 // Merging and saving runs off the UI thread so the window stays usable.
                 Event downloadEvent = theEvent;
-                await Task.Run(() => ChronokeepParticipantSource.Download(database, downloadEvent, newPersons));
+                bool rescore = await Task.Run(() =>
+                {
+                    Dictionary<int, (string, string)> before = Rescore.GetPeople(downloadEvent, database);
+                    ChronokeepParticipantSource.Download(database, downloadEvent, newPersons);
+                    return Rescore.PeopleChanged(downloadEvent, database, before);
+                });
+                ScoreAgain(downloadEvent, rescore);
                 ApiStatus.Text = $"{newPersons.Count} participants downloaded";
                 ApiStatus.IsVisible = true;
             }
@@ -299,6 +336,8 @@ public partial class ParticipantsPage : UserControl, IMainPage
             AppSetting programId = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
             string uniqueId = $"{programId.Value}-";
             upParticipants.AddRange(participants.Select(part => new ApiPerson(part, uniqueId)));
+            // The versions being sent. Someone can be edited during the upload, and that edit isn't part of it.
+            List<(Participant Person, int Version)> sent = [.. participants.Select(part => (part, part.EventSpecific.Version))];
             Log.D("UI.MainPages.ParticipantsPage", $"BibChips count: {bibChips.Count}");
             upBibChips.AddRange(bibChips.Select(bc => new BibChip() { Bib = bc.Bib, Chip = bc.Chip, }));
             Log.D("UI.MainPages.ParticipantsPage", $"Attempting to upload {upParticipants.Count} participants.");
@@ -339,10 +378,10 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 Log.D("UI.MainPages.TimingPage", $"Total: {total} Count: {response.Count}");
                 Log.D("UI.MainPages.TimingPage", $"Upload finished. Count total: {total}");
             }
-            foreach (Participant part in participants)
+            foreach ((Participant part, int version) in sent)
             {
                 // record the version number that we uploaded, should default to 0 for anything we haven't touched
-                part.EventSpecific.UploadedVersion = part.EventSpecific.Version;
+                part.EventSpecific.UploadedVersion = version;
             }
             database.UpdateParticipants(participants);
             Log.D("UI.MainPages.ParticipantsPage", $"Attempting to upload {upBibChips.Count} BibChips.");
@@ -415,7 +454,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 SuggestedStartLocation = startingFolder,
             });
             if (files.Count <= 0) return;
-            string ext = Path.GetExtension(files[0].Name);
+            string ext = Path.GetExtension(files[0].Name).ToLowerInvariant();
             Log.D("UI.MainPages.ParticipantsPage", $"Extension found: {ext}");
             try
             {
@@ -521,7 +560,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         IDataExporter? exporter;
         string extension = Path.GetExtension(path);
         Log.D("UI.MainPages.ParticipantsPage", $"Extension is '{extension}'");
-        if (extension.Contains("xls", StringComparison.CurrentCulture))
+        if (extension.Contains("xls", StringComparison.OrdinalIgnoreCase))
         {
             exporter = new ExcelExporter();
         }
@@ -855,6 +894,19 @@ public partial class ParticipantsPage : UserControl, IMainPage
         }
     }
 
+    /// <summary>
+    /// Lets scoring know people were downloaded. When that changed someone already scored, everyone is scored again.
+    /// </summary>
+    private void ScoreAgain(Event downloadEvent, bool rescore)
+    {
+        if (rescore)
+        {
+            database.ResetTimingResultsEvent(downloadEvent.Identifier);
+            mWindow.NetworkClearResults();
+        }
+        mWindow.NotifyTimingWorker();
+    }
+
     private bool downloadingRunsignup;
 
     /// <summary>
@@ -870,12 +922,14 @@ public partial class ParticipantsPage : UserControl, IMainPage
         {
             // The download is async and does its saving off the UI thread, so the window stays usable.
             // Steps can be reported from other threads, so they come back through the dispatcher.
+            Event downloadEvent = theEvent;
+            Dictionary<int, (string, string)> before = await Task.Run(() => Rescore.GetPeople(downloadEvent, database));
             RsuDownloadSummary summary = await Network.Runsignup.RunsignupDownload.Download(database, theEvent,
                 step => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (downloadingRunsignup) RunsignupDownload.Content = step;
                 }));
-            mWindow.NotifyTimingWorker();
+            ScoreAgain(downloadEvent, await Task.Run(() => Rescore.PeopleChanged(downloadEvent, database, before)));
             RunsignupStatus.Text = $"{summary.Downloaded} participants downloaded";
             ToolTip.SetTip(RunsignupStatus, summary.Describe());
             RunsignupStatus.IsVisible = true;

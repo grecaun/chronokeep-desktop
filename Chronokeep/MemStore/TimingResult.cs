@@ -324,10 +324,9 @@ namespace Chronokeep.MemStore
                 {
                     foreach (TimeResult changed in results)
                     {
-                        foreach (TimeResult toChange in timingResults.Values.Where(toChange => changed.Equals(toChange)))
+                        if (timingResults.TryGetValue((changed.EventSpecificId, changed.LocationId, changed.Occurrence, changed.UnknownId), out TimeResult? toChange))
                         {
                             toChange.Uploaded = changed.Uploaded;
-                            break;
                         }
                     }
                 }

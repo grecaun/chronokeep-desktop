@@ -24,6 +24,7 @@ using Chronokeep.Objects;
 using Chronokeep.Timing.Interfaces;
 using Chronokeep.UI.Util;
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using Chronokeep.Constants;
 
@@ -90,13 +91,15 @@ public partial class RewindWindow : ChronokeepWindow
 
     private void Rewind_Click(object sender, RoutedEventArgs e)
     {
-        if (!DateTime.TryParse($"{FromDate.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {FromTime.Text!.Replace('_', '0')}", out DateTime from))
+        if (!DateTime.TryParse($"{FromDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {FromTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime from))
         {
-            from = DateTime.Now;
+            DialogBox.AsyncShow("The start time isn't a valid time of day.");
+            return;
         }
-        if (!DateTime.TryParse($"{ToDate.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {ToTime.Text!.Replace('_', '0')}", out DateTime to))
+        if (!DateTime.TryParse($"{ToDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {ToTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime to))
         {
-            to = DateTime.Now;
+            DialogBox.AsyncShow("The end time isn't a valid time of day.");
+            return;
         }
         if (system.Type is Readers.SYSTEM_IPICO or Readers.SYSTEM_IPICO_LITE)
         {

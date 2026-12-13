@@ -22,6 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -118,11 +119,53 @@ public partial class ImportLogWindow : ChronokeepWindow
         return output;
     }
 
+    /// <summary>Reads a line of an IPICO log, or null if it isn't a whole one.</summary>
+    private ChipRead? ReadIpico(string line)
+    {
+        if (line.Length < 34
+            || !DateTime.TryParseExact(line.Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
+            || !int.TryParse(line.AsSpan(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int antenna))
+        {
+            return null;
+        }
+        _ = int.TryParse(line.AsSpan(32, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hundredths);
+        return new ChipRead(
+            theEvent.Identifier,
+            locationId,
+            line.Substring(4, 12),
+            date.AddMilliseconds(hundredths * 10),
+            antenna,
+            line.Length == 36 ? 0 : 1
+        );
+    }
+
+    /// <summary>Reads a line of a log Chronokeep saved.</summary>
+    private ChipRead ReadChronokeep(string[] line) => new(theEvent.Identifier, // event id
+        locationId, // location id
+        SavedStatus(line[1]), // status
+        line[2].Trim(), // chip number
+        Convert.ToInt64(line[3]), // seconds
+        Convert.ToInt32(line[4]), // milliseconds
+        Convert.ToInt64(line[5]), // time_seconds
+        Convert.ToInt32(line[6]), // time_milliseconds
+        Convert.ToInt32(line[7]), // antenna
+        line[8], // reader
+        line[9], // box
+        Convert.ToInt32(line[10]), // log_index
+        line[11], // rssi
+        Convert.ToInt32(line[12]), // is_rewind
+        line[13], // reader_time
+        Convert.ToInt64(line[14]), // start_time
+        line[15], // read_bib
+        Convert.ToInt32(line[16]) // placeholder
+    );
+
     public async void Import(LogImporter.Type type, int iLocationId, int chipColumn, int timeColumn)
     {
         try
         {
             Log.D("UI.Timing.Import.ImportLogWindow", $"Type is {type} ChipIx {chipColumn} TimeIx {timeColumn}");
+            int skipped = 0;
             await Task.Run(() =>
             {
                 importer.FetchData();
@@ -134,58 +177,33 @@ public partial class ImportLogWindow : ChronokeepWindow
                 {
                     case LogImporter.Type.IPICO:
                     {
-                        DateTime date = DateTime.ParseExact(data.Headers[1].Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
-                        int.TryParse(data.Headers[1].AsSpan(32, 2), NumberStyles.HexNumber, null, out int milliseconds);
-                        milliseconds *= 10;
-                        date = date.AddMilliseconds(milliseconds);
-                        chipReads.Add(new ChipRead(
-                            theEvent.Identifier,
-                            locationId,
-                            data.Headers[1].Substring(4, 12),
-                            date,
-                            Convert.ToInt32(data.Headers[1].Substring(2, 2), 16),
-                            data.Headers[1].Length == 36 ? 0 : 1
-                        ));
-                        int numEntries = data.Data.Count;
-                        for (int counter = 0; counter < numEntries; counter++)
+                        foreach (string line in data.Data.Select(x => x[1]).Prepend(data.Headers[1]))
                         {
-                            date = DateTime.ParseExact(data.Data[counter][1].Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
-                            _ = int.TryParse(data.Data[counter][1].AsSpan(32, 2), NumberStyles.HexNumber, null, out milliseconds);
-                            milliseconds *= 10;
-                            date = date.AddMilliseconds(milliseconds);
-                            chipReads.Add(new ChipRead(
-                                theEvent.Identifier,
-                                locationId,
-                                data.Data[counter][1].Substring(4, 12),
-                                date,
-                                Convert.ToInt32(data.Data[counter][1].Substring(2, 2), 16),
-                                data.Data[counter][1].Length == 36 ? 0 : 1
-                            ));
+                            if (ReadIpico(line) is ChipRead read)
+                            {
+                                chipReads.Add(read);
+                            }
+                            // An empty line isn't a read that was lost.
+                            else if (line.Length > 0)
+                            {
+                                skipped++;
+                            }
                         }
-
                         break;
                     }
                     case LogImporter.Type.CHRONOKEEP:
-                        chipReads.AddRange(from object[] line in data.Data
-                            select new ChipRead(theEvent.Identifier, // event id
-                                locationId, // location id
-                                SavedStatus(line[1].ToString()!), // status
-                                line[2].ToString()!.Trim(), // chip number
-                                Convert.ToInt64(line[3]), // seconds
-                                Convert.ToInt32(line[4]), // milliseconds
-                                Convert.ToInt64(line[5]), // time_seconds
-                                Convert.ToInt32(line[6]), // time_milliseconds
-                                Convert.ToInt32(line[7]), // antenna
-                                line[8].ToString()!, // reader
-                                line[9].ToString()!, // box
-                                Convert.ToInt32(line[10]), // log_index
-                                line[11].ToString()!, // rssi
-                                Convert.ToInt32(line[12]), // is_rewind
-                                line[13].ToString()!, // reader_time
-                                Convert.ToInt64(line[14]), // start_time
-                                line[15].ToString()!, // read_bib
-                                Convert.ToInt32(line[16]) // placeholder
-                            ));
+                        foreach (string[] line in data.Data.Where(x => x.Any(value => value.Length > 0)))
+                        {
+                            try
+                            {
+                                chipReads.Add(ReadChronokeep(line));
+                            }
+                            catch (Exception ex) when (ex is FormatException or OverflowException or IndexOutOfRangeException)
+                            {
+                                Log.E("UI.Timing.Import.ImportLogWindow", $"Skipping a line that couldn't be read. {ex.Message}");
+                                skipped++;
+                            }
+                        }
                         break;
                     case LogImporter.Type.RFID:
                     case LogImporter.Type.CUSTOM:
@@ -223,6 +241,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                             if (!TryReadTime(data.Data[counter][time], out date))
                             {
                                 Log.E("UI.Timing.Import.ImportLogWindow", $"Skipping line with an unreadable time: {data.Data[counter][time]}");
+                                if (data.Data[counter].Any(value => value.Length > 0)) skipped++;
                                 continue;
                             }
                             chipReads.Add(new ChipRead(theEvent.Identifier, locationId, data.Data[counter][chip], date));
@@ -236,10 +255,17 @@ public partial class ImportLogWindow : ChronokeepWindow
             window.NotifyTimingWorker();
             window.UpdateTiming();
             Close();
+            if (skipped > 0)
+            {
+                DialogBox.AsyncShow(skipped == 1
+                    ? "1 line in the log couldn't be read, so it was skipped."
+                    : $"{skipped} lines in the log couldn't be read, so they were skipped.");
+            }
         }
         catch (Exception)
         {
             Log.D("UI.Timing.Import.ImportLogWindow", "Error importing.");
+            DialogBox.AsyncShow("Unable to import the log.");
         }
     }
 

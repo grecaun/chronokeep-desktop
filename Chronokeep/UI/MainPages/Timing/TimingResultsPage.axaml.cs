@@ -39,6 +39,8 @@ public partial class TimingResultsPage : UserControl, ISubPage
     private readonly Event? theEvent;
 
     private int resultCount;
+    private int lastUpdate;
+    private int shownUpdate;
 
     public TimingResultsPage(TimingPage parent, IdbInterface database)
     {
@@ -198,6 +200,8 @@ public partial class TimingResultsPage : UserControl, ISubPage
     {
         try
         {
+            int update = ++lastUpdate;
+            bool hadResults = resultCount > 0;
             List<TimeResult> newResults = [];
             SortType sortType = parent.GetSortType();
             PeopleType peopleType = parent.GetPeopleType();
@@ -206,11 +210,19 @@ public partial class TimingResultsPage : UserControl, ISubPage
             await Task.Run(() =>
             {
                 newResults = database.GetTimingResults(theEvent!.Identifier);
+                // Nothing comes back when the database is busy, so check again before clearing the list.
+                if (newResults.Count < 1 && hadResults)
+                {
+                    newResults = database.GetTimingResults(theEvent.Identifier);
+                }
             });
             await Task.Run(() =>
             {
                 Customize(sortType, peopleType, newResults, search, location);
             });
+            // A later update can finish first, and what it shows is newer.
+            if (update < shownUpdate) return;
+            shownUpdate = update;
             int oldCount = resultCount;
             resultCount = newResults.Count;
             // Replaced all at once, so the list is only laid out once.

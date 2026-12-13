@@ -27,6 +27,7 @@ using Chronokeep.Timing.Announcer;
 using Chronokeep.Timing.Remote;
 using Chronokeep.UI.Util;
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia.Interactivity;
@@ -120,13 +121,15 @@ public partial class ReaderListItem : UserControl
         try
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "Rewind clicked.");
-            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {StartTimeBox.Text!.Replace('_', '0')}", out DateTime startDate))
+            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
             {
-                startDate = DateTime.Now;
+                DialogBox.AsyncShow("The start time isn't a valid time of day.");
+                return;
             }
-            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {EndTimeBox.Text!.Replace('_', '0')}", out DateTime endDate))
+            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
             {
-                endDate = DateTime.Now;
+                DialogBox.AsyncShow("The end time isn't a valid time of day.");
+                return;
             }
             try
             {
@@ -154,6 +157,7 @@ public partial class ReaderListItem : UserControl
         catch (Exception)
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "Error rewinding.");
+            DialogBox.AsyncShow("Unable to rewind the reader.");
         }
     }
 
@@ -173,13 +177,15 @@ public partial class ReaderListItem : UserControl
         try
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "User requests deletion.");
-            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {StartTimeBox.Text!.Replace('_', '0')}", out DateTime startDate))
+            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
             {
-                startDate = DateTime.Now;
+                DialogBox.AsyncShow("The start time isn't a valid time of day.");
+                return;
             }
-            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d")} {EndTimeBox.Text!.Replace('_', '0')}", out DateTime endDate))
+            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
             {
-                endDate = DateTime.Now;
+                DialogBox.AsyncShow("The end time isn't a valid time of day.");
+                return;
             }
             try
             {
@@ -195,6 +201,7 @@ public partial class ReaderListItem : UserControl
         catch (Exception)
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "Error deleting reads.");
+            DialogBox.AsyncShow("Unable to delete the reads.");
         }
     }
 }

@@ -107,6 +107,16 @@ public partial class SegmentPart : UserControl
                 }
                 Occurrence.Items.Add(current);
             }
+            // Keep a crossing past the most the location allows, instead of changing it to the first one.
+            if (selected == null && MySegment.Occurrence > maxOccurrences)
+            {
+                selected = new ComboBoxItem
+                {
+                    Content = MySegment.Occurrence.ToString(),
+                    Tag = MySegment.Occurrence.ToString()
+                };
+                Occurrence.Items.Add(selected);
+            }
             if (selected != null)
             {
                 Occurrence.SelectedItem = selected;

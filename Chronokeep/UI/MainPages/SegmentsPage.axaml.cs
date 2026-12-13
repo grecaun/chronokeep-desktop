@@ -663,7 +663,7 @@ public partial class SegmentsPage : UserControl, IMainPage
                     DistanceName = segmentDistance.Name,
                     Name = seg.Name,
                     DistanceValue = seg.CumulativeDistance,
-                    DistanceUnit = distanceUnits[seg.DistanceUnit],
+                    DistanceUnit = distanceUnits.GetValueOrDefault(seg.DistanceUnit, "mi"),
                     Gps = seg.Gps,
                     MapLink = seg.MapLink,
                 });
@@ -706,6 +706,9 @@ public partial class SegmentsPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.SegmentsPage", "Error uploading segments.");
+            UploadButton.IsEnabled = true;
+            UploadButton.Content = "Upload";
+            DialogBox.AsyncShow("Unable to upload the segments.");
         }
     }
 

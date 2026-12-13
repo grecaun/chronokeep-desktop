@@ -242,6 +242,7 @@ namespace Chronokeep.UI
             {
                 Log.D("UI.MainWindow", "Error stopping announcer and web server.");    
             }
+            StopRemote();
             try
             {
                 StopRegistration();
@@ -697,7 +698,8 @@ namespace Chronokeep.UI
                 if (RemoteReadsController.IsRunning() != RemoteReadsController.RemoteStatus.STOPPED) return;
                 Log.D("UI.MainWindow", "Starting Remote Thread");
                 remoteController = new RemoteReadsController(this, database!);
-                remoteThread = new Thread(remoteController.Run);
+                // In the background so waiting to download again never keeps Chronokeep running after it's closed.
+                remoteThread = new Thread(remoteController.Run) { IsBackground = true };
                 remoteThread.Start();
             });
         }

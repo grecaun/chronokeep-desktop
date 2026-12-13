@@ -332,7 +332,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
                 SuggestedStartLocation = startingFolder,
             });
             if (files.Count <= 0) return;
-            string ext = Path.GetExtension(files[0].Name);
+            string ext = Path.GetExtension(files[0].Name).ToLowerInvariant();
             try
             {
                 string? filePath = files[0].TryGetLocalPath();
@@ -424,7 +424,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             IDataExporter exporter;
             string extension = Path.GetExtension(file.Name);
             Log.D("UI.MainPages.ChipAssignmentPage", $"Extension is '{extension}'");
-            if (extension.Contains("xls", StringComparison.CurrentCulture))
+            if (extension.Contains("xls", StringComparison.OrdinalIgnoreCase))
             {
                 exporter = new ExcelExporter();
             }

@@ -107,6 +107,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
                     .Where(item => Constants.Timing.EVENT_TYPE_TIME == theEvent.ScoringType(distanceDictionary[(string)item.Tag!])))
                 {
                     DistanceBox.Items.Remove(item);
+                    // All only saves the distances listed.
+                    distanceDictionary.Remove((string)item.Tag!);
                 }
                 goto default;
             default:
@@ -489,7 +491,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         }
         IDataExporter exporter;
         Log.D("UI.Export.ExportDistanceResults", $"Extension is '{extension}'");
-        if (extension.Contains("xls", StringComparison.CurrentCulture))
+        if (extension.Contains("xls", StringComparison.OrdinalIgnoreCase))
         {
             exporter = new ExcelExporter();
         }
@@ -627,7 +629,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         }
         IDataExporter exporter;
         Log.D("UI.Export.ExportDistanceResults", $"Extension is '{extension}'");
-        if (extension.Contains("xls", StringComparison.CurrentCulture))
+        if (extension.Contains("xls", StringComparison.OrdinalIgnoreCase))
         {
             exporter = new ExcelExporter();
         }

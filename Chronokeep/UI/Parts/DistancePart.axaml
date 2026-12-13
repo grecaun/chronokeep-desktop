@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:globalization="using:System.Globalization"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -133,6 +134,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                            VerticalAlignment="Center"/>
                 <MaskedTextBox Name="TimeLimit"
                                GotFocus="SelectAll"
+                               Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                                Mask="00:00:00"
                                FontSize="16"
                                Margin="0,5"
@@ -181,6 +183,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        HorizontalAlignment="Right"/>
             <MaskedTextBox Name="StartOffset"
                            GotFocus="SelectAll"
+                           Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                            Mask="00:00:00.000"
                            Margin="0,5"
                            FontSize="16"
