@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -34,8 +33,6 @@ using Chronokeep.UI.Timing.Notifications;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -55,7 +52,11 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
     private readonly List<Window> openWindows = [];
 
 
-    public MinWindow()
+    public MinWindow() : this(null) { }
+
+    /// <param name="loaded">The program's database, already opened (see <see cref="ProgramDatabase"/>).
+    /// When null the window opens it itself, holding up the UI thread while it does.</param>
+    internal MinWindow(MemStore.MemStore? loaded)
     {
         InitializeComponent();
         ChronokeepInitialize();
@@ -63,35 +64,18 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
         MainWindow.MWindow = this;
         // The app checks that no other copy is running before this window is made (see SingleInstance).
 
-        string dirPath = ProgramFolders.Data;
-        string path = Path.Combine(dirPath, MainWindow.DATABASE_FILE_NAME);
-        Log.D("UI.MinWindow", "Looking for database file.");
-        if (!ProgramFolders.CreateFolder(dirPath) || !ProgramFolders.CanWrite(dirPath))
+        if (loaded == null)
         {
-            DialogBox.AsyncShow(ProgramFolders.FolderProblemMessage(dirPath));
-            Close();
-            return;
+            ProgramDatabase.Opened opened = ProgramDatabase.Open();
+            if (opened.Error != null)
+            {
+                DialogBox.AsyncShow(opened.Error);
+                Close();
+                return;
+            }
+            loaded = opened.Database!;
         }
-        if (!File.Exists(path))
-        {
-            Log.D("UI.MinWindow", "Creating database file.");
-            SQLiteConnection.CreateFile(path);
-            ProgramFolders.ShareFile(path);
-        }
-        database = MemStore.MemStore.GetMemStore(new SqLiteInterface(path));
-        try
-        {
-            database.Initialize();
-        }
-        catch (InvalidDatabaseVersion db)
-        {
-            DialogBox.AsyncShow(
-                $"Database version greater than the max known by this client. Please update the client. Database version {db.FoundVersion}. Max version for this client {db.MaxVersion}");
-            Close();
-            return;
-        }
-        database.Vacuum();
-        Settings.SetupSettings(database);
+        database = loaded;
 
         timingController = new TimingController(this, database);
         

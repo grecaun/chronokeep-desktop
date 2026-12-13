@@ -111,6 +111,48 @@ namespace Chronokeep.Network.Remote
             throw new ApiException(content);
         }
 
+        /// <summary>
+        /// Gets the latest heartbeat Chronokeep Remote has from each reader on the account. With no reader, that's
+        /// every reader that has sent one in the last day; naming a reader gets its latest however old it is.
+        /// </summary>
+        public static async Task<GetHeartbeatsResponse> GetHeartbeats(ApiObject api, string reader = "")
+        {
+            string content;
+            Log.D("Network.Remote.RemoteHandlers", "Getting heartbeats.");
+            try
+            {
+                using HttpClient client = GetHttpClient();
+                HttpRequestMessage request = new()
+                {
+                    Method = HttpMethod.Get,
+                    RequestUri = new Uri($"{api.Url}heartbeats"),
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(new GetHeartbeatsRequest { ReaderName = reader }),
+                        Encoding.UTF8,
+                        "application/json"
+                        )
+                };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", api.AuthToken);
+                using HttpResponseMessage response = await client.SendAsync(request);
+                if (response.StatusCode == System.Net.HttpStatusCode.OK)
+                {
+                    Log.D("Network.Remote.RemoteHandlers", "Status code ok.");
+                    string json = await response.Content.ReadAsStringAsync();
+                    return JsonSerializer.Deserialize<GetHeartbeatsResponse>(json)!;
+                }
+                Log.D("Network.Remote.RemoteHandlers", "Status code not ok.");
+                string errjson = await response.Content.ReadAsStringAsync();
+                ErrorResponse errresult = JsonSerializer.Deserialize<ErrorResponse>(errjson)!;
+                content = errresult.Message;
+            }
+            catch (Exception ex)
+            {
+                Log.D("Network.Remote.RemoteHandlers", "Exception thrown.");
+                throw new ApiException($"Exception thrown getting heartbeats: {ex.Message}");
+            }
+            throw new ApiException(content);
+        }
+
         public static async Task<DeleteReadsResponse> DeleteReads(ApiObject api, string reader, long start, long end)
         {
             string content;

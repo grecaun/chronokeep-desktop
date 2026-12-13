@@ -38,10 +38,24 @@ namespace Chronokeep.Network
 {
     internal class HttpServer
     {
+        // The port the app's web server (results and the announcer page) listens on.
+        internal const int DefaultPort = 6933;
+
         // Shown when the server can't start: Windows needs to allow listening on the port, and the firewall
         // needs to let other computers in, since it doesn't ask for this kind of server.
-        internal const string SetupMessage = "Unable to start the web server. Please type this command in an elevated command prompt. It lets the web server listen, and lets other computers and tablets on the network reach it:";
-        internal const string SetupCommand = "netsh http add urlacl url=http://*:6933/ user=everyone & netsh advfirewall firewall add rule name=\"Chronokeep web\" dir=in action=allow protocol=TCP localport=6933";
+        internal static string SetupMessage => OperatingSystem.IsWindows()
+            ? "Unable to start the web server. Please type this command in an elevated command prompt. It lets the web server listen, and lets other computers and tablets on the network reach it:"
+            : $"Unable to start the web server. Please make sure no other program is using port {DefaultPort}.";
+
+        // The command that reserves the address the app listens on and opens the firewall for it, or null
+        // where there's no netsh (macOS and Linux don't need a reservation to listen).
+        internal static string? SetupCommand => OperatingSystem.IsWindows() ? SetupCommandFor(DefaultPort) : null;
+
+        // The urlacl must match the prefix the app listens on exactly, so both are built from Prefix.
+        internal static string SetupCommandFor(int port) =>
+            $"netsh http add urlacl url={Prefix("*", port)} user=everyone & netsh advfirewall firewall add rule name=\"Chronokeep web\" dir=in action=allow protocol=TCP localport={port}";
+
+        internal static string Prefix(string host, int port) => $"http://{host}:{port}/";
 
         private Thread? serverThread;
         private HttpListener? listener;
@@ -778,7 +792,7 @@ namespace Chronokeep.Network
 
             // Test to ensure we can listen.
             listener = new HttpListener();
-            listener.Prefixes.Add($"http://{host}:{port}/");
+            listener.Prefixes.Add(Prefix(host, port));
             if (OperatingSystem.IsWindows())
             {
                 // Don't wait long on a page that connects and doesn't finish asking, or leaves a connection idle.

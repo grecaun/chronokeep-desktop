@@ -33,6 +33,13 @@ namespace Chronokeep.Objects.ChronokeepRemote
         public long End { get; set; }
     }
 
+    /// <summary>Limits a heartbeats request to one reader; an empty reader asks for every reader on the account.</summary>
+    public class GetHeartbeatsRequest
+    {
+        [JsonPropertyName("reader")]
+        public string ReaderName { get; set; } = "";
+    }
+
     public class DeleteReadsRequest
     {
         [JsonPropertyName("reader")]

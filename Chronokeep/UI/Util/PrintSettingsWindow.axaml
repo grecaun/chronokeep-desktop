@@ -52,59 +52,71 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                </StackPanel> 
             </DockPanel>
         </Border>
-        <StackPanel VerticalAlignment="Center" Margin="0" Grid.Row="1">
-			<DockPanel HorizontalAlignment="Center">
-				<TextBlock Text="Top Margin"
-						   Width="80"
-						   HorizontalAlignment="Right"
-						   TextAlignment="Right"
-						   VerticalAlignment="Center"/>
-			    <TextBox Name="TopMarginBox"
-					     Width="80"
-					     FontSize="16"
-					     Margin="0,5"
-					     TextAlignment="Center"
-					     VerticalAlignment="Center"/>
-			</DockPanel>
-			<DockPanel HorizontalAlignment="Center">
-				<TextBlock Text="Left Margin"
-						   Width="80"
-						   HorizontalAlignment="Right"
-						   TextAlignment="Right"
-						   VerticalAlignment="Center"/>
-				<TextBox Name="LeftMarginBox"
-					     Width="80"
-					     FontSize="16"
-					     Margin="0,5"
-					     TextAlignment="Center"
-					     VerticalAlignment="Center"/>
-			</DockPanel>
-			<DockPanel HorizontalAlignment="Center">
-				<TextBlock Text="Scale"
-						   Width="80"
-						   HorizontalAlignment="Right"
-						   TextAlignment="Right"
-						   VerticalAlignment="Center"/>
-			    <TextBox Name="ScalingBox"
-					     Width="80"
-					     FontSize="16"
-					     Margin="0,5"
-					     TextAlignment="Center"
-					     VerticalAlignment="Center"/>
-			</DockPanel>
+        <StackPanel VerticalAlignment="Center" Margin="15,0,15,0" Grid.Row="1">
+			<TextBlock Text="Printouts"
+					   FontSize="18"
+					   Margin="0,0,0,5"
+					   HorizontalAlignment="Center"/>
+			<StackPanel HorizontalAlignment="Center">
+				<DockPanel>
+					<TextBlock Text="Top Margin"
+							   Width="90"
+							   FontSize="16"
+							   Margin="0,5"
+							   TextAlignment="Right"
+							   VerticalAlignment="Center"/>
+					<TextBox Name="TopMarginBox"
+							 Width="100"
+							 FontSize="16"
+							 Margin="10,5,0,5"
+							 HorizontalAlignment="Left"
+							 HorizontalContentAlignment="Center"
+							 VerticalContentAlignment="Center"/>
+				</DockPanel>
+				<DockPanel>
+					<TextBlock Text="Left Margin"
+							   Width="90"
+							   FontSize="16"
+							   Margin="0,5"
+							   TextAlignment="Right"
+							   VerticalAlignment="Center"/>
+					<TextBox Name="LeftMarginBox"
+							 Width="100"
+							 FontSize="16"
+							 Margin="10,5,0,5"
+							 HorizontalAlignment="Left"
+							 HorizontalContentAlignment="Center"
+							 VerticalContentAlignment="Center"/>
+				</DockPanel>
+				<DockPanel>
+					<TextBlock Text="Scale"
+							   Width="90"
+							   FontSize="16"
+							   Margin="0,5"
+							   TextAlignment="Right"
+							   VerticalAlignment="Center"/>
+					<TextBox Name="ScalingBox"
+							 Width="100"
+							 FontSize="16"
+							 Margin="10,5,0,5"
+							 HorizontalAlignment="Left"
+							 HorizontalContentAlignment="Center"
+							 VerticalContentAlignment="Center"/>
+				</DockPanel>
+			</StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
 				<Button Name="SaveButton"
                         Content="Save"
                         Width="150"
                         Height="35"
-                        Margin="15,15,5,15"
+                        Margin="0,15,5,15"
 						Click="Save_Click"
                         HorizontalAlignment="Stretch"/>
 				<Button Name="DoneButton"
                         Content="Close"
                         Width="150"
                         Height="35"
-                        Margin="5,15,15,15"
+                        Margin="5,15,0,15"
 						Click="Close_Click"
                         HorizontalAlignment="Stretch"/>
             </StackPanel>

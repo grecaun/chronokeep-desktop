@@ -32,6 +32,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace Chronokeep
 {
@@ -99,7 +100,9 @@ namespace Chronokeep
                         item.IsEnabled = false;
                     }
                 }
-                desktop.MainWindow = FirstWindow(safeMode, IsWindows && !SingleInstance.Claim(), () => desktop.Shutdown());
+                // Off Windows there's no claim to make, so look for another copy by name instead.
+                bool alreadyRunning = IsWindows ? !SingleInstance.Claim() : SingleInstance.AnotherProcessRunning();
+                desktop.MainWindow = FirstWindow(safeMode, alreadyRunning, () => desktop.Shutdown(), next => desktop.MainWindow = next);
             }
 
             base.OnFrameworkInitializationCompleted();
@@ -118,16 +121,42 @@ namespace Chronokeep
 
         /// <summary>
         /// The window the program opens with. When another copy is already running it opens only a
-        /// message saying so, which closes the program when dismissed, rather than a main window.
+        /// message saying so, which closes the program when dismissed. Otherwise it opens a small
+        /// loading window that opens the database off the UI thread, then swaps itself for the main
+        /// window (or the safe mode window), or for a message that closes the program if that failed.
         /// </summary>
-        internal static Window FirstWindow(bool safeMode, bool alreadyRunning, Action shutdown)
+        /// <param name="becomeMain">Called with the window that replaces the loading window, just before it's shown.</param>
+        /// <param name="openDatabase">Opens the database; <see cref="ProgramDatabase.Open"/> unless a test swaps it.</param>
+        internal static Window FirstWindow(bool safeMode, bool alreadyRunning, Action shutdown,
+            Action<Window>? becomeMain = null, Func<ProgramDatabase.Opened>? openDatabase = null)
         {
             if (alreadyRunning)
             {
                 Log.D("AppStartup", "Chronokeep is already running.");
                 return new UI.Util.DialogBox("Chronokeep is already running.", "OK", () => shutdown());
             }
-            return safeMode ? new MinWindow() : new MainWindow();
+            return new LoadingWindow(() => OpenProgram(safeMode, openDatabase ?? ProgramDatabase.Open, shutdown), becomeMain);
+        }
+
+        /// <summary>Opens the database off the UI thread, then makes the window the program runs in.</summary>
+        internal static async Task<Window> OpenProgram(bool safeMode, Func<ProgramDatabase.Opened> openDatabase, Action shutdown)
+        {
+            try
+            {
+                ProgramDatabase.Opened opened = await Task.Run(openDatabase);
+                if (opened.Database == null)
+                {
+                    Log.D("AppStartup", $"Unable to open the database. {opened.Error}");
+                    return new UI.Util.DialogBox(opened.Error ?? "Unable to open the database.", "OK", () => shutdown());
+                }
+                return safeMode ? new MinWindow(opened.Database) : new MainWindow(opened.Database);
+            }
+            catch (Exception ex)
+            {
+                Log.E("AppStartup", $"Error starting Chronokeep. {ex}");
+                SentrySdk.CaptureException(ex);
+                return new UI.Util.DialogBox($"Chronokeep was unable to start. {ex.Message}", "OK", () => shutdown());
+            }
         }
 
         [STAThread]

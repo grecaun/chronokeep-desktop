@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
@@ -38,8 +37,6 @@ using Chronokeep.UI.Timing.Notifications;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -63,7 +60,6 @@ namespace Chronokeep.UI
         
         // Network objects
         private HttpServer? httpServer;
-        private const int HttpServerPort = 6933;
 
         // Zero Conf/Registration objects.
         private Thread? zConfThread;
@@ -93,97 +89,36 @@ namespace Chronokeep.UI
 
         private static bool WindowIsLoaded = false;
 
-        public MainWindow()
+        public MainWindow() : this(null) { }
+
+        /// <param name="loaded">The program's database, already opened (see <see cref="ProgramDatabase"/>).
+        /// When null the window opens it itself, holding up the UI thread while it does.</param>
+        internal MainWindow(MemStore.MemStore? loaded)
         {
             InitializeComponent();
             ChronokeepInitialize();
             MWindow = this;
 
-
-            // On Windows the app checks that no other copy is running before this window is made
-            // (see SingleInstance), so this window never has to close itself before it's shown.
-            if (!App.IsWindows)
+            // The app checks that no other copy is running before this window is made (see SingleInstance).
+            if (loaded == null)
             {
-                Process[] processes = Process.GetProcesses();
-                Process currentProcess = Process.GetCurrentProcess();
-
-                foreach (Process proc in processes)
+                ProgramDatabase.Opened opened = ProgramDatabase.Open();
+                if (opened.Error != null)
                 {
-                    if (currentProcess.ProcessName == proc.ProcessName && currentProcess.Id != proc.Id && !SingleInstance.IsForAgent(proc.Id))
+                    DialogBox.Show(opened.Error);
+                    try
                     {
-                        ParticipantsButton.IsEnabled = false;
-                        ChipsButton.IsEnabled = false;
-                        DistancesButton.IsEnabled = false;
-                        LocationsButton.IsEnabled = false;
-                        SegmentsButton.IsEnabled = false;
-                        AgeGroupsButton.IsEnabled = false;
-                        TimingButton.IsEnabled = false;
-                        AnnouncerButton.IsEnabled = false;
-                        AboutButton.IsEnabled = false;
-                        SettingsButton.IsEnabled = false;
-                        DashboardButton.IsEnabled = false;
-
-                        ParticipantsButton.Opacity = 0.2;
-                        ChipsButton.Opacity = 0.2;
-                        DistancesButton.Opacity = 0.2;
-                        LocationsButton.Opacity = 0.2;
-                        SegmentsButton.Opacity = 0.2;
-                        AgeGroupsButton.Opacity = 0.2;
-                        TimingButton.Opacity = 0.2;
-                        AnnouncerButton.Opacity = 0.2;
-                        AboutButton.Opacity = 0.2;
-                        SettingsButton.Opacity = 0.2;
-                        DashboardButton.Opacity = 0.2;
-                        MinWidth = 0;
-                        MinHeight = 0;
-                        Height = 0;
-                        Width = 0;
-                        return;
+                        Close();
                     }
+                    catch (Exception e)
+                    {
+                        Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
+                    }
+                    return;
                 }
+                loaded = opened.Database!;
             }
-            string dirPath = ProgramFolders.Data;
-            string path = Path.Combine(dirPath, DATABASE_FILE_NAME);
-            Log.D("UI.MainWindow", "Looking for database file.");
-            if (!ProgramFolders.CreateFolder(dirPath) || !ProgramFolders.CanWrite(dirPath))
-            {
-                DialogBox.Show(ProgramFolders.FolderProblemMessage(dirPath));
-                try
-                {
-                    Close();
-                }
-                catch (Exception e)
-                {
-                    Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
-                }
-                return;
-            }
-            if (!File.Exists(path))
-            {
-                Log.D("UI.MainWindow", "Creating database file.");
-                SQLiteConnection.CreateFile(path);
-                ProgramFolders.ShareFile(path);
-            }
-            database = MemStore.MemStore.GetMemStore(new SqLiteInterface(path));
-            try
-            {
-                database.Initialize();
-            }
-            catch (InvalidDatabaseVersion db)
-            {
-                DialogBox.Show($"Database version greater than the max known by this client. Please update the client. Database version {db.FoundVersion}. Max version for this client {db.MaxVersion}");
-                try
-                {
-                    Close();
-                }
-                catch (Exception e)
-                {
-                    Log.E("UI.MainWindow", $"Error trying to close the window on initialization. {e}");
-                }
-                return;
-            }
-            database.Vacuum();
-            Constants.Settings.SetupSettings(database);
+            database = loaded;
 
             // Ensure Global values are set up.
             Globals.SetupValues(database);
@@ -301,11 +236,11 @@ namespace Chronokeep.UI
             }
             try
             {
-                StopAnnouncer();
+                StopWebAndAnnouncer();
             }
             catch
             {
-                Log.D("UI.MainWindow", "Error stopping announcer.");    
+                Log.D("UI.MainWindow", "Error stopping announcer and web server.");    
             }
             try
             {
@@ -887,6 +822,9 @@ namespace Chronokeep.UI
             DashboardButton.IsChecked = currentPage is DashboardPage;
             TimingButton.IsChecked = currentPage is TimingPage;
             AnnouncerButton.IsChecked = AnnouncerOpen();
+            // Starting the announcer starts the web server, and stopping the web server stops the announcer,
+            // so the Timing page's web address has to follow along.
+            (currentPage as TimingPage)?.UpdateWebServerStatus();
             ParticipantsButton.IsChecked = currentPage is ParticipantsPage;
             ChipsButton.IsChecked = currentPage is ChipAssignmentPage;
             LocationsButton.IsChecked = currentPage is LocationsPage;
@@ -1004,36 +942,17 @@ namespace Chronokeep.UI
             AnnouncerButton.IsEnabled = false;
             try
             {
-                bool serverStarted = await Task.Run(() =>
+                bool running = HttpServerActive();
+                WebStart result = await Task.Run(() =>
                 {
-                    if (AnnouncerOpen())
+                    if (running)
                     {
-                        StopAnnouncer();
-                        return true;
+                        StopWebAndAnnouncer();
+                        return WebStart.Started;
                     }
-                    // The announcer is a page on the web server, so any computer or tablet on the network can show it.
-                    if (httpServer == null)
-                    {
-                        try
-                        {
-                            StartHttpServer();
-                        }
-                        catch
-                        {
-                            return false;
-                        }
-                    }
-                    if (!AnnouncerWorker.Start(database!))
-                    {
-                        Dispatcher.UIThread.Post(() => DialogBox.AsyncShow("Something went wrong trying to start the announcer."));
-                    }
-                    return true;
+                    return StartWebAndAnnouncer();
                 });
-                if (!serverStarted)
-                {
-                    StopHttpServer();
-                    DialogBox.AsyncShow(HttpServer.SetupMessage, HttpServer.SetupCommand);
-                }
+                ShowWebStartProblem(result);
             }
             catch (Exception ex)
             {
@@ -1056,20 +975,83 @@ namespace Chronokeep.UI
             httpServer?.UpdateInformation();
         }
 
-        public void StartHttpServer()
+        // The web server and the announcer are one thing: the announcer is a page on the web server, so any
+        // computer or tablet on the network can show it. Starting or stopping either starts or stops both.
+        private enum WebStart { Started, ServerFailed, AnnouncerFailed }
+
+        // Doesn't touch the UI, so it can run off the UI thread.
+        private WebStart StartWebAndAnnouncer()
         {
-            httpServer?.Stop();
-            httpServer = new HttpServer(database!, HttpServerPort);
+            StopWebAndAnnouncer();
+            try
+            {
+                httpServer = new HttpServer(database!, HttpServer.DefaultPort);
+            }
+            catch (Exception ex)
+            {
+                Log.E("UI.MainWindow", $"Unable to start the web server. {ex.Message}");
+                return WebStart.ServerFailed;
+            }
+            if (!AnnouncerWorker.Start(database!))
+            {
+                StopWebAndAnnouncer();
+                return WebStart.AnnouncerFailed;
+            }
+            return WebStart.Started;
         }
 
-        public void StopHttpServer()
+        // Doesn't touch the UI, so it can run off the UI thread or while closing.
+        private void StopWebAndAnnouncer()
         {
-            // httpServer is null if starting it failed (for example, no URL reservation on Windows).
+            // httpServer is null if it isn't running or starting it failed (for example, no URL reservation on Windows).
             httpServer?.Stop();
             httpServer = null;
-            // The announcer page lives on the web server.
-            StopAnnouncer();
+            AnnouncerWorker.Shutdown();
+            AnnouncerWorker.Notify();
+        }
+
+        private static void ShowWebStartProblem(WebStart result)
+        {
+            if (result == WebStart.ServerFailed)
+            {
+                ShowHttpServerSetupHelp();
+            }
+            else if (result == WebStart.AnnouncerFailed)
+            {
+                DialogBox.AsyncShow("Something went wrong trying to start the announcer, so the web server wasn't started either.");
+            }
+        }
+
+        // Starts the web server and the announcer. Throws if the web server can't listen, so the caller can explain how to fix it.
+        public void StartHttpServer()
+        {
+            WebStart result = StartWebAndAnnouncer();
             UpdateStatus();
+            if (result == WebStart.ServerFailed)
+            {
+                throw new InvalidOperationException("Unable to start the web server.");
+            }
+            ShowWebStartProblem(result);
+        }
+
+        // Stops the web server and the announcer.
+        public void StopHttpServer()
+        {
+            StopWebAndAnnouncer();
+            UpdateStatus();
+        }
+
+        // Explains why the web server didn't start, with the command that fixes it where there is one.
+        public static void ShowHttpServerSetupHelp()
+        {
+            if (HttpServer.SetupCommand is string command)
+            {
+                DialogBox.AsyncShow(HttpServer.SetupMessage, command);
+            }
+            else
+            {
+                DialogBox.AsyncShow(HttpServer.SetupMessage);
+            }
         }
 
         public bool HttpServerActive()
@@ -1077,15 +1059,16 @@ namespace Chronokeep.UI
             return httpServer != null;
         }
 
+        // The announcer runs exactly when the web server does.
         public bool AnnouncerOpen()
         {
-            return AnnouncerWorker.Running();
+            return HttpServerActive();
         }
 
+        // Stops the announcer and the web server it's a page on.
         public void StopAnnouncer()
         {
-            AnnouncerWorker.Shutdown();
-            AnnouncerWorker.Notify();
+            StopHttpServer();
         }
 
         public bool InDidNotStartMode()

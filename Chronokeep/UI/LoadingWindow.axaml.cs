@@ -1,0 +1,83 @@
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Chronokeep.Helpers;
+using System;
+using System.Threading.Tasks;
+
+namespace Chronokeep.UI
+{
+    /// <summary>
+    /// The small window shown while the program starts. Once it's on screen it runs the load it was
+    /// given, shows the window that load produced (the main window, or a message if starting failed)
+    /// and closes itself.
+    /// </summary>
+    public partial class LoadingWindow : Window
+    {
+        private readonly Func<Task<Window>>? load;
+        private readonly Action<Window>? becomeMain;
+        private bool started;
+
+        /// <summary>The window the load produced, once it has been shown.</summary>
+        internal Window? Next { get; private set; }
+
+        public LoadingWindow()
+        {
+            InitializeComponent();
+            // The chosen theme lives in the database, which isn't open yet, so follow the system's.
+            if (Avalonia.Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark)
+            {
+                RequestedThemeVariant = ThemeVariant.Dark;
+            }
+        }
+
+        /// <param name="load">Builds the window to show next. Runs once this window has opened.</param>
+        /// <param name="becomeMain">Called with that window just before it's shown, so the program can treat it as its main window.</param>
+        internal LoadingWindow(Func<Task<Window>> load, Action<Window>? becomeMain = null) : this()
+        {
+            this.load = load;
+            this.becomeMain = becomeMain;
+            Opened += async (_, _) => await Finish();
+        }
+
+        private async Task Finish()
+        {
+            if (started || load == null) return;
+            started = true;
+            Window next;
+            try
+            {
+                next = await load();
+            }
+            catch (Exception ex)
+            {
+                // The load is meant to turn its own failures into a message; this is the last resort.
+                Log.E("UI.LoadingWindow", $"Error loading the program. {ex}");
+                Close();
+                throw;
+            }
+            Next = next;
+            becomeMain?.Invoke(next);
+            next.Show();
+            Close();
+        }
+    }
+}

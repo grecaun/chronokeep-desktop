@@ -26,11 +26,14 @@ using Avalonia.Threading;
 using Chronokeep.Constants;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
+using Chronokeep.Interfaces.Timing;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Network.API;
+using Chronokeep.Network.Remote;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Objects.Notifications;
 using Chronokeep.Timing.API;
 using Chronokeep.Timing.Remote;
@@ -58,7 +61,7 @@ using static Chronokeep.Helpers.Globals;
 
 namespace Chronokeep.UI.MainPages;
 
-public partial class TimingPage : UserControl, IMainPage, ITimingPage
+public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteReadersChangeSubscriber
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
@@ -87,6 +90,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
 
     private readonly bool remoteApi;
 
+    /// <summary>How often the Remote Status expander fetches the readers' latest heartbeats while it's showing.</summary>
+    internal static readonly TimeSpan RemoteStatusRefresh = TimeSpan.FromSeconds(60);
+    private readonly DispatcherTimer remoteStatusTimer = new() { Interval = RemoteStatusRefresh };
+    // Counts each reader's "last seen" up between fetches. It's shown to the minute, so this needn't run often.
+    private readonly DispatcherTimer remoteSeenTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+    // The readers the Remote Status expander was last filled in for, so it's fetched again when they change.
+    private string remoteStatusReaders = "";
+    private bool fetchingRemoteStatus;
+
     private readonly Dictionary<int, (long seconds, int milliseconds)> waveTimes = [];
     private readonly HashSet<int> waves = [];
     private int selectedWave = -1;
@@ -113,12 +125,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
             return;
         }
 
+        remoteStatusTimer.Tick += async (_, _) => await UpdateRemoteStatus(refresh: true);
+        remoteSeenTimer.Tick += (_, _) => UpdateRemoteSeen(DateTimeOffset.Now);
+
         // Set up the running clock.
         timer.Tick += Timer_Tick;
         timer.Interval = new TimeSpan(0, 0, 0, 0, 100);
 
         // The web server's address on the network, so other computers and tablets can reach it, or this computer's own.
-        string webAddress = $"http://{LanAddress() ?? "localhost"}:{6933}";
+        string webAddress = $"http://{LanAddress() ?? "localhost"}:{Network.HttpServer.DefaultPort}";
         WebBlock.Text = webAddress;
         WebButton.NavigateUri = new Uri(webAddress);
         // Check for default IP address to give to our reader boxes for connections
@@ -267,17 +282,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
             DnfButton.Content = "Add Finished";
         }
 
-        // Check if our web server is active and update the button
-        if (mWindow.HttpServerActive())
-        {
-            HttpServerButton.Content = "Stop Web";
-            WebPanel.IsVisible = true;
-        }
-        else
-        {
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
-        }
+        UpdateWebServerStatus();
         if (theEvent.ApiId > 0 && theEvent.ApiEventId.Length > 1)
         {
             ApiPanel.IsVisible = true;
@@ -316,6 +321,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         }
 
         UpdateDnsButton();
+        _ = UpdateRemoteStatus();
 
         // check if we have a remote api set up
         if (database.GetAllApi().Any(api => api.Type is ApiConstants.CHRONOKEEP_REMOTE_SELF or ApiConstants.CHRONOKEEP_REMOTE))
@@ -381,7 +387,30 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
             database.AddTimingSystem(sys);
         }
         timer.Stop();
+        remoteStatusTimer.Stop();
+        remoteSeenTimer.Stop();
     }
+
+    // Reader changes are only listened for while the page is showing, so a page that's been replaced (or never
+    // closed properly) doesn't keep fetching heartbeats.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RemoteReadersNotifier.GetRemoteReadersNotifier().Subscribe(this);
+        _ = UpdateRemoteStatus();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
+        remoteStatusTimer.Stop();
+        remoteSeenTimer.Stop();
+    }
+
+    /// <summary>The readers set up to download changed in the Remote Readers window.</summary>
+    void IRemoteReadersChangeSubscriber.NotifyRemoteReadersChange() =>
+        Dispatcher.UIThread.Post(async () => await UpdateRemoteStatus());
 
     public void UpdateAlarms()
     {
@@ -460,16 +489,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         {
             stats.Add(s);
         }
-        if (mWindow.HttpServerActive())
-        {
-            HttpServerButton.Content = "Stop Web";
-            WebPanel.IsVisible = true;
-        }
-        else
-        {
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
-        }
+        UpdateWebServerStatus();
         if (theEvent.ApiId > 0 && theEvent.ApiEventId.Length > 1)
         {
             ApiPanel.IsVisible = true;
@@ -505,6 +525,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
         }
 
         UpdateDnsButton();
+        _ = UpdateRemoteStatus();
 
         List<ReaderMessage> readerMsgs = GetReaderMessages();
         if (readerMsgs.Count > 0)
@@ -576,6 +597,124 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
             unixElapsed -= value.milliseconds;
         }
         ElapsedTime.Text = Constants.Timing.SecondsToTime(Math.Abs(unixElapsed / 1000));
+    }
+
+    /// <summary>
+    /// Shows the Remote Status expander while reads are being downloaded automatically from a Chronokeep Remote, with
+    /// the latest heartbeat of each reader set up to download. Heartbeats are only fetched while it shows: when the
+    /// readers change, and every <see cref="RemoteStatusRefresh"/> (or when <paramref name="refresh"/> is set).
+    /// </summary>
+    internal async Task UpdateRemoteStatus(bool refresh = false)
+    {
+        if (theEvent == null || theEvent.Identifier < 0)
+        {
+            return;
+        }
+        if (TopLevel.GetTopLevel(this) == null)
+        {
+            remoteStatusTimer.Stop();
+            remoteSeenTimer.Stop();
+            return;
+        }
+        RemoteReadsController.RemoteStatus status = mWindow.IsRemoteRunning();
+        if (status == RemoteReadsController.RemoteStatus.UNKNOWN)
+        {
+            // Couldn't tell right now; leave it as it is until the next check.
+            return;
+        }
+        List<RemoteReader> readers = status == RemoteReadsController.RemoteStatus.RUNNING
+            ? database.GetRemoteReaders(theEvent.Identifier)
+            : [];
+        if (readers.Count == 0)
+        {
+            remoteStatusTimer.Stop();
+            remoteSeenTimer.Stop();
+            RemoteStatusExpander.IsVisible = false;
+            RemoteStatusList.Children.Clear();
+            remoteStatusReaders = "";
+            return;
+        }
+        RemoteStatusExpander.IsVisible = true;
+        if (!remoteStatusTimer.IsEnabled)
+        {
+            remoteStatusTimer.Start();
+        }
+        if (!remoteSeenTimer.IsEnabled)
+        {
+            remoteSeenTimer.Start();
+        }
+        string readerKey = string.Join("\n", readers.Select(r => $"{r.ApiiDentifier}:{r.Name}").Order());
+        if ((!refresh && readerKey == remoteStatusReaders) || fetchingRemoteStatus)
+        {
+            return;
+        }
+        fetchingRemoteStatus = true;
+        try
+        {
+            List<RemoteReaderStatus> rows = await FetchRemoteStatus(readers);
+            // The remote download may have stopped while fetching.
+            if (!RemoteStatusExpander.IsVisible)
+            {
+                return;
+            }
+            RemoteStatusList.Children.Clear();
+            RemoteStatusList.Children.AddRange(rows);
+            remoteStatusReaders = readerKey;
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.TimingPage", $"Error updating remote status: {ex.Message}");
+        }
+        finally
+        {
+            fetchingRemoteStatus = false;
+        }
+    }
+
+    /// <summary>Counts each reader's "last seen" in the Remote Status expander up to <paramref name="now"/>.</summary>
+    internal void UpdateRemoteSeen(DateTimeOffset now)
+    {
+        foreach (RemoteReaderStatus row in RemoteStatusList.Children.OfType<RemoteReaderStatus>())
+        {
+            row.UpdateSeen(now);
+        }
+    }
+
+    /// <summary>Gets the latest heartbeats from each remote API with readers set up, one request per API.</summary>
+    private async Task<List<RemoteReaderStatus>> FetchRemoteStatus(List<RemoteReader> readers)
+    {
+        Dictionary<int, ApiObject> apis = database.GetAllApi().ToDictionary(a => a.Identifier);
+        List<RemoteReaderStatus> rows = [];
+        DateTimeOffset now = DateTimeOffset.Now;
+        foreach (IGrouping<int, RemoteReader> group in readers.GroupBy(r => r.ApiiDentifier))
+        {
+            if (!apis.TryGetValue(group.Key, out ApiObject? api))
+            {
+                continue;
+            }
+            Dictionary<string, ReaderHeartbeat>? beats = null;
+            try
+            {
+                GetHeartbeatsResponse response = await RemoteHandlers.GetHeartbeats(api);
+                beats = [];
+                foreach (ReaderHeartbeat beat in response.Heartbeats ?? [])
+                {
+                    beats[beat.ReaderName] = beat;
+                }
+            }
+            catch (ApiException ex)
+            {
+                Log.D("UI.MainPages.TimingPage", $"Unable to get heartbeats from {api.Nickname}: {ex.Message}");
+            }
+            foreach (RemoteReader reader in group)
+            {
+                ReaderStatus status = beats == null
+                    ? HeartbeatStatus.Unreachable(api.Nickname)
+                    : HeartbeatStatus.Describe(reader.Name, beats.GetValueOrDefault(reader.Name));
+                rows.Add(new RemoteReaderStatus(reader.Name, status, now));
+            }
+        }
+        return [.. rows.OrderBy(r => r.ReaderName, StringComparer.OrdinalIgnoreCase)];
     }
 
     public void NotifyTimingWorker()
@@ -1498,28 +1637,33 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage
     private void HTMLServerButton_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "HTMLServerButton_Click");
-        if (HttpServerButton.Content!.ToString()!.Equals("Start Web", StringComparison.OrdinalIgnoreCase))
+        // Starting or stopping the web server starts or stops the announcer with it.
+        if (!mWindow.HttpServerActive())
         {
             try
             {
                 mWindow.StartHttpServer();
-                HttpServerButton.Content = "Stop Web";
-                WebPanel.IsVisible = true;
             }
             catch
             {
                 mWindow.StopHttpServer();
-                HttpServerButton.Content = "Start Web";
-                DialogBox.AsyncShow(Network.HttpServer.SetupMessage, Network.HttpServer.SetupCommand);
-                WebPanel.IsVisible = false;
+                MainWindow.ShowHttpServerSetupHelp();
             }
         }
         else
         {
             mWindow.StopHttpServer();
-            HttpServerButton.Content = "Start Web";
-            WebPanel.IsVisible = false;
         }
+        UpdateWebServerStatus();
+    }
+
+    // Shows whether the web server is running, with its address when it is. The main window calls this too,
+    // since the announcer button starts and stops the web server from outside this page.
+    public void UpdateWebServerStatus()
+    {
+        bool running = mWindow.HttpServerActive();
+        HttpServerButton.Content = running ? "Stop Web" : "Start Web";
+        WebPanel.IsVisible = running;
     }
 
     private void WebSettings_Click(object? sender, RoutedEventArgs e)

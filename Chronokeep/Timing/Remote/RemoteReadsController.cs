@@ -77,7 +77,14 @@ namespace Chronokeep.Timing.Remote
             {
                 Log.D("API.RemoteReadsController", "Shutting down API Auto Upload.");
                 keepAlive = false;
-                Waiter.Release();
+                try
+                {
+                    Waiter.Release();
+                }
+                catch (SemaphoreFullException)
+                {
+                    // A wake up is already waiting (e.g. left by stopping when it wasn't running); that one will do.
+                }
             }
             catch (SemaphoreFullException)
             {
@@ -267,6 +274,7 @@ namespace Chronokeep.Timing.Remote
                     // told to exit, so we can just check KeepAlive after.
                     Waiter.WaitOne(sleepFor * 1000);
                     // check if we should exit the loop
+                    bool exit = false;
                     if (RemRLock.TryEnter(6000))
                     {
                         try
@@ -276,9 +284,7 @@ namespace Chronokeep.Timing.Remote
                             {
                                 Log.D("API.RemoteReadsController", "Exiting RemoteReads thread.");
                                 running = false;
-                                mainWindow.UpdateTimingFromController();
-                                RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
-                                return;
+                                exit = true;
                             }
                         }
                         finally
@@ -289,24 +295,56 @@ namespace Chronokeep.Timing.Remote
                     else
                     {
                         Log.D("API.RemoteReadsController", "Error with RemoteReads lock.");
-                        keepAlive = false;
-                        running = false;
-                        mainWindow.UpdateTimingFromController();
+                        Stopped();
+                        return;
+                    }
+                    if (exit)
+                    {
+                        // Only once the lock is let go: the Timing page reads whether we're running while it updates,
+                        // and while we hold the lock it can't tell and leaves the switch turned off.
                         RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
+                        mainWindow.UpdateTimingFromController();
                         return;
                     }
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                Log.D("API.RemoteReadsController", "Error running remote read fetcher.");
-                // Show that it stopped, so it can be started again.
-                lock (RemRLock)
+                Log.E("API.RemoteReadsController", $"Error running remote read fetcher. {ex}");
+                // Otherwise it would look like it's still running, with nothing left to stop.
+                Stopped();
+            }
+        }
+
+        /// <summary>Marks the download stopped after it ended on its own, and lets the main window know.</summary>
+        private void Stopped()
+        {
+            if (RemRLock.TryEnter(6000))
+            {
+                try
                 {
+                    keepAlive = false;
                     running = false;
                 }
-                RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
+                finally
+                {
+                    RemRLock.Exit();
+                }
+            }
+            else
+            {
+                // Not being able to get the lock is no reason to say it's still running.
+                keepAlive = false;
+                running = false;
+            }
+            RemoteReadersNotifier.GetRemoteReadersNotifier().Unsubscribe(this);
+            try
+            {
                 mainWindow.UpdateTimingFromController();
+            }
+            catch (Exception ex)
+            {
+                Log.E("API.RemoteReadsController", $"Error updating the window after the remote download stopped. {ex}");
             }
         }
 

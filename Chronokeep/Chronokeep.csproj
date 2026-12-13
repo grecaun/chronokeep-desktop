@@ -238,6 +238,7 @@
   </ItemGroup>
   <ItemGroup>
 	<AvaloniaResource Include="fonts\*" />
+	<AvaloniaResource Include="icon.png" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="IO\HtmlTemplates\fonts\Roboto_Condensed-Regular.ttf" />
