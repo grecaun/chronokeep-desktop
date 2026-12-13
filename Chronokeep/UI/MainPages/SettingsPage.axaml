@@ -362,6 +362,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         IsVisible="{Binding #AiAgents.IsChecked}"
                         Classes="setting_two"
                         Margin="10,0,10,5"/>
+                <Button Name="SaveToFile"
+                        Content="Save Settings to a File"
+                        ToolTip.Tip="Saves these settings and your API connections to a file with a password, to keep as a backup or load on another computer."
+                        Click="SaveToFile_Click"
+                        Classes="setting_two"
+                        Margin="10,10,10,5"/>
+                <Button Name="LoadFromFile"
+                        Content="Load Settings from a File"
+                        ToolTip.Tip="Replaces these settings with the ones in a file, and adds its API connections."
+                        Click="LoadFromFile_Click"
+                        Classes="setting_two"
+                        Margin="10,0,10,5"/>
             </StackPanel>
         </Grid>
     </Grid>

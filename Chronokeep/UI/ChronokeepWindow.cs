@@ -20,7 +20,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Chronokeep.UI.UhfRfidReader;
 
 namespace Chronokeep.UI;
@@ -50,10 +50,8 @@ public class ChronokeepWindow : Window
             TitleBar()?.IsVisible = true;
         }
         if (this is MainWindow or MinWindow or ChipReaderWindow) return;
-        if (this.TryFindResource("PrimaryBackground", this.ActualThemeVariant, out var bgBrush))
-        {
-            Background = (IBrush?)bgBrush;
-        }
+        // Follows the theme, which can change while the window's open.
+        this[!BackgroundProperty] = new DynamicResourceExtension("PrimaryBackground");
         CanResize = false;
         Topmost = true;
     }

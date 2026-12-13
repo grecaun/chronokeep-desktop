@@ -17,16 +17,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Avalonia.Platform.Storage;
-using Microsoft.Win32;
-using System;
+using Avalonia.Styling;
 
 namespace Chronokeep.Helpers
 {
     public static class Utils
     {
-        private const string REGISTRY_KEY_NAME = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-        private const string APPS_USE_LIGHT_THEME = "AppsUseLightTheme";
-
         public static string UppercaseFirst(string s)
         {
             if (string.IsNullOrEmpty(s))
@@ -38,16 +34,13 @@ namespace Chronokeep.Helpers
             return new string(charArray);
         }
 
-        public static int GetSystemTheme()
+        /// <summary>The look for a theme setting. System follows the computer, also when it changes while the program's open.</summary>
+        public static ThemeVariant Theme(string setting) => setting switch
         {
-            if (!OperatingSystem.IsWindows()) return -1;
-            object? registryValue = Registry.GetValue(REGISTRY_KEY_NAME, APPS_USE_LIGHT_THEME, -1);
-            if (registryValue != null)
-            {
-                return int.Parse(registryValue.ToString()!);
-            }
-            return -1;
-        }
+            Constants.Settings.THEME_SYSTEM => ThemeVariant.Default,
+            Constants.Settings.THEME_DARK => ThemeVariant.Dark,
+            _ => ThemeVariant.Light,
+        };
 
         public enum FileType { CSV, EXCEL }
 
@@ -80,6 +73,11 @@ namespace Chronokeep.Helpers
         public static FilePickerFileType PdfType { get; } = new("PDF Files")
         {
             Patterns = ["*.pdf"],
+        };
+
+        public static FilePickerFileType SettingsType { get; } = new("Chronokeep Settings Files")
+        {
+            Patterns = ["*.json"],
         };
 
         public static FilePickerFileType SqLiteType { get; } = new("SQLite Database Files")

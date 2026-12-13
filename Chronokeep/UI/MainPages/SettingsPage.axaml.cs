@@ -21,6 +21,7 @@ using Avalonia.Platform.Storage;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
+using Chronokeep.IO;
 using Chronokeep.Objects;
 using Chronokeep.UI.Util;
 using System;
@@ -36,8 +37,6 @@ public partial class SettingsPage : UserControl, IMainPage
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
-
-    private readonly int themeOffset = -1;
 
     public SettingsPage(IMainWindow mainWindow, IdbInterface database)
     {
@@ -65,16 +64,11 @@ public partial class SettingsPage : UserControl, IMainPage
             Content = Constants.Readers.SYSTEM_NAMES[Constants.Readers.SYSTEM_IPICO_LITE],
             Tag = Constants.Readers.SYSTEM_IPICO_LITE
         });
-        int systemTheme = Utils.GetSystemTheme();
-        if (systemTheme != -1)
+        ThemeColorBox.Items.Add(new ComboBoxItem
         {
-            themeOffset = 0;
-            ThemeColorBox.Items.Add(new ComboBoxItem
-            {
-                Content = "System",
-                Tag = Constants.Settings.THEME_SYSTEM
-            });
-        }
+            Content = "System",
+            Tag = Constants.Settings.THEME_SYSTEM
+        });
         ThemeColorBox.Items.Add(new ComboBoxItem
         {
             Content = "Light",
@@ -107,22 +101,12 @@ public partial class SettingsPage : UserControl, IMainPage
         AutoChangelog.IsChecked = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value == Constants.Settings.SETTING_TRUE;
         AiAgents.IsChecked = database.GetAppSetting(Constants.Settings.AI_AGENTS)?.Value == Constants.Settings.SETTING_TRUE;
         AppSetting themeSetting = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
-        Log.D("UI.MainPages.SettingsPage", $"Current theme set to {themeSetting.Value} Theme Offset is {themeOffset}");
-        switch (themeSetting.Value)
+        ThemeColorBox.SelectedIndex = themeSetting.Value switch
         {
-            case Constants.Settings.THEME_SYSTEM:
-                Log.D("UI.MainPages.SettingsPage", "Setting selected theme to System.");
-                ThemeColorBox.SelectedIndex = 0;
-                break;
-            case Constants.Settings.THEME_LIGHT:
-                Log.D("UI.MainPages.SettingsPage", $"Setting selected theme to Light. {themeOffset + 1}");
-                ThemeColorBox.SelectedIndex = themeOffset + 1;
-                break;
-            default:
-                Log.D("UI.MainPages.SettingsPage", $"Setting selected theme to Dark. {themeOffset + 2}");
-                ThemeColorBox.SelectedIndex = themeOffset + 2;
-                break;
-        }
+            Constants.Settings.THEME_SYSTEM => 0,
+            Constants.Settings.THEME_LIGHT => 1,
+            _ => 2,
+        };
         if (int.TryParse(database.GetAppSetting(Constants.Settings.UPLOAD_INTERVAL)!.Value, out int uploadInt) && uploadInt is > 0 and <= 60)
         {
             UploadSlider.Value = uploadInt;
@@ -318,6 +302,141 @@ public partial class SettingsPage : UserControl, IMainPage
         {
             Log.D("UI.MainPages.SettingsPage", "Error changing export directory.");
         }
+    }
+
+    private async void SaveToFile_Click(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SettingsPage", "Save settings to a file clicked.");
+        try
+        {
+            if (TopLevel.GetTopLevel(this) is not { } topLevel) return;
+            IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save Settings",
+                FileTypeChoices = [Utils.SettingsType],
+                SuggestedFileName = "Chronokeep Settings.json",
+            });
+            if (file is null) return;
+            if (file.TryGetLocalPath() is not { } path)
+            {
+                DialogBox.AsyncShow("Unable to save to that location. Pick a folder on this computer.");
+                return;
+            }
+            SaveToFile_Ask(path);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.SettingsPage", $"Error picking where to save settings. {ex.Message}");
+        }
+    }
+
+    internal void SaveToFile_Ask(string path)
+    {
+        // What's on the page is what's saved.
+        SaveSettings();
+        SettingsFile.Contents contents = SettingsFile.Read(database);
+        string? done = null;
+        Ask(new PasswordWindow(
+            "Save Settings",
+            "Your API keys are in this file, so it's protected with a password. You need the password to load the file, and it can't be recovered if it's forgotten.",
+            "Save", true, async password =>
+            {
+                try
+                {
+                    await Task.Run(() => SettingsFile.Save(path, contents, password));
+                }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    return "Unable to save to that location.";
+                }
+                done = "Settings saved.";
+                return null;
+            }), () => done);
+    }
+
+    private async void LoadFromFile_Click(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SettingsPage", "Load settings from a file clicked.");
+        try
+        {
+            if (TopLevel.GetTopLevel(this) is not { } topLevel) return;
+            IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Load Settings",
+                FileTypeFilter = [Utils.SettingsType],
+            });
+            if (files.Count == 0) return;
+            if (files[0].TryGetLocalPath() is not { } path)
+            {
+                DialogBox.AsyncShow("Unable to read from that location. Pick a file on this computer.");
+                return;
+            }
+            LoadFromFile_Ask(path);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.SettingsPage", $"Error picking a settings file. {ex.Message}");
+        }
+    }
+
+    internal void LoadFromFile_Ask(string path)
+    {
+        try
+        {
+            SettingsFile.Check(path);
+        }
+        catch (SettingsFile.SettingsFileException ex)
+        {
+            DialogBox.AsyncShow(ex.Message);
+            return;
+        }
+        string? done = null;
+        Ask(new PasswordWindow(
+            "Load Settings",
+            "This replaces the settings on this computer with the ones in the file, and adds any API connections you don't have. The program identifier isn't changed.",
+            "Load", false, async password =>
+            {
+                SettingsFile.Contents? contents;
+                try
+                {
+                    contents = await Task.Run(() => SettingsFile.Load(path, password));
+                }
+                catch (SettingsFile.SettingsFileException ex)
+                {
+                    return ex.Message;
+                }
+                if (contents == null) return "That isn't the password for this file.";
+                done = UseLoaded(SettingsFile.Apply(database, contents));
+                return null;
+            }), () => done);
+    }
+
+    // Puts loaded settings to use, without having to restart.
+    private string UseLoaded((int ApisAdded, bool FolderMissing) loaded)
+    {
+        // Shows them, and picking the theme applies it.
+        UpdateView();
+        Globals.UploadInterval = Convert.ToInt32(UploadSlider.Value);
+        Globals.DownloadInterval = Convert.ToInt32(DownloadSlider.Value);
+        Globals.AnnouncerWindow = Convert.ToInt32(AnnouncerSlider.Value);
+        Globals.SeenWindow = Convert.ToInt32(AnnRepSlider.Value);
+        Constants.GlobalVars.SetTwilioCredentials(database);
+        string message = "Settings loaded.";
+        if (loaded.ApisAdded > 0) message += loaded.ApisAdded == 1 ? " 1 API connection was added." : $" {loaded.ApisAdded} API connections were added.";
+        if (loaded.FolderMissing) message += " The export directory wasn't changed, since this computer doesn't have that folder.";
+        return message;
+    }
+
+    // The page can't be left while the window's open, or a page opened since then would save the old settings again. What was
+    // done is said once it's closed, since windows opened over each other at the same time take the focus from each other.
+    private void Ask(PasswordWindow window, Func<string?> done)
+    {
+        mWindow.AddWindow(window);
+        window.Closed += (_, _) =>
+        {
+            if (done() is { } message) DialogBox.AsyncShow(message);
+        };
+        window.ShowDialog((Window)mWindow);
     }
 
     private void UploadSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)

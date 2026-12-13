@@ -157,6 +157,114 @@ namespace Chronokeep.Test.UI
             Assert.Equal(statusUpdates + 1, MainWindow.UpdateStatusCalls);
         }
 
+        private void Enter(PasswordWindow window, string password, string? repeat = null)
+        {
+            Find<TextBox>(window, "PasswordBox").Text = password;
+            if (repeat != null) Find<TextBox>(window, "RepeatBox").Text = repeat;
+            Click(Find<Button>(window, "OkButton"));
+        }
+
+        private static string? ErrorIn(PasswordWindow window) =>
+            Find<TextBlock>(window, "ErrorText") is { IsVisible: true } error ? error.Text : null;
+
+        [AvaloniaFact]
+        public async Task Settings_saved_to_a_file_can_be_loaded_again()
+        {
+            AllowDialogs();
+            string path = Path.Combine(Path.GetTempPath(), $"ck_settings_{Guid.NewGuid():N}.json");
+            try
+            {
+                Db.SetAppSetting(PROGRAM_UNIQUE_MODIFIER, "AAA");
+                Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://api", "Mine", "key", ""));
+                SettingsPage page = Open();
+                // What's on the page is saved, also when Save wasn't clicked.
+                Find<TextBox>(page, "CompanyNameBox").Text = "Northwest Timing";
+                Find<Slider>(page, "UploadSlider").Value = 17;
+                SelectByTag(Find<ComboBox>(page, "ThemeColorBox"), THEME_SYSTEM);
+
+                page.SaveToFile_Ask(path);
+                PasswordWindow window = AddedWindow<PasswordWindow>();
+                Enter(window, "short", "short");
+                Assert.Contains("at least 8", ErrorIn(window));
+                Enter(window, "long enough", "long enouhg");
+                Assert.Contains("aren't the same", ErrorIn(window));
+                Assert.False(File.Exists(path));
+                Enter(window, "long enough", "long enough");
+                Answer(await WaitForDialog("Settings saved"), false);
+                Assert.False(window.IsVisible);
+
+                Find<TextBox>(page, "CompanyNameBox").Text = "Other";
+                Find<Slider>(page, "UploadSlider").Value = 30;
+                SelectByTag(Find<ComboBox>(page, "ThemeColorBox"), THEME_DARK);
+                Click(Find<Button>(page, "Save"));
+                Db.SetAppSetting(PROGRAM_UNIQUE_MODIFIER, "BBB");
+                Db.RemoveApi(Db.GetAllApi().Single().Identifier);
+
+                page.LoadFromFile_Ask(path);
+                window = AddedWindow<PasswordWindow>();
+                Assert.False(Find<StackPanel>(window, "RepeatPanel").IsVisible);
+                Enter(window, "wrong password");
+                await WaitUntil(() => ErrorIn(window) != null, because: "the password was wrong");
+                Assert.Contains("isn't the password", ErrorIn(window));
+                Assert.Equal("Other", Setting(COMPANY_NAME));
+                Enter(window, "long enough");
+
+                Answer(await WaitForDialog("1 API connection was added"), false);
+                Assert.Equal("Northwest Timing", Find<TextBox>(page, "CompanyNameBox").Text);
+                Assert.Equal(("17", 17), (Setting(UPLOAD_INTERVAL), Globals.UploadInterval));
+                Assert.Equal(THEME_SYSTEM, MainWindow.Themes.Last());
+                Assert.Equal("BBB", Find<TextBox>(page, "UniqueProgramId").Text);
+                Assert.Equal("Mine", Assert.Single(Db.GetAllApi()).Nickname);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task Loading_something_else_says_so_without_asking_for_a_password()
+        {
+            AllowDialogs();
+            string path = Path.GetTempFileName();
+            try
+            {
+                Open().LoadFromFile_Ask(path);
+
+                Answer(await WaitForDialog("isn't a Chronokeep settings file"), false);
+                Assert.Empty(MainWindow.AddedWindows.OfType<PasswordWindow>());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [AvaloniaFact]
+        public void Open_windows_follow_the_theme()
+        {
+            Avalonia.Application app = Avalonia.Application.Current!;
+            Avalonia.Styling.ThemeVariant? before = app.RequestedThemeVariant;
+            try
+            {
+                app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+                PasswordWindow window = new("", "", "", false, _ => Task.FromResult<string?>(null));
+                window.Show();
+                string? light = window.Background?.ToString();
+
+                app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+                Pump();
+
+                Assert.NotNull(light);
+                Assert.NotEqual(light, window.Background?.ToString());
+                window.Close();
+            }
+            finally
+            {
+                app.RequestedThemeVariant = before;
+            }
+        }
+
         [AvaloniaFact]
         public void AI_agents_are_off_until_turned_on_and_saved()
         {

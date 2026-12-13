@@ -214,7 +214,7 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void System_theme_matches_the_computers_theme()
+        public void System_theme_follows_the_computers_theme()
         {
             MinWindow safe = Open();
             Avalonia.Styling.ThemeVariant? before = Avalonia.Application.Current!.RequestedThemeVariant;
@@ -222,9 +222,10 @@ namespace Chronokeep.Test.UI
             {
                 safe.UpdateTheme(Constants.Settings.THEME_SYSTEM);
 
-                // Windows stores 0 when apps use the dark theme.
-                Assert.Equal(Utils.GetSystemTheme() == 0 ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light,
-                    Avalonia.Application.Current!.RequestedThemeVariant);
+                // Default is whatever the computer is set to, on every system.
+                Assert.Equal(Avalonia.Styling.ThemeVariant.Default, Avalonia.Application.Current!.RequestedThemeVariant);
+                safe.UpdateTheme(Constants.Settings.THEME_DARK);
+                Assert.Equal(Avalonia.Styling.ThemeVariant.Dark, Avalonia.Application.Current!.ActualThemeVariant);
             }
             finally
             {

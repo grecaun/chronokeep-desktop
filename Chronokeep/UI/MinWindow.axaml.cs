@@ -172,12 +172,7 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
 
     public void UpdateTheme(string theme)
     {
-        Application.Current?.RequestedThemeVariant = theme switch
-            {
-                Settings.THEME_SYSTEM => 0 == Utils.GetSystemTheme() ? ThemeVariant.Dark : ThemeVariant.Light,
-                Settings.THEME_DARK => ThemeVariant.Dark,
-                _ => ThemeVariant.Light,
-            };
+        Application.Current?.RequestedThemeVariant = Utils.Theme(theme);
     }
 
     // Set once the user says Yes to exiting while timing is running.

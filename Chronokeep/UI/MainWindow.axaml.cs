@@ -245,12 +245,7 @@ namespace Chronokeep.UI
 
         public void UpdateTheme(string theme)
         {
-            Application.Current?.RequestedThemeVariant = theme switch
-            {
-                Constants.Settings.THEME_SYSTEM => Utils.GetSystemTheme() == 0 ? ThemeVariant.Dark : ThemeVariant.Light,
-                Constants.Settings.THEME_DARK => ThemeVariant.Dark,
-                _ => ThemeVariant.Light,
-            };
+            Application.Current?.RequestedThemeVariant = Utils.Theme(theme);
         }
 
         private void Window_Closing(object sender, WindowClosingEventArgs e)

@@ -161,7 +161,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Company Name - The name of your company.</li>
                             <li>Contact Email - Filled in for you when creating an event on a results API.</li>
                             <li>Default Timing System - The type new readers are set to on the Timing page.</li>
-                            <li>Theme Color - System, Light or Dark. System is only followed on Windows.</li>
+                            <li>Theme Color - System, Light or Dark. System follows your computer, also when it changes while Chronokeep is open. On Linux it needs a desktop that shares its light or dark setting, and is Light without one.</li>
                             <li>Export Directory - The folder that opens when saving or choosing a file.</li>
                             <li>Alarm Sound - The sound used for alarms set to Default. Click Play to hear it.</li>
                             <li>Program Identifier - Added to each participant's identifier so that they aren't matched to the wrong person on another computer, such as when two computers time one race and each uploads different distances. You shouldn't ever need to click Regenerate.</li>
@@ -194,6 +194,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Show What's New After Update - The first time you open a new version, asks if you want to see the <a href="changelog.html">Changelog</a>.</li>
                             <li>Let AI Agents Check Results - Lets an AI agent on this computer, such as Claude Code, look through your events for problems with results. It can't change anything. Off unless you turn it on. Connect an AI Agent shows what to run or add to connect Claude Code and other agents. See <a href="agents.html">AI Agents</a>.</li>
                         </ul>
+                        <hr>
+                        <h3 class="text-center">Saving Settings to a File</h3>
+                        <p>Save Settings to a File saves everything on this page, your API connections, and how you've set up certificates and the lists on the Timing page. Keep it as a backup, or use it to set up another computer. Your API keys are in the file, so it's encrypted with a password of at least 8 characters. There's no way to get the password back if it's forgotten, only to save a new file.</p>
+                        <p>Load Settings from a File replaces the settings on this computer with the ones in the file, and adds any API connections you don't have. Your other API connections stay. The program identifier, the current event and Let AI Agents Check Results are never saved or changed. The export directory isn't changed if this computer doesn't have that folder.</p>
                         <hr>
                         <h3 class="text-center">Resetting the Database</h3>
                         <p>Reset Database deletes all of your data. Rebuild Database deletes all of your data along with the tables and creates them again. Neither can be undone, and they delete every event, not just the open one. Back up anything you want to keep with Save Event on the <a href="dashboard.html">Dashboard</a> first.</p>
