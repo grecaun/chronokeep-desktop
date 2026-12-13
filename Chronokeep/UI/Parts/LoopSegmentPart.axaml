@@ -114,7 +114,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             </Button>
             <Button Name="AddPointButton"
                     DockPanel.Dock="Right"
-                    Content="Add point in loop"
+                    Content="Add Point in Loop"
                     Click="AddPoint_Click"
                     Height="35"
                     FontSize="14"

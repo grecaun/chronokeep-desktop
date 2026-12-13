@@ -332,28 +332,28 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="UpdatePage"/>
-                    <Label VerticalAlignment="Center">Auto-save changes</Label>
+                    <Label VerticalAlignment="Center">Auto-Save Changes</Label>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="ExitNoPrompt"/>
-                    <Label VerticalAlignment="Center">Do not prompt before exit</Label>
+                    <Label VerticalAlignment="Center">Do Not Prompt Before Exit</Label>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="CheckUpdates"/>
-                    <Label VerticalAlignment="Center">Check for updates</Label>
+                    <Label VerticalAlignment="Center">Check for Updates</Label>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="AutoChangelog"/>
-                    <Label VerticalAlignment="Center">Show what's new after update</Label>
+                    <Label VerticalAlignment="Center">Show What's New After Update</Label>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle"
                             ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They can't change anything, and they never see contact details, birthdates, or passwords.">
                     <ToggleSwitch Name="AiAgents"/>
-                    <Label VerticalAlignment="Center">Let AI agents check results</Label>
+                    <Label VerticalAlignment="Center">Let AI Agents Check Results</Label>
                 </StackPanel>
                 <Button Name="AgentSetup"
                         Content="Connect an AI Agent"

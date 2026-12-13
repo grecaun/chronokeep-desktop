@@ -97,11 +97,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                     <ToggleSwitch Name="OverallExcludeAg" IsChecked="False"/>
-                    <Label Content="Exclude winners from Age Group awards." />
+                    <Label Content="Exclude Winners from Age Group Awards" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                     <ToggleSwitch Name="OverallExcludeCustom" IsChecked="False"/>
-                    <Label Content="Exclude winners from Custom awards." />
+                    <Label Content="Exclude Winners from Custom Awards" />
                 </StackPanel>
                 <TextBlock Text="Age Groups" Margin="0,5,0,10"/>
                 <DockPanel HorizontalAlignment="Left" Margin="0,0,0,5">
@@ -113,7 +113,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
 					<ToggleSwitch Name="AgExcludeCustom" IsChecked="False"/>
-                    <Label Content="Exclude winners from Custom awards."/>
+                    <Label Content="Exclude Winners from Custom Awards"/>
                 </StackPanel>
                 <TextBlock Text="Custom" Margin="0,5,0,10"/>
                 <DockPanel HorizontalAlignment="Left" Margin="0,0,0,5">

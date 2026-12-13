@@ -102,7 +102,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                               FontSize="14"
                               Margin="10,-7,-7,-7"
                               VerticalAlignment="Center"/>
-                <Label Content="Set all connected readers" VerticalAlignment="Center"/>
+                <Label Content="Set All Connected Readers" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Name="CurrentTimeLabel"
                        FontSize="14"

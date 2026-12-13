@@ -291,7 +291,7 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
             {
                 choice.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Identifier });
             }
-            choice.Items.Add(new ComboBoxItem { Content = "Create new", Tag = CreateNew });
+            choice.Items.Add(new ComboBoxItem { Content = "Create New", Tag = CreateNew });
             choice.Items.Add(new ComboBoxItem { Content = "Skip", Tag = Skip });
             int pick;
             bool isNew = sameRace && theEvent.IsRegistrationLinked && !saved.ContainsKey(ev.EventId);

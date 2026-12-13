@@ -65,7 +65,7 @@ namespace Chronokeep.Test.Agents
                 CallToolResult result = await client.CallToolAsync("list_events", cancellationToken: TestContext.Current.CancellationToken);
 
                 Assert.True(result.IsError);
-                Assert.Contains("Let AI agents check results", Text(result));
+                Assert.Contains("Let AI Agents Check Results", Text(result));
             });
         }
 

@@ -105,7 +105,7 @@ namespace Chronokeep.Test.UI
 
             await Next(window);
             Assert.Equal("5K", Chosen(ChoiceFor(window, "5K Run")));
-            Assert.Equal("Create new", Chosen(ChoiceFor(window, "10K Run")));
+            Assert.Equal("Create New", Chosen(ChoiceFor(window, "10K Run")));
             Choose(ChoiceFor(window, "Kids Mile"), "Skip");
 
             await Next(window);

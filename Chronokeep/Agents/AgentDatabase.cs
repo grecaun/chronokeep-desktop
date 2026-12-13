@@ -174,7 +174,7 @@ namespace Chronokeep.Agents
         {
             if (Database.SQLite.Settings.GetAppSetting(Settings.AI_AGENTS, file)?.Value != Settings.SETTING_TRUE)
             {
-                throw new AgentException("Chronokeep isn't letting AI agents read its data. The user can turn on \"Let AI agents check results\" on the Settings page in Chronokeep. Don't change it for them.");
+                throw new AgentException("Chronokeep isn't letting AI agents read its data. The user can turn on \"Let AI Agents Check Results\" on the Settings page in Chronokeep. Don't change it for them.");
             }
         }
 
