@@ -172,19 +172,36 @@ namespace Chronokeep.Agents
             {
                 return output;
             }
-            static double? ToMeters(double value, int unit) => value > 0
-                ? value * (Constants.Distances.Meters(unit) is > 0 and var meters ? meters : Constants.Distances.Meters(Constants.Distances.MILES))
-                : null;
             // Expanded the same way scoring does it.
             output = [.. CourseLayout.Course(Event, Segments.Where(s => s.DistanceId == main.Identifier), Distances.Values)
                 .GetValueOrDefault(main.Identifier, [])
                 .Where(s => s.LocationId != Constants.Timing.LOCATION_FINISH || s.Occurrence < main.FinishOccurrence)
                 .Select(s => new Point(s.LoopNumber > 0 ? $"{s.Name} {s.LoopNumber}" : s.Name, s.LocationId, s.Occurrence, s.Identifier, s.LoopNumber, ToMeters(s.CumulativeDistance, s.DistanceUnit)))
                 .OrderBy(p => p.Meters ?? 0)];
-            output.Add(new("Finish", Constants.Timing.LOCATION_FINISH, main.FinishOccurrence, Constants.Timing.SEGMENT_FINISH, 0, ToMeters(main.DistanceValue, main.DistanceUnit)));
+            output.Add(new("Finish", Constants.Timing.LOCATION_FINISH, main.FinishOccurrence, Constants.Timing.SEGMENT_FINISH, 0, LengthOf(main)));
             courses[main.Identifier] = output;
             return output;
         }
+
+        private static double? ToMeters(double value, int unit) => value > 0
+            ? value * (Constants.Distances.Meters(unit) is > 0 and var meters ? meters : Constants.Distances.Meters(Constants.Distances.MILES))
+            : null;
+
+        /// <summary>How many meters a distance was set to, or what its name says when it wasn't set, or null when neither is known.</summary>
+        internal static double? LengthOf(Distance main) => SetLengthOf(main) ?? Pace.MetersFromName(main.Name);
+
+        /// <summary>How many meters a distance was set to, or null.</summary>
+        internal static double? SetLengthOf(Distance main) => ToMeters(main.DistanceValue, main.DistanceUnit);
+
+        /// <summary>The average pace to a result, or null when how far in it is isn't known.</summary>
+        internal string? PaceOf(TimeResult result)
+        {
+            if (DistanceOf(PersonFor(result.UnknownId)) is not { } distance || Constants.Timing.EVENT_TYPE_DISTANCE != ScoringOf(distance) || result.IsDnf() || result.IsDns()) return null;
+            return Pace.Text(CourseOf(distance).Find(p => p.LocationId == result.LocationId && p.Occurrence == result.Occurrence)?.Meters, SecondsOf(result));
+        }
+
+        /// <summary>Someone's time from their own start, or from the gun when they don't have one.</summary>
+        internal static double SecondsOf(TimeResult result) => result.ChipSeconds + (result.ChipMilliseconds / 1000.0);
 
         /// <summary>What to call a point a result is at.</summary>
         internal string PointName(TimeResult result) =>

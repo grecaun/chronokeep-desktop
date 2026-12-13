@@ -40,13 +40,27 @@ namespace Chronokeep.Agents
     /// </summary>
     internal sealed class ResultChecks
     {
-        // Faster than any runner, about a 2:20 kilometer. Only used where most people are slow enough to be on foot.
+        // Meters a second. Paces are only checked where most people are slow enough to be on foot.
         private const double TOO_FAST = 7;
         private const double ON_FOOT = 5;
+        private const double TOO_SLOW = 0.6;
+        // Someone can be a bit quicker than a record for part of a race.
+        private const double PART_OF_A_RACE = 0.95;
+        // How much of their race a leg takes someone, compared to everyone else.
+        private const double QUICK_LEG = 0.6;
+        private const double SLOW_LEG = 2;
+        // How different a distance's length can be from what its name says.
+        private const double SAME_LENGTH = 0.1;
+        // Last read this many seconds before the gun is standing on the start line.
+        private const double ON_THE_LINE = 2;
         // How far ahead of or behind the next person is odd, and how many people it takes to tell.
         private const double FAR_AHEAD = 0.8;
         private const double FAR_BEHIND = 1.5;
         private const int ENOUGH_PEOPLE = 10;
+        private const int ENOUGH_CHIPS = 20;
+        // How much of a distance has no chips when it isn't being timed, and how many people it takes to tell.
+        private const double UNTIMED = 0.8;
+        private const int UNTIMED_PEOPLE = 5;
         // When this many people missed a reader it's the reader, not the people.
         private const double READER_MISSED = 0.25;
         private const int READER_MISSED_PEOPLE = 5;
@@ -54,17 +68,29 @@ namespace Chronokeep.Agents
         private const double SHORT_LAP = 0.5;
         // One person's chips are read within moments of each other.
         private static readonly TimeSpan SamePerson = TimeSpan.FromMinutes(2);
+        // People with the same last name who start this close together are running together.
+        private static readonly TimeSpan Together = TimeSpan.FromSeconds(30);
 
         private readonly RaceData race;
         private readonly List<Problem> problems = [];
         // Everyone in the race with a bib. Only one person for each bib.
         private readonly List<Participant> people;
+        // People whose start was counted as a later crossing.
+        private readonly HashSet<string> startedLate = [];
+        // Distances that aren't timed, like a kids' dash: nearly everyone in them has a bib without a chip.
+        private readonly HashSet<int> untimed;
 
         private ResultChecks(RaceData race)
         {
             this.race = race;
             people = [.. race.People.Where(p => !p.EventSpecific.IsRemoved && p.Bib.Length > 0 && ReferenceEquals(race.PersonWith(p.Bib), p))];
+            untimed = race.Chips.Count < 1 ? [] : [.. people.GroupBy(p => p.EventSpecific.DistanceIdentifier)
+                .Where(d => d.Count() >= UNTIMED_PEOPLE && d.Count(HasNoChip) >= d.Count() * UNTIMED).Select(d => d.Key)];
         }
+
+        private bool HasNoChip(Participant person) => !race.ChipsByBib.Contains(person.Bib) && !ReadsOf(person).Any();
+
+        private bool IsTimed(Participant person) => !untimed.Contains(person.EventSpecific.DistanceIdentifier);
 
         /// <summary>Everything that looks wrong, the most likely problems first.</summary>
         internal static List<Problem> Run(RaceData race)
@@ -76,15 +102,17 @@ namespace Chronokeep.Agents
             checks.OutOfDate();
             checks.NotInTheRace();
             checks.MissingResults();
+            checks.Untimed();
             foreach (IGrouping<int, Participant> distance in checks.people.Where(p => race.DistanceOf(p) != null).GroupBy(p => race.MainOf(race.DistanceOf(p)!).Identifier))
             {
                 Distance main = race.Distances[distance.Key];
                 switch (race.ScoringOf(main))
                 {
                     case Constants.Timing.EVENT_TYPE_DISTANCE:
+                        checks.Speeds(main, [.. distance]);
                         checks.Starts(main, [.. distance]);
                         checks.Splits(main, [.. distance]);
-                        checks.Speeds(main, [.. distance]);
+                        checks.Legs(main, [.. distance]);
                         break;
                     case Constants.Timing.EVENT_TYPE_TIME:
                         checks.Laps([.. distance]);
@@ -150,6 +178,17 @@ namespace Chronokeep.Agents
                 {
                     Add(Severity.Error, "course_setup", $"{main.Name} finishes on crossing {main.FinishOccurrence} of the finish, but the finish only allows {race.Event.FinishMaxOccurrences}, so nobody can finish.");
                 }
+                if (byDistance && Pace.MetersFromName(main.Name) is { } named)
+                {
+                    if (RaceData.SetLengthOf(main) is not { } set)
+                    {
+                        Add(Severity.Info, "length_not_set", $"{main.Name} doesn't have its length set. Paces were checked as {named / 1000:0.##} km because of its name.");
+                    }
+                    else if (Math.Abs(set - named) > named * SAME_LENGTH)
+                    {
+                        Add(Severity.Warning, "length_does_not_match_name", $"{main.Name} is set to {set / 1000:0.##} km but its name says {named / 1000:0.##} km. The length or its unit may be wrong.");
+                    }
+                }
                 List<Segment> segments = race.Segments.FindAll(s => s.DistanceId == main.Identifier);
                 foreach (Segment segment in segments.Where(s => s is { IsLoop: false, IsSubSegment: false } && byDistance
                     && race.Locations.TryGetValue(s.LocationId, out TimingLocation? location) && s.Occurrence > location.MaxOccurrences))
@@ -189,7 +228,7 @@ namespace Chronokeep.Agents
             }
             if (race.Chips.Count > 0)
             {
-                List<Participant> chipless = people.FindAll(p => !race.ChipsByBib.Contains(p.Bib) && !ReadsOf(p).Any());
+                List<Participant> chipless = people.FindAll(p => HasNoChip(p) && IsTimed(p));
                 if (chipless.Count > 0)
                 {
                     Add(Severity.Info, "no_chip", $"{Count(chipless.Count, "person in the race has", "people in the race have")} no chip for their bib.", chipless.Select(p => p.Bib));
@@ -200,17 +239,19 @@ namespace Chronokeep.Agents
         // Reads that don't lead to a person, and chips that lead to the wrong one.
         private void Chips()
         {
+            int withoutBib = race.People.Count(p => !p.EventSpecific.IsRemoved && p.Bib.Length < 1);
             foreach (IGrouping<string, ChipRead> chip in race.Reads.Where(r => r.Bib.Length < 1 && r.ChipNumber.Length > 0 && !race.IgnoredChips.Contains(r.ChipNumber)).GroupBy(r => r.ChipNumber))
             {
                 List<ChipRead> racing = [.. chip.Where(r => race.HasStarted && r.Time >= race.StartOf(null))];
-                Add(racing.Count > 0 ? Severity.Warning : Severity.Info, "unknown_chip",
-                    $"Chip {chip.Key} isn't assigned to a bib but was read {Count(chip.Count(), "time", "times")}, {(racing.Count == chip.Count() ? "all" : racing.Count)} after the start: {Places(chip)}.", reads: racing.Count > 0 ? racing : chip, chip: chip.Key);
+                (bool foreign, string clue) = Origin(chip.Key);
+                Add(racing.Count > 0 && !foreign ? Severity.Warning : Severity.Info, "unknown_chip",
+                    $"Chip {chip.Key} isn't assigned to a bib but was read {Count(chip.Count(), "time", "times")}, {(racing.Count == chip.Count() ? "all" : racing.Count)} after the start: {Places(chip)}.{clue}", reads: racing.Count > 0 ? racing : chip, chip: chip.Key);
             }
             foreach (IGrouping<string, ChipRead> bib in race.Reads.Where(r => r.Bib.Length > 0 && race.PersonWith(r.Bib) == null).GroupBy(r => r.Bib))
             {
                 bool results = race.ResultsOf[TimeResult.BibToIdentifier(bib.Key)].Any();
                 Add(results ? Severity.Error : Severity.Warning, "bib_without_person",
-                    $"Bib {bib.Key} was read {Count(bib.Count(), "time", "times")} but nobody has that bib{(results ? ", so its results don't have a name or a distance" : "")}: {Places(bib)}.", [bib.Key], bib);
+                    $"Bib {bib.Key} was read {Count(bib.Count(), "time", "times")} but nobody has that bib{(results ? ", so its results don't have a name or a distance" : "")}: {Places(bib)}.{(withoutBib > 0 ? $" It may belong to one of the {withoutBib} people without a bib." : "")}", [bib.Key], bib);
             }
             foreach (BibChipAssociation ignored in race.Chips.Where(c => race.IgnoredChips.Contains(c.Chip)))
             {
@@ -227,6 +268,19 @@ namespace Chronokeep.Agents
                     break;
                 }
             }
+        }
+
+        // Whether an unknown chip is one of the race's, going by its number. Chips are usually numbered in order.
+        private (bool Foreign, string Clue) Origin(string chip)
+        {
+            if (race.Chips.Count < ENOUGH_CHIPS || race.Chips.Any(c => c.Chip.Length < 4 || !c.Chip.All(char.IsAsciiDigit))) return (false, "");
+            if (race.Chips.All(c => c.Chip.Length != chip.Length))
+            {
+                return (true, " Its number isn't like this race's chips, so it's probably from something else, such as another race's bib or a tag in clothing.");
+            }
+            return chip.All(char.IsAsciiDigit) && (string.CompareOrdinal(chip, race.Chips.Min(c => c.Chip)) < 0 || string.CompareOrdinal(chip, race.Chips.Max(c => c.Chip)) > 0)
+                ? (false, " It's numbered like this race's chips but outside the ones assigned, so it may be left over from another event or missing from the chips.")
+                : (false, " It's numbered like this race's chips, so whoever wore it is probably missing a chip or a result.");
         }
 
         private string Places(IEnumerable<ChipRead> reads) =>
@@ -309,7 +363,7 @@ namespace Chronokeep.Agents
         private void MissingResults()
         {
             if (race.Reads.Count < 1 || !race.HasStarted) return;
-            List<string> unseen = [];
+            List<Participant> unseen = [];
             foreach (Participant person in people)
             {
                 Distance? distance = race.DistanceOf(person);
@@ -318,7 +372,7 @@ namespace Chronokeep.Agents
                 if (results.Any(OutOfRace)) continue;
                 if (reads.Count < 1 && results.Count < 1)
                 {
-                    unseen.Add(person.Bib);
+                    if (IsTimed(person)) unseen.Add(person);
                     continue;
                 }
                 DateTime start = race.StartOf(distance);
@@ -344,13 +398,54 @@ namespace Chronokeep.Agents
                 message += atFinish.Count > 0
                     ? $", and have reads at {race.LocationName(Constants.Timing.LOCATION_FINISH)} after that which weren't counted: {Reasons(atFinish)}."
                     : race.InProgress ? ". They may still be out on the course." : ". They may have dropped out, or the finish missed their chip.";
+                message += With(person);
                 Add(race.InProgress && atFinish.Count < 1 ? Severity.Info : Severity.Error, "no_finish", message, [person.Bib], atFinish.Count > 0 ? atFinish : after.TakeLast(1));
             }
             if (unseen.Count > 0)
             {
-                Add(Severity.Info, "never_read", $"{Count(unseen.Count, "person in the race was", "people in the race were")} never read. They may not have started. If one did, check that their bib has the right chip.", unseen);
+                Add(Severity.Info, "never_read", $"{Count(unseen.Count, "person in the race was", "people in the race were")} never read: {string.Join(", ", unseen.GroupBy(p => p.Distance).Select(d => $"{d.Count()} of {people.Count(p => p.Distance == d.Key)} in {d.Key}"))}. They may not have started. If one did, check that their bib has the right chip.", unseen.Select(p => p.Bib).OrderBy(b => int.TryParse(b, out int bib) ? bib : int.MaxValue));
             }
         }
+
+        // Someone with a time in a distance without chips was given a bib for one that has them, so that's probably what they ran.
+        private void Untimed()
+        {
+            foreach (int id in untimed)
+            {
+                string name = race.Distances.TryGetValue(id, out Distance? distance) ? distance.Name : "a distance";
+                List<Participant> entered = people.FindAll(p => p.EventSpecific.DistanceIdentifier == id);
+                Add(Severity.Info, "untimed_distance", $"{name} doesn't look like it's timed: {entered.Count(HasNoChip)} of the {entered.Count} people in it have no chip. They aren't counted as missing.");
+                foreach (Participant person in entered.Where(p => ResultsOf(p).Any(r => !OutOfRace(r))))
+                {
+                    TimeResult last = ResultsOf(person).Last(r => !OutOfRace(r));
+                    // Which timed distances have finishers around the same time.
+                    List<string> fits = !last.Finish ? [] : [.. people.Where(IsTimed).GroupBy(p => p.Distance).Where(d =>
+                    {
+                        List<DateTime> finishes = [.. d.SelectMany(ResultsOf).Where(r => r.Finish && !OutOfRace(r)).Select(r => r.SystemTime)];
+                        return finishes.Count > 0 && finishes.Min() <= last.SystemTime && finishes.Max() >= last.SystemTime;
+                    }).Select(d => d.Key)];
+                    Add(Severity.Error, "wrong_distance", $"{NameOf(person)} is in {name}, which doesn't look like it's timed, but has a chip and was timed at {race.PointName(last)} in {(last.SegmentId == Constants.Timing.SEGMENT_START ? last.Time : last.ChipTime)}. They probably ran {(fits.Count > 0 ? string.Join(" or ", fits) : "another distance")} and need to be moved to it to be placed there.", [person.Bib],
+                        ResultsOf(person).Where(r => race.ReadById.ContainsKey(r.ReadId)).Select(r => race.ReadById[r.ReadId]));
+                }
+            }
+        }
+
+        // What happened to the family someone started with.
+        private string With(Participant person)
+        {
+            if (person.Anonymous || person.LastName.Trim().Length < 1 || StartOf(person) is not { } start) return "";
+            List<string> others = [];
+            foreach (Participant other in people.Where(p => !ReferenceEquals(p, person) && !p.Anonymous && p.LastName.Trim().Equals(person.LastName.Trim(), StringComparison.OrdinalIgnoreCase)
+                && p.EventSpecific.DistanceIdentifier == person.EventSpecific.DistanceIdentifier))
+            {
+                if (StartOf(other) is not { } theirs || (theirs.SystemTime - start.SystemTime).Duration() > Together) continue;
+                TimeResult? finish = ResultsOf(other).FirstOrDefault(r => r.Finish && !OutOfRace(r));
+                others.Add($"{NameOf(other)} started with them and {(finish != null ? $"finished at {finish.SystemTime:HH:mm:ss}" : "doesn't have a finish either")}.");
+            }
+            return string.Concat(others.Take(3).Select(o => $" {o}"));
+        }
+
+        private TimeResult? StartOf(Participant person) => ResultsOf(person).FirstOrDefault(r => r.SegmentId == Constants.Timing.SEGMENT_START && !OutOfRace(r));
 
         private static string Reasons(IEnumerable<ChipRead> reads) =>
             string.Join(", ", reads.GroupBy(r => r.StatusName).Select(g => $"{g.Count()} {g.Key}"));
@@ -361,6 +456,7 @@ namespace Chronokeep.Agents
             List<Participant> without = finishers.FindAll(p => ResultsOf(p).All(r => r.SegmentId != Constants.Timing.SEGMENT_START));
             // Without a reader at the start nobody has one.
             bool startRead = without.Count * 2 < finishers.Count;
+            List<(Participant Person, ChipRead Read)> onTheLine = [];
             foreach (Participant person in runners)
             {
                 Distance distance = race.DistanceOf(person)!;
@@ -375,11 +471,26 @@ namespace Chronokeep.Agents
                 {
                     Add(Severity.Warning, "started_early", $"{NameOf(person)} is in {distance.Name}, which started at {race.StartOf(distance):HH:mm:ss}, but crossed the start at {At(early!)}, right after {other.Name} started. They may have run with {other.Name}, so their time would be too short.", [person.Bib], [early!]);
                 }
-                else if (startRead && finishers.Contains(person))
+                else if (!race.Event.CommonStartFinish && ReadsOf(person).FirstOrDefault(r => r.LocationId == Constants.Timing.LOCATION_START
+                    && (r.Time - race.StartOf(distance)).TotalSeconds > race.Event.StartWindow) is { } late)
+                {
+                    Add(Severity.Warning, "late_start", $"{NameOf(person)} crossed the start at {At(late)}, {RaceData.Length(late.Time - race.StartOf(distance))} after {distance.Name} started and after the {RaceData.Length(TimeSpan.FromSeconds(race.Event.StartWindow))} start window closed, so their chip time is counted from the gun.", [person.Bib], [late]);
+                }
+                else if (early != null && (race.StartOf(distance) - early.Time).TotalSeconds <= ON_THE_LINE && finishers.Contains(person))
+                {
+                    onTheLine.Add((person, early));
+                }
+                else if (startRead && finishers.Contains(person) && !startedLate.Contains(person.Bib))
                 {
                     Add(Severity.Info, "no_start", $"{NameOf(person)} finished {main.Name} without a read at the start, so their chip time is the same as their clock time."
-                        + (early != null ? $" Their last read there was {RaceData.Length(race.StartOf(distance) - early.Time)} before the start." : ""), [person.Bib], early != null ? [early] : null);
+                        + (early != null ? $" Their last read there was {RaceData.Length(race.StartOf(distance) - early.Time)} before the start." : " The finish is the only place they were read, so the start may have missed them, or they may have joined late."), [person.Bib], early != null ? [early] : null);
                 }
+            }
+            if (onTheLine.Count > 0)
+            {
+                double earliest = onTheLine.Max(p => (race.StartOf(race.DistanceOf(p.Person)) - p.Read.Time).TotalSeconds);
+                Add(Severity.Info, "on_the_line", $"{Count(onTheLine.Count, "person", "people")} in {main.Name} {(onTheLine.Count == 1 ? "was" : "were")} last read at the start in the {Math.Ceiling(earliest):0}s before it and not after, so they were on the line and their chip time is their clock time."
+                    + (onTheLine.Count >= READER_MISSED_PEOPLE ? " With this many the start time may be set slightly late." : ""), onTheLine.Select(p => p.Person.Bib), onTheLine.Select(p => p.Read));
             }
         }
 
@@ -433,79 +544,204 @@ namespace Chronokeep.Agents
 
         private IEnumerable<ChipRead> ReadsFor(params TimeResult[] results) => results.Where(r => race.ReadById.ContainsKey(r.ReadId)).Select(r => race.ReadById[r.ReadId]);
 
+        // Times nobody could run, or that are nothing like everyone else's, and what most likely happened.
         private void Speeds(Distance main, List<Participant> runners)
         {
             List<RaceData.Point> course = race.CourseOf(main);
-            List<(Participant Person, TimeResult Finish, double Seconds)> finishes = [.. runners
+            List<Finisher> finishes = [.. runners
                 .Select(p => (Person: p, Finish: ResultsOf(p).FirstOrDefault(r => r.Finish && !OutOfRace(r))))
                 .Where(f => f.Finish != null)
-                .Select(f => (f.Person, f.Finish!, f.Finish!.ChipSeconds + (f.Finish.ChipMilliseconds / 1000.0)))
-                .OrderBy(f => f.Item3)];
+                .Select(f => new Finisher(f.Person, f.Finish!, RaceData.SecondsOf(f.Finish!)))
+                .OrderBy(f => f.Seconds)];
             if (finishes.Count < 1) return;
-            HashSet<string> flagged = [];
-            if (course[^1].Meters is { } length)
+            double? length = course[^1].Meters;
+            double median = (length ?? 0) / Math.Max(1, finishes[finishes.Count / 2].Seconds);
+            bool onFoot = length != null && median < ON_FOOT;
+            if (finishes.Count >= READER_MISSED_PEOPLE && median > TOO_FAST)
             {
-                double median = length / Math.Max(1, finishes[finishes.Count / 2].Seconds);
-                if (finishes.Count >= READER_MISSED_PEOPLE && median > TOO_FAST)
+                Add(Severity.Warning, "distance_too_fast", $"Half of the finishers in {main.Name} averaged better than {Pace.Text(length, finishes[finishes.Count / 2].Seconds)}. Unless they aren't on foot, the distance's length, its start time or which crossing is the finish is wrong.");
+            }
+            // Who can't be right because of their pace, and who because they're far ahead of the next person.
+            List<Finisher> wrong = onFoot ? finishes.FindAll(f => f.Seconds < Pace.RecordSeconds(length!.Value)) : [];
+            if (finishes.Count >= ENOUGH_PEOPLE)
+            {
+                for (int i = Math.Min(wrong.Count + 3, finishes.Count / 2); i > wrong.Count; i--)
                 {
-                    Add(Severity.Warning, "distance_too_fast", $"Half of the finishers in {main.Name} averaged over {median * 3.6:0.#} km/h. Unless they aren't on foot, the distance's length, its start time or which crossing is the finish is wrong.");
+                    if (finishes[i - 1].Seconds >= finishes[i].Seconds * FAR_AHEAD) continue;
+                    wrong = finishes[..i];
+                    break;
                 }
-                else if (median < ON_FOOT)
+            }
+            List<Finisher> right = finishes[wrong.Count..];
+            // The quickest someone could have done it, going by the length and by everyone else.
+            double possible = Math.Max(onFoot ? Pace.RecordSeconds(length!.Value) : 0, right.Count >= READER_MISSED_PEOPLE ? right[0].Seconds * FAR_AHEAD : 0);
+            List<(Finisher Finisher, ChipRead First)> late = [];
+            foreach (Finisher finisher in wrong)
+            {
+                if (Explain(main, finisher, length, onFoot, possible, right.Count > 0 ? right[0] : null) is { } first)
                 {
-                    foreach (Participant person in runners)
-                    {
-                        TooFast(person, course, flagged);
-                    }
+                    late.Add((finisher, first));
+                }
+            }
+            StartWindow(main, late, right);
+            if (onFoot)
+            {
+                foreach (Finisher finisher in right)
+                {
+                    ForThem(main, finisher, length!.Value);
+                }
+                foreach (Participant person in runners)
+                {
+                    QuickParts(person, course);
                 }
             }
             if (finishes.Count < ENOUGH_PEOPLE) return;
-            // A gap after the first few people, or before the last few.
-            for (int i = 3; i >= 1; i--)
-            {
-                if (finishes[i - 1].Seconds >= finishes[i].Seconds * FAR_AHEAD) continue;
-                foreach ((Participant person, TimeResult finish, double _) in finishes.Take(i).Where(f => !flagged.Contains(f.Person.Bib)))
-                {
-                    Add(Severity.Warning, "far_ahead", $"{NameOf(person)} finished {main.Name} in {finish.ChipTime}, far ahead of {finishes[i].Finish.ChipTime} for the next person. They may have cut the course, be in the wrong distance, or have crossed the finish before they were done.{LaterFinish(person, finish)}", [person.Bib], ReadsFor(finish));
-                }
-                break;
-            }
             for (int i = 3; i >= 1; i--)
             {
                 int first = finishes.Count - i;
                 if (finishes[first].Seconds <= finishes[first - 1].Seconds * FAR_BEHIND) continue;
-                foreach ((Participant person, TimeResult finish, double _) in finishes.Skip(first))
+                foreach (Finisher finisher in finishes.Skip(first))
                 {
-                    Add(Severity.Info, "far_behind", $"{NameOf(person)} finished {main.Name} in {finish.ChipTime}, long after {finishes[first - 1].Finish.ChipTime} for the person before. Their chip may have missed the finish and been read later.", [person.Bib], ReadsFor(finish));
+                    Add(Severity.Info, "far_behind", $"{NameOf(finisher.Person)} finished {main.Name} in {finisher.Result.ChipTime}{At(length, finisher.Seconds)}, long after {finishes[first - 1].Result.ChipTime} for the person before. Their chip may have missed the finish and been read later.", [finisher.Person.Bib], ReadsFor(finisher.Result));
                 }
                 break;
             }
         }
 
-        private void TooFast(Participant person, List<RaceData.Point> course, HashSet<string> flagged)
+        private sealed record Finisher(Participant Person, TimeResult Result, double Seconds);
+
+        private static string At(double? meters, double seconds) => Pace.Text(meters, seconds) is { } pace ? $", {pace}" : "";
+
+        /// <summary>
+        /// Says what most likely happened to someone whose finish can't be right. Being read at the finish again after long
+        /// enough to have run it says when they really finished.
+        /// </summary>
+        /// <returns>The read that was really their start, when they started late.</returns>
+        private ChipRead? Explain(Distance main, Finisher finisher, double? length, bool onFoot, double possible, Finisher? next)
+        {
+            (Participant person, TimeResult finish, double seconds) = finisher;
+            DateTime gun = race.StartOf(race.DistanceOf(person));
+            TimeResult? start = StartOf(person);
+            List<ChipRead> reads = [.. ReadsOf(person).Where(r => r.Time >= gun && !r.IsIgnored())];
+            ChipRead? first = reads.FirstOrDefault(r => race.IsStartLine(r.LocationId));
+            // Without a start the first time they crossed the line may be when they set off.
+            DateTime from = start?.SystemTime ?? first?.Time ?? gun;
+            ChipRead? real = possible > 0
+                ? reads.Find(r => r.LocationId == Constants.Timing.LOCATION_FINISH && r.Time > finish.SystemTime && (r.Time - from).TotalSeconds >= possible)
+                : null;
+            bool record = onFoot && seconds < Pace.RecordSeconds(length!.Value);
+            string why = $"{NameOf(person)} has {finish.ChipTime} for {main.Name}{At(length, seconds)}, "
+                + (record ? "faster than anyone has ever run" : $"far ahead of {next?.Result.ChipTime} for the next person");
+            Severity severity = record || real != null ? Severity.Error : Severity.Warning;
+            if (start == null && first != null && first.Time <= finish.SystemTime && race.Event.CommonStartFinish && (first.Time - gun).TotalSeconds > race.Event.StartWindow)
+            {
+                startedLate.Add(person.Bib);
+                string counted = first.ReadId == finish.ReadId ? "was counted as their finish" : "was counted as a lap";
+                Add(severity, "late_start", $"{why}. They probably started late: the first time they were read after the start was at {At(first)}, {RaceData.Length(first.Time - gun)} after it, when the {RaceData.Length(TimeSpan.FromSeconds(race.Event.StartWindow))} start window had closed, so it {counted}. "
+                    + (real != null
+                        ? $"They were read at the finish again at {At(real)} (read {real.ReadId}), which is probably their real finish: {RaceData.Length(real.Time - first.Time)} after they set off{At(length, (real.Time - first.Time).TotalSeconds)}, or {RaceData.Length(real.Time - gun)} from the gun."
+                        : "They weren't read at the finish after that, so if they finished it missed their chip."),
+                    [person.Bib], real != null ? [first, real] : [first]);
+                return first;
+            }
+            if (real != null)
+            {
+                Add(severity, "finished_too_soon", $"{why}. They were read at the finish again at {At(real)} (read {real.ReadId}), which is probably their real finish: {RaceData.Length(real.Time - from)}{At(length, (real.Time - from).TotalSeconds)}. The first time may have been them passing near the finish or turning back.", [person.Bib], [.. ReadsFor(finish), real]);
+                return null;
+            }
+            Add(severity, record ? "too_fast" : "far_ahead", $"{why}. They weren't read at the finish later, so they may have cut the course, be in the wrong distance, or not have been on foot{(start == null ? ", or they may have started late and this is their start" : "")}.", [person.Bib], ReadsFor(finish));
+            return null;
+        }
+
+        // A longer start window fixes late starts, as long as nobody finished before it closes.
+        private void StartWindow(Distance main, List<(Finisher Finisher, ChipRead First)> late, List<Finisher> right)
+        {
+            if (late.Count < 1) return;
+            double Since(ChipRead read) => (read.Time - race.StartOf(race.DistanceOf(race.PersonFor(RaceData.Key(read))))).TotalSeconds;
+            double needed = late.Max(l => Since(l.First));
+            string together = late.Count > 1 && (late.Max(l => l.First.Time) - late.Min(l => l.First.Time)) <= Together ? " They set off together, which makes it more likely." : "";
+            if (right.Count > 0 && right.Min(f => (f.Result.SystemTime - race.StartOf(race.DistanceOf(f.Person))).TotalSeconds) <= needed) return;
+            HashSet<string> bibs = [.. late.Select(l => l.Finisher.Person.Bib)];
+            // Anyone else read at the start in that time would have their start moved to then.
+            int others = people.Count(p => !bibs.Contains(p.Bib) && ReadsOf(p).Any(r => race.IsStartLine(r.LocationId) && !r.IsIgnored() && Since(r) > race.Event.StartWindow && Since(r) <= needed));
+            Add(Severity.Warning, "start_window_too_short", $"{Count(late.Count, "person", "people")} in {main.Name} probably started after the start window closed.{together} A start window of at least {Math.Ceiling(needed):0}s, instead of {race.Event.StartWindow}s, would count those crossings as their starts. "
+                + (others == 0 ? "Nobody else was read at the start in that time, so it shouldn't change anyone else's times." : $"{Count(others, "other person was", "other people were")} also read at the start in that time, so check how it changes their times."), bibs, late.Select(l => l.First));
+        }
+
+        // A time that's possible, but not for someone their age or gender, usually means someone else had their chip.
+        private void ForThem(Distance main, Finisher finisher, double length)
+        {
+            Participant person = finisher.Person;
+            int age = person.GetAge(race.Event.Date);
+            double best = Pace.RecordSeconds(length) * Pace.Allowance(age, person.HasGender ? person.Gender : "");
+            if (finisher.Seconds < best)
+            {
+                string who = string.Join(", ", new[] { age >= 0 ? $"age {age}" : "", person.HasGender ? person.Gender : "" }.Where(t => t.Length > 0));
+                Add(Severity.Warning, "too_fast_for_them", $"{NameOf(person)} ({who}) finished {main.Name} in {finisher.Result.ChipTime}{At(length, finisher.Seconds)}, faster than about the best anyone like them has run. Someone else may have worn their bib, or their age, gender or distance may be wrong.", [person.Bib], ReadsFor(finisher.Result));
+            }
+            else if (length / finisher.Seconds < TOO_SLOW)
+            {
+                Add(Severity.Info, "too_slow", $"{NameOf(person)} finished {main.Name} in {finisher.Result.ChipTime}{At(length, finisher.Seconds)}, slower than a slow walk. The finish may have missed them and read their chip later, or they may have started later than their start says.", [person.Bib], ReadsFor(finisher.Result));
+            }
+        }
+
+        // Going from one point to the next faster than anyone could. A whole race that's too fast is explained above.
+        private void QuickParts(Participant person, List<RaceData.Point> course)
         {
             double meters = 0;
-            TimeResult? start = ResultsOf(person).FirstOrDefault(r => r.SegmentId == Constants.Timing.SEGMENT_START);
-            DateTime time = start?.SystemTime ?? race.StartOf(race.DistanceOf(person));
+            DateTime time = StartOf(person)?.SystemTime ?? race.StartOf(race.DistanceOf(person));
             string from = "the start";
             foreach (RaceData.Point point in course.Where(p => p.Meters != null))
             {
                 if (ResultsOf(person).FirstOrDefault(r => r.LocationId == point.LocationId && r.Occurrence == point.Occurrence && !OutOfRace(r)) is not { } result) continue;
-                double seconds = (result.SystemTime - time).TotalSeconds;
+                double seconds = (result.SystemTime - time).TotalSeconds, part = point.Meters!.Value - meters;
                 // Going backwards in time is out of order, which is its own problem.
-                if (seconds > 0 && (point.Meters!.Value - meters) / seconds > TOO_FAST)
+                if (seconds > 0 && part > 0 && !(meters == 0 && result.Finish) && seconds < Pace.RecordSeconds(part) * PART_OF_A_RACE)
                 {
-                    flagged.Add(person.Bib);
-                    Add(Severity.Error, "too_fast", $"{NameOf(person)} went from {from} to {point.Name}, {(point.Meters.Value - meters) / 1000:0.##} km, in {RaceData.Length(result.SystemTime - time)}. That's too fast to run, so one of the reads is probably wrong or they cut the course.{(result.Finish ? LaterFinish(person, result) : "")}", [person.Bib], ReadsFor(result));
+                    Add(Severity.Error, "too_fast", $"{NameOf(person)} went from {from} to {point.Name}, {part / 1000:0.##} km, in {RaceData.Length(result.SystemTime - time)}{At(part, seconds)}. That's too fast to run, so one of the reads is probably wrong, a reader's clock is off, or they cut the course.", [person.Bib], ReadsFor(result));
                 }
-                (meters, time, from) = (point.Meters!.Value, result.SystemTime, point.Name);
+                (meters, time, from) = (point.Meters.Value, result.SystemTime, point.Name);
             }
         }
 
-        // Someone who crossed the finish too early usually crosses it again when they're done.
-        private string LaterFinish(Participant person, TimeResult finish)
+        // A leg that took someone much less of their race than it took everyone else. This works without knowing how long it is.
+        private void Legs(Distance main, List<Participant> runners)
         {
-            ChipRead? later = ReadsOf(person).FirstOrDefault(r => r.LocationId == Constants.Timing.LOCATION_FINISH && (r.Time - finish.SystemTime).TotalSeconds > race.Event.FinishIgnoreWithin);
-            return later == null ? "" : $" They were read at the finish again at {At(later)}, {RaceData.Length(later.Time - finish.SystemTime)} later (read {later.ReadId}).";
+            List<RaceData.Point> course = race.CourseOf(main);
+            if (course.Count < 3 || course.Any(p => p.Meters == null)) return;
+            List<(Participant Person, List<TimeResult> Results, double[] Shares)> all = [];
+            foreach (Participant person in runners)
+            {
+                List<TimeResult?> results = [.. course.Select(p => ResultsOf(person).FirstOrDefault(r => r.LocationId == p.LocationId && r.Occurrence == p.Occurrence && !OutOfRace(r)))];
+                if (results.Contains(null)) continue;
+                DateTime before = StartOf(person)?.SystemTime ?? race.StartOf(race.DistanceOf(person));
+                double total = (results[^1]!.SystemTime - before).TotalSeconds;
+                double[] shares = new double[course.Count];
+                for (int i = 0; i < shares.Length; i++)
+                {
+                    shares[i] = (results[i]!.SystemTime - before).TotalSeconds / total;
+                    before = results[i]!.SystemTime;
+                }
+                // Out of order is its own problem.
+                if (total > 0 && shares.All(s => s > 0)) all.Add((person, [.. results.Select(r => r!)], shares));
+            }
+            if (all.Count < ENOUGH_PEOPLE) return;
+            double[] usual = [.. course.Select((_, i) => all.Select(p => p.Shares[i]).Order().ElementAt(all.Count / 2))];
+            foreach ((Participant person, List<TimeResult> results, double[] shares) in all)
+            {
+                double[] compared = [.. shares.Select((s, i) => s / usual[i])];
+                int quick = Array.IndexOf(compared, compared.Min()), slow = Array.IndexOf(compared, compared.Max());
+                string Leg(int i) => $"from {(i == 0 ? "the start" : course[i - 1].Name)} to {course[i].Name}";
+                string Took(int i) => $"{shares[i]:P0} of their time, and {usual[i]:P0} for most people";
+                if (compared[quick] < QUICK_LEG)
+                {
+                    Add(Severity.Warning, "quick_leg", $"{NameOf(person)} was much quicker {Leg(quick)} than in the rest of {main.Name}: it took {Took(quick)}. They may have cut the course there, or have been read late at the point before it.", [person.Bib], ReadsFor([.. results.Skip(Math.Max(0, quick - 1)).Take(quick == 0 ? 1 : 2)]));
+                }
+                else if (compared[slow] > SLOW_LEG)
+                {
+                    Add(Severity.Info, "slow_leg", $"{NameOf(person)} was much slower {Leg(slow)} than in the rest of {main.Name}: it took {Took(slow)}. They may have stopped, gone the wrong way, or been missed and read later.", [person.Bib], ReadsFor([.. results.Skip(Math.Max(0, slow - 1)).Take(slow == 0 ? 1 : 2)]));
+                }
+            }
         }
 
         // A lap about twice as long as the others usually has a missed crossing in it.

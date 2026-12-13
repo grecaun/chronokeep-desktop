@@ -135,6 +135,7 @@ namespace Chronokeep.Agents
                     _ => null,
                 },
                 Length = Length(distance.DistanceValue, distance.DistanceUnit),
+                LengthNote = RaceData.SetLengthOf(main) == null && RaceData.LengthOf(main) is { } named ? $"Not set. Paces use {(named / 1000).ToString("0.##", CultureInfo.InvariantCulture)} km, from its name." : null,
                 Scoring = Scoring(scoring),
                 Start = race.HasStarted ? RaceData.TimeOfDay(race.StartOf(distance)) : null,
                 distance.Wave,
@@ -169,7 +170,7 @@ namespace Chronokeep.Agents
             _ => "distance based",
         };
 
-        [Description("Checks an event for likely problems with its results, most serious first: people with no finish or no results, times that are out of order or too fast, missed splits, laps that are too long or short, duplicate bibs, unknown chips, reads after a DNS or DNF, results that don't match their reads, and segment setup. "
+        [Description("Checks an event for likely problems with its results, most serious first: people with no finish or no results, people who started late and had their start counted as their finish, paces nobody or nobody their age could run, times that are out of order, legs far quicker than the rest of a person's race, missed splits, laps that are too long or short, duplicate bibs, unknown chips, reads after a DNS or DNF, results that don't match their reads, and segment setup. "
             + "Each is a hint to look into, not proof. Use get_person for the reads behind one. While a race is in progress some problems fix themselves.")]
         internal string FindProblems(
             [Description(EventHelp)] int? eventId = null,
@@ -328,6 +329,7 @@ namespace Chronokeep.Agents
                 TimeOfDay = RaceData.TimeOfDay(result.SystemTime),
                 ClockTime = result.Time,
                 ChipTime = result.SegmentId == Constants.Timing.SEGMENT_START ? null : result.ChipTime,
+                AveragePace = race.PaceOf(result),
                 LapTime = result.LapTime.Length > 0 ? result.LapTime : null,
                 Place = Place(result.Place),
                 GenderPlace = Place(result.GenderPlace),

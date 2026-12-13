@@ -194,16 +194,228 @@ namespace Chronokeep.Test.Agents
         }
 
         [Fact]
-        public void An_impossible_time_is_found_with_the_later_read_that_may_be_the_real_finish()
+        public void An_impossible_time_is_found_with_the_later_read_that_is_probably_the_real_finish()
         {
             FiveK(("1", 300), ("2", 1600), ("3", 1700));
             ChipRead real = ReadAt(Chip("1"), 1650);
             ProcessDistance();
 
-            Problem problem = Problem("too_fast");
+            Problem problem = Problem("finished_too_soon");
 
             Assert.Equal(["1"], problem.Bibs);
             Assert.Contains($"read {real.ReadId}", problem.Message);
+            Assert.Contains("0:27:25, 8:", problem.Message);
+        }
+
+        [Fact]
+        public void An_impossible_time_without_a_later_read_is_found()
+        {
+            FiveK(("1", 700), ("2", 1600), ("3", 1700));
+            ProcessDistance();
+
+            Problem problem = Problem("too_fast");
+
+            Assert.Equal(["1"], problem.Bibs);
+            Assert.Contains("faster than anyone has ever run", problem.Message);
+        }
+
+        /// <summary>People in a 5k with one reader for the start and finish, where 1 and 2 set off after the start window.</summary>
+        private Distance LateStarters(string name, double miles, bool seenAgain = true)
+        {
+            SetupEvent(configure: e => { e.CommonStartFinish = true; e.StartWindow = 600; e.FinishIgnoreWithin = 600; });
+            Distance d = AddRaceDistance(name, distance => distance.DistanceValue = miles);
+            for (int bib = 1; bib <= 14; bib++)
+            {
+                AddRunner(d, bib.ToString());
+                if (bib <= 2)
+                {
+                    ReadAt(Chip(bib.ToString()), 715 + bib);
+                    if (seenAgain) ReadAt(Chip(bib.ToString()), 3460 + bib);
+                    continue;
+                }
+                ReadAt(Chip(bib.ToString()), bib);
+                ReadAt(Chip(bib.ToString()), 1200 + (bib * 60));
+            }
+            ProcessDistance();
+            return d;
+        }
+
+        [Theory]
+        [InlineData("5K", 3.1)]
+        [InlineData("Santa Run 5k", 0)]
+        [InlineData("Fun Run", 0)]
+        public void A_late_start_counted_as_a_finish_is_found_whether_or_not_the_length_is_known(string name, double miles)
+        {
+            LateStarters(name, miles);
+
+            List<Problem> problems = Problems("late_start");
+
+            Assert.Equal(["1", "2"], problems.Select(p => p.Bibs[0]));
+            Assert.All(problems, p => Assert.Equal(Severity.Error, p.Severity));
+            Assert.Contains("read at the finish again", problems[0].Message);
+            Assert.Contains("0:45:45 after they set off", problems[0].Message);
+            Assert.Equal(name != "Fun Run", problems[0].Message.Contains("/mile"));
+            Assert.Equal(2, problems[0].Reads.Count);
+            Assert.Empty(Problems("far_ahead"));
+            Assert.Empty(Problems("too_fast"));
+            Assert.Empty(Problems("no_start"));
+            Problem window = Problem("start_window_too_short");
+            Assert.Contains("at least 717s", window.Message);
+            Assert.Contains("set off together", window.Message);
+        }
+
+        [Fact]
+        public void A_late_start_never_seen_again_says_the_finish_is_missing()
+        {
+            LateStarters("5K", 3.1, seenAgain: false);
+
+            Assert.All(Problems("late_start"), p => Assert.Contains("weren't read at the finish after that", p.Message));
+        }
+
+        [Fact]
+        public void The_start_window_the_check_suggests_fixes_late_starts()
+        {
+            LateStarters("5K", 3.1);
+            TheEvent.StartWindow = 717;
+            Db.UpdateEvent(TheEvent);
+            Db.ResetTimingResultsEvent(TheEvent.Identifier);
+
+            ProcessDistance();
+
+            Assert.Equal("0:45:45.000", FinishFor("1").ChipTime);
+            Assert.Empty(Problems("late_start"));
+        }
+
+        [Fact]
+        public void A_start_after_the_window_at_its_own_reader_is_found()
+        {
+            SetupEvent(configure: e => e.CommonStartFinish = false);
+            Distance d = AddRaceDistance();
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 90, Constant.LOCATION_START);
+            ReadAt(Chip("1"), 1800);
+            ProcessDistance();
+
+            Assert.Contains("counted from the gun", Problem("late_start").Message);
+        }
+
+        [Fact]
+        public void A_time_too_fast_for_someone_their_age_is_found()
+        {
+            SetupEvent();
+            Distance d = AddRaceDistance();
+            AddRunner(d, "1", birthday: "01/02/1950");
+            AddRunner(d, "2", birthday: "01/02/1995", gender: "M");
+            Run("1", 900);
+            Run("2", 890);
+            foreach (string bib in new[] { "3", "4", "5" })
+            {
+                AddRunner(d, bib);
+                Run(bib, 1800);
+            }
+            ProcessDistance();
+
+            Problem problem = Problem("too_fast_for_them");
+
+            Assert.Equal(["1"], problem.Bibs);
+            Assert.Contains("age 76", problem.Message);
+        }
+
+        [Fact]
+        public void A_leg_far_quicker_than_the_rest_of_someones_race_is_found()
+        {
+            SetupEvent();
+            Distance d = AddRaceDistance();
+            int one = AddLocation("Mile 1"), two = AddLocation("Mile 2");
+            AddSegment(d, one, "Mile 1", 1);
+            AddSegment(d, two, "Mile 2", 2);
+            for (int i = 1; i <= 12; i++)
+            {
+                string bib = i.ToString();
+                AddRunner(d, bib);
+                ReadAt(Chip(bib), 605, one);
+                ReadAt(Chip(bib), i == 1 ? 855 : 1205, two);
+                Run(bib, i == 1 ? 1515 : 1865);
+            }
+            ProcessDistance();
+
+            Problem problem = Problem("quick_leg");
+
+            Assert.Equal(["1"], problem.Bibs);
+            Assert.Contains("from Mile 1 to Mile 2", problem.Message);
+        }
+
+        [Fact]
+        public void Someone_timed_in_a_distance_without_chips_probably_ran_another()
+        {
+            FiveK(("1", 1500), ("2", 2600));
+            Distance dash = AddRaceDistance("Kids Dash", d => d.DistanceValue = 0);
+            for (int bib = 100; bib < 110; bib++)
+            {
+                AddParticipant(TheEvent.Identifier, dash, bib.ToString(), "Kid", $"Number{bib}");
+            }
+            AddRunner(dash, "50");
+            Run("50", 2000);
+            ProcessDistance();
+
+            Problem problem = Problem("wrong_distance");
+
+            Assert.Equal(["50"], problem.Bibs);
+            Assert.Contains("probably ran 5K", problem.Message);
+            Problem("untimed_distance");
+            Assert.Empty(Problems("never_read"));
+            Assert.Empty(Problems("no_chip"));
+        }
+
+        [Fact]
+        public void Family_who_started_together_are_mentioned_when_one_has_no_finish()
+        {
+            SetupEvent();
+            Distance d = AddRaceDistance();
+            foreach (string bib in new[] { "1", "2" })
+            {
+                AddParticipant(TheEvent.Identifier, d, bib, $"First{bib}", "Family");
+                Db.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = bib, Chip = Chip(bib) }]);
+                ReadAt(Chip(bib), 5, Constant.LOCATION_START);
+            }
+            ReadAt(Chip("1"), 1500);
+            ProcessDistance();
+
+            Assert.Contains("First1 Family (bib 1) started with them and finished at 08:25:00", Problem("no_finish").Message);
+        }
+
+        [Fact]
+        public void A_length_that_does_not_match_its_name_is_found()
+        {
+            SetupEvent();
+            AddRaceDistance("10K", d => d.DistanceValue = 10);
+
+            Assert.Contains("16.09 km but its name says 10 km", Problem("length_does_not_match_name").Message);
+        }
+
+        [Theory]
+        [InlineData("Santa Run 5k", 5000.0)]
+        [InlineData("10 Mile", 16093.44)]
+        [InlineData("3.1 miler", 4988.97)]
+        [InlineData("Half Marathon", 21097.5)]
+        [InlineData("Marathon", 42195.0)]
+        [InlineData("Marathon Relay", null)]
+        [InlineData("Kids Dash", null)]
+        [InlineData("6 Hour", null)]
+        public void Lengths_are_read_from_names(string name, double? meters)
+        {
+            if (meters == null) Assert.Null(Pace.MetersFromName(name));
+            else Assert.Equal(meters.Value, Pace.MetersFromName(name)!.Value, 1);
+        }
+
+        [Fact]
+        public void Paces_are_said_both_ways_and_the_record_grows_with_distance()
+        {
+            Assert.Equal("3:52/mile (2:24/km)", Pace.Text(5000, 721));
+            Assert.Null(Pace.Text(null, 721));
+            Assert.Equal(755.4, Pace.RecordSeconds(5000), 1);
+            Assert.InRange(Pace.RecordSeconds(3000), 430, 450);
+            Assert.True(Pace.RecordSeconds(200000) > Pace.RecordSeconds(160934.4));
         }
 
         [Fact]
