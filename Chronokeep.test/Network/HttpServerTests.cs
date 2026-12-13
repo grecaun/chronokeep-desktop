@@ -61,6 +61,24 @@ namespace Chronokeep.Test.Network
             return (response.StatusCode, await response.Content.ReadAsStringAsync(), response.Content.Headers.ContentType?.MediaType);
         }
 
+        [Theory]
+        [InlineData("E 12")]
+        [InlineData("É/7%")]
+        public async Task Pages_FindBibsWithSpacesAndOtherCharacters(string bib)
+        {
+            Distance d = Db.GetDistances(theEvent.Identifier)[0];
+            var p = AddParticipant(theEvent.Identifier, d, bib, "Zelda");
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, p.EventSpecific.Identifier,
+                TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1700, 0, TimeResult.BibToIdentifier(bib),
+                1700, 0, DateTime.Now, bib, TimingConstants.TIMERESULT_STATUS_PROCESSED, ""));
+            server.UpdateInformation();
+
+            foreach (string page in new[] { "part", "print", "email" })
+            {
+                Assert.Contains("Zelda", (await Get($"{page}/{Uri.EscapeDataString(bib)}")).Body);
+            }
+        }
+
         [Fact]
         public async Task ResultsPage_IsThePageThatFetchesTheResults()
         {

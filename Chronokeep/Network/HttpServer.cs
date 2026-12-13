@@ -286,7 +286,8 @@ namespace Chronokeep.Network
         {
             string filename = context.Request.Url!.AbsolutePath;
             Log.D("Network.HttpServer", $"'{filename}' requested.");
-            filename = filename[1..];
+            // Links have bibs with characters such as spaces written another way.
+            filename = Uri.UnescapeDataString(filename[1..]);
             string partBib = "";
             if (filename.StartsWith("part/", StringComparison.OrdinalIgnoreCase))
             {

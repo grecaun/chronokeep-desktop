@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Chronokeep.Constants;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
@@ -634,7 +635,121 @@ namespace Chronokeep.Timing
             Dictionary.DnsEntryCount = dnsReads.Count;
         }
 
-        public async void Run()
+        // Texts are only sent by one task at a time, so nobody gets the same one twice.
+        private static readonly Lock SmsLock = new();
+        private static bool sendingSms;
+        private static bool smsWaiting;
+
+        /// <summary>
+        /// Starts sending text alerts for new results, if there are any. If some are still being sent, scoring looks for more
+        /// once they're done.
+        /// </summary>
+        private void StartSmsAlerts(Event theEvent)
+        {
+            if (!theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) return;
+            lock (SmsLock)
+            {
+                if (sendingSms)
+                {
+                    smsWaiting = true;
+                    return;
+                }
+                sendingSms = true;
+            }
+            bool started = false;
+            try
+            {
+                // Changing alerts hashset to locally based and pulled from the database each time we try to send alerts
+                HashSet<(int, int)> alertsSent = [.. database.GetSmsAlerts(theEvent.Identifier)];
+                // Check the finish results for results we can send SMS messages for.
+                List<TimeResult> smsResults = GetSmsResults(ScoringFilter.Only(theEvent, Dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE), Dictionary.DistanceNameDictionary, alertsSent, RaceClock.Now.AddMinutes(-15));
+                // Only process further if there are potential SMS results.
+                if (smsResults.Count < 1) return;
+                // Scoring changes its dictionaries, so what's needed from them is copied.
+                Dictionary<int, ApiObject> apis = new(Dictionary.Apis);
+                if (database.GetApi(theEvent.ApiId) is { } linked)
+                {
+                    apis[theEvent.ApiId] = linked;
+                }
+                bool multipleDistances = Dictionary.MainDistances.Count > 1;
+                _ = Task.Run(() => SendAlerts(theEvent, smsResults, apis, multipleDistances));
+                started = true;
+            }
+            finally
+            {
+                if (!started)
+                {
+                    SmsDone();
+                }
+            }
+        }
+
+        private static void SmsDone()
+        {
+            bool again;
+            lock (SmsLock)
+            {
+                again = smsWaiting;
+                sendingSms = false;
+                smsWaiting = false;
+            }
+            if (again)
+            {
+                Notify();
+            }
+        }
+
+        private async Task SendAlerts(Event theEvent, List<TimeResult> smsResults, Dictionary<int, ApiObject> apis, bool multipleDistances)
+        {
+            try
+            {
+                apis.TryGetValue(theEvent.ApiId, out ApiObject? api);
+                DateTime now = DateTime.Now;
+                string[] eventIds = theEvent.ApiEventId.Split(',');
+                if (api != null && eventIds.Length == 2 && lastSubscriptionFetch.AddSeconds(30).CompareTo(now) < 0)
+                {
+                    try
+                    {
+                        GetSmsSubscriptionsResponse subscriptionResponse = await ApiHandlers.GetSmsSubscriptions(api, eventIds[0], eventIds[1]);
+                        // delete old then upload all the new subscriptions
+                        // this is just to make sure that we remove anyone who may have unsubscribed
+                        database.DeleteSmsSubscriptions(theEvent.Identifier);
+                        database.AddSmsSubscriptions(theEvent.Identifier, subscriptionResponse.Subscriptions);
+                        lastSubscriptionFetch = now;
+                    }
+                    catch
+                    {
+                        Log.E("Timing.TimingWorker", "Exception getting sms subscriptions.");
+                    }
+                }
+                Dictionary<string, string> nameToBibDict = GetNameToBib(database.GetParticipants(theEvent.Identifier));
+                Dictionary<string, HashSet<string>> bibToPhonesDict = GetBibToPhones(database.GetSmsSubscriptions(theEvent.Identifier), nameToBibDict);
+                Dictionary<TimeResult, HashSet<string>> toSendTo = GetPhonesToText(smsResults, bibToPhonesDict);
+                // Only check banned phones or try to send texts if there is something to send.
+                if (toSendTo.Count < 1) return;
+                // Update banned phones list.
+                await GlobalVars.UpdateBannedPhones(GlobalVars.BlockedListApi(api, apis.Values));
+                SendSmsAlerts(
+                    toSendTo,
+                    theEvent,
+                    multipleDistances,
+                    GetResultsUrl(theEvent, api),
+                    database,
+                    SendSmsAlert,
+                    GlobalVars.AddBannedPhone
+                    );
+            }
+            catch (Exception e)
+            {
+                Log.E("Timing.TimingWorker", $"Error sending text alerts. {e.Message}");
+            }
+            finally
+            {
+                SmsDone();
+            }
+        }
+
+        public void Run()
         {
             try
             {
@@ -660,6 +775,8 @@ namespace Chronokeep.Timing
                     {
                         break;
                     }
+                    // What was uploaded before a page reset the results.
+                    (int EventId, HashSet<string> Results)? remembered = null;
                     // One failed pass (a busy database, bad data) mustn't stop scoring for the rest of the race.
                     try
                     {
@@ -690,11 +807,17 @@ namespace Chronokeep.Timing
                         }
                         // Check if something has changed what we've already scored.
                         Dictionary<(int, int, int, string), string>? uploaded = null;
+                        if (Rescore.TakeRemembered(theEvent.Identifier) is { } before)
+                        {
+                            remembered = (theEvent.Identifier, before);
+                        }
                         if (Rescore.Needed(theEvent, database, Dictionary))
                         {
                             Log.D("Timing.TimingWorker", "Scoring everything again.");
                             uploaded = Rescore.GetUploaded(theEvent, database);
                             database.ResetTimingResultsEvent(theEvent.Identifier);
+                            // These are compared below.
+                            _ = Rescore.TakeRemembered(theEvent.Identifier);
                             RecalculateDictionaries(theEvent);
                         }
                         // Process chip reads first.
@@ -784,82 +907,37 @@ namespace Chronokeep.Timing
                             }
                             window.NetworkClearResults();
                         }
-                        if (theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) // && SMS set up && SMS enabled on event
+                        // If a page reset the results and something uploaded isn't one any more, the next upload clears it.
+                        if (remembered is { } was)
                         {
-                            // Build list of potential SMS Alerts to send out.
-                            // First check for any alerts already sent out.
-                            List<(int, int)> alerts = database.GetSmsAlerts(theEvent.Identifier);
-                            // If null, db lookup failed, so soft fail here.
+                            Rescore.CheckRemembered(theEvent, database, was.Results);
+                            remembered = null;
+                        }
+                        if (touched)
+                        {
+                            if (ResultsLock.TryEnter(3000))
                             {
-                                DateTime now = DateTime.Now;
-                                DateTime fifteenPrior = RaceClock.Now.AddMinutes(-15);
-                                // Changing alerts hashset to locally based and pulled from the database each time we try to send alerts
-                                HashSet<(int, int)> alertsSent = [.. alerts];
-                                // Check the finish results for results we can send SMS messages for.
-                                List<TimeResult> smsResults = GetSmsResults(ScoringFilter.Only(theEvent, Dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE), Dictionary.DistanceNameDictionary, alertsSent, fifteenPrior);
-                                // Only process further if there are potential SMS results.
-                                if (smsResults.Count > 0)
+                                try
                                 {
-                                    if (lastSubscriptionFetch.AddSeconds(30).CompareTo(now) < 0)
-                                    {
-                                        ApiObject apiObject = database.GetApi(theEvent.ApiId)!;
-                                        string[] eventIds = theEvent.ApiEventId.Split(',');
-                                        if (eventIds.Length == 2)
-                                        {
-                                            try
-                                            {
-                                                GetSmsSubscriptionsResponse subscriptionResponse = await ApiHandlers.GetSmsSubscriptions(apiObject, eventIds[0], eventIds[1]);
-                                                // delete old then upload all the new subscriptions
-                                                // this is just to make sure that we remove anyone who may have unsubscribed
-                                                database.DeleteSmsSubscriptions(theEvent.Identifier);
-                                                database.AddSmsSubscriptions(theEvent.Identifier, subscriptionResponse.Subscriptions);
-                                                lastSubscriptionFetch = now;
-                                            }
-                                            catch
-                                            {
-                                                Log.E("Timing.TimingWorker", "Exception getting sms subscriptions.");
-                                            }
-                                        }
-                                    }
-                                    Dictionary<string, string> nameToBibDict = GetNameToBib(database.GetParticipants(theEvent.Identifier));
-                                    Dictionary<string, HashSet<string>> bibToPhonesDict = GetBibToPhones(database.GetSmsSubscriptions(theEvent.Identifier), nameToBibDict);
-                                    Dictionary<TimeResult, HashSet<string>> toSendTo = GetPhonesToText(smsResults, bibToPhonesDict);
-                                    // Only check banned phones or try to send texts if there is something to send.
-                                    if (toSendTo.Count > 0)
-                                    {
-                                        Dictionary.Apis.TryGetValue(theEvent.ApiId, out ApiObject? api);
-                                        // Update banned phones list.
-                                        await GlobalVars.UpdateBannedPhones(GlobalVars.BlockedListApi(api, Dictionary.Apis.Values));
-                                        SendSmsAlerts(
-                                            toSendTo,
-                                            theEvent,
-                                            Dictionary.MainDistances.Count > 1,
-                                            GetResultsUrl(theEvent, api),
-                                            database,
-                                            SendSmsAlert,
-                                            GlobalVars.AddBannedPhone
-                                            );
-                                    }
+                                    newResults = true;
+                                }
+                                finally
+                                {
+                                    ResultsLock.Exit();
                                 }
                             }
+                            window.UpdateTiming();
                         }
-                        if (!touched) continue;
-                        if (ResultsLock.TryEnter(3000))
-                        {
-                            try
-                            {
-                                newResults = true;
-                            }
-                            finally
-                            {
-                                ResultsLock.Exit();
-                            }
-                        }
-                        window.UpdateTiming();
+                        // Texts are sent after the results are shown, and on their own, so a slow website can't hold up scoring.
+                        StartSmsAlerts(theEvent);
                     }
                     catch (Exception e)
                     {
                         Log.E("Timing.TimingWorker", $"Error processing timing data, will try again on the next pass. {e.Message}");
+                        if (remembered is { } was)
+                        {
+                            Rescore.PutBack(was.EventId, was.Results);
+                        }
                     }
                 } while (true);
             }

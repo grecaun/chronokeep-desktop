@@ -306,6 +306,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where the age groups page showed an error when each distance had its own age groups.</li>
                             <li>Fixed an issue where unknown chips could lose their start, and where Chronokeep could keep running after it was closed while downloading remote reads.</li>
                             <li>Fixed an issue where the participants page paused with thousands of participants.</li>
+                            <li>Fixed an issue where results that were removed, such as by ignoring a read or removing someone, stayed on the website. They're cleared at the next upload, and everything is uploaded again.</li>
+                            <li>Fixed an issue where a slow website held up scoring while text alerts were being sent.</li>
+                            <li>Fixed an issue where a repeat read at an aid station in a backyard ultra counted as another crossing, which could leave the next one without a segment.</li>
+                            <li>Fixed an issue where reads stayed without a name when a Runsignup download only added someone's chip.</li>
+                            <li>Fixed an issue where changing someone without a bib to match another person without one in the same distance removed the other.</li>
+                            <li>Fixed an issue where results pages and certificates on the web server didn't work for bibs with a space.</li>
+                            <li>Fixed an issue where the chip reader could fail to connect, and then couldn't be connected again.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

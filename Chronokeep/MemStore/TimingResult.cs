@@ -390,6 +390,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     if (theEvent == null || theEvent.Identifier != eventId) return;
+                    Timing.Rescore.Remember(eventId, timingResults.Values);
                     timingResults.Clear();
                     foreach (ChipRead cr in chipReads.Values.Where(cr => cr.CanBeReset()))
                     {

@@ -42,6 +42,12 @@ namespace Chronokeep.Timing
         private static bool clearing;
         private static bool clearAgain;
 
+        // What was uploaded before results were reset or removed, by event, until they've been scored again.
+        private static readonly Dictionary<int, HashSet<string>> Uploaded = [];
+        // Events with something on the website that's no longer a result. It's cleared just before the next upload.
+        private static readonly HashSet<int> OutOfDate = [];
+        private static readonly Lock UploadedLock = new();
+
         /// <summary>
         /// Checks if the event needs to be scored again from the start.
         /// </summary>
@@ -142,15 +148,18 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
-        /// Gets the bib and what scoring uses about everyone, to compare with after downloading people.
+        /// Gets the bib, and what scoring uses about everyone including their chips, to compare with after downloading people.
         /// </summary>
         public static Dictionary<int, (string Bib, string Details)> GetPeople(Event theEvent, IdbInterface database)
         {
             Dictionary<int, (string, string)> output = [];
+            // A chip that's been given to someone, or taken away, changes whose reads are whose.
+            Dictionary<string, string> chips = database.GetBibChips(theEvent.Identifier)
+                .GroupBy(x => x.Bib).ToDictionary(x => x.Key, x => string.Join(',', x.Select(y => y.Chip).Order(StringComparer.Ordinal)));
             foreach (Participant person in database.GetParticipants(theEvent.Identifier))
             {
                 output[person.EventSpecific.Identifier] = (person.Bib,
-                    $"{person.Bib}\u001f{person.FirstName}\u001f{person.LastName}\u001f{person.Gender}\u001f{person.Birthdate}\u001f{person.EventSpecific.DistanceIdentifier}\u001f{person.EventSpecific.IsRemoved}");
+                    $"{person.Bib}\u001f{person.FirstName}\u001f{person.LastName}\u001f{person.Gender}\u001f{person.Birthdate}\u001f{person.EventSpecific.DistanceIdentifier}\u001f{person.EventSpecific.IsRemoved}\u001f{chips.GetValueOrDefault(person.Bib, "")}");
             }
             return output;
         }
@@ -244,6 +253,129 @@ namespace Chronokeep.Timing
             return true;
         }
 
+        // What the website tells results apart by. Uploading replaces the rest, such as the time or place.
+        private static string Identity(TimeResult result) =>
+            $"{result.EventSpecificId}\u001f{result.UnknownId}\u001f{result.DistanceName}\u001f{result.LocationName}\u001f{result.SegmentName}\u001f{result.Occurrence}";
+
+        /// <summary>
+        /// Keeps track of the uploaded results that are about to be reset or removed, to find out after scoring again whether
+        /// any of them are gone.
+        /// </summary>
+        public static void Remember(int eventId, IEnumerable<TimeResult> results)
+        {
+            List<string> uploaded = [.. results.Where(x => x.IsUploaded()).Select(Identity)];
+            if (uploaded.Count < 1) return;
+            lock (UploadedLock)
+            {
+                if (!Uploaded.TryGetValue(eventId, out HashSet<string>? known))
+                {
+                    known = [];
+                    Uploaded[eventId] = known;
+                }
+                known.UnionWith(uploaded);
+            }
+        }
+
+        /// <summary>
+        /// Gets what was uploaded before results were last reset or removed, or null if nothing was.
+        /// </summary>
+        public static HashSet<string>? TakeRemembered(int eventId)
+        {
+            lock (UploadedLock)
+            {
+                Uploaded.Remove(eventId, out HashSet<string>? output);
+                return output;
+            }
+        }
+
+        /// <summary>
+        /// Puts back what was taken, for when scoring didn't finish.
+        /// </summary>
+        public static void PutBack(int eventId, HashSet<string> remembered)
+        {
+            lock (UploadedLock)
+            {
+                if (Uploaded.TryGetValue(eventId, out HashSet<string>? known))
+                {
+                    remembered.UnionWith(known);
+                }
+                Uploaded[eventId] = remembered;
+            }
+        }
+
+        /// <summary>
+        /// Checks if anything uploaded is no longer a result. If so, the website is cleared just before the next upload, so
+        /// it's never left empty with nothing about to replace it.
+        /// </summary>
+        public static void CheckRemembered(Event theEvent, IdbInterface database, HashSet<string> remembered)
+        {
+            // People removed from the event aren't uploaded.
+            HashSet<string> still = [.. database.GetTimingResults(theEvent.Identifier).Where(x => !x.Removed).Select(Identity)];
+            if (remembered.IsSubsetOf(still)) return;
+            Log.D("Timing.Rescore", "Something uploaded is no longer a result.");
+            lock (UploadedLock)
+            {
+                OutOfDate.Add(theEvent.Identifier);
+            }
+        }
+
+        /// <summary>
+        /// Forgets what had been uploaded, for when the website has been cleared.
+        /// </summary>
+        public static void WebsiteCleared(int eventId)
+        {
+            lock (UploadedLock)
+            {
+                Uploaded.Remove(eventId);
+                OutOfDate.Remove(eventId);
+            }
+        }
+
+        /// <summary>
+        /// Clears the website if it has something that's no longer a result, and marks everything to be uploaded again.
+        /// Used right before uploading. Throws if the website can't be reached, and it's tried again at the next upload.
+        /// </summary>
+        public static async Task ClearOutOfDate(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database)
+        {
+            lock (UploadedLock)
+            {
+                if (!OutOfDate.Contains(theEvent.Identifier)) return;
+            }
+            // An upload that's already going would put old results back, so it's left for the next one.
+            if (ApiController.IsUploading()) return;
+            await DeleteUploaded(theEvent, api, eventIds, database);
+            MarkNotUploaded(theEvent, database);
+            lock (UploadedLock)
+            {
+                OutOfDate.Remove(theEvent.Identifier);
+            }
+        }
+
+        private static async Task DeleteUploaded(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database)
+        {
+            if (theEvent.UploadSpecific)
+            {
+                foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID }))
+                {
+                    await ApiHandlers.DeleteDistanceResults(api, eventIds[0], eventIds[1], d.Name);
+                }
+            }
+            else
+            {
+                await ApiHandlers.DeleteResults(api, eventIds[0], eventIds[1]);
+            }
+        }
+
+        private static void MarkNotUploaded(Event theEvent, IdbInterface database)
+        {
+            List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+            foreach (TimeResult result in results)
+            {
+                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+            }
+            database.SetUploadedTimingResults(results);
+        }
+
         /// <summary>
         /// Clears the event's uploaded results so they can all be uploaded again. Uploads wait until it's done,
         /// but scoring doesn't.
@@ -313,18 +445,12 @@ namespace Chronokeep.Timing
                     if (null == api || eventIds.Length != 2) break;
                     try
                     {
-                        if (theEvent.UploadSpecific)
-                        {
-                            foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID }))
-                            {
-                                await ApiHandlers.DeleteDistanceResults(api, eventIds[0], eventIds[1], d.Name);
-                            }
-                        }
-                        else
-                        {
-                            await ApiHandlers.DeleteResults(api, eventIds[0], eventIds[1]);
-                        }
+                        await DeleteUploaded(theEvent, api, eventIds, database);
                         output = true;
+                        lock (UploadedLock)
+                        {
+                            OutOfDate.Remove(theEvent.Identifier);
+                        }
                     }
                     catch (Exception e)
                     {
@@ -333,12 +459,7 @@ namespace Chronokeep.Timing
                     }
                 }
                 // Everything still has to go up again, even if what was there couldn't be deleted.
-                List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
-                foreach (TimeResult result in results)
-                {
-                    result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
-                }
-                database.SetUploadedTimingResults(results);
+                MarkNotUploaded(theEvent, database);
             }
             finally
             {

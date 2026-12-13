@@ -95,6 +95,20 @@ namespace Chronokeep.Objects
 
         internal EventSpecific EventSpecific { get; }
 
+        /// <summary>Sets the details that make someone a different person.</summary>
+        internal void SetIdentity(string first, string last, string street, string zip, string birthday)
+        {
+            FirstName = first;
+            LastName = last;
+            Street = street;
+            Zip = zip;
+            birthdate = birthday;
+        }
+
+        /// <summary>The details, distance, and bib that only one entry in an event can have.</summary>
+        internal (string, string, string, string, string, int, string) EntryKey() =>
+            (FirstName, LastName, Street, Zip, Birthdate, EventSpecific.DistanceIdentifier, Bib);
+
         internal void Trim()
         {
             birthdate = Helpers.Birthdates.Normalize(birthdate);

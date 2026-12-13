@@ -545,6 +545,11 @@ namespace Chronokeep.Timing.API
                         }
                         // Distances edited while uploading go up on the next pass, even with no new results.
                         await SendChangedDistances(api, eventIds, database, theEvent);
+                        // Take down what's no longer a result first. Everything then goes up again.
+                        if (GetUploadable(3000))
+                        {
+                            await Rescore.ClearOutOfDate(theEvent, api, eventIds, database);
+                        }
                         // Get results to upload.
                         List<TimeResult> results = database.GetNonUploadedResults(theEvent.Identifier);
                         // Leave out results that are still waiting for a place.

@@ -99,7 +99,10 @@ namespace Chronokeep.MemStore
             participants.Remove(eventSpecificId);
             foreach ((int, int, int, string) key in timingResults.Keys.Where(key => key.Item1 == eventSpecificId).ToList())
             {
-                timingResults.Remove(key);
+                if (timingResults.Remove(key, out TimeResult? removed) && theEvent != null)
+                {
+                    Timing.Rescore.Remember(theEvent.Identifier, [removed]);
+                }
             }
         }
 

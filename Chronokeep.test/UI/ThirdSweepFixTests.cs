@@ -67,6 +67,41 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Correcting_someone_to_match_a_person_who_also_has_no_bib_keeps_both()
+        {
+            AllowDialogs();
+            var (e, d) = EmptyEvent();
+            AddParticipant(e.Identifier, d, "", "Jane", "Smith");
+            AddParticipant(e.Identifier, d, "", "Jane", "Smyth");
+            ModifyParticipantWindow window = Show(ModifyParticipantWindow.NewWindow(MainWindow, Db, Db.GetParticipants(e.Identifier).Single(x => x.LastName == "Smyth")));
+
+            Find<TextBox>(window, "LastBox").Text = "Smith";
+            Find<TextBox>(window, "CommentsBox").Text = "Moved";
+            Click(Find<Button>(window, "Add"));
+
+            Answer(await WaitForDialog("There's already an entry for Jane Smith"), yes: true);
+            AssertSaved(e, " Jane Smith", " Jane Smyth");
+            Assert.Equal("Moved", SavedDb.GetParticipants(e.Identifier).Single(x => x.LastName == "Smyth").Comments);
+        }
+
+        [AvaloniaFact]
+        public void Moving_someone_to_a_distance_they_already_have_an_entry_in_keeps_both()
+        {
+            var (e, d) = EmptyEvent();
+            Distance tenK = AddDistance(e.Identifier, "10K");
+            AddParticipant(e.Identifier, d, "", "Jane", "Smith");
+            AddParticipant(e.Identifier, tenK, "", "Jane", "Smith");
+            Participant moved = Db.GetParticipants(e.Identifier).Single(x => x.EventSpecific.DistanceIdentifier == d.Identifier);
+
+            moved.EventSpecific.DistanceIdentifier = tenK.Identifier;
+            Db.UpdateParticipants([moved]);
+
+            AssertSaved(e, " Jane Smith", " Jane Smith");
+            Assert.Equal(d.Identifier, moved.EventSpecific.DistanceIdentifier);
+            Assert.Equal("5K", moved.EventSpecific.DistanceName);
+        }
+
+        [AvaloniaFact]
         public void Naming_one_of_two_people_with_the_same_details_leaves_the_other_alone()
         {
             var (e, d) = EmptyEvent();

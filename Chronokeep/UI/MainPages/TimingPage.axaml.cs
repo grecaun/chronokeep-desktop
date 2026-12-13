@@ -33,6 +33,7 @@ using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Network.API;
 using Chronokeep.Network.Remote;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Objects.Notifications;
 using Chronokeep.Timing.API;
@@ -897,6 +898,12 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             {
                 return;
             }
+            // Take down what's no longer a result first. Everything then goes up again.
+            if (ApiController.GetUploadable(3000))
+            {
+                Event uploadEvent = theEvent;
+                await Task.Run(() => Rescore.ClearOutOfDate(uploadEvent, api, eventIds, database));
+            }
             // Get results to upload.
             List<TimeResult> results = database.GetNonUploadedResults(theEvent.Identifier);
             // Leave out results that are still waiting for a place.
@@ -1393,6 +1400,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             // Get the event id values. Exit if not valid.
             string[] eventIds = theEvent!.ApiEventId.Split(',');
+            bool cleared = false;
             Log.D("UI.MainPages.TimingPage", $"Event Id's found: {eventIds.Length} API is null? {api == null}");
             if (eventIds.Length == 2 && api != null)
             {
@@ -1410,6 +1418,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
                     {
                         await ApiController.DeleteResults(api, eventIds[0], eventIds[1], null);
                     }
+                    cleared = true;
                 }
                 catch (ApiException ex)
                 {
@@ -1421,6 +1430,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             // the auto uploader to start uploading any more results so we don't upload
             // old results over our brand-new results.
             database.ResetTimingResultsEvent(theEvent.Identifier);
+            if (cleared) Rescore.WebsiteCleared(theEvent.Identifier);
             stopped = false;
             await AllowUploads();
             RecalculateButton.Content = "Recalculate";

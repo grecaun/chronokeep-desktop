@@ -551,7 +551,15 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             {
                 participantChanged = true;
             }
+            var entered = newPart.EntryKey();
+            string name = $"{newPart.FirstName} {newPart.LastName}".Trim();
             database.UpdateParticipant(newPart);
+            // Two entries that are the same in every way can't both be saved.
+            if (entered != newPart.EntryKey())
+            {
+                string bib = entered.Item7.Length > 0 && entered.Item7 != Constants.Timing.CHIPREAD_DUMMYBIB ? $"bib {entered.Item7}" : "no bib";
+                DialogBox.AsyncShow($"There's already an entry for {name} with the same details, the same distance, and {bib}, so the name, birthdate, address, distance, and bib weren't changed. Give one of them a different bib, or remove one.");
+            }
             Close();
         }
     }

@@ -22,6 +22,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,6 +73,11 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow
             part.EventSpecific.Version += 1;
         }
         database.UpdateParticipants(toChange);
+        int kept = toChange.Count(part => part.EventSpecific.DistanceIdentifier != distanceId);
+        if (kept > 0)
+        {
+            DialogBox.AsyncShow($"{kept} {(kept == 1 ? "person wasn't" : "people weren't")} changed because the distance already has the same person with the same bib.");
+        }
         database.ResetTimingResultsEvent(theEvent!.Identifier);
         window.NotifyTimingWorker();
         Close();

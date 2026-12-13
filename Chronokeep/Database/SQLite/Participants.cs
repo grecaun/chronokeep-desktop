@@ -180,6 +180,50 @@ namespace Chronokeep.Database.SQLite
         }
 
         /// <summary>
+        /// Checks if somebody already has another entry with the same distance and bib (or no bib). There can only be one, so
+        /// saving a second would delete it.
+        /// </summary>
+        private static bool HasSameEntry(int participantId, Participant person, SQLiteConnection connection)
+        {
+            using SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM eventspecific WHERE participant_id=@participant AND event_id=@event " +
+                "AND distance_id=@distance AND eventspecific_bib=@bib AND eventspecific_id<>@eventspecific;";
+            command.Parameters.AddRange([
+                new SQLiteParameter("@participant", participantId),
+                new SQLiteParameter("@event", person.EventSpecific.EventIdentifier),
+                new SQLiteParameter("@distance", person.EventSpecific.DistanceIdentifier),
+                new SQLiteParameter("@bib", person.EventSpecific.Bib),
+                new SQLiteParameter("@eventspecific", person.EventSpecific.Identifier) ]);
+            return Convert.ToInt32(command.ExecuteScalar()) > 0;
+        }
+
+        /// <summary>
+        /// Puts back what's saved for everything that makes an entry different from others. The rest is still changed.
+        /// </summary>
+        private static void KeepSavedDetails(Participant person, SQLiteConnection connection)
+        {
+            using SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM eventspecific s JOIN participants p ON p.participant_id=s.participant_id " +
+                "LEFT JOIN distances d ON d.distance_id=s.distance_id WHERE s.eventspecific_id=@eventspecific;";
+            command.Parameters.Add(new SQLiteParameter("@eventspecific", person.EventSpecific.Identifier));
+            using SQLiteDataReader reader = command.ExecuteReader();
+            if (!reader.Read()) return;
+            Log.E("SQLite.Participants", "Somebody already has an entry with the same details, distance, and bib, so those weren't changed.");
+            person.Identifier = Convert.ToInt32(reader["participant_id"]);
+            person.SetIdentity(
+                reader["participant_first"].ToString()!,
+                reader["participant_last"].ToString()!,
+                reader["participant_street"].ToString()!,
+                reader["participant_zip"].ToString()!,
+                reader["participant_birthday"].ToString()!);
+            person.EventSpecific.DistanceIdentifier = Convert.ToInt32(reader["distance_id"]);
+            person.EventSpecific.DistanceName = reader["distance_name"].ToString()!;
+            person.EventSpecific.Bib = reader["eventspecific_bib"].ToString()!;
+            person.EventSpecific.AgeGroupId = Convert.ToInt32(reader["eventspecific_age_group_id"]);
+            person.EventSpecific.AgeGroupName = reader["eventspecific_age_group_name"].ToString()!;
+        }
+
+        /// <summary>
         /// Two people can't be saved with the same name, address, and birthdate, so entries with the same ones share a person.
         /// Sets which person an entry belongs to before its details are saved, so that a change to the details is neither
         /// refused because somebody already has them nor made to someone else in the event.
@@ -187,6 +231,11 @@ namespace Chronokeep.Database.SQLite
         private static void UsePersonWithDetails(Participant person, SQLiteConnection connection)
         {
             int known = GetParticipantId(person, connection);
+            if (known > 0 && HasSameEntry(known, person, connection))
+            {
+                KeepSavedDetails(person, connection);
+                return;
+            }
             if (known == person.Identifier && known > 0) return;
             // Somebody already has these details, so it's their entry.
             if (known > 0)

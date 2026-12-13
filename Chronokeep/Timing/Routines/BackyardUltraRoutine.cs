@@ -720,7 +720,7 @@ namespace Chronokeep.Timing.Routines
                                         minMilliseconds = bLastRead.Read.Milliseconds;
                                     }
                                     // Check if we're within the ignore period
-                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && millisecondsDiff <= minMilliseconds))
+                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.Milliseconds <= minMilliseconds))
                                     {
                                         // and set it to ignore it
                                         read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
@@ -771,8 +771,8 @@ namespace Chronokeep.Timing.Routines
                                                 updateParticipants.Add(part);
                                             }
                                         }
+                                        read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                                     }
-                                    read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                                 }
                             }
                             // Possible reads at this point:
@@ -1032,7 +1032,7 @@ namespace Chronokeep.Timing.Routines
                                         minMilliseconds = oChipLast.Read.Milliseconds;
                                     }
                                     // Check if we're within the ignore period
-                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && millisecondsDiff <= minMilliseconds))
+                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.Milliseconds <= minMilliseconds))
                                     {
                                         // and set it to ignore it
                                         read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
@@ -1070,8 +1070,8 @@ namespace Chronokeep.Timing.Routines
                                             ""
                                         ) { Loop = hour + 1 };
                                         newResults.Add(newResult);
+                                        read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                                     }
-                                    read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
                                 }
                             }
                             // Possible reads at this point:

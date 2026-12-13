@@ -132,6 +132,118 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public async Task Ignoring_an_uploaded_finishers_read_takes_it_off_the_website_at_the_next_upload()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            var (store, reads, api) = SetupStore(server);
+            string[] eventIds = ["race", "2026"];
+            Event ev = store.GetCurrentEvent()!;
+
+            // Nothing that was uploaded is gone, so the website is left alone.
+            store.ResetTimingResultsEvent(ev.Identifier);
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => store.GetTimingResults(ev.Identifier).Count(r => r.Place > 0) == 2));
+            Thread.Sleep(300);
+            await Rescore.ClearOutOfDate(ev, api, eventIds, store);
+            Assert.Empty(server.Requests);
+
+            List<TimeResult> all = store.GetTimingResults(ev.Identifier);
+            all.ForEach(r => r.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
+            store.SetUploadedTimingResults(all);
+            ChipRead read = store.GetChipReads(ev.Identifier).Single(r => r.ReadId == reads[0]);
+            read.Status = TimingConstants.CHIPREAD_STATUS_IGNORE;
+            store.SetChipReadStatuses([read]);
+            store.ResetTimingResultsEvent(ev.Identifier);
+            // Waiting to be scored twice doesn't lose track of what was uploaded.
+            store.ResetTimingResultsEvent(ev.Identifier);
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => store.GetTimingResults(ev.Identifier).Count(r => r.Place > 0) == 1));
+            Thread.Sleep(300);
+            // It isn't cleared until something is about to be uploaded.
+            Assert.Empty(server.Requests);
+
+            server.Responder = _ => (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""");
+            await Assert.ThrowsAnyAsync<Exception>(() => Rescore.ClearOutOfDate(ev, api, eventIds, store));
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
+            await Rescore.ClearOutOfDate(ev, api, eventIds, store);
+            await Rescore.ClearOutOfDate(ev, api, eventIds, store);
+
+            Assert.Equal(["results/delete", "results/delete"], server.Requests.Select(r => r.Path));
+            Assert.Equal("2", Assert.Single(store.GetNonUploadedResults(ev.Identifier)).Bib);
+        }
+
+        private (Chronokeep.MemStore.MemStore Store, int[] Reads, ApiObject Api) SetupStore(Chronokeep.Test.Network.FakeApiServer server)
+        {
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
+            SetupEvent();
+            TheEvent.ApiId = Db.AddApi(new ApiObject(0, Chronokeep.Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Test", "token", ""));
+            TheEvent.ApiEventId = "race,2026";
+            Db.UpdateEvent(TheEvent);
+            var d = AddRaceDistance();
+            AddRunner(d, "1");
+            AddRunner(d, "2");
+            int[] reads = [ReadAt(Chip("1"), 1500).ReadId, ReadAt(Chip("2"), 1600).ReadId];
+            var store = Chronokeep.Test.MemStore.MemStoreTestBase.CreateStore(Db);
+            Rescore.WebsiteCleared(TheEvent.Identifier);
+            StartWorker(store);
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => store.GetTimingResults(TheEvent.Identifier).Count(r => r.Place > 0) == 2), "The reads were never scored.");
+            List<TimeResult> all = store.GetTimingResults(TheEvent.Identifier);
+            all.ForEach(r => r.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
+            store.SetUploadedTimingResults(all);
+            return (store, reads, store.GetApi(TheEvent.ApiId)!);
+        }
+
+        [Fact]
+        public async Task Removing_an_uploaded_finisher_takes_them_off_the_website_at_the_next_upload()
+        {
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            var (store, _, api) = SetupStore(server);
+            Event ev = store.GetCurrentEvent()!;
+
+            store.RemoveParticipantEntries([store.GetParticipants(ev.Identifier).Single(p => p.Bib == "1")]);
+            store.ResetTimingResultsEvent(ev.Identifier);
+            TimingWorker.ResetDictionaries();
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => store.GetTimingResults(ev.Identifier).Any(r => r.Bib == "2" && r.Place == 1)));
+            Thread.Sleep(300);
+            await Rescore.ClearOutOfDate(ev, api, ["race", "2026"], store);
+
+            Assert.Equal("results/delete", Assert.Single(server.Requests).Path);
+        }
+
+        [Fact]
+        public void A_slow_website_for_text_alerts_doesnt_hold_up_scoring()
+        {
+            using ManualResetEventSlim answer = new();
+            using Chronokeep.Test.Network.FakeApiServer server = new();
+            server.Responder = _ => { answer.Wait(9000); return (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}"""); };
+            DateTime gun = DateTime.Now.AddMinutes(-30);
+            SetupEvent(configure: e => { e.Date = gun.ToString("yyyy/MM/dd"); e.StartSeconds = (long)gun.TimeOfDay.TotalSeconds; });
+            TheEvent.ApiId = Db.AddApi(new ApiObject(0, Chronokeep.Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Test", "token", ""));
+            TheEvent.ApiEventId = "race,2026";
+            Db.UpdateEvent(TheEvent);
+            var d = AddRaceDistance(configure: x => x.SmsEnabled = true);
+            AddRunner(d, "1");
+            AddRunner(d, "2");
+            void Finish(string bib) => Db.AddChipRead(new ChipRead(TheEvent.Identifier, TimingConstants.LOCATION_FINISH, Chip(bib), DateTime.Now.AddSeconds(-5)));
+            Finish("1");
+            StartWorker();
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => server.Requests.Count == 1), "The subscriptions were never asked for.");
+            Assert.Contains("UpdateTiming", FakeWindow.Calls);
+
+            Finish("2");
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => Results().Count(r => r.Place > 0) == 2, 5000), "Scoring waited for the website.");
+            Assert.Single(server.Requests);
+            // What finished in the meantime is looked at once the first one is done.
+            answer.Set();
+            Assert.True(WaitFor(() => server.Requests.Count >= 2), "The second finisher was never looked at.");
+        }
+
+        [Fact]
         public void Shutdown_ends_the_loop()
         {
             SetupEvent();

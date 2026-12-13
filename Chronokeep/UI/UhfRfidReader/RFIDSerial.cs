@@ -59,22 +59,35 @@ namespace Chronokeep.UI.UhfRfidReader
                 outMsg[4] = CheckSum(outMsg, 4);
                 port.BaseStream.Write(outMsg, 0, 5);
                 Thread.Sleep(20); // Need to give it time, or we won't get the whole message.
-                int received = port.Read(inMsg, 0, 56);
-                while (received < 6)
-                {
-                    Thread.Sleep(20);
-                    received = port.Read(inMsg, received, 56 - received);
-                }
+                ReadReply(port.Read, inMsg);
                 if (inMsg[0] != 0xE4 || inMsg[inMsg[1] + 1] != CheckSum(inMsg, inMsg[1] + 1) || inMsg[1] < 0x04 || inMsg[4] != 0x00)
                 {
+                    port.Close();
                     return RfidError.UNABLE_TO_CONNECT;
                 }
             }
             catch
             {
+                // Left open, the port couldn't be opened the next time.
+                port.Close();
                 return RfidError.UNABLE_TO_CONNECT;
             }
             return RfidError.NO_ERROR;
+        }
+
+        /// <summary>
+        /// Reads a whole reply, which can arrive in pieces. Its second byte is how many more follow it. The read throws if the
+        /// rest doesn't arrive.
+        /// </summary>
+        internal static int ReadReply(Func<byte[], int, int, int> read, byte[] buffer)
+        {
+            int received = read(buffer, 0, buffer.Length);
+            while (received < buffer.Length && (received < 6 || received < buffer[1] + 2))
+            {
+                Thread.Sleep(20);
+                received += read(buffer, received, buffer.Length - received);
+            }
+            return received;
         }
 
         private void DeviceDisconnect()
