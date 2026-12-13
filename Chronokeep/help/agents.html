@@ -145,13 +145,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <h3 class="text-center">Connecting Claude Code</h3>
                         <ol class="px-5">
                             <li>On the <a href="settings.html">Settings</a> page turn on Let AI agents check results, then click Save.</li>
-                            <li>Click Copy AI Setup Command, paste it in a terminal and run it. This only needs to be done once.</li>
+                            <li>Click Connect an AI Agent. Copy the command under Claude Code, paste it in a terminal and run it. This only needs to be done once.</li>
                             <li>Start Claude Code and ask something like "Check my Chronokeep event for problems with the results" or "Why doesn't bib 300 have a finish?"</li>
                         </ol>
                         <p>Chronokeep doesn't need to be open, but reads are only scored while it is. If Chronokeep is moved to another folder, run <code>claude mcp remove --scope user chronokeep</code> and connect it again.</p>
                         <hr>
                         <h3 class="text-center">Connecting Other Agents</h3>
-                        <p>Any agent that supports local (stdio) MCP servers can connect. Add a server that runs Chronokeep with <code>--mcp</code>. In most agents that looks like this, with the path to Chronokeep on your computer:</p>
+                        <p>Any agent that supports local (stdio) MCP servers can connect. Connect an AI Agent also shows what to add to the settings file most agents have, with the path to Chronokeep on your computer filled in. It looks like this:</p>
                         <pre class="px-5"><code>{
   "mcpServers": {
     "chronokeep": {
@@ -160,7 +160,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     }
   }
 }</code></pre>
-                        <p>The path is the part in quotes in the command Copy AI Setup Command copies. To check a backup instead of the database Chronokeep is using, add <code>"--database"</code> and the path to the backup to the args. Agents have to have been turned on when the backup was made.</p>
+                        <p>To check a backup instead of the database Chronokeep is using, add <code>"--database"</code> and the path to the backup to the args. Agents have to have been turned on when the backup was made.</p>
                         <hr>
                         <h3 class="text-center">What Agents Can Look For</h3>
                         <ul class="px-5">

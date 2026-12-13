@@ -1,0 +1,104 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="600"
+        x:Class="Chronokeep.UI.Util.AgentSetupWindow"
+        Background="{DynamicResource PrimaryBackground}"
+        WindowStartupLocation="CenterScreen"
+        Title="Connect an AI Agent"
+        CanResize="False"
+        Width="600"
+        SizeToContent="Height"
+        >
+    <Grid RowDefinitions="auto,*">
+        <Border Grid.Row="0"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped"
+                Name="ChronokeepToolBar"
+                >
+            <DockPanel Margin="0">
+               <StackPanel DockPanel.Dock="Right"
+                           Orientation="Horizontal"
+                           HorizontalAlignment="Right">
+                    <Button WindowDecorationProperties.ElementRole="CloseButton"
+                            Name="CloseButton"
+                            Click="OnClose"
+                            Classes="title close">
+                    <PathIcon Classes="title"
+                              Data="{OnPlatform Linux={StaticResource close_linux_regular}, Default={StaticResource close_win_regular}}"
+                              />
+                   </Button>
+               </StackPanel> 
+            </DockPanel>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="20,10,20,20" Spacing="8">
+            <TextBlock TextWrapping="Wrap" FontSize="14"
+                       Text="Connecting only needs to be done once. Agents can look at your events while Let AI agents check results is turned on and saved."/>
+            <TextBlock Text="Claude Code" FontSize="18" Margin="0,10,0,0"/>
+            <TextBlock TextWrapping="Wrap" FontSize="14"
+                       Text="Run this in a terminal, then start a new session. It adds Chronokeep to Claude Code for your user account."/>
+            <TextBox Name="ClaudeCommand"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     FontFamily="Menlo,Consolas,DejaVu Sans Mono,monospace"
+                     FontSize="13"/>
+            <Button Name="CopyClaude"
+                    Content="Copy"
+                    Width="100"
+                    Height="35"
+                    HorizontalAlignment="Right"
+                    HorizontalContentAlignment="Center"/>
+            <TextBlock Text="Other Agents" FontSize="18" Margin="0,10,0,0"/>
+            <TextBlock TextWrapping="Wrap" FontSize="14"
+                       Text="Most agents that support MCP servers have a settings file. Add this to it, then restart the agent. If the file already has mcpServers, add only the chronokeep part."/>
+            <TextBox Name="OtherConfig"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     FontFamily="Menlo,Consolas,DejaVu Sans Mono,monospace"
+                     FontSize="13"/>
+            <Button Name="CopyOther"
+                    Content="Copy"
+                    Width="100"
+                    Height="35"
+                    HorizontalAlignment="Right"
+                    HorizontalContentAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0" Spacing="10">
+                <Button Name="HelpButton"
+                        Content="Help"
+                        Width="150"
+                        Height="35"
+                        HorizontalContentAlignment="Center"/>
+                <Button Name="DoneButton"
+                        Content="Close"
+                        Width="150"
+                        Height="35"
+                        HorizontalContentAlignment="Center"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

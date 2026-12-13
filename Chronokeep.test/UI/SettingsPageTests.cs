@@ -4,6 +4,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Util;
 using static Chronokeep.Constants.Settings;
 
 namespace Chronokeep.Test.UI
@@ -157,24 +158,52 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public async Task AI_agents_are_off_until_turned_on_and_saved()
+        public void AI_agents_are_off_until_turned_on_and_saved()
         {
             SettingsPage page = Open();
             ToggleSwitch agents = Find<ToggleSwitch>(page, "AiAgents");
-            Button copy = Find<Button>(page, "CopyAgentSetup");
+            Button connect = Find<Button>(page, "AgentSetup");
             Assert.False(agents.IsChecked);
-            Assert.False(copy.IsVisible);
+            Assert.False(connect.IsVisible);
 
             agents.IsChecked = true;
             Pump();
-            Assert.True(copy.IsVisible);
-            Click(copy);
-            Assert.Equal(Chronokeep.Agents.AgentServer.SetupCommand(),
-                await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(TopLevel.GetTopLevel(page)!.Clipboard!));
+            Assert.True(connect.IsVisible);
 
             Click(Find<Button>(page, "Save"));
             Assert.Equal(SETTING_TRUE, Setting(AI_AGENTS));
             Assert.True(Find<ToggleSwitch>(Open(), "AiAgents").IsChecked);
+        }
+
+        [AvaloniaFact]
+        public async Task Connecting_an_AI_agent_shows_what_is_copied()
+        {
+            Db.SetAppSetting(AI_AGENTS, SETTING_TRUE);
+            SettingsPage page = Open();
+
+            Click(Find<Button>(page, "AgentSetup"));
+
+            AgentSetupWindow window = AddedWindow<AgentSetupWindow>();
+            TextBox claude = Find<TextBox>(window, "ClaudeCommand"), other = Find<TextBox>(window, "OtherConfig");
+            Button copyClaude = Find<Button>(window, "CopyClaude"), copyOther = Find<Button>(window, "CopyOther");
+            Assert.Equal(Chronokeep.Agents.AgentServer.SetupCommand(), claude.Text);
+            Assert.True(claude.IsReadOnly && other.IsReadOnly);
+            System.Text.Json.JsonElement server = System.Text.Json.JsonDocument.Parse(other.Text!).RootElement.GetProperty("mcpServers").GetProperty("chronokeep");
+            Assert.Equal(Environment.ProcessPath, server.GetProperty("command").GetString());
+            Assert.Equal("--mcp", server.GetProperty("args")[0].GetString());
+
+            Task<string?> Copied() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(window.Clipboard!);
+            Click(copyClaude);
+            Assert.Equal(claude.Text, await Copied());
+            Assert.Equal("Copied", ContentText(copyClaude));
+            Click(copyOther);
+            Assert.Equal(other.Text, await Copied());
+            Assert.Equal(["Copy", "Copied"], [ContentText(copyClaude), ContentText(copyOther)]);
+
+            Click(Find<Button>(window, "HelpButton"));
+            Assert.EndsWith("agents.html", Assert.Single(OpenedPages).AbsolutePath);
+            Click(Find<Button>(window, "DoneButton"));
+            Assert.False(window.IsVisible);
         }
     }
 }

@@ -355,10 +355,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ToggleSwitch Name="AiAgents"/>
                     <Label VerticalAlignment="Center">Let AI agents check results</Label>
                 </StackPanel>
-                <Button Name="CopyAgentSetup"
-                        Content="Copy AI Setup Command"
-                        ToolTip.Tip="Run the copied command in a terminal once to connect Claude Code to Chronokeep. Help explains how to connect other agents."
-                        Click="CopyAgentSetup_Click"
+                <Button Name="AgentSetup"
+                        Content="Connect an AI Agent"
+                        ToolTip.Tip="Shows how to connect Claude Code and other agents to Chronokeep."
+                        Click="AgentSetup_Click"
                         IsVisible="{Binding #AiAgents.IsChecked}"
                         Classes="setting_two"
                         Margin="10,0,10,5"/>

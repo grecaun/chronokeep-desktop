@@ -30,6 +30,9 @@ namespace Chronokeep.Helpers
         /// <summary>The page listing what changed in each version.</summary>
         internal const string Changelog = "changelog.html";
 
+        /// <summary>The page on connecting AI agents and what they can see.</summary>
+        internal const string Agents = "agents.html";
+
         /// <summary>Opens a page. Tests replace it so nothing opens.</summary>
         internal static Action<Uri> Open { get; set; } = OpenInBrowser;
 

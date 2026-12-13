@@ -26,6 +26,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -86,6 +88,15 @@ namespace Chronokeep.Agents
 
         /// <summary>The command that connects Claude Code to this copy of the program.</summary>
         internal static string SetupCommand() => $"claude mcp add --scope user chronokeep -- \"{Environment.ProcessPath}\" {Argument}";
+
+        /// <summary>The same thing as the settings most other agents read, which call for a list of servers in JSON.</summary>
+        internal static string SetupConfig() => JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["mcpServers"] = new Dictionary<string, object>
+            {
+                ["chronokeep"] = new Dictionary<string, object> { ["command"] = Environment.ProcessPath ?? "", ["args"] = new[] { Argument } },
+            },
+        }, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
         private static string Version()
         {

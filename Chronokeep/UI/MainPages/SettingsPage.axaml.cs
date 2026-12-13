@@ -17,9 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
-using Chronokeep.Agents;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -108,7 +106,6 @@ public partial class SettingsPage : UserControl, IMainPage
         CheckUpdates.IsChecked = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!.Value == Constants.Settings.SETTING_TRUE;
         AutoChangelog.IsChecked = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value == Constants.Settings.SETTING_TRUE;
         AiAgents.IsChecked = database.GetAppSetting(Constants.Settings.AI_AGENTS)?.Value == Constants.Settings.SETTING_TRUE;
-        CopyAgentSetup.Content = "Copy AI Setup Command";
         AppSetting themeSetting = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
         Log.D("UI.MainPages.SettingsPage", $"Current theme set to {themeSetting.Value} Theme Offset is {themeOffset}");
         switch (themeSetting.Value)
@@ -369,18 +366,12 @@ public partial class SettingsPage : UserControl, IMainPage
         }
     }
 
-    private async void CopyAgentSetup_Click(object? sender, RoutedEventArgs e)
+    private void AgentSetup_Click(object? sender, RoutedEventArgs e)
     {
-        try
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-            await clipboard.SetTextAsync(AgentServer.SetupCommand());
-            CopyAgentSetup.Content = "Copied";
-        }
-        catch (Exception ex)
-        {
-            Log.E("UI.MainPages.SettingsPage", $"Unable to copy the AI setup command. {ex.Message}");
-        }
+        Log.D("UI.MainPages.SettingsPage", "Connect an AI agent clicked.");
+        AgentSetupWindow window = new();
+        mWindow.AddWindow(window);
+        window.Show();
     }
 
     private void RegenerateUniqueProgramIDButton_Click(object? sender, RoutedEventArgs e)
