@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
@@ -295,6 +298,170 @@ namespace Chronokeep.Test.UI
             Assert.Equal(7, Db.GetSegments(e.Identifier).Single(s => s.IsLoop).CumulativeDistance);
             Assert.Equal("Out and back (7 Miles)", StartOf(Assert.Single(LoopRows(page))));
             Assert.Equal("Out and back (7 Miles)", StartOf(Assert.Single(LoopRows(OpenSegments()))));
+        }
+
+        private static string Names(SegmentsPage page) => string.Join(", ", (Find<ItemsControl>(page, "SegmentsBox").ItemsSource ?? Array.Empty<object>())
+            .OfType<Control>().Where(x => x is SegmentPart or LoopSegmentPart).Select(x => Find<TextBox>(x, "SegName").Text));
+
+        private static SegmentPart RowNamed(SegmentsPage page, string name) => SegmentRows(page).Single(x => Find<TextBox>(x, "SegName").Text == name);
+
+        private SegmentsPage OpenThreeSegments()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 6);
+            AllowDialogs();
+            AddSavedSegment(e, "A", 1, 1, Constants.Distances.MILES);
+            AddSavedSegment(e, "B", 2, 2, Constants.Distances.MILES);
+            AddSavedSegment(e, "C", 3, 3, Constants.Distances.MILES);
+            return OpenSegments();
+        }
+
+        [AvaloniaFact]
+        public void Where_a_loop_starts_is_shown_while_typing()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 5);
+            AllowDialogs();
+            AddSavedSegment(e, "Out", 1, 5, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            LoopSegmentPart loop = Assert.Single(LoopRows(page));
+            TextBox name = Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName");
+            TextBox distance = Find<TextBox>(Assert.Single(SegmentRows(page)), "CumDistance");
+
+            Type(name, "Turn");
+            Assert.True(name.IsFocused);
+            Assert.Equal("Turn (5 Miles)", StartOf(loop));
+            Type(distance, "6.2");
+            Assert.True(distance.IsFocused);
+            Assert.Equal("Turn (6.2 Miles)", StartOf(loop));
+
+            // Emptying the box to type something else isn't an error.
+            PressKey(distance, PhysicalKey.Backspace);
+            distance.Text = "";
+            Pump();
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaFact]
+        public void Segments_are_put_in_order_when_a_distance_is_finished()
+        {
+            SegmentsPage page = OpenThreeSegments();
+            SegmentPart row = RowNamed(page, "A");
+            TextBox distance = Find<TextBox>(row, "CumDistance");
+
+            Type(distance, "2.5");
+            // It stays put while it's typed.
+            Assert.Equal("A, B, C", Names(page));
+            PressKey(distance, PhysicalKey.Tab);
+
+            Assert.Equal("B, A, C", Names(page));
+            // The row is the same one, with the cursor on the next box.
+            Assert.Same(row, RowNamed(page, "A"));
+            Assert.True(Find<ComboBox>(row, "DistanceUnit").IsFocused);
+
+            Type(distance, "9");
+            PressKey(distance, PhysicalKey.Enter);
+            Assert.Equal("B, C, A", Names(page));
+            Assert.True(distance.IsFocused);
+
+            distance.SelectAll();
+            Type(distance, "0.5");
+            Find<TextBox>(RowNamed(page, "C"), "Gps").Focus();
+            Pump();
+            Assert.Equal("A, B, C", Names(page));
+            Assert.True(Find<TextBox>(RowNamed(page, "C"), "Gps").IsFocused);
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaFact]
+        public void Segments_are_put_in_order_when_a_unit_or_occurrence_changes()
+        {
+            SegmentsPage page = OpenThreeSegments();
+
+            Find<ComboBox>(RowNamed(page, "C"), "DistanceUnit").SelectedIndex = 2;
+            Pump();
+            Assert.Equal("C, A, B", Names(page));
+
+            Find<ComboBox>(RowNamed(page, "C"), "DistanceUnit").SelectedIndex = 0;
+            TextBox distance = Find<TextBox>(RowNamed(page, "B"), "CumDistance");
+            distance.Text = "3";
+            Leave(distance);
+            Assert.Equal("A, B, C", Names(page));
+            // At the same distance they're in the order they're crossed.
+            Find<ComboBox>(RowNamed(page, "B"), "Occurrence").SelectedItem =
+                Find<ComboBox>(RowNamed(page, "B"), "Occurrence").Items.OfType<ComboBoxItem>().Single(x => (string)x.Tag! == "4");
+            Pump();
+            Assert.Equal("A, C, B", Names(page));
+        }
+
+        [AvaloniaFact]
+        public void A_loop_and_its_points_move_together()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 8);
+            AddSavedSegment(e, "Out", 1, 5, Constants.Distances.MILES);
+            SegmentsPage page = OpenSegments();
+            Click(Find<Button>(Holder(page), "AddLoopButton"));
+            Click(Find<Button>(Assert.Single(LoopRows(page)), "AddPointButton"));
+            Find<TextBox>(SegmentRows(page).Single(x => x.MySegment.IsSubSegment), "SegName").Text = "Point";
+            Assert.Equal("Out, Loop, Point", Names(page));
+
+            // The loop takes the first crossing once nothing else has it, so it starts at the start.
+            ComboBox occurrence = Find<ComboBox>(RowNamed(page, "Out"), "Occurrence");
+            occurrence.SelectedItem = occurrence.Items.OfType<ComboBoxItem>().Single(x => (string)x.Tag! == "4");
+            Pump();
+
+            Assert.Equal("Loop, Point, Out", Names(page));
+            Assert.Equal("Start", StartOf(Assert.Single(LoopRows(page))));
+        }
+
+        [AvaloniaFact]
+        public void A_button_clicked_right_after_typing_a_distance_is_the_one_that_works()
+        {
+            SegmentsPage page = OpenThreeSegments();
+            TopLevel top = TopLevel.GetTopLevel(page)!;
+            ((Window)top).Width = 1300;
+            ((Window)top).Height = 600;
+            Pump();
+            Type(Find<TextBox>(RowNamed(page, "A"), "CumDistance"), "9");
+            Button remove = Find<Button>(RowNamed(page, "B"), "RemoveButton");
+            Point at = remove.TranslatePoint(new Point(remove.Bounds.Width / 2, remove.Bounds.Height / 2), top)!.Value;
+
+            top.MouseDown(at, MouseButton.Left);
+            Pump();
+            Assert.Equal("A, B, C", Names(page));
+            top.MouseUp(at, MouseButton.Left);
+            Pump();
+
+            Assert.Equal("C, A", Names(page));
+        }
+
+        [AvaloniaFact]
+        public async Task A_long_list_keeps_the_row_being_used_in_view()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 60);
+            for (int i = 1; i <= 40; i++)
+            {
+                AddSavedSegment(e, $"S{i}", i, i, Constants.Distances.MILES);
+            }
+            SegmentsPage page = OpenSegments();
+            TopLevel top = TopLevel.GetTopLevel(page)!;
+            ((Window)top).Width = 1300;
+            ((Window)top).Height = 500;
+            Pump();
+            SegmentPart row = RowNamed(page, "S2");
+            TextBox distance = Find<TextBox>(row, "CumDistance");
+
+            foreach (string typed in new[] { "39.5", "0.5", "20.5" })
+            {
+                distance.SelectAll();
+                Type(distance, typed);
+                PressKey(distance, PhysicalKey.Enter);
+                await Settle();
+
+                Assert.Equal(SegmentRows(page).OrderBy(x => x.MySegment.CumulativeDistance), SegmentRows(page));
+                Assert.True(distance.IsFocused);
+                double y = distance.TranslatePoint(default, top)!.Value.Y;
+                Assert.InRange(y, 0, 460);
+            }
         }
 
         [AvaloniaFact]

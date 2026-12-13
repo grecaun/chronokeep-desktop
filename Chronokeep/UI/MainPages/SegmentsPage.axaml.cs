@@ -18,6 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -28,6 +31,7 @@ using Chronokeep.Timing;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace Chronokeep.UI.MainPages;
@@ -52,12 +56,24 @@ public partial class SegmentsPage : UserControl, IMainPage
     private readonly Dictionary<Segment, Segment?> loopStarts = new(ReferenceEqualityComparer.Instance);
     // How many times each reader can be crossed.
     private readonly Dictionary<int, int> maxOccurrences = [];
+    // The rows shown: each distance, its column names and its segments.
+    private readonly ObservableCollection<UserControl> rows = [];
+    private bool updateWaiting;
+    private bool sortWaiting;
+    private bool pointerDown;
 
     public SegmentsPage(IMainWindow mWindow, IdbInterface database)
     {
         InitializeComponent();
         this.mWindow = mWindow;
         this.database = database;
+        // Rows don't move while the mouse is down, or what's being clicked would move out from under it.
+        AddHandler(PointerPressedEvent, (_, _) => pointerDown = true, RoutingStrategies.Tunnel, true);
+        AddHandler(PointerReleasedEvent, (_, _) => PointerUp(), RoutingStrategies.Tunnel, true);
+        SegmentsBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) SegmentChanged();
+        };
         theEvent = database.GetCurrentEvent();
         if (theEvent != null)
         {
@@ -99,15 +115,111 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             return;
         }
-        List<UserControl> items = [];
+        rows.Clear();
         foreach (DistanceSegmentHolderPart newHolder in distances.Select(d => new DistanceSegmentHolderPart(theEvent, this, d, distances, allSegments[d.Identifier], locations!)))
         {
-            items.Add(newHolder);
-            items.AddRange(newHolder.SegmentItems);
+            rows.Add(newHolder);
+            foreach (UserControl row in newHolder.SegmentItems)
+            {
+                rows.Add(row);
+            }
         }
-        SegmentsBox.ItemsSource = items;
+        SegmentsBox.ItemsSource = rows;
         UpdateLoopNotes();
     }
+
+    /// <summary>Something's being typed into a segment, so what's said about the loops could be different.</summary>
+    internal void SegmentTyped()
+    {
+        if (updateWaiting) return;
+        updateWaiting = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            updateWaiting = false;
+            UpdateLoopNotes();
+            if (sortWaiting && !pointerDown) SortRows();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>A change to a segment is finished, so it could belong somewhere else in the list.</summary>
+    internal void SegmentChanged()
+    {
+        sortWaiting = true;
+        SegmentTyped();
+    }
+
+    private void PointerUp()
+    {
+        pointerDown = false;
+        if (sortWaiting) SegmentTyped();
+    }
+
+    // Puts the rows in order. The row being used isn't taken out of the list, the others move around it, so it keeps the
+    // cursor.
+    private void SortRows()
+    {
+        sortWaiting = false;
+        ShownSegments(typing: true);
+        Dictionary<Segment, UserControl> rowOf = new(ReferenceEqualityComparer.Instance);
+        foreach (UserControl row in rows)
+        {
+            if (SegmentOf(row) is { } segment) rowOf[segment] = row;
+        }
+        List<UserControl> wanted = [];
+        List<Segment> course = [];
+        foreach (UserControl row in rows)
+        {
+            if (SegmentOf(row) is { } segment)
+            {
+                course.Add(segment);
+                continue;
+            }
+            AddCourse();
+            wanted.Add(row);
+        }
+        AddCourse();
+        if (wanted.SequenceEqual(rows)) return;
+        UserControl? inUse = rows.FirstOrDefault(x => x.IsKeyboardFocusWithin);
+        IInputElement? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        (int Start, int End)? selection = focused is TextBox box ? (box.SelectionStart, box.SelectionEnd) : null;
+        int stays = inUse == null ? wanted.Count : wanted.IndexOf(inUse);
+        for (int i = 0; i < stays; i++)
+        {
+            if (!ReferenceEquals(rows[i], wanted[i])) rows.Move(rows.IndexOf(wanted[i]), i);
+        }
+        for (int i = wanted.Count - 1; i > stays; i--)
+        {
+            if (!ReferenceEquals(rows[i], wanted[i])) rows.Move(rows.IndexOf(wanted[i]), i);
+        }
+        if (inUse == null) return;
+        UpdateLayout();
+        SegmentsBox.ScrollIntoView(inUse);
+        UpdateLayout();
+        // The list drops rows that are scrolled out of view, so a row that moves a long way has to be given the cursor back.
+        if (focused is { IsFocused: false })
+        {
+            focused.Focus();
+            if (focused is TextBox text && selection is { } range)
+            {
+                text.SelectionStart = range.Start;
+                text.SelectionEnd = range.End;
+            }
+        }
+        return;
+
+        void AddCourse()
+        {
+            wanted.AddRange(DistanceSegmentHolderPart.InOrder(course).Select(x => rowOf[x]));
+            course.Clear();
+        }
+    }
+
+    private static Segment? SegmentOf(UserControl row) => row switch
+    {
+        SegmentPart part => part.MySegment,
+        LoopSegmentPart loop => loop.MySegment,
+        _ => null,
+    };
 
     /// <summary>
     /// Shows where each loop starts, and the note on each loop that starts at the start line.
@@ -118,7 +230,7 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             return;
         }
-        List<Segment> shown = ShownSegments();
+        List<Segment> shown = ShownSegments(typing: true);
         foreach (LoopSegmentPart part in SegmentsBox.Items.OfType<LoopSegmentPart>())
         {
             Segment loop = part.MySegment;
@@ -205,7 +317,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     }
 
     /// <summary>The segments shown on the page, loops included, with what's been typed into them and the loops where they start.</summary>
-    internal List<Segment> ShownSegments()
+    /// <param name="typing">Something could be half typed, so nothing's said about values that aren't right yet.</param>
+    internal List<Segment> ShownSegments(bool typing = false)
     {
         List<Segment> shown = [];
         foreach (object? item in SegmentsBox.Items)
@@ -213,7 +326,7 @@ public partial class SegmentsPage : UserControl, IMainPage
             switch (item)
             {
                 case SegmentPart part:
-                    part.UpdateSegment();
+                    part.UpdateSegment(typing);
                     shown.Add(part.MySegment);
                     break;
                 case LoopSegmentPart loop:

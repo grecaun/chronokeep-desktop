@@ -60,37 +60,34 @@ public partial class DistanceSegmentHolderPart : UserControl
             });
         }
         CopyFromDistance.SelectedIndex = 0;
-        int finishOccurrences = 0;
         int scoringType = theEvent.ScoringType(distance, id => distances.Find(d => d.Identifier == id));
         SegmentItems.Add(new SegmentHeaderPart(scoringType));
         //segmentHolder.Items.Add(new ASegmentHeader(theEvent));
-        segments.Sort((x1, x2) => x1.CompareTo(x2));
+        foreach (Segment s in InOrder(segments))
+        {
+            SegmentItems.Add(s.IsLoop ? new LoopSegmentPart(page, s, locations) : new SegmentPart(theEvent, scoringType, page, s, locations));
+        }
+    }
+
+    /// <summary>The order a distance's segments are listed in.</summary>
+    internal static List<Segment> InOrder(IEnumerable<Segment> unordered)
+    {
+        List<Segment> output = [];
+        // Ones at the same place stay in the order they're in.
+        List<Segment> segments = [.. unordered.Order(Comparer<Segment>.Create((x1, x2) => x1.CompareTo(x2)))];
         HashSet<int> loopIds = [.. segments.Where(s => s.IsLoop).Select(s => s.Identifier)];
         // Loops are in course order with the other segments, and each one's points are listed under it.
         foreach (Segment s in segments.Where(s => !s.IsSubSegment))
         {
+            output.Add(s);
             if (s.IsLoop)
             {
-                SegmentItems.Add(new LoopSegmentPart(page, s, locations));
-                foreach (Segment sub in segments.Where(sub => sub.ParentId == s.Identifier && !sub.IsLoop))
-                {
-                    SegmentItems.Add(new SegmentPart(theEvent, scoringType, page, sub, locations));
-                }
-                continue;
+                output.AddRange(segments.Where(sub => sub.ParentId == s.Identifier && !sub.IsLoop));
             }
-            SegmentPart newSeg = new(theEvent, scoringType, page, s, locations);
-            SegmentItems.Add(newSeg);
-            if (s.LocationId == Constants.Timing.LOCATION_FINISH || s.LocationId == Constants.Timing.LOCATION_START)
-            {
-                finishOccurrences = s.Occurrence > finishOccurrences ? s.Occurrence : finishOccurrences;
-            }
-            finishOccurrences++;
         }
         // Points whose loop is gone are left at the end so they can be removed.
-        foreach (Segment sub in segments.Where(sub => sub.IsSubSegment && !loopIds.Contains(sub.ParentId)))
-        {
-            SegmentItems.Add(new SegmentPart(theEvent, scoringType, page, sub, locations));
-        }
+        output.AddRange(segments.Where(sub => sub.IsSubSegment && !loopIds.Contains(sub.ParentId)));
+        return output;
     }
 
     private void AddLoopClick(object? sender, RoutedEventArgs e)

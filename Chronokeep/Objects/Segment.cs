@@ -96,6 +96,10 @@ namespace Chronokeep.Objects
         /// <summary>Which time through its loop a segment made for scoring stands for. 0 when it isn't in a loop.</summary>
         public int LoopNumber { get; set; }
 
+        // A segment without a unit is in miles.
+        private double CumulativeMeters => CumulativeDistance *
+            (Constants.Distances.Meters(DistanceUnit) is > 0 and var meters ? meters : Constants.Distances.Meters(Constants.Distances.MILES));
+
         public int CompareTo(Segment? other)
         {
             if (other == null) return 1;
@@ -107,9 +111,10 @@ namespace Chronokeep.Objects
             {
                 return DistanceId.CompareTo(other.DistanceId);
             }
-            if (Math.Abs(CumulativeDistance - other.CumulativeDistance) > 0.001)
+            double meters = CumulativeMeters, otherMeters = other.CumulativeMeters;
+            if (Math.Abs(meters - otherMeters) > 0.01)
             {
-                return CumulativeDistance.CompareTo(other.CumulativeDistance);
+                return meters.CompareTo(otherMeters);
             }
             // A loop comes after the segment it starts at.
             if (IsLoop != other.IsLoop)

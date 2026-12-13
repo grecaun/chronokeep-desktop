@@ -128,14 +128,17 @@ public partial class SegmentPart : UserControl
         Gps.Text = MySegment.Gps;
         MapLink.Text = MySegment.MapLink;
         // A loop can start at this segment, and a point in a loop can make the loop start at the start line.
-        SegName.LostFocus += (_, _) => page.UpdateLoopNotes();
-        Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-        Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-        CumDistance.LostFocus += (_, _) => page.UpdateLoopNotes();
-        DistanceUnit.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+        SegName.TextChanged += (_, _) => page.SegmentTyped();
+        CumDistance.TextChanged += (_, _) => page.SegmentTyped();
+        CumDistance.LostFocus += (_, _) => page.SegmentChanged();
+        Location.SelectionChanged += (_, _) => page.SegmentChanged();
+        Occurrence.SelectionChanged += (_, _) => page.SegmentChanged();
+        DistanceUnit.SelectionChanged += (_, _) => page.SegmentChanged();
     }
 
-    public void UpdateSegment()
+    /// <summary>Puts what's been typed into the segment.</summary>
+    /// <param name="typing">A distance that isn't a number yet is still being typed, so it's left as it was without saying so.</param>
+    public void UpdateSegment(bool typing = false)
     {
         Log.D("UI.MainPages.SegmentsPage", "Segments - Updating segment.");
         try
@@ -149,7 +152,8 @@ public partial class SegmentPart : UserControl
             {
                 MySegment.LocationId = Constants.Timing.LOCATION_DUMMY;
             }
-            MySegment.CumulativeDistance = Convert.ToDouble(CumDistance.Text, CultureInfo.InvariantCulture);
+            if (!typing) MySegment.CumulativeDistance = Convert.ToDouble(CumDistance.Text, CultureInfo.InvariantCulture);
+            else if (double.TryParse(CumDistance.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double distance)) MySegment.CumulativeDistance = distance;
             MySegment.DistanceUnit = DistanceUnit.SelectedIndex switch
             {
                 1 => Constants.Distances.KILOMETERS,

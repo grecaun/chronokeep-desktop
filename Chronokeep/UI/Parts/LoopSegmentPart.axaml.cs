@@ -85,12 +85,14 @@ public partial class LoopSegmentPart : UserControl
             _ => 0
         };
         // Where the loop starts depends on its reader and how many crossings it takes, and a loop after it starts where it's done.
-        Location.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-        Occurrence.SelectionChanged += (_, _) => page.UpdateLoopNotes();
-        SegName.LostFocus += (_, _) => page.UpdateLoopNotes();
-        LoopLength.LostFocus += (_, _) => page.UpdateLoopNotes();
-        LoopCount.LostFocus += (_, _) => page.UpdateLoopNotes();
-        DistanceUnit.SelectionChanged += (_, _) => page.UpdateLoopNotes();
+        Location.SelectionChanged += (_, _) => page.SegmentChanged();
+        Occurrence.SelectionChanged += (_, _) => page.SegmentChanged();
+        SegName.TextChanged += (_, _) => page.SegmentTyped();
+        LoopLength.TextChanged += (_, _) => page.SegmentTyped();
+        LoopCount.TextChanged += (_, _) => page.SegmentTyped();
+        LoopLength.LostFocus += (_, _) => page.SegmentChanged();
+        LoopCount.LostFocus += (_, _) => page.SegmentChanged();
+        DistanceUnit.SelectionChanged += (_, _) => page.SegmentChanged();
     }
 
     /// <summary>Shows where the loop starts.</summary>

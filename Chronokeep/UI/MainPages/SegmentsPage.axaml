@@ -32,6 +32,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <ListBox
             Grid.Row="0"
             Name="SegmentsBox"
+            AutoScrollToSelectedItem="False"
             KeyboardNavigation.TabNavigation="Continue"
         >
         </ListBox>
