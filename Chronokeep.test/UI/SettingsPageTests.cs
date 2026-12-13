@@ -155,5 +155,26 @@ namespace Chronokeep.Test.UI
             Assert.True(Find<Button>(page, hard ? "RebuildDb" : "ResetDb").IsEnabled);
             Assert.Equal(statusUpdates + 1, MainWindow.UpdateStatusCalls);
         }
+
+        [AvaloniaFact]
+        public async Task AI_agents_are_off_until_turned_on_and_saved()
+        {
+            SettingsPage page = Open();
+            ToggleSwitch agents = Find<ToggleSwitch>(page, "AiAgents");
+            Button copy = Find<Button>(page, "CopyAgentSetup");
+            Assert.False(agents.IsChecked);
+            Assert.False(copy.IsVisible);
+
+            agents.IsChecked = true;
+            Pump();
+            Assert.True(copy.IsVisible);
+            Click(copy);
+            Assert.Equal(Chronokeep.Agents.AgentServer.SetupCommand(),
+                await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(TopLevel.GetTopLevel(page)!.Clipboard!));
+
+            Click(Find<Button>(page, "Save"));
+            Assert.Equal(SETTING_TRUE, Setting(AI_AGENTS));
+            Assert.True(Find<ToggleSwitch>(Open(), "AiAgents").IsChecked);
+        }
     }
 }

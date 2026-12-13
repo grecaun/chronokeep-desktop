@@ -109,7 +109,7 @@ namespace Chronokeep.UI
 
                 foreach (Process proc in processes)
                 {
-                    if (currentProcess.ProcessName == proc.ProcessName && currentProcess.Id != proc.Id)
+                    if (currentProcess.ProcessName == proc.ProcessName && currentProcess.Id != proc.Id && !SingleInstance.IsForAgent(proc.Id))
                     {
                         ParticipantsButton.IsEnabled = false;
                         ChipsButton.IsEnabled = false;

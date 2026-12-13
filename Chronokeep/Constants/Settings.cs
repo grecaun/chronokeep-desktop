@@ -63,6 +63,8 @@ namespace Chronokeep.Constants
         // Columns hidden or resized on the Timing page's lists, default is not set (how they start out)
         public const string RESULTS_COLUMNS             = "SETTING_RESULTS_COLUMNS";
         public const string RAW_READS_COLUMNS           = "SETTING_RAW_READS_COLUMNS";
+        // Whether AI agents on this computer can read events and results (see Agents.AgentDatabase), off unless it's turned on
+        public const string AI_AGENTS                   = "SETTING_AI_AGENTS";
         // Twilio
         public const string TWILIO_ACCOUNT_SID    = "TWILIO_ACCOUNT_SID";
         public const string TWILIO_AUTH_TOKEN     = "TWILIO_AUTH_TOKEN";
@@ -180,6 +182,10 @@ namespace Chronokeep.Constants
             {
                 string randomMod = AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3];
                 database.SetAppSetting(PROGRAM_UNIQUE_MODIFIER, randomMod);
+            }
+            if (database.GetAppSetting(AI_AGENTS) == null)
+            {
+                database.SetAppSetting(AI_AGENTS, SETTING_FALSE);
             }
             // Twilio
             if (database.GetAppSetting(TWILIO_ACCOUNT_SID) == null)

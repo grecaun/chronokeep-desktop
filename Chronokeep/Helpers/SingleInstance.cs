@@ -18,6 +18,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 
 namespace Chronokeep.Helpers
@@ -38,6 +40,33 @@ namespace Chronokeep.Helpers
         // Held for the life of the program; letting one be collected would release the claim.
         private static readonly Dictionary<string, Mutex> Held = [];
         private static readonly Lock HeldLock = new();
+
+        /// <summary>
+        /// Whether a copy that's running was started by an AI agent to read results (see <see cref="Agents.AgentServer"/>). Those
+        /// can run next to the program. Only for macOS and Linux, where other copies are found by their name.
+        /// </summary>
+        internal static bool IsForAgent(int processId)
+        {
+            try
+            {
+                using Process ps = new();
+                ps.StartInfo = new ProcessStartInfo("ps", ["-ww", "-o", "args=", "-p", processId.ToString()])
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                };
+                ps.Start();
+                string output = ps.StandardOutput.ReadToEnd();
+                ps.WaitForExit();
+                return output.Split(' ', StringSplitOptions.TrimEntries).Contains(Agents.AgentServer.Argument);
+            }
+            catch (Exception e)
+            {
+                // Not knowing is the same as it being another copy of the program.
+                Log.E("Helpers.SingleInstance", $"Unable to check what process {processId} is for. {e.Message}");
+                return false;
+            }
+        }
 
         /// <summary>True if this is the only copy running (or already claimed it); false if another copy has it.</summary>
         public static bool Claim() => Claim(Name);

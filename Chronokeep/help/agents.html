@@ -1,0 +1,187 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel='stylesheet' href='css/bootstrap.min.css'>
+        <link rel='stylesheet' href='css/style.css'>
+        <link rel='stylesheet' href='fonts/bootstrap-icons.min.css'>
+        <title>Chronokeep - AI Agents</title>
+    </head>
+    <body>
+        <header class="navbar sticky-top bg-dark flex-md-nowrap p-0 shadow" data-bs-theme="dark">
+            <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6 text-white" href="index.html"><img class="bi pe-none me-2" src="icons/icon.png" width="24">Chronokeep</a>
+            <ul class="navbar-nav flex-row d-md-none">
+                <li class="nav-item text-nowrap">
+                    <button class="nav-link px-3 text-white" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                        <i class="bi bi-list pe-none me-w" width="16"></i>
+                    </button>
+                </li>
+            </ul>
+        </header>
+        <div class="container-fluid">
+            <div class="row">
+                <div class="sidebar border border-right col-md-3 col-lg-2 p-0 bg-body-tertiary">
+                    <div class="offcanvas-md offcanvas-end bg-body-tertiary" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+                        <div class="offcanvas-header">
+                            <h5 class="offcanvas-title" id="sidebarMenuLabel">Chronokeep</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarMenu" aria-label="Close"></button>
+                        </div>
+                        <div class="ckeep-nav offcanvas-body d-md-flex flex-column p-0 pt-lg-3 overflow-y-auto">
+                            <ul class="nav flex-column">
+                                <li class="nav-item">
+                                    <a href="index.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis" aria-current="page">
+                                        <i class="bi bi-arrow-up-right-square pe-none me-w" width="16"></i>
+                                        Getting Started
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="dashboard.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-house pe-none me-w" width="16"></i>
+                                        Dashboard
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="timing.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-clipboard pe-none me-w" width="16"></i>
+                                        Timing
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="announcer.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-bell pe-none me-w" width="16"></i>
+                                        Announcer
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="participants.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-person pe-none me-w" width="16"></i>
+                                        Participants
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="chips.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-cpu pe-none me-w" width="16"></i>
+                                        Chips
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="locations.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-map pe-none me-w" width="16"></i>
+                                        Locations
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="distances.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-rulers pe-none me-w" width="16"></i>
+                                        Distances
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="segments.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-chevron-bar-right pe-none me-w" width="16"></i>
+                                        Segments
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="age-groups.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-trophy pe-none me-w" width="16"></i>
+                                        Age Groups
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="settings.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-gear pe-none me-w" width="16"></i>
+                                        Settings
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="agents.html" class="nav-link d-flex align-items-center gap-2 active">
+                                        <i class="bi bi-robot pe-none me-w" width="16"></i>
+                                        AI Agents
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="about.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-question-circle pe-none me-w" width="16"></i>
+                                        About
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="changelog.html" class="nav-link d-flex align-items-center gap-2 link-body-emphasis">
+                                        <i class="bi bi-journal-text pe-none me-w" width="16"></i>
+                                        Changelog
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                    <div class="chrono-container container-fluid">
+                        <h1 class="text-center">AI Agents</h1>
+                        <hr>
+                        <p>An AI agent on this computer, such as Claude Code, can look through your events for problems with results and explain why a result is what it is. It only reads: it can't change your events, and you decide what to fix.</p>
+                        <hr>
+                        <h3 class="text-center">Connecting Claude Code</h3>
+                        <ol class="px-5">
+                            <li>On the <a href="settings.html">Settings</a> page turn on Let AI agents check results, then click Save.</li>
+                            <li>Click Copy AI Setup Command, paste it in a terminal and run it. This only needs to be done once.</li>
+                            <li>Start Claude Code and ask something like "Check my Chronokeep event for problems with the results" or "Why doesn't bib 300 have a finish?"</li>
+                        </ol>
+                        <p>Chronokeep doesn't need to be open, but reads are only scored while it is. If Chronokeep is moved to another folder, run <code>claude mcp remove --scope user chronokeep</code> and connect it again.</p>
+                        <hr>
+                        <h3 class="text-center">Connecting Other Agents</h3>
+                        <p>Any agent that supports local (stdio) MCP servers can connect. Add a server that runs Chronokeep with <code>--mcp</code>. In most agents that looks like this, with the path to Chronokeep on your computer:</p>
+                        <pre class="px-5"><code>{
+  "mcpServers": {
+    "chronokeep": {
+      "command": "/Applications/Chronokeep.app/Contents/MacOS/Chronokeep",
+      "args": ["--mcp"]
+    }
+  }
+}</code></pre>
+                        <p>The path is the part in quotes in the command Copy AI Setup Command copies. To check a backup instead of the database Chronokeep is using, add <code>"--database"</code> and the path to the backup to the args. Agents have to have been turned on when the backup was made.</p>
+                        <hr>
+                        <h3 class="text-center">What Agents Can Look For</h3>
+                        <ul class="px-5">
+                            <li>People without a finish or any results, and people who were never read.</li>
+                            <li>Missed splits, and splits a lot of people missed, which usually means the reader had trouble.</li>
+                            <li>Times that are out of order, too fast to be possible, or far from everyone else's, and laps that are much longer or shorter than a runner's others.</li>
+                            <li>Bibs on more than one person, people entered twice, bibs with reads but nobody assigned, and chips that were read but aren't assigned.</li>
+                            <li>Reads after someone was marked DNS or DNF.</li>
+                            <li>Results that don't match their reads or the start time.</li>
+                            <li>Segments and finish occurrences that can't work.</li>
+                        </ul>
+                        <p>These are hints, not proof. Someone without a finish may have dropped out. Agents can also see the event's setup, every read with the reason it did or didn't count, and all of the results, to work out what happened.</p>
+                        <hr>
+                        <h3 class="text-center">What Agents Can See</h3>
+                        <p>Names, bibs, chips, ages, genders, divisions, distances, chip reads and results. What an agent reads is sent to the company that runs it, so only turn this on if you're okay with that. Agents are never given birthdates, addresses, email addresses, phone numbers, emergency contacts, comments, or your passwords and API keys. People who asked to be anonymous aren't named.</p>
+                        <p>Agents can only connect from this computer. Each agent starts its own copy of Chronokeep without a window, which makes a copy of the database in memory to look through, so it doesn't slow down timing. Turning the setting off stops agents that are already connected from getting anything else.</p>
+                    </div>
+                </main>
+            </div>
+        </div>
+        <script type="text/javascript" src='js/jquery.min.js'></script>
+        <script type="text/javascript" src='js/bootstrap.min.js'></script>
+    </body>
+</html>

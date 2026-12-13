@@ -349,6 +349,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ToggleSwitch Name="AutoChangelog"/>
                     <Label VerticalAlignment="Center">Show what's new after update</Label>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Classes="toggle"
+                            ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They can't change anything, and they never see contact details, birthdates, or passwords.">
+                    <ToggleSwitch Name="AiAgents"/>
+                    <Label VerticalAlignment="Center">Let AI agents check results</Label>
+                </StackPanel>
+                <Button Name="CopyAgentSetup"
+                        Content="Copy AI Setup Command"
+                        ToolTip.Tip="Run the copied command in a terminal once to connect Claude Code to Chronokeep. Help explains how to connect other agents."
+                        Click="CopyAgentSetup_Click"
+                        IsVisible="{Binding #AiAgents.IsChecked}"
+                        Classes="setting_two"
+                        Margin="10,0,10,5"/>
             </StackPanel>
         </Grid>
     </Grid>

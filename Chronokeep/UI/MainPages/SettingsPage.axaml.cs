@@ -17,7 +17,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using Chronokeep.Agents;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -105,6 +107,8 @@ public partial class SettingsPage : UserControl, IMainPage
         ExitNoPrompt.IsChecked = database.GetAppSetting(Constants.Settings.EXIT_NO_PROMPT)!.Value == Constants.Settings.SETTING_TRUE;
         CheckUpdates.IsChecked = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!.Value == Constants.Settings.SETTING_TRUE;
         AutoChangelog.IsChecked = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value == Constants.Settings.SETTING_TRUE;
+        AiAgents.IsChecked = database.GetAppSetting(Constants.Settings.AI_AGENTS)?.Value == Constants.Settings.SETTING_TRUE;
+        CopyAgentSetup.Content = "Copy AI Setup Command";
         AppSetting themeSetting = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
         Log.D("UI.MainPages.SettingsPage", $"Current theme set to {themeSetting.Value} Theme Offset is {themeOffset}");
         switch (themeSetting.Value)
@@ -169,6 +173,7 @@ public partial class SettingsPage : UserControl, IMainPage
         database.SetAppSetting(Constants.Settings.EXIT_NO_PROMPT, ExitNoPrompt.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.CHECK_UPDATES, CheckUpdates.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG, AutoChangelog.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+        database.SetAppSetting(Constants.Settings.AI_AGENTS, AiAgents.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.UPLOAD_INTERVAL, Convert.ToInt32(UploadSlider.Value).ToString());
         Globals.UploadInterval = Convert.ToInt32(UploadSlider.Value);
         database.SetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL, Convert.ToInt32(DownloadSlider.Value).ToString());
@@ -361,6 +366,20 @@ public partial class SettingsPage : UserControl, IMainPage
         catch (Exception ex)
         {
             DialogBox.AsyncShow($"Error trying to play sound. {ex.Message}{ex.GetType()}");
+        }
+    }
+
+    private async void CopyAgentSetup_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+            await clipboard.SetTextAsync(AgentServer.SetupCommand());
+            CopyAgentSetup.Content = "Copied";
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.SettingsPage", $"Unable to copy the AI setup command. {ex.Message}");
         }
     }
 

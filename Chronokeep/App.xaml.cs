@@ -22,6 +22,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Fonts;
 using Avalonia.Threading;
+using Chronokeep.Agents;
 using Chronokeep.Helpers;
 using Chronokeep.UI;
 using Chronokeep.UI.Util;
@@ -140,6 +141,12 @@ namespace Chronokeep
                     CaptureException(ex);
                 }
             };
+            // An AI agent started the program to read results, so nothing is shown.
+            if (AgentServer.IsRequested(args))
+            {
+                AgentServer.Run(args).GetAwaiter().GetResult();
+                return;
+            }
             if (OperatingSystem.IsMacOS())
             {
                 MacScreen.WaitUntilOn();

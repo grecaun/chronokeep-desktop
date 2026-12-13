@@ -40,6 +40,8 @@ Manual times can be entered for anyone without a chip.
 - **Output:** printable results and awards (as PDF), with custom award groups such as Masters, certificate emails through Mailgun, and exports for
   RunSignup, UltraSignup, Boston and Abbott World Marathon Majors qualifiers. Exports are CSV by default, with
   Excel available.
+- **AI agents:** an AI agent on the same computer, such as Claude Code, can look through events for problems with
+  results and explain them. It's read-only and off until it's turned on in Settings. See `help/agents.html`.
 
 Help pages for each part of the program are in the `help` folder, linked from the About page.
 

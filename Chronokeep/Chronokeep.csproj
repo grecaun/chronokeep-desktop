@@ -179,6 +179,8 @@
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Hardware.Info" Version="110.0.0.1" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.22.0" />
+    <!-- Lets AI agents connect. Only the core package, the full one brings in hosting the program doesn't use. -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
     <PackageReference Include="NAudio" Version="2.3.0" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageReference Include="PDFtoImage" Version="5.2.1" />
