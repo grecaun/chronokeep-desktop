@@ -16,9 +16,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
-using Avalonia.Platform;
-using Avalonia.Styling;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using Chronokeep.Helpers;
 using System;
 using System.Threading.Tasks;
@@ -26,7 +28,7 @@ using System.Threading.Tasks;
 namespace Chronokeep.UI
 {
     /// <summary>
-    /// The small window shown while the program starts. Once it's on screen it runs the load it was
+    /// The logo with a gap going around its stopwatch, and nothing behind it, shown while the program starts. Once it's on screen it runs the load it was
     /// given, shows the window that load produced (the main window, or a message if starting failed)
     /// and closes itself.
     /// </summary>
@@ -42,11 +44,7 @@ namespace Chronokeep.UI
         public LoadingWindow()
         {
             InitializeComponent();
-            // The chosen theme lives in the database, which isn't open yet, so follow the system's.
-            if (Avalonia.Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark)
-            {
-                RequestedThemeVariant = ThemeVariant.Dark;
-            }
+            Opened += (_, _) => StartSpinning();
         }
 
         /// <param name="load">Builds the window to show next. Runs once this window has opened.</param>
@@ -56,6 +54,28 @@ namespace Chronokeep.UI
             this.load = load;
             this.becomeMain = becomeMain;
             Opened += async (_, _) => await Finish();
+        }
+
+        /// <summary>
+        /// Sends the hole around the stopwatch's ring once a second. The renderer runs this, not the UI thread, so it
+        /// keeps going while the UI thread is busy making the main window.
+        /// </summary>
+        private void StartSpinning()
+        {
+            Turn(Spinner, 1);
+            Turn(SpinnerColors, -1);
+        }
+
+        private static void Turn(Control control, int direction)
+        {
+            if (ElementComposition.GetElementVisual(control) is not { } visual) return;
+            visual.CenterPoint = new Vector3D(control.Width / 2, control.Height / 2, 0);
+            ScalarKeyFrameAnimation turn = visual.Compositor.CreateScalarKeyFrameAnimation();
+            turn.InsertKeyFrame(0, 0, new LinearEasing());
+            turn.InsertKeyFrame(1, (float)(direction * 2 * Math.PI), new LinearEasing());
+            turn.Duration = TimeSpan.FromSeconds(1);
+            turn.IterationBehavior = AnimationIterationBehavior.Forever;
+            visual.StartAnimation("RotationAngle", turn);
         }
 
         private async Task Finish()

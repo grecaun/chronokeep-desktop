@@ -16,7 +16,10 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Avalonia.Styling;
 using Chronokeep.Database;
+using Chronokeep.Database.SQLite;
+using System;
 using System.Data.SQLite;
 using System.IO;
 
@@ -31,6 +34,31 @@ namespace Chronokeep.Helpers
     {
         /// <summary>The opened database, or why it couldn't be opened.</summary>
         internal sealed record Opened(MemStore.MemStore? Database, string? Error);
+
+        /// <summary>
+        /// The theme picked on the Settings page, read on its own before the database is opened so anything
+        /// shown while starting can use it. Light, the same as the setting starts out, when there's no database yet or it can't be read.
+        /// </summary>
+        internal static ThemeVariant ChosenTheme()
+        {
+            string theme = Constants.Settings.THEME_LIGHT;
+            try
+            {
+                string path = Path.Combine(ProgramFolders.Data, UI.MainWindow.DATABASE_FILE_NAME);
+                if (File.Exists(path))
+                {
+                    // Nothing is on screen yet, so don't wait long if something else is using it.
+                    using SQLiteConnection connection = new($"Data Source={path};Version=3;Read Only=True;FailIfMissing=True;Default Timeout=1;BusyTimeout=250");
+                    connection.Open();
+                    theme = Settings.GetAppSetting(Constants.Settings.CURRENT_THEME, connection)?.Value ?? theme;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.D("Helpers.ProgramDatabase", $"Unable to read the theme. {e.Message}");
+            }
+            return Utils.Theme(theme);
+        }
 
         internal static Opened Open()
         {

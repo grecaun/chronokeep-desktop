@@ -1,6 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Chronokeep.Helpers;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.Timing;
@@ -58,19 +62,60 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Shows_the_icon_name_and_a_moving_progress_bar_in_a_small_borderless_window()
+        public void Shows_only_the_icon_with_nothing_behind_it()
         {
             LoadingWindow loading = Show(new LoadingWindow());
 
-            Assert.Equal("Chronokeep", Find<TextBlock>(loading, "AppName").Text);
             Assert.NotNull(Find<Image>(loading, "AppIcon").Source);
             Assert.NotNull(loading.Icon);
-            Assert.True(Find<ProgressBar>(loading, "LoadingProgress").IsIndeterminate);
-            Assert.Equal("Loading...", Find<TextBlock>(loading, "LoadingText").Text);
+            Assert.Empty(loading.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible && !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible));
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(loading.Background).Color);
+            Assert.Equal([WindowTransparencyLevel.Transparent], loading.TransparencyLevelHint);
             Assert.Equal(WindowDecorations.None, loading.WindowDecorations);
             Assert.Equal(WindowStartupLocation.CenterScreen, loading.WindowStartupLocation);
             Assert.False(loading.CanResize);
             Assert.True(loading.Width <= 400 && loading.Height <= 250);
+        }
+
+        [AvaloniaFact]
+        public void The_spinner_turns()
+        {
+            LoadingWindow loading = Show(new LoadingWindow());
+            byte[] Frame()
+            {
+                using MemoryStream drawn = new();
+                loading.CaptureRenderedFrame()!.Save(drawn);
+                return drawn.ToArray();
+            }
+
+            byte[] first = Frame();
+            Thread.Sleep(300);
+            Assert.NotEqual(first, Frame());
+        }
+
+        [AvaloniaTheory]
+        [InlineData(Constants.Settings.THEME_LIGHT, "Light")]
+        [InlineData(Constants.Settings.THEME_DARK, "Dark")]
+        [InlineData(Constants.Settings.THEME_SYSTEM, "Default")]
+        public void The_theme_picked_in_settings_is_known_before_the_database_is_opened(string setting, string expected)
+        {
+            ProgramDatabase.Opened opened = ProgramDatabase.Open();
+            opened.Database!.SetAppSetting(Constants.Settings.CURRENT_THEME, setting);
+
+            Assert.Equal(expected, ProgramDatabase.ChosenTheme().Key);
+        }
+
+        [AvaloniaFact]
+        public void The_theme_is_light_without_a_database_that_can_be_read()
+        {
+            string path = Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
+
+            Assert.Equal(ThemeVariant.Light, ProgramDatabase.ChosenTheme());
+            // Looking for the theme doesn't make the database.
+            Assert.False(File.Exists(path));
+
+            File.WriteAllText(path, "not a database");
+            Assert.Equal(ThemeVariant.Light, ProgramDatabase.ChosenTheme());
         }
 
         [AvaloniaFact]

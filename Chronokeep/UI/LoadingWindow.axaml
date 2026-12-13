@@ -22,47 +22,52 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="360" d:DesignHeight="200"
+        mc:Ignorable="d" d:DesignWidth="180" d:DesignHeight="180"
         x:Class="Chronokeep.UI.LoadingWindow"
         Title="Chronokeep"
         Icon="avares://Chronokeep/icon.png"
-        Width="360"
-        Height="200"
+        Width="180"
+        Height="180"
         CanResize="False"
         WindowDecorations="None"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource PrimaryBackground}"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        TransparencyBackgroundFallback="{DynamicResource PrimaryBackground}"
         >
-    <Border BorderBrush="{DynamicResource BackgroundBrush}"
-            BorderThickness="1">
-        <StackPanel VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    Spacing="12">
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Center"
-                        Spacing="12">
-                <Image Name="AppIcon"
-                       Source="avares://Chronokeep/icon.png"
-                       Width="56"
-                       Height="56"
-                       VerticalAlignment="Center"/>
-                <TextBlock Name="AppName"
-                           Text="Chronokeep"
-                           FontSize="32"
-                           Foreground="{DynamicResource ForegroundBrush}"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
-            <ProgressBar Name="LoadingProgress"
-                         IsIndeterminate="True"
-                         Width="280"
-                         Height="6"
-                         MinHeight="6"
-                         Foreground="{DynamicResource LightPrimaryColor}"/>
-            <TextBlock Name="LoadingText"
-                       Text="Loading..."
-                       FontSize="14"
-                       Foreground="{DynamicResource ForegroundBrush}"
-                       HorizontalAlignment="Center"/>
-        </StackPanel>
-    </Border>
+    <Viewbox Width="160"
+             Height="160">
+        <!-- The size of the icon, so the spinner can be placed by where the stopwatch's white ring is in it. -->
+        <Canvas Width="512"
+                Height="512">
+            <Image Name="AppIcon"
+                   Source="avares://Chronokeep/icon.png"
+                   Width="512"
+                   Height="512"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <!-- A hole in the stopwatch's white ring that goes around it, showing the icon's background. The hole is
+                 this panel's clip, which StartSpinning turns one way while turning what's in it back the other way, so
+                 the colors stay where they are in the icon. -->
+            <Panel Name="Spinner"
+                   Canvas.Left="91"
+                   Canvas.Top="113"
+                   Width="334"
+                   Height="334"
+                   Clip="M167,0 A167,167 0 0 1 331.463,195.999 A12,12 0 0 1 307.828,191.832 A143,143 0 0 0 167,24 A12,12 0 0 1 167,0 Z">
+                <Ellipse Name="SpinnerColors"
+                         Width="334"
+                         Height="334">
+                    <Ellipse.Fill>
+                        <!-- The icon's own gradient, which goes from 75,75 to 440,440 in it. -->
+                        <LinearGradientBrush StartPoint="-16,-38"
+                                             EndPoint="349,327">
+                            <GradientStop Offset="0" Color="#0169b4"/>
+                            <GradientStop Offset="0.5" Color="#01b493"/>
+                            <GradientStop Offset="1" Color="#00f96e"/>
+                        </LinearGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Panel>
+        </Canvas>
+    </Viewbox>
 </Window>

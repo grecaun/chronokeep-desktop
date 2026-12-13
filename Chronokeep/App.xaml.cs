@@ -100,6 +100,8 @@ namespace Chronokeep
                         item.IsEnabled = false;
                     }
                 }
+                // Before the first window, so messages while starting are already in the theme that was picked.
+                RequestedThemeVariant = ProgramDatabase.ChosenTheme();
                 // Off Windows there's no claim to make, so look for another copy by name instead.
                 bool alreadyRunning = IsWindows ? !SingleInstance.Claim() : SingleInstance.AnotherProcessRunning();
                 desktop.MainWindow = FirstWindow(safeMode, alreadyRunning, () => desktop.Shutdown(), next => desktop.MainWindow = next);
