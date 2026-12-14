@@ -115,6 +115,32 @@ namespace Chronokeep.Test.UI
             Assert.Equal(want, bibs.Order());
         }
 
+        [AvaloniaTheory]
+        [InlineData("Show Only Finishes", "10")]
+        [InlineData("Show Only Unknown Finishes", "?")]
+        public async Task Finishes_in_a_time_event_are_the_last_lap_whatever_order_they_were_saved_in(string choice, string who)
+        {
+            Seed(TimingConstants.EVENT_TYPE_TIME);
+            TimeResult Lap(Participant? p, int lap, long seconds)
+            {
+                TimeResult result = Result(p, seconds, bib: p == null ? "999" : "");
+                result.Occurrence = lap;
+                return result;
+            }
+            Db.AddTimingResults([Lap(ann, 3, 5400), Lap(null, 2, 4000), Lap(ann, 1, 1800), Lap(null, 1, 2000), Lap(ann, 2, 3600),
+                Result(ben, 0, TimingConstants.LOCATION_START, TimingConstants.SEGMENT_START)]);
+            TimingPage page = OpenPage();
+            await BibsWhen(page, b => b.Count == 4, "results to load");
+
+            Choose(Find<ComboBox>(page, "ViewOnlyBox"), choice);
+
+            await BibsWhen(page, b => b.Count(x => x == who) == 1, $"'{choice}' to apply");
+            TimeResult shown = Grid(page).ItemsSource!.Cast<TimeResult>().Single(r => who == "?" ? r.EventSpecificId == TimingConstants.TIMERESULT_DUMMYPERSON : r.Bib == who);
+            Assert.Equal(who == "?" ? 2 : 3, shown.Occurrence);
+            // Ben has only started.
+            Assert.Equal([who], Bibs(page));
+        }
+
         [AvaloniaFact]
         public async Task Typing_a_search_narrows_the_results()
         {

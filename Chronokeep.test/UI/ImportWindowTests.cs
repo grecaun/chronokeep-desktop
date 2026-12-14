@@ -202,6 +202,24 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Replacing_linked_chips_after_an_import_updates_the_page()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            Db.AddBibChipAssociation(e.Identifier, [new BibChipAssociation { EventId = e.Identifier, Bib = "9", Chip = "1001" }]);
+            BibChipAssociationWindow window = OpenBibChipImport(WriteCsv("chips.csv", "Bib,Chip", "1,1001", "2,1002"));
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+            await WaitUntil(() => OpenDialogs().Count == 1, because: "the question about the linked chip");
+            int before = MainWindow.WindowFinalizeCalls;
+
+            Answer(OpenDialogs()[0], true);
+
+            Assert.Equal([("1", "1001"), ("2", "1002")], Chips(e));
+            Assert.Equal(before + 1, MainWindow.WindowFinalizeCalls);
+        }
+
+        [AvaloniaFact]
         public async Task Bib_chip_import_without_a_header_row_imports_the_first_line()
         {
             Event e = AddEvent(makeCurrent: true);

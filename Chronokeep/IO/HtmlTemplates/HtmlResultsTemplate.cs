@@ -468,7 +468,9 @@ namespace Chronokeep.IO.HtmlTemplates
             
             #line default
             #line hidden
-            this.Write("\t\t\t\t\t\t\t<div id='disclaimer' class='container-lg lg-max-width shadow-sm text-center p-3 mb-3 border border-light overflow-hidden-lg'>*Results are ranked based upon the Time and not the Chip Time.</div>\n\t\t\t\t\t\t");
+            this.Write("\t\t\t\t\t\t\t<div id='disclaimer' class='container-lg lg-max-width shadow-sm text-center p-3 mb-3 border border-light overflow-hidden-lg'>");
+            this.Write(this.ToStringHelper.ToStringWithCulture(RankedByNote));
+            this.Write("</div>\n\t\t\t\t\t\t");
             
             #line 139 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
  } 

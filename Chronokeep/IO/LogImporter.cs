@@ -52,6 +52,11 @@ namespace Chronokeep.IO
                 Log.D("IO.LogImporter", "Found a match! Chronokeep");
                 Kind = Type.CHRONOKEEP;
             }
+            // RFID Server puts tabs between values instead of commas.
+            if (headerLine.Contains('\t') && !headerLine.Contains(','))
+            {
+                Separator = '\t';
+            }
             ProcessFirstLine(headerLine);
         }
 

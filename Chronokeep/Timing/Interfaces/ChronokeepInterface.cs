@@ -494,7 +494,7 @@ namespace Chronokeep.Timing.Interfaces
                                                  pRead.Rssi,
                                                  pRead.Reader,
                                                  pRead.Type == PortalRead.READ_KIND_CHIP ? Constants.Timing.CHIPREAD_TYPE_CHIP : Constants.Timing.CHIPREAD_TYPE_MANUAL,
-                                                 Constants.Timing.UtcToLocalDate(pRead.ReaderSeconds, pRead.ReaderMilliseconds).ToString("yyyy/MM/dd HH:mm:ss.fff"),
+                                                 Constants.Timing.UtcToLocalDate(pRead.ReaderSeconds, pRead.ReaderMilliseconds).ToString("yyyy/MM/dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
                                                  readerName
                                              ))
                                     {
@@ -538,7 +538,7 @@ namespace Chronokeep.Timing.Interfaces
                                 }
 
                                 timeList.Clear();
-                                DateTime timeDt = DateTime.ParseExact(t.Local, "yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture);
+                                DateTime timeDt = DateTime.ParseExact(t.Local, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
                                 timeList.Add(timeDt.ToString("dd MMM yyyy  HH:mm:ss"));
                             }
                             catch (Exception e)

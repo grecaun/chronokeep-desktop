@@ -113,6 +113,14 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly Dictionary<string, List<TimeResult>> distanceResults = [];
         private readonly bool linkPart;
 
+        // The same wording as the results website, with this page's names for the times.
+        private string RankedByNote => theEvent.RankedBy switch
+        {
+            RankingType.Chip => "*Results are ranked based upon the Chip Time and not the Time.",
+            RankingType.Mixed => "*Top 3 results are ranked by Time, all other results ranked by Chip Time.",
+            _ => "*Results are ranked based upon the Time and not the Chip Time.",
+        };
+
         public HtmlResultsTemplate(
             Event theEvent,
             List<TimeResult> resultList,

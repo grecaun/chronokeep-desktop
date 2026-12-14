@@ -132,6 +132,36 @@ namespace Chronokeep.Test.UI
             Assert.False(window.IsVisible);
         }
 
+        [AvaloniaTheory]
+        [InlineData("files/")]
+        [InlineData("attestations/")]
+        public async Task Closing_part_way_through_isnt_a_failure_and_leaves_nothing_behind(string during)
+        {
+            Release();
+            using ManualResetEventSlim reached = new(), carryOn = new();
+            var respond = server.Responder!;
+            server.Responder = request =>
+            {
+                if (request.Path.StartsWith(during))
+                {
+                    reached.Set();
+                    carryOn.Wait(TimeSpan.FromSeconds(10));
+                }
+                return respond(request);
+            };
+            DownloadWindow window = Open();
+            Click(Find<Button>(window, "InstallButton"));
+            await WaitUntil(() => reached.IsSet, because: "the request to be waiting");
+            Assert.NotEqual("", Downloaded());
+
+            window.Close();
+            carryOn.Set();
+
+            await WaitUntil(() => Downloaded() == "", because: "the download to be removed");
+            await Settle();
+            Assert.Empty(OpenDialogs());
+        }
+
         [AvaloniaFact]
         public void Cancel_closes_without_downloading()
         {

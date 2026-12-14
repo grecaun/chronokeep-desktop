@@ -196,7 +196,12 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                         error.ToString(),
                         "Yes",
                         "No",
-                        () => database.AddBibChipAssociation(eventId, conflicts)
+                        () =>
+                        {
+                            database.AddBibChipAssociation(eventId, conflicts);
+                            // This window closed before the answer, so the page is still showing the old bibs.
+                            window.WindowFinalize();
+                        }
                     );
                 }
                 Close();

@@ -83,6 +83,37 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task An_rfid_server_log_with_tabs_between_values_is_imported()
+        {
+            Seed();
+            await ImportLog("r.txt", LogImporter.Type.RFID, 2, "058001\t2026-06-15 08:00:00.123", "058002\t2026-06-15 08:00:05.500");
+
+            List<ChipRead> reads = [.. SavedDb.GetChipReads(Ev.Identifier).OrderBy(r => r.ChipNumber)];
+            Assert.Equal(["058001", "058002"], reads.Select(r => r.ChipNumber));
+            Assert.Equal(new DateTime(2026, 6, 15, 8, 0, 0, 123), reads[0].Time);
+        }
+
+        [AvaloniaFact]
+        public async Task A_logs_dates_are_read_the_same_whatever_calendar_the_computer_uses()
+        {
+            Seed();
+            System.Globalization.CultureInfo before = System.Globalization.CultureInfo.DefaultThreadCurrentCulture!;
+            System.Globalization.CultureInfo current = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new("th-TH");
+                System.Globalization.CultureInfo.CurrentCulture = new("th-TH");
+                await ImportLog("t.txt", LogImporter.Type.RFID, 1, "058001\t2026-06-15 08:00:00.123");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentCulture = before;
+                System.Globalization.CultureInfo.CurrentCulture = current;
+            }
+            Assert.Equal(new DateTime(2026, 6, 15, 8, 0, 0, 123), Assert.Single(SavedDb.GetChipReads(Ev.Identifier)).Time);
+        }
+
+        [AvaloniaFact]
         public async Task A_saved_logs_entries_keep_what_was_set_by_hand()
         {
             Seed();

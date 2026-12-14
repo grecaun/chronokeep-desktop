@@ -108,6 +108,34 @@ namespace Chronokeep.Test.Logic
         }
     }
 
+    public class OtherCalendarTests
+    {
+        [Theory]
+        [InlineData("th-TH")]
+        [InlineData("ar-SA")]
+        public void Birthdays_are_uploaded_the_same_whatever_calendar_the_computer_uses(string culture)
+        {
+            Participant person = new("Ann", "Lee", "", "", "", "", "1990/03/04", new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", "");
+            string expected = CultureScope.In("en-US", () => person.Birthdate);
+
+            Assert.Contains("1990", expected);
+            Assert.Equal(expected, CultureScope.In(culture, () => person.Birthdate));
+        }
+
+        [Fact]
+        public void Website_events_without_a_year_can_be_sorted()
+        {
+            List<Chronokeep.Objects.ChronoKeepAPI.ApiEvent> events = [.. Enumerable.Range(0, 60).Select(i =>
+                new Chronokeep.Objects.ChronoKeepAPI.ApiEvent { Name = $"{i}", RecentTime = i % 3 == 0 ? $"20{10 + i % 10}-06-15T08:00:00Z" : null })];
+
+            events.Sort((a, b) => b.CompareTo(a));
+
+            Assert.Equal(0, events[0].CompareTo(events[1]));
+            Assert.All(events.Take(40), x => Assert.Null(x.RecentTime));
+            Assert.Equal(events.Skip(40).Select(x => x.RecentTime).OrderDescending(), events.Skip(40).Select(x => x.RecentTime));
+        }
+    }
+
     /// <summary>Two-digit birth years go in the century that puts the birthdate in the past.</summary>
     public class TwoDigitBirthYearTests
     {

@@ -29,6 +29,8 @@ namespace Chronokeep.IO
         public ImportData? Data { get; private set; }
         private readonly string filePath;
         protected readonly StreamReader File;
+        /// <summary>What's between the values in a row.</summary>
+        protected char Separator = ',';
 
         public CsvImporter(string filePath)
         {
@@ -63,7 +65,7 @@ namespace Chronokeep.IO
 
         protected void ProcessFirstLine(string line)
         {
-            Data = new ImportData(ParseLine(line), filePath, ImportData.FileType.CSV);
+            Data = new ImportData(ParseLine(line, Separator), filePath, ImportData.FileType.CSV);
         }
 
         public void FetchData()
@@ -71,7 +73,7 @@ namespace Chronokeep.IO
             Log.D("IO.CSVImporter", "Getting data from file.");
             while (ReadRecord() is { } record)
             {
-                Data!.AddData(ParseLine(record));
+                Data!.AddData(ParseLine(record, Separator));
             }
             Finish();
         }
@@ -84,7 +86,7 @@ namespace Chronokeep.IO
         {
             if (File.ReadLine() is not { } line) return null;
             StringBuilder record = new(line);
-            while (Parse(record.ToString(), out _) && File.ReadLine() is { } next)
+            while (Parse(record.ToString(), Separator, out _) && File.ReadLine() is { } next)
             {
                 record.Append('\n').Append(next);
             }
@@ -96,14 +98,16 @@ namespace Chronokeep.IO
         /// runs to the matching quote, so it can hold commas and line breaks, and a doubled quote ("") inside it is
         /// a literal quote. A quote anywhere else in a value, like 5'10", is just part of the value.
         /// </summary>
-        internal static string[] ParseLine(string line)
+        internal static string[] ParseLine(string line) => ParseLine(line, ',');
+
+        private static string[] ParseLine(string line, char separator)
         {
-            Parse(line, out List<string> values);
+            Parse(line, separator, out List<string> values);
             return [.. values];
         }
 
         /// <summary>Splits a row into values, and says whether it ends inside a quoted value that isn't closed yet.</summary>
-        private static bool Parse(string line, out List<string> values)
+        private static bool Parse(string line, char separator, out List<string> values)
         {
             values = [];
             StringBuilder current = new();
@@ -135,7 +139,7 @@ namespace Chronokeep.IO
                     inQuotes = true;
                     atValueStart = false;
                 }
-                else if (c == ',')
+                else if (c == separator)
                 {
                     values.Add(current.ToString().Trim());
                     current.Clear();

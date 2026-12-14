@@ -153,6 +153,12 @@ namespace Chronokeep.UI.Util
                             await DownloadFileAsync(client, file, uri, progress, cancellationToken.Token);
                         }
                     }
+                    // Cancel was clicked or the window closed, so there's nothing to say.
+                    catch (Exception) when (cancellationToken.IsCancellationRequested)
+                    {
+                        DeleteDownload();
+                        return;
+                    }
                     catch (Exception ex)
                     {
                         Log.E("Updates.Check", $"Error downloading update. {ex.Message}");
@@ -163,7 +169,16 @@ namespace Chronokeep.UI.Util
                     }
                     // Don't offer to install anything that doesn't check out.
                     DownloadLabel.Text = $"Checking {version}";
-                    string problem = await UpdateVerifier.Verify(client, checksumsUrl, attestationsUrl, fileName, downloadUri, cancellationToken.Token);
+                    string problem;
+                    try
+                    {
+                        problem = await UpdateVerifier.Verify(client, checksumsUrl, attestationsUrl, fileName, downloadUri, cancellationToken.Token);
+                    }
+                    catch (Exception) when (cancellationToken.IsCancellationRequested)
+                    {
+                        DeleteDownload();
+                        return;
+                    }
                     if (problem.Length > 0)
                     {
                         Log.E("Updates.DownloadWindow", $"Update failed its check. {problem}");

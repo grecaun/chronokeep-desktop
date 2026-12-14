@@ -158,6 +158,19 @@ namespace Chronokeep.Test.Logic
 
     public class ResultsTemplateTests
     {
+        [Theory]
+        [InlineData(RankingType.Clock, "*Results are ranked based upon the Time and not the Chip Time.")]
+        [InlineData(RankingType.Chip, "*Results are ranked based upon the Chip Time and not the Time.")]
+        [InlineData(RankingType.Mixed, "*Top 3 results are ranked by Time, all other results ranked by Chip Time.")]
+        public void SaysWhatTheResultsAreRankedBy(RankingType rankedBy, string expected)
+        {
+            var e = new Event { Name = "Spring Run", Date = "2026/06/15", RankedBy = rankedBy };
+            var r = new TimeResult(1, -1, 7, TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1500, 0,
+                TimeResult.BibToIdentifier("7"), 1500, 0, DateTime.Now, "7", TimingConstants.TIMERESULT_STATUS_PROCESSED, "");
+
+            Assert.Contains(expected, new HtmlResultsTemplate(e, [r]).TransformText());
+        }
+
         [Fact]
         public void GroupsResultsByDistance_AndLinksParticipants()
         {

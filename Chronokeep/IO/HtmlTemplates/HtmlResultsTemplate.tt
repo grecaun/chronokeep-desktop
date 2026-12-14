@@ -154,7 +154,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 							</div>
 						</div>
 						<# if (theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) { #>
-							<div id='disclaimer' class='container-lg lg-max-width shadow-sm text-center p-3 mb-3 border border-light overflow-hidden-lg'>*Results are ranked based upon the Time and not the Chip Time.</div>
+							<div id='disclaimer' class='container-lg lg-max-width shadow-sm text-center p-3 mb-3 border border-light overflow-hidden-lg'><#= RankedByNote #></div>
 						<# } #>
 					</div>
 				<# } #>

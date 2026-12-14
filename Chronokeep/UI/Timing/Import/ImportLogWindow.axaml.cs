@@ -228,7 +228,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                         string eventDay = EventDates.TryParse(theEvent.Date, out DateTime day) ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
                         bool TryReadTime(string value, out DateTime readTime) =>
                             DateRegex().IsMatch(value)
-                                ? DateTime.TryParse(value, out readTime)
+                                ? DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out readTime)
                                 : DateTime.TryParse($"{eventDay} {value.Trim()}", CultureInfo.InvariantCulture, DateTimeStyles.None, out readTime)
                                     || DateTime.TryParse($"{eventDay} {value.Trim()}", out readTime);
                         if (TryReadTime(data.Headers[time], out DateTime date))

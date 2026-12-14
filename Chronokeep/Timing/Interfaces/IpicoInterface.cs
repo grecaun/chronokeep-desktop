@@ -297,14 +297,15 @@ namespace Chronokeep.Timing.Interfaces
 
         public void Rewind(DateTime start, DateTime end, int reader = 1)
         {
-            // yyMMddHHmmss
+            // Always the same calendar, since the reader doesn't know which one this computer uses.
+            string from = start.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
             if (reader == 1)
             {
-                SendMessage($"replay_start file.ttyS0 port.10300 datetime.{start:yyMMddHHmmss}");
+                SendMessage($"replay_start file.ttyS0 port.10300 datetime.{from}");
             }
             else
             {
-                SendMessage($"replay_start file.ttyS1 port.10300 datetime.{start:yyMMddHHmmss}");
+                SendMessage($"replay_start file.ttyS1 port.10300 datetime.{from}");
             }
         }
 

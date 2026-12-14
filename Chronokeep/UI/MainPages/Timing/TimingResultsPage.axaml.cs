@@ -99,6 +99,23 @@ public partial class TimingResultsPage : UserControl, ISubPage
 
     public void KeyboardCtrlZ() { }
 
+    /// <summary>The latest result of everyone in a time based distance. Results aren't kept in the order they happened.</summary>
+    private static HashSet<TimeResult> LastResults(IEnumerable<TimeResult> results)
+    {
+        Dictionary<(int, string), TimeResult> output = [];
+        foreach (TimeResult result in results.Where(result => Constants.Timing.EVENT_TYPE_TIME == result.ScoringType))
+        {
+            // Bibs and chips nobody has all share the same person, so they're told apart by their own id.
+            (int, string) who = (result.EventSpecificId, TimeResult.IsKnown(result) ? "" : result.UnknownId);
+            if (!output.TryGetValue(who, out TimeResult? last)
+                || (result.SystemTime, result.Occurrence).CompareTo((last.SystemTime, last.Occurrence)) > 0)
+            {
+                output[who] = result;
+            }
+        }
+        return new(output.Values, ReferenceEqualityComparer.Instance);
+    }
+
     private void Customize(
         SortType sortType,
         PeopleType peopleType,
@@ -120,16 +137,10 @@ public partial class TimingResultsPage : UserControl, ISubPage
             case PeopleType.UNKNOWN_FINISHES when theEvent!.Scores(Constants.Timing.EVENT_TYPE_TIME):
                 {
                     Log.D("UI.Timing.TimingResultsPage", "Time based event.");
-                    // People in time based distances only show their last lap.
-                    Dictionary<int, TimeResult> validResults = [];
-                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId
-                        && Constants.Timing.EVENT_TYPE_TIME == result.ScoringType))
-                    {
-                        validResults[result.EventSpecificId] = result;
-                    }
-                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType
-                        ? !validResults.ContainsValue(x) && TimeResult.IsKnown(x)
-                        : TimeResult.IsNotFinishOrKnown(x));
+                    // Bibs and chips nobody has only show their last lap too.
+                    newResults.RemoveAll(TimeResult.IsNotFinishOrKnown);
+                    HashSet<TimeResult> last = LastResults(newResults);
+                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType && !last.Contains(x));
                     break;
                 }
             case PeopleType.UNKNOWN_FINISHES:
@@ -142,15 +153,9 @@ public partial class TimingResultsPage : UserControl, ISubPage
                 {
                     Log.D("UI.Timing.TimingResultsPage", "Time based event.");
                     // People in time based distances only show their last lap.
-                    Dictionary<int, TimeResult> validResults = [];
-                    foreach (TimeResult result in newResults.Where(result => Constants.Timing.TIMERESULT_DUMMYPERSON != result.EventSpecificId
-                        && Constants.Timing.EVENT_TYPE_TIME == result.ScoringType))
-                    {
-                        validResults[result.EventSpecificId] = result;
-                    }
-                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType
-                        ? !validResults.ContainsValue(x)
-                        : TimeResult.IsNotFinish(x));
+                    newResults.RemoveAll(TimeResult.IsNotFinish);
+                    HashSet<TimeResult> last = LastResults(newResults.Where(TimeResult.IsKnown));
+                    newResults.RemoveAll(x => Constants.Timing.EVENT_TYPE_TIME == x.ScoringType && !last.Contains(x));
                     break;
                 }
             case PeopleType.FINISHES:

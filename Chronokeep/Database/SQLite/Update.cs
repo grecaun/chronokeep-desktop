@@ -1043,7 +1043,7 @@ namespace Chronokeep.Database.SQLite
                                 reader["read_readertime"].ToString()!,
                                 Convert.ToInt32(reader["read_starttime"]),
                                 Convert.ToInt32(reader["read_logindex"]),
-                                DateTime.ParseExact(reader["read_time"].ToString()!, "yyyy-MM-dd HH:mm:ss.fff", null),
+                                DateTime.ParseExact(reader["read_time"].ToString()!, "yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
                                 Convert.ToInt32(reader["read_bib"]),
                                 Convert.ToInt32(reader["read_type"])
                                 ));

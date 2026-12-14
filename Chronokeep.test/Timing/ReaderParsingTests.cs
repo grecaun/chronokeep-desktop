@@ -329,6 +329,20 @@ namespace Chronokeep.Test.Timing
         }
 
         [Theory]
+        [InlineData("da-DK")]
+        [InlineData("fi-FI")]
+        [InlineData("th-TH")]
+        public void TimeMessage_ReadsTheSameInAnyCulture(string culture)
+        {
+            CultureScope.In(culture, () =>
+            {
+                var output = Reader().ParseMessages("{\"command\":\"time\",\"local\":\"2026-06-15 08:05:03\",\"utc\":\"\"}\n", Sock);
+                Assert.False(output.ContainsKey(MessageType.ERROR));
+                Assert.Equal(new DateTime(2026, 6, 15, 8, 5, 3).ToString("dd MMM yyyy  HH:mm:ss"), Assert.Single(output[MessageType.TIME]));
+            });
+        }
+
+        [Theory]
         [InlineData("{\"command\":\"success\",\"count\":1}\n", MessageType.SUCCESS)]
         [InlineData("{\"command\":\"disconnect\"}\n", MessageType.DISCONNECT)]
         [InlineData("{\"command\":\"something_new\"}\n", MessageType.UNKNOWN)]

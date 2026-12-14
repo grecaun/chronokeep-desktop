@@ -89,7 +89,7 @@ namespace Chronokeep.Objects
 
         private string GetBirthdateString()
         {
-            if (!DateTime.TryParse(birthdate, out DateTime bd)) return "";
+            if (!Birthdates.TryParse(birthdate, out DateTime bd)) return "";
             return bd.Year < (DateTime.Now.Year - 120) ? "" : birthdate;
         }
 

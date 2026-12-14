@@ -314,6 +314,15 @@ namespace Chronokeep.Test.Timing
             base.Dispose();
         }
 
+        [Theory]
+        [InlineData("th-TH")]
+        [InlineData("ar-SA")]
+        public void Rewind_AsksForTheSameDate_WhateverTheComputersCalendar(string culture)
+        {
+            CultureScope.In(culture, () => reader.Rewind(new DateTime(2026, 6, 15, 7, 30, 15), new DateTime(2026, 6, 15, 9, 0, 0), 1));
+            Assert.Contains("datetime.260615073015", pair.Line());
+        }
+
         [Fact]
         public void GetTime()
         {

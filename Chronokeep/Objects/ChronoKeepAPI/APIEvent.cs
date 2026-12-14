@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using System;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace Chronokeep.Objects.ChronoKeepAPI
@@ -44,25 +45,12 @@ namespace Chronokeep.Objects.ChronoKeepAPI
 
         public int CompareTo(ApiEvent other)
         {
-            DateTime oneDate, twoDate;
-            try
-            {
-                oneDate = DateTime.Parse(RecentTime!);
-            }
-            catch
-            {
-                oneDate = DateTime.Now;
-            }
-            try
-            {
-                twoDate = DateTime.Parse(other.RecentTime!);
-            }
-            catch
-            {
-                twoDate = DateTime.Now;
-            }
-            return oneDate.CompareTo(twoDate);
+            return Recent(RecentTime).CompareTo(Recent(other.RecentTime));
         }
+
+        // An event without a year yet counts as the newest. It has to be the same each time it's asked for to sort by it.
+        private static DateTime Recent(string? time) =>
+            DateTime.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date) ? date : DateTime.MaxValue;
     }
 }
 
