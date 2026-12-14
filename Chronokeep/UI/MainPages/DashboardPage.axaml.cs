@@ -1135,18 +1135,31 @@ public partial class DashboardPage : UserControl, IMainPage
         crWindow.Show();
     }
 
-    private void RegistrationButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private async void RegistrationButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.MainPages.DashboardPage", "Registration button clicked.");
-        if (mWindow.IsRegistrationRunning())
+        RegistrationButton.IsEnabled = false;
+        try
         {
-            mWindow.StopRegistration();
+            if (mWindow.IsRegistrationRunning())
+            {
+                mWindow.StopRegistration();
+            }
+            // Starting can wait a moment for the last one to finish stopping.
+            else if (!await Task.Run(mWindow.StartRegistration))
+            {
+                DialogBox.AsyncShow("Unable to start registration. Another program may be using the port it needs.");
+            }
         }
-        else
+        catch (Exception ex)
         {
-            mWindow.StartRegistration();
+            Log.E("UI.MainPages.DashboardPage", $"Error starting or stopping registration. {ex.Message}");
         }
-        // Show what actually happened, so a start that fails doesn't look like it's running.
-        RegistrationButton.Content = mWindow.IsRegistrationRunning() ? "Stop Registration" : "Start Registration";
+        finally
+        {
+            RegistrationButton.IsEnabled = true;
+            // Show what actually happened, so a start that fails doesn't look like it's running.
+            RegistrationButton.Content = mWindow.IsRegistrationRunning() ? "Stop Registration" : "Start Registration";
+        }
     }
 }

@@ -120,7 +120,8 @@ namespace Chronokeep.Timing
         {
             Dictionary<string, string> output = [];
             HashSet<string> duplicateNames = [];
-            foreach (Participant p in participants)
+            // Someone whose bib changed in Runsignup can have their old entry left behind, which isn't another person.
+            foreach (Participant p in participants.Where(x => !x.EventSpecific.IsRemoved))
             {
                 string name = p.FirstName.ToLower() + p.LastName.ToLower();
                 name = AlphaOnly().Replace(name, string.Empty);

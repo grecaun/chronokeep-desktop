@@ -272,6 +272,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                 }
                 int numEntries = data.Data.Count;
                 importParticipants = [];
+                updatedParticipants.Clear();
                 // new distances might have been added
                 distances = database.GetDistances(theEvent.Identifier);
                 // Rows without a distance go to the distance chosen for the file (only offered when the file
@@ -293,16 +294,14 @@ public partial class ImportFileWindow : ChronokeepWindow
                     }
                     string birthday = "";
                     int age;
-                    if (keys[BIRTHDAY] == 0 && keys[AGE] != 0) // birthday not set but age is
+                    if (keys[BIRTHDAY] != 0)
                     {
-                        if (int.TryParse(data.Data[counter][keys[AGE]], out age))
-                        {
-                            birthday = Birthdates.JanuaryFirst(thisYear - age);
-                        }
+                        birthday = data.Data[counter][keys[BIRTHDAY]] ?? ""; // birthday
                     }
-                    else if (keys[BIRTHDAY] != 0)
+                    // Anyone without a birthday can still have an age.
+                    if (birthday.Trim().Length < 1 && keys[AGE] != 0 && int.TryParse(data.Data[counter][keys[AGE]], out age))
                     {
-                        birthday = data.Data[counter][keys[BIRTHDAY]]; // birthday
+                        birthday = Birthdates.JanuaryFirst(thisYear - age);
                     }
                     Participant output = new(
                         data.Data[counter][keys[FIRST]] ?? "", // First Name
@@ -421,13 +420,21 @@ public partial class ImportFileWindow : ChronokeepWindow
             {
                 Log.E("IO.ImportFileWindow", $"Error processing bib conflicts. ${e}");
                 DialogBox.AsyncShow("Unable to save the participants in the file.");
+                AllowImport();
             }
         }
         catch (Exception e)
         {
             Log.E("IO.ImportFileWindow", $"Error importing. ${e}");
             DialogBox.AsyncShow("Unable to import the file.");
+            AllowImport();
         }
+    }
+
+    private void AllowImport()
+    {
+        Done.IsEnabled = true;
+        Cancel.IsEnabled = true;
     }
 
     internal static int GetHeaderBoxIndex(string s)
@@ -658,14 +665,14 @@ public partial class ImportFileWindow : ChronokeepWindow
                 break;
             case ImportFilePage2Alt page2:
                 Log.D("ImportFileWindow", "Importing participants.");
+                // The buttons stay off until it's done, so it can't be started again while it's running.
                 ImportWork(page2.GetDistances());
-                break;
+                return;
             default:
                 Log.D("ImportFileWindow", "Abort! Abort! Something went terribly wrong.");
                 break;
         }
-        Done.IsEnabled = true;
-        Cancel.IsEnabled = true;
+        AllowImport();
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)

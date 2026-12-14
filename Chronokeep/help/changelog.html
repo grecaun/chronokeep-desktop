@@ -316,6 +316,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where exports included people removed from registration.</li>
                             <li>Fixed an issue where certificates on the web server showed -1 as the place of people in Not Ranked distances, and a runner's partial times were under the wrong headings.</li>
                             <li>Fixed an issue where Export Results could put an unknown bib's time under the wrong segment.</li>
+                            <li>Fixed an issue where starting registration with no network, or with its port in use, closed the program, and starting it again right after stopping it could fail.</li>
+                            <li>Fixed an issue where people without a bib couldn't be checked in from the registration app when it sent several at once, and people removed from registration were still listed in it.</li>
+                            <li>Fixed an issue where clicking Done again while a participant file was importing could import it twice, and where the age wasn't used for people without a birthday.</li>
+                            <li>Fixed an issue where downloading or linking participants could add a second distance to a backyard ultra.</li>
+                            <li>Fixed an issue where text alerts by name weren't sent to someone who also had a removed registration.</li>
+                            <li>Fixed an issue where an invalid ignored chip was saved as chip 0, and a chip could be saved without a bib.</li>
+                            <li>Fixed an issue where copying segments lost changes that hadn't been saved, and Delete Uploaded stayed unusable after it failed.</li>
+                            <li>Fixed an issue where a start time being typed was overwritten when results came in.</li>
+                            <li>Fixed an issue where raw reads in safe mode stayed on the last event after changing events, and resetting the database kept some old settings until a restart.</li>
+                            <li>Chronokeep now says so when an export can't be saved.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

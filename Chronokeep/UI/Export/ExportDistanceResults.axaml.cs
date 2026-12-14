@@ -209,6 +209,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving all boston.");
+            DialogBox.AsyncShow("Unable to save the files.");
         }
     }
 
@@ -250,6 +251,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving all UltraSignup.");
+            DialogBox.AsyncShow("Unable to save the files.");
         }
     }
 
@@ -291,6 +293,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving all RunSignup.");
+            DialogBox.AsyncShow("Unable to save the files.");
         }
     }
 
@@ -322,6 +325,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving abbot.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
     /// <summary>
@@ -531,6 +535,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving boston.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 
@@ -671,6 +676,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving UltraSignup.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 
@@ -704,6 +710,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         catch (Exception)
         {
             Log.D("ExportDistanceResults", "Error saving RunSignup.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 

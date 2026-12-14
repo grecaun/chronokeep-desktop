@@ -159,7 +159,13 @@ public partial class MinTimingPage : UserControl, IMainPage, ITimingPage
     public void UpdateView()
     {
         Log.D("UI.MainPages.TimingPage", "Updating timing information.");
+        int? shownEvent = theEvent?.Identifier;
         theEvent = database.GetCurrentEvent();
+        // The list of reads only shows the event it was made for.
+        if (theEvent?.Identifier != shownEvent)
+        {
+            subPage = null;
+        }
         if (theEvent == null || theEvent.Identifier == -1)
         {
             subPage = null;

@@ -277,6 +277,10 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
         distances.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         Dictionary<string, RegistrationDistance> saved = savedMap.ToDictionary(m => m.RsuEventId);
         bool sameRace = race!.RaceId == theEvent.RegistrationRaceId;
+        // A backyard ultra only has one distance, so there isn't another to make.
+        Distance? onlyDistance = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+            ? distances.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID).MinBy(d => d.Identifier)
+            : null;
         foreach (RsuEvent ev in race.Events)
         {
             ComboBox choice = new()
@@ -291,7 +295,7 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
             {
                 choice.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Identifier });
             }
-            choice.Items.Add(new ComboBoxItem { Content = "Create New", Tag = CreateNew });
+            if (onlyDistance == null) choice.Items.Add(new ComboBoxItem { Content = "Create New", Tag = CreateNew });
             choice.Items.Add(new ComboBoxItem { Content = "Skip", Tag = Skip });
             int pick;
             bool isNew = sameRace && theEvent.IsRegistrationLinked && !saved.ContainsKey(ev.EventId);
@@ -303,7 +307,7 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
             {
                 // Default to a distance with the same name, else make one.
                 pick = distances.FirstOrDefault(d => d.Name.Equals(ev.Name, StringComparison.OrdinalIgnoreCase)
-                    || (ev.Distance.Length > 0 && d.Name.Equals(ev.Distance, StringComparison.OrdinalIgnoreCase)))?.Identifier ?? CreateNew;
+                    || (ev.Distance.Length > 0 && d.Name.Equals(ev.Distance, StringComparison.OrdinalIgnoreCase)))?.Identifier ?? onlyDistance?.Identifier ?? CreateNew;
             }
             choice.SelectedItem = choice.Items.OfType<ComboBoxItem>().First(i => (int)i.Tag! == pick);
             Grid row = new() { ColumnDefinitions = new ColumnDefinitions("200,180"), Margin = new Avalonia.Thickness(0, 0, 0, 5) };
@@ -413,6 +417,7 @@ public partial class RunsignupLinkWindow : ChronokeepWindow
         theEvent.RegistrationCommentFields = CommentFieldSetting;
         database.UpdateEvent(theEvent);
         database.SetRegistrationDistances(theEvent.Identifier, map);
+        window.UpdateRegistrationDistances();
         Close();
     }
 

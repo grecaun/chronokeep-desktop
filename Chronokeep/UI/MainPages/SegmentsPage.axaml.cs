@@ -572,6 +572,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     public void CopyFromDistance(int intoDistance, int fromDistance)
     {
         Log.D("UI.MainPages.SegmentsPage", "Copying segments.");
+        // Keep what's been typed, the rows are made again.
+        ShownSegments();
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
         {
             UpdateDatabase();
@@ -747,6 +749,9 @@ public partial class SegmentsPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.SegmentsPage", "Error deleting segments");
+            DeleteButton.IsEnabled = true;
+            DeleteButton.Content = "Delete Uploaded";
+            DialogBox.AsyncShow("Unable to delete the uploaded segments.");
         }
     }
 

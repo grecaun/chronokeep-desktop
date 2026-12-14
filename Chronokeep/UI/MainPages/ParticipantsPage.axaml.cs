@@ -284,6 +284,8 @@ public partial class ParticipantsPage : UserControl, IMainPage
                     return Rescore.PeopleChanged(downloadEvent, database, before);
                 });
                 ScoreAgain(downloadEvent, rescore);
+                // The registration app needs any new distances and people.
+                mWindow.UpdateRegistrationDistances();
                 ApiStatus.Text = $"{newPersons.Count} participants downloaded";
                 ApiStatus.IsVisible = true;
             }
@@ -515,6 +517,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.ParticipantsPage", "Error exporting participants.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 

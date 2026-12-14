@@ -91,6 +91,23 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task A_backyard_ultra_only_offers_its_one_distance()
+        {
+            (Event theEvent, _) = Seed();
+            theEvent.EventType = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA;
+            Db.UpdateEvent(theEvent);
+            RunsignupLinkWindow window = Open();
+            await Next(window);
+            Find<TextBox>(window, "RaceIdBox").Text = "42";
+
+            await Next(window);
+
+            ComboBox choice = ChoiceFor(window, "10K Run");
+            Assert.Equal("5K", Chosen(choice));
+            Assert.Equal(["5K", "Skip"], choice.Items.OfType<ComboBoxItem>().Select(i => (string)i.Content!));
+        }
+
+        [AvaloniaFact]
         public async Task Linking_maps_distances_and_comment_fields()
         {
             (Event theEvent, Distance fiveK) = Seed();

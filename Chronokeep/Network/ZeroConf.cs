@@ -63,23 +63,54 @@ namespace Chronokeep.Network
             Log.D("Network.ZeroConf", $"Server name is {servername} and has an id of {serverid}.");
         }
 
+        /// <summary>
+        /// Opens the discovery port. This is done before the thread is started, so whoever starts the server knows whether it
+        /// could be.
+        /// </summary>
+        /// <returns>False if the port can't be used.</returns>
+        public bool Open()
+        {
+            UdpClient client = new();
+            try
+            {
+                client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                // Only join the multicast group when listening everywhere, a single address (like 127.0.0.1) can't receive it.
+                if (null == listenAddress)
+                {
+                    try
+                    {
+                        client.JoinMulticastGroup(IPAddress.Parse(Constants.Network.CHRONOKEEP_ZCONF_MULTICAST_IP));
+                    }
+                    catch (SocketException e)
+                    {
+                        // This computer isn't on a network yet. Requests sent straight to it or to everyone still get here.
+                        Log.E("Network.ZeroConf", $"Unable to join the discovery group. {e.Message}");
+                    }
+                }
+                client.Client.Bind(new IPEndPoint(listenAddress ?? IPAddress.Any, port));
+                // On macOS closing a socket doesn't wake a thread waiting on it, it waits for that thread instead. So the
+                // wait ends every so often to check whether to stop, and this thread closes the socket itself.
+                client.Client.ReceiveTimeout = RECEIVE_TIMEOUT_MS;
+            }
+            catch (Exception e)
+            {
+                Log.E("Network.ZeroConf", $"Unable to open the discovery port. {e.Message}");
+                client.Close();
+                return false;
+            }
+            udpClient = client;
+            Interlocked.Increment(ref running);
+            return true;
+        }
+
+        /// <summary>Answers requests until told to stop. Opens the port first if <see cref="Open"/> hasn't been called.</summary>
         public void Run()
         {
-            udpClient = new UdpClient();
-            IPEndPoint endPoint = new(listenAddress ?? IPAddress.Any, port);
-            udpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            // Only join the multicast group when listening everywhere, a single address (like 127.0.0.1) can't receive it.
-            if (null == listenAddress)
+            if ((udpClient == null && !Open()) || udpClient == null)
             {
-                IPAddress multicastAddr = IPAddress.Parse(Constants.Network.CHRONOKEEP_ZCONF_MULTICAST_IP);
-                udpClient.JoinMulticastGroup(multicastAddr);
+                return;
             }
-            udpClient.Client.Bind(endPoint);
-            // On macOS closing a socket doesn't wake a thread waiting on it, it waits for that thread instead. So the
-            // wait ends every so often to check whether to stop, and this thread closes the socket itself.
-            udpClient.Client.ReceiveTimeout = RECEIVE_TIMEOUT_MS;
-            Interlocked.Increment(ref running);
-
+            IPEndPoint endPoint = new(IPAddress.Any, port);
             int counter = 0;
             while (keepAlive)
             {

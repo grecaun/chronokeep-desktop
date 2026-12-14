@@ -429,7 +429,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             // Something went wrong and this shouldn't be visible.
             return;
         }
-        if (timerStarted)
+        // A start time that's still being typed is left alone until they're done.
+        if (timerStarted && !StartTime.IsKeyboardFocusWithin)
         {
             UpdateStartTime();
         }
@@ -759,6 +760,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             timer.Start();
         }
         StartRace.IsEnabled = false;
+        ElapsedRelativeToBox.IsEnabled = true;
         ElapsedRelativeToBox.IsVisible = waves.Count > 1;
         StartTime.Text = startTimeValue;
         startTime = EventDates.Parse(theEvent!.Date).Add(timeOfDay.TimeOfDay);
@@ -1739,6 +1741,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         catch (Exception)
         {
             Log.D("UI.MainPages.TimingPage", "Error creating HTML.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 

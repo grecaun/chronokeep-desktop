@@ -208,21 +208,26 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Registration_button_shows_whether_registration_really_started()
+        public async Task Registration_button_shows_whether_registration_really_started()
         {
+            AllowDialogs();
             SeedEvent();
             MainWindow.RegistrationCanStart = false;
             DashboardPage page = OpenDashboard();
             Button registration = Find<Button>(page, "RegistrationButton");
 
             Click(registration);
+            await WaitForDialog("Unable to start registration.");
+            await WaitUntil(() => registration.IsEnabled);
             Assert.Equal("Start Registration", ContentText(registration));
 
             MainWindow.RegistrationCanStart = true;
             Click(registration);
+            await WaitUntil(() => registration.IsEnabled);
             Assert.Equal("Stop Registration", ContentText(registration));
 
             Click(registration);
+            await WaitUntil(() => registration.IsEnabled);
             Assert.Equal("Start Registration", ContentText(registration));
             Assert.False(MainWindow.RegistrationRunning);
         }

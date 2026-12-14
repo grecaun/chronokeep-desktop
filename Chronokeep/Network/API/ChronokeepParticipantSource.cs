@@ -43,6 +43,10 @@ namespace Chronokeep.Network.API
             {
                 distances[d.Name.ToLower()] = d;
             }
+            // A backyard ultra only has one distance, so everyone goes in it.
+            Distance? onlyDistance = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+                ? distances.Values.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID).MinBy(d => d.Identifier)
+                : null;
             List<ApiPerson> valid = [];
             foreach (ApiPerson person in people)
             {
@@ -55,9 +59,17 @@ namespace Chronokeep.Network.API
                 }
                 if (!distances.ContainsKey(person.Distance.ToLower()))
                 {
-                    Distance newDistance = new(person.Distance, theEvent.Identifier);
-                    newDistance.Identifier = database.AddDistance(newDistance);
-                    distances[newDistance.Name.ToLower()] = newDistance;
+                    if (onlyDistance != null)
+                    {
+                        person.Distance = onlyDistance.Name;
+                    }
+                    else
+                    {
+                        Distance newDistance = new(person.Distance, theEvent.Identifier) { ScoringType = theEvent.ScoringType(null) };
+                        newDistance.Identifier = database.AddDistance(newDistance);
+                        distances[newDistance.Name.ToLower()] = newDistance;
+                        if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType) onlyDistance = newDistance;
+                    }
                 }
                 valid.Add(person);
             }

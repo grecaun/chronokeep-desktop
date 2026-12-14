@@ -60,6 +60,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
         SingleChipBox.FilterTyping(ChipValidation);
         RangeStartChipBox.FilterTyping(ChipValidation);
+        IgnoredChipBox.FilterTyping(ChipValidation);
         this.mWindow = mWindow;
         this.database = database;
         chipType = database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!;
@@ -273,6 +274,11 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
     private void SaveSingleButton_Click(object? sender, RoutedEventArgs? e)
     {
         Log.D("UI.MainPages.ChipAssignmentPage", "Save Single clicked.");
+        if (string.IsNullOrWhiteSpace(SingleBibBox.Text))
+        {
+            DialogBox.AsyncShow("The bib is not valid.");
+            return;
+        }
         long chip;
         switch (chipType.Value)
         {
@@ -297,7 +303,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             new()
                 {
                     EventId = theEvent!.Identifier,
-                    Bib = SingleBibBox.Text!,
+                    Bib = SingleBibBox.Text,
                     Chip = Constants.Settings.CHIP_TYPE_DEC == chipType.Value ? chip.ToString() : chip.ToString("X")
                 }
         ];
@@ -439,6 +445,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.ChipAssignmentPage", "Error exporting.");
+            DialogBox.AsyncShow("Unable to save the file.");
         }
     }
 
@@ -562,20 +569,11 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
     private void SaveIgnored_Click(object? sender, RoutedEventArgs? e)
     {
         Log.D("UI.MainPages.ChipAssignmentPage", "Save Ignored clicked.");
-        long chip = -1;
-        if (Constants.Settings.CHIP_TYPE_DEC != chipType.Value)
-        {
-            if (Constants.Settings.CHIP_TYPE_HEX == chipType.Value)
-            {
-                _ = long.TryParse(IgnoredChipBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out chip);
-            }
-        }
-        else
-        {
-            _ = long.TryParse(IgnoredChipBox.Text, out chip);
-        }
+        bool valid = Constants.Settings.CHIP_TYPE_HEX == chipType.Value
+            ? long.TryParse(IgnoredChipBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long chip)
+            : long.TryParse(IgnoredChipBox.Text, out chip);
         Log.D("UI.MainPages.ChipAssignmentPage", $" Chip {chip}");
-        if (chip == -1)
+        if (!valid)
         {
             DialogBox.AsyncShow("The chip is not valid.");
             return;

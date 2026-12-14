@@ -51,6 +51,7 @@ namespace Chronokeep.Network.Registration
         private readonly Lock threadLock = new();
 
         private Socket? server;
+        private Event? theEvent;
         private bool updateDistanceDictionary = true;
         private readonly List<Socket> clients = [];
         private readonly List<Socket> readList = [];
@@ -72,7 +73,8 @@ namespace Chronokeep.Network.Registration
             if (!threadLock.TryEnter(3000)) return output;
             try
             {
-                output = running;
+                // One that's been told to stop is as good as stopped.
+                output = running && keepalive;
             }
             finally
             {
@@ -108,35 +110,58 @@ namespace Chronokeep.Network.Registration
             }
         }
 
+        /// <summary>
+        /// Opens the port the apps connect to. This is done before the thread is started, so whoever starts the server knows
+        /// whether it could be.
+        /// </summary>
+        /// <returns>False if there's no event or the port can't be used, such as when another program has it.</returns>
+        public bool Open()
+        {
+            theEvent = database.GetCurrentEvent();
+            if (theEvent == null || theEvent.Identifier < 1)
+            {
+                return false;
+            }
+            Socket listener = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                // The port isn't shared, or another program on it could get the apps' connections without anyone knowing.
+                listener.Bind(new IPEndPoint(listenAddress ?? IPAddress.Any, port ?? NetCore.GetTcpPort()));
+                listener.Listen(10);
+            }
+            catch (Exception e)
+            {
+                Log.E("Network.Registration.RegistrationWorker", $"Unable to open the registration port. {e.Message}");
+                listener.Close();
+                return false;
+            }
+            if (!threadLock.TryEnter(3000))
+            {
+                listener.Close();
+                return false;
+            }
+            try
+            {
+                keepalive = true;
+                running = true;
+            }
+            finally
+            {
+                threadLock.Exit();
+            }
+            server = listener;
+            clients.Add(listener);
+            return true;
+        }
+
+        /// <summary>Answers the apps until told to stop. Opens the port first if <see cref="Open"/> hasn't been called.</summary>
         public void Run()
         {
             Log.D("Network.Registration.RegistrationWorker", "Starting Registration thread.");
-            Event? theEvent = database.GetCurrentEvent();
-            if (theEvent == null || theEvent.Identifier < 1)
+            if ((server == null && !Open()) || theEvent == null)
             {
                 return;
             }
-            if (threadLock.TryEnter(3000))
-            {
-                try
-                {
-                    keepalive = true;
-                    running = true;
-                }
-                finally
-                {
-                    threadLock.Exit();
-                }
-            }
-            else
-            {
-                return;
-            }
-            server = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            server.Bind(new IPEndPoint(listenAddress ?? IPAddress.Any, port ?? NetCore.GetTcpPort()));
-            server.Listen(10);
-            clients.Add(server);
             while (running)
             {
                 while (failedClients.TryDequeue(out Socket? failed))
@@ -353,7 +378,8 @@ namespace Chronokeep.Network.Registration
                                                     HashSet<string> bibs = [];
                                                     Dictionary<(string, string, string, string), Objects.Participant> partDictionary = [];
                                                     Dictionary<string, Objects.Participant> partEsDict = [];
-                                                    foreach (Objects.Participant p in database.GetParticipants(theEvent.Identifier))
+                                                    // Anyone removed goes first, so someone still in the race with the same details is the one found.
+                                                    foreach (Objects.Participant p in database.GetParticipants(theEvent.Identifier).OrderByDescending(x => x.EventSpecific.IsRemoved))
                                                     {
                                                         partEsDict[p.EventSpecific.Identifier.ToString()] = p;
                                                         partDictionary[(p.FirstName, p.LastName, p.Birthdate, p.Distance)] = p;
@@ -418,6 +444,13 @@ namespace Chronokeep.Network.Registration
                                                                 Change(oldTwo, part, distance);
                                                                 updParts.Add(oldTwo);
                                                             }
+                                                        }
+                                                        // Without a bib their details are left alone, but they've still checked in.
+                                                        else if (part.CheckedIn && partEsDict.TryGetValue(part.Id, out Objects.Participant? arrived)
+                                                            && arrived.IsSimilar(part) && !arrived.IsCheckedIn)
+                                                        {
+                                                            arrived.EventSpecific.CheckIn();
+                                                            updParts.Add(arrived);
                                                         }
                                                     }
                                                     database.AddParticipants(newParts);
@@ -512,7 +545,8 @@ namespace Chronokeep.Network.Registration
         private List<Participant> GetParticipants(Event theEvent)
         {
             List<Participant> output = [];
-            List<Objects.Participant> participants = database.GetParticipants(theEvent.Identifier);
+            // People removed in Runsignup aren't in the race, so they can't be checked in.
+            List<Objects.Participant> participants = [.. database.GetParticipants(theEvent.Identifier).Where(x => !x.EventSpecific.IsRemoved)];
             output.AddRange(participants.Select(participant => new Participant()
             {
                 Id = participant.EventSpecific.Identifier.ToString(),
@@ -611,7 +645,6 @@ namespace Chronokeep.Network.Registration
             }
         }
 
-        // Results are worked out again if anyone who's been read was added or changed.
         /// <summary>
         /// Gives a person the details sent by a registration app. If that changes any, they're marked as changed here so
         /// downloading participants doesn't put the old ones back.
@@ -637,6 +670,7 @@ namespace Chronokeep.Network.Registration
             if (sent.CheckedIn) person.EventSpecific.CheckIn();
         }
 
+        // Results are worked out again if anyone who's been read was added or changed.
         private void ParticipantsChanged(Event theEvent, HashSet<string> bibs)
         {
             bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);

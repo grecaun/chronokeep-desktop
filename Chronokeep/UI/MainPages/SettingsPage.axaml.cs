@@ -245,6 +245,8 @@ public partial class SettingsPage : UserControl, IMainPage
                 Constants.Settings.SetupSettings(database);
             });
             UpdateView();
+            UseShown();
+            Globals.UpdateIgnoredChips(database);
             mWindow.UpdateStatus();
         }
         catch (Exception)
@@ -412,16 +414,22 @@ public partial class SettingsPage : UserControl, IMainPage
             }), () => done);
     }
 
-    // Puts loaded settings to use, without having to restart.
-    private string UseLoaded((int ApisAdded, bool FolderMissing) loaded)
+    // Some settings are kept in memory while the program runs.
+    private void UseShown()
     {
-        // Shows them, and picking the theme applies it.
-        UpdateView();
         Globals.UploadInterval = Convert.ToInt32(UploadSlider.Value);
         Globals.DownloadInterval = Convert.ToInt32(DownloadSlider.Value);
         Globals.AnnouncerWindow = Convert.ToInt32(AnnouncerSlider.Value);
         Globals.SeenWindow = Convert.ToInt32(AnnRepSlider.Value);
         Constants.GlobalVars.SetTwilioCredentials(database);
+    }
+
+    // Puts loaded settings to use, without having to restart.
+    private string UseLoaded((int ApisAdded, bool FolderMissing) loaded)
+    {
+        // Shows them, and picking the theme applies it.
+        UpdateView();
+        UseShown();
         string message = "Settings loaded.";
         if (loaded.ApisAdded > 0) message += loaded.ApisAdded == 1 ? " 1 API connection was added." : $" {loaded.ApisAdded} API connections were added.";
         if (loaded.FolderMissing) message += " The export directory wasn't changed, since this computer doesn't have that folder.";

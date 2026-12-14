@@ -367,6 +367,74 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void AddUpdateParticipants_ChecksInSomeoneWithoutABib()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "", "Jane", "Runner");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":[" +
+                Part(p.EventSpecific.Identifier.ToString(), "", "Jane", checkedIn: true) + "]}");
+
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Single().IsCheckedIn));
+        }
+
+        [Fact]
+        public void PeopleRemovedFromTheRace_AreNotSent()
+        {
+            Participant gone = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            gone.EventSpecific.Removed = "removed_removed";
+            Db.UpdateParticipant(gone);
+            AddParticipant(theEvent.Identifier, fiveK, "8", "Max", "Runner");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_get\"}");
+
+            JsonElement people = app.Read("registration_participants").GetProperty("participants");
+            Assert.Equal("Max", Assert.Single(people.EnumerateArray()).GetProperty("first").GetString());
+        }
+
+        [Fact]
+        public void APortInUse_IsReportedInsteadOfEndingTheProgram()
+        {
+            RegistrationWorker second = new(Db, FakeMainWindow.Create(out _), IPAddress.Loopback, port);
+
+            Assert.False(second.Open());
+            Assert.False(second.IsRunning());
+            // Nothing catches an error on the thread it runs on, so this would end the test run.
+            Thread run = new(second.Run) { IsBackground = true };
+            run.Start();
+            Assert.True(run.Join(5000));
+            Assert.True(worker.IsRunning());
+        }
+
+        [Fact]
+        public void TheServer_CanStartAgainOnTheSamePortWithAppsConnected()
+        {
+            App app = Connect();
+            app.Send("{\"command\":\"participant_get\"}");
+            app.Read("registration_participants");
+            worker.Stop();
+            Assert.True(thread.Join(8000));
+
+            RegistrationWorker again = new(Db, FakeMainWindow.Create(out _), IPAddress.Loopback, port);
+            Assert.True(again.Open());
+            Thread run = new(again.Run) { IsBackground = true };
+            run.Start();
+            App back = Connect();
+            back.Send("{\"command\":\"participant_get\"}");
+            back.Read("registration_participants");
+            again.Stop();
+            Assert.True(run.Join(8000));
+        }
+
+        [Fact]
+        public void Stopping_CountsAsStoppedRightAway()
+        {
+            worker.Stop();
+            Assert.False(worker.IsRunning());
+        }
+
+        [Fact]
         public void AddUpdateParticipants_SendsEveryAppTheNewList()
         {
             App adder = Connect();
@@ -503,6 +571,18 @@ namespace Chronokeep.Test.Network
             Assert.Null(Ask(port, "hello"));
             // Still answers afterwards.
             Assert.NotNull(Ask(port, Constants.Network.CHRONOKEEP_ZCONF_CONNECT_MSG));
+        }
+
+        [Fact]
+        public void APortThatCantBeUsed_IsReportedInsteadOfEndingTheProgram()
+        {
+            // This isn't one of this computer's addresses.
+            ZeroConf elsewhere = new("Finish Laptop", IPAddress.Parse("192.0.2.1"), port);
+
+            Assert.False(elsewhere.Open());
+            Thread run = new(elsewhere.Run) { IsBackground = true };
+            run.Start();
+            Assert.True(run.Join(5000));
         }
 
         [Fact]

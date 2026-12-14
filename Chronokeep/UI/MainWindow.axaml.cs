@@ -529,7 +529,7 @@ namespace Chronokeep.UI
 
         public bool IsRegistrationRunning()
         {
-            return (registrationWorker != null && registrationWorker.IsRunning()) && (zConfServer != null && ZeroConf.IsRunning());
+            return registrationWorker != null && registrationWorker.IsRunning();
         }
 
         public bool StopRegistration()
@@ -556,33 +556,40 @@ namespace Chronokeep.UI
             return output;
         }
 
+        // Waits on the servers from last time, so it isn't run on the UI thread.
         public bool StartRegistration()
         {
-            bool output = true;
-            try
-            {
-                Log.D("UI.MainWindow", "Starting zero conf.");
-                AppSetting? zConfName = database!.GetAppSetting(Constants.Settings.SERVER_NAME);
-                zConfServer = new ZeroConf(zConfName?.Value);
-                zConfThread = new Thread(zConfServer.Run);
-                zConfThread.Start();
-            }
-            catch
-            {
-                output = false;
-            }
+            if (IsRegistrationRunning()) return true;
+            // One that was just stopped takes a moment to let go of its port.
+            zConfThread?.Join(3000);
+            registrationThread?.Join(3000);
             try
             {
                 Log.D("UI.MainWindow", "Starting registration.");
-                registrationWorker = new RegistrationWorker(database!, this);
-                registrationThread = new Thread(registrationWorker.Run);
+                RegistrationWorker worker = new(database!, this);
+                // Discovery gives the apps the registration port, so it's only started once that's open.
+                if (!worker.Open()) return false;
+                registrationWorker = worker;
+                registrationThread = new Thread(worker.Run);
                 registrationThread.Start();
+                Log.D("UI.MainWindow", "Starting zero conf.");
+                ZeroConf discovery = new(database!.GetAppSetting(Constants.Settings.SERVER_NAME)?.Value);
+                if (!discovery.Open())
+                {
+                    StopRegistration();
+                    return false;
+                }
+                zConfServer = discovery;
+                zConfThread = new Thread(discovery.Run);
+                zConfThread.Start();
+                return true;
             }
-            catch
+            catch (Exception e)
             {
-                output = false;
+                Log.E("UI.MainWindow", $"Error starting registration. {e.Message}");
+                StopRegistration();
+                return false;
             }
-            return output;
         }
 
         public void UpdateRegistrationDistances()
