@@ -196,7 +196,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
         }
 
         /// <summary>
-        /// Builds the age group results printable's data. Results without a gender are left out.
+        /// Builds the age group results printable's data. Results without a gender or an age group are left out.
         /// </summary>
         /// <param name="results">Every result for the event. This list is changed.</param>
         /// <param name="theEvent">The event the results are for.</param>
@@ -209,8 +209,8 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             )
         {
             results = FinishResults(results, distances);
-            // remove all results without a gender specified
-            results.RemoveAll(x => "Not Specified" == x.Gender);
+            // remove all results without a gender specified or an age group
+            results.RemoveAll(x => "Not Specified" == x.Gender || !HasAgeGroup(x));
             results = LastResults(results, theEvent);
             Dictionary<string, Dictionary<(int, string), List<TimeResult>>> distanceResults = [];
             Dictionary<string, Dictionary<(int, string), List<TimeResult>>> dnfResultsDictionary = [];
@@ -256,20 +256,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
         }
 
         /// <summary>
-        /// The age groups to show on the age group printable: the event's age groups plus one for people with an unknown age.
-        /// </summary>
-        /// <param name="ageGroups">The event's age groups.</param>
-        /// <param name="theEvent">The event.</param>
-        /// <returns>Age groups by group id.</returns>
-        internal static Dictionary<int, AgeGroup> AgeGroups(List<AgeGroup> ageGroups, Event theEvent)
-        {
-            Dictionary<int, AgeGroup> output = ageGroups.ToDictionary(x => x.GroupId, x => x);
-            output[Constants.Timing.TIMERESULT_DUMMYAGEGROUP] = new AgeGroup(theEvent.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, -1, 3000);
-            return output;
-        }
-
-        /// <summary>
-        /// Builds the awards printable's data.
+        /// Builds the awards printable's data. People who aren't in an age group can only win overall and custom awards.
         /// </summary>
         /// <param name="results">Every result for the event. This list is changed.</param>
         /// <param name="theEvent">The event the results are for.</param>
@@ -341,7 +328,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     // Check if we were told to exclude overall from age group awards.
                     // Exclude any genders we don't know about.
                     // Results are in place order, so the age group counter tells us if the person is in the age group results.
-                    if (!options.ExcludeOverallAg && "" != gender)
+                    if (!options.ExcludeOverallAg && "" != gender && HasAgeGroup(result))
                     {
                         string ageGroup = $"{gender} {result.AgeGroupName}";
                         int oAgCount = ageGroupCounter.GetValueOrDefault((result.DistanceName, ageGroup), 0);
@@ -378,23 +365,26 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                 {
                     // We're not in the overall results.
                     // Check for age groups.
-                    string ageGroup = $"{gender} {result.AgeGroupName}";
-                    if (!distResultsDict.TryGetValue(ageGroup, out List<TimeResult>? oResList))
+                    if (HasAgeGroup(result))
                     {
-                        oResList = [];
-                        distResultsDict[ageGroup] = oResList;
-                    }
-                    // We're doing it this way so we can exclude people from custom if we want even if we don't print the age group.
-                    int oAgCount = ageGroupCounter.GetValueOrDefault((result.DistanceName, ageGroup), 0);
-                    if (WinsAgeGroup(result, ageGroup, oAgCount))
-                    {
-                        if (options.PrintAgeGroups)
+                        string ageGroup = $"{gender} {result.AgeGroupName}";
+                        if (!distResultsDict.TryGetValue(ageGroup, out List<TimeResult>? oResList))
                         {
-                            oResList.Add(result);
+                            oResList = [];
+                            distResultsDict[ageGroup] = oResList;
                         }
-                        ageGroupCounter[(result.DistanceName, ageGroup)] = oAgCount + 1;
-                        lastAgeGroupWinner[(result.DistanceName, ageGroup)] = result;
-                        addedToAgeGroupResults = true;
+                        // We're doing it this way so we can exclude people from custom if we want even if we don't print the age group.
+                        int oAgCount = ageGroupCounter.GetValueOrDefault((result.DistanceName, ageGroup), 0);
+                        if (WinsAgeGroup(result, ageGroup, oAgCount))
+                        {
+                            if (options.PrintAgeGroups)
+                            {
+                                oResList.Add(result);
+                            }
+                            ageGroupCounter[(result.DistanceName, ageGroup)] = oAgCount + 1;
+                            lastAgeGroupWinner[(result.DistanceName, ageGroup)] = result;
+                            addedToAgeGroupResults = true;
+                        }
                     }
                     // Check for custom groups.
                     // Ensure we don't care about excluding age group winners, or they didn't actually win
@@ -434,6 +424,8 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             }
             return (distanceGroups, resultsDictionary);
         }
+
+        private static bool HasAgeGroup(TimeResult result) => result.AgeGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
 
         /// <summary>
         /// Adds a winner to each custom age group they're in, up to the number of custom awards.

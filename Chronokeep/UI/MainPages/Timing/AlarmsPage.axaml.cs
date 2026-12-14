@@ -72,6 +72,15 @@ public partial class AlarmsPage : UserControl, ISubPage
         }
     }
 
+    /// <summary>Shows which alarms have gone off, without losing changes that haven't been saved.</summary>
+    public void UpdateEnabled()
+    {
+        foreach (AlarmPart? alarm in AlarmsBox.Items.Cast<AlarmPart?>())
+        {
+            alarm!.UpdateEnabled();
+        }
+    }
+
     public void Closing()
     {
         Log.D("UI.Timing.AlarmsPage", "Closing Page.");
@@ -98,13 +107,14 @@ public partial class AlarmsPage : UserControl, ISubPage
 
     internal void RemoveAlarm(AlarmPart alarm)
     {
-        Alarm newAlarm = alarm.GetUpdatedAlarm();
-        Log.D("UI.Timing.AlarmsPage", $"Alarm has ID of {newAlarm.Identifier}");
-        if (newAlarm.Identifier >= 0)
+        // What was saved, since the bib or chip may have been changed since.
+        Alarm saved = alarm.Saved;
+        Log.D("UI.Timing.AlarmsPage", $"Alarm has ID of {saved.Identifier}");
+        if (saved.Identifier >= 0)
         {
-            database.DeleteAlarm(newAlarm);
+            database.DeleteAlarm(saved);
         }
-        Alarm.RemoveAlarm(newAlarm);
+        Alarm.RemoveAlarm(saved);
         AlarmsBox.Items.Remove(alarm);
     }
 
@@ -117,10 +127,20 @@ public partial class AlarmsPage : UserControl, ISubPage
     private void SaveAlarms()
     {
         Log.D("UI.Timing.AlarmsPage", "Saving Alarms.");
-        Alarm.ClearAlarms();
-        foreach (AlarmPart? alarm in AlarmsBox.Items.Cast<AlarmPart?>())
+        List<(AlarmPart Row, Alarm Updated)> rows = [.. AlarmsBox.Items.Cast<AlarmPart>().Select(x => (x, x.GetUpdatedAlarm()))];
+        // Saving only replaces alarms with the same bib and chip, so ones changed to another are removed first.
+        foreach ((AlarmPart row, Alarm updated) in rows)
         {
-            Alarm.AddAlarm(alarm!.GetUpdatedAlarm());
+            if (row.Saved.Identifier >= 0 && (row.Saved.Bib != updated.Bib || row.Saved.Chip != updated.Chip))
+            {
+                database.DeleteAlarm(row.Saved);
+            }
+        }
+        Alarm.ClearAlarms();
+        foreach ((AlarmPart row, Alarm updated) in rows)
+        {
+            Alarm.AddAlarm(updated);
+            row.SetSaved(updated);
         }
         Alarm.SaveAlarms(theEvent!.Identifier, database);
     }

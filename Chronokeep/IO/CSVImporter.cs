@@ -39,7 +39,7 @@ namespace Chronokeep.IO
 
         /// <summary>
         /// UTF-8 unless the file isn't valid UTF-8, which means it was saved in the Windows code page
-        /// (Excel's plain CSV), so accented names like José read correctly either way. A byte order mark
+        /// (Excel's plain CSV), so names like José and O’Brien read correctly either way. A byte order mark
         /// still wins.
         /// </summary>
         internal static Encoding FileEncoding(string filePath)
@@ -51,7 +51,7 @@ namespace Chronokeep.IO
             }
             catch (DecoderFallbackException)
             {
-                return Encoding.Latin1;
+                return CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
             }
         }
 

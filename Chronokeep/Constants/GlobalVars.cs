@@ -39,8 +39,8 @@ namespace Chronokeep.Constants
         internal static readonly HashSet<string> BannedPhones = [];
         // keep track of local list of banned phone numbers that we need to add to the api's list
         private static readonly HashSet<string> NewBannedPhones = [];
-        // keep track of banned emails
-        internal static readonly HashSet<string> BannedEmails = [];
+        // keep track of banned emails, which are the same with or without capitals
+        internal static readonly HashSet<string> BannedEmails = new(StringComparer.OrdinalIgnoreCase);
 
         [GeneratedRegex("^(?:\\+?1)?\\s*\\-?\\s*(?:\\d{3}|\\(\\d{3}\\))\\s*\\-?\\s*\\d{3}\\s*\\-?\\s*\\d{4}$")]
         private static partial Regex Phone();

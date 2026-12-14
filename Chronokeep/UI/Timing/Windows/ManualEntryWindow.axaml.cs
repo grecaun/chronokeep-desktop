@@ -167,7 +167,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     private void AddDnf()
     {
         Log.D("UI.Timing.ManualEntryWindow", "DNF entry detected.");
-        string bib = MatchBib(BibBox.Text!.Trim());
+        string bib = MatchBib(BibBox.Text?.Trim() ?? "");
         if (string.IsNullOrEmpty(bib))
         {
             DialogBox.AsyncShow("Invalid bib value given.");

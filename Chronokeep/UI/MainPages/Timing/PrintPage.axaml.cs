@@ -86,7 +86,7 @@ public partial class PrintPage : UserControl, ISubPage
 
     private Document GetAgeGroupPrintableDocument(List<string> distances)
     {
-        Dictionary<int, AgeGroup> ageGroups = PrintableResults.AgeGroups(database.GetAgeGroups(theEvent!.Identifier), theEvent);
+        Dictionary<int, AgeGroup> ageGroups = database.GetAgeGroups(theEvent!.Identifier).ToDictionary(x => x.GroupId);
         (Dictionary<string, Dictionary<(int, string), List<TimeResult>>> distanceResults, Dictionary<string, Dictionary<(int, string), List<TimeResult>>> dnfResults) =
             PrintableResults.ByAgeGroup(database.GetTimingResults(theEvent.Identifier), theEvent, distances);
         return ResultsPdf.ByAgeGroup(theEvent, distanceResults, dnfResults, ageGroups);

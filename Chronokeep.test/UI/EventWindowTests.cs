@@ -38,6 +38,17 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void New_event_with_nothing_typed_is_not_created()
+        {
+            NewEventWindow window = OpenNewEvent();
+
+            Click(Find<Button>(window, "SubmitButton"));
+
+            Assert.Empty(Db.GetEvents());
+            Assert.True(window.IsVisible);
+        }
+
+        [AvaloniaFact]
         public void New_event_without_a_name_is_not_created()
         {
             NewEventWindow window = OpenNewEvent();

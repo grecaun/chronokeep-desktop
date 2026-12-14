@@ -110,6 +110,24 @@ namespace Chronokeep.Test.UI
             Assert.Equal((600L, 500), Offset(tenK));
         }
 
+        [AvaloniaTheory]
+        [InlineData(0, "00:00:00.000")]
+        [InlineData(300, "00:05:00.000")]
+        [InlineData(-300, "00:05:00.000")]
+        public void Time_of_day_before_the_race_starts_keeps_the_offsets(int offset, string shown)
+        {
+            (Event e, _, Distance tenK) = SeedRace(startSeconds: -1);
+            Db.SetWaveTimes(e.Identifier, 2, offset, 0);
+            WaveWindow window = OpenWaves();
+
+            Find<RadioButton>(window, "TimeOfDayButton").IsChecked = true;
+            Pump();
+            Assert.Equal(shown, WaveText(window, 2));
+            Click(Find<Button>(window, "SetButton"));
+
+            Assert.Equal((offset, 0), Offset(tenK));
+        }
+
         [AvaloniaFact]
         public void Time_of_day_carries_milliseconds_into_seconds()
         {
@@ -189,6 +207,21 @@ namespace Chronokeep.Test.UI
             }
 
             Assert.Equal([expected, expected], Db.GetChipReads(e.Identifier).Select(r => r.Bib));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Adding_with_no_bib_typed_adds_nothing(bool dnf)
+        {
+            (Event e, _, _) = SeedRace();
+            AllowDialogs();
+            ManualEntryWindow window = OpenManualEntry(e, dnf);
+
+            Click(Find<Button>(window, "Add"));
+
+            await WaitForDialog("Invalid bib");
+            Assert.Empty(Db.GetChipReads(e.Identifier));
         }
 
         [AvaloniaFact]

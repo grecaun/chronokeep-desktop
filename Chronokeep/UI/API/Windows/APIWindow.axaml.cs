@@ -21,6 +21,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
 using Chronokeep.Constants;
@@ -83,6 +84,7 @@ public partial class ApiWindow : ChronokeepWindow
             theEvent!.ApiId = api.Identifier;
             theEvent.ApiEventId = $"{slug},{year}";
             database.UpdateEvent(theEvent);
+            Rescore.Linked(theEvent, database);
             window.NetworkUpdateResults();
         }
         else

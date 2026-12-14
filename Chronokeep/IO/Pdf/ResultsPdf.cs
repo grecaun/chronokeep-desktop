@@ -187,7 +187,9 @@ namespace Chronokeep.IO.Pdf
                     int place = 1;
                     foreach (TimeResult r in distanceResults[distance][group])
                     {
-                        AddRow(table, [place.ToString(CultureInfo.InvariantCulture), r.Bib, r.ParticipantName, r.Age(theEvent.Date).ToString(CultureInfo.InvariantCulture), ClockValue(scoringType, r), ChipValue(scoringType, r)]);
+                        // -1 is someone with no birthdate.
+                        int age = r.Age(theEvent.Date);
+                        AddRow(table, [place.ToString(CultureInfo.InvariantCulture), r.Bib, r.ParticipantName, age < 0 ? "" : age.ToString(CultureInfo.InvariantCulture), ClockValue(scoringType, r), ChipValue(scoringType, r)]);
                         place++;
                     }
                     AddGap(section);

@@ -41,7 +41,7 @@ namespace Chronokeep.Test.Network
 
         private void Setup(Action<Event>? configure = null)
         {
-            theEvent = new Event { Name = "Race", Date = DateString(), StartSeconds = 8 * 3600 };
+            theEvent = new Event { Name = "Race", Date = DateString(), StartSeconds = 8 * 3600, ApiId = api.Identifier, ApiEventId = "race,2026" };
             configure?.Invoke(theEvent);
             theEvent.Identifier = Db.AddEvent(theEvent);
             Db.UpdateEvent(theEvent);
@@ -86,6 +86,27 @@ namespace Chronokeep.Test.Network
             Assert.Equal([20, 20, 5], server.Requests.Select(SentCount));
             Assert.All(server.Requests, r => Assert.Equal("results/add", r.Path));
             Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
+        }
+
+        [Theory]
+        [InlineData(5)]
+        [InlineData(45)]
+        public async Task LinkedToAnotherEventWhileUploading_KeepsResultsToUploadThere(int count)
+        {
+            Setup();
+            Finishers(Distance("5K"), count);
+            server.Responder = request =>
+            {
+                Event linked = Db.GetEvent(theEvent.Identifier)!;
+                linked.ApiEventId = "other,2026";
+                Db.UpdateEvent(linked);
+                return Accept(request);
+            };
+
+            await Upload();
+
+            Assert.Single(server.Requests);
+            Assert.Equal(count, Db.GetNonUploadedResults(theEvent.Identifier).Count);
         }
 
         [Fact]

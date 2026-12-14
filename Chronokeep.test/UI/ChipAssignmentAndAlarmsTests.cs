@@ -289,6 +289,117 @@ namespace Chronokeep.Test.UI
             Assert.Null(Alarm.GetAlarmByBib("5"));
         }
 
+        private AlarmsPage OpenSavedAlarms(Event e, params string[] bibs)
+        {
+            Alarm.AddAlarms([.. bibs.Select(b => new Alarm(-1, b, "", true, 0))]);
+            Alarm.SaveAlarms(e.Identifier, Db);
+            return OpenAlarms(out _);
+        }
+
+        private static AlarmPart AlarmRow(AlarmsPage page, string bib) =>
+            AlarmRows(page).Single(r => Find<TextBox>(r, "BibBox").Text == bib);
+
+        private static string Bibs(IEnumerable<Alarm> alarms) => string.Join(",", alarms.Select(a => a.Bib).Order());
+
+        [AvaloniaFact]
+        public void Changing_an_alarms_bib_replaces_the_old_one()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenSavedAlarms(e, "5");
+
+            // Saved twice from the same row, the second time after it's already been changed once.
+            SetAlarm(AlarmRows(page).Single(), "6");
+            page.KeyboardCtrlS();
+            SetAlarm(AlarmRows(page).Single(), "7");
+            page.KeyboardCtrlS();
+
+            Assert.Equal("7", Bibs(SavedDb.GetAlarms(e.Identifier)));
+            Assert.Equal("7", Bibs(Db.GetAlarms(e.Identifier)));
+            Assert.Null(Alarm.GetAlarmByBib("5"));
+            Assert.NotNull(Alarm.GetAlarmByBib("7"));
+        }
+
+        [AvaloniaFact]
+        public void Swapping_two_alarms_bibs_keeps_both()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenSavedAlarms(e, "5", "6");
+            AlarmPart five = AlarmRow(page, "5"), six = AlarmRow(page, "6");
+            SetAlarm(five, "6");
+            SetAlarm(six, "5");
+
+            Click(Find<Button>(page, "SaveButton"));
+
+            Assert.Equal("5,6", Bibs(SavedDb.GetAlarms(e.Identifier)));
+        }
+
+        [AvaloniaFact]
+        public void Removing_a_changed_alarm_removes_the_saved_one()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenSavedAlarms(e, "5");
+            SetAlarm(AlarmRows(page).Single(), "6");
+
+            Click(Find<Button>(AlarmRows(page).Single(), "RemoveButton"));
+
+            Assert.Null(Alarm.GetAlarmByBib("5"));
+            Assert.Empty(SavedDb.GetAlarms(e.Identifier));
+            Assert.Empty(Db.GetAlarms(e.Identifier));
+        }
+
+        [AvaloniaFact]
+        public void Undo_brings_back_the_saved_alarms_after_a_repeated_bib()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenSavedAlarms(e, "5", "6");
+            SetAlarm(AlarmRow(page, "5"), "6");
+            Click(Find<Button>(page, "SaveButton"));
+
+            page.KeyboardCtrlZ();
+
+            Assert.Equal(["5", "6"], AlarmRows(page).Select(r => Find<TextBox>(r, "BibBox").Text).Order());
+        }
+
+        [AvaloniaFact]
+        public void An_alarm_going_off_turns_its_row_off_and_keeps_unsaved_changes()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Alarm.AddAlarms([new Alarm(-1, "5", "", true, 0), new Alarm(-1, "6", "", true, 0)]);
+            Alarm.SaveAlarms(e.Identifier, Db);
+            AlarmsPage page = OpenAlarms(out _);
+            AlarmPart five = AlarmRow(page, "5"), six = AlarmRow(page, "6");
+            SetAlarm(six, "60");
+            Click(Find<Button>(page, "AddButton"));
+            SetAlarm(AlarmRows(page)[^1], "77");
+
+            // What the main window does when an alarm goes off.
+            foreach (string bib in new[] { "5", "6" })
+            {
+                Alarm alarm = Alarm.GetAlarmByBib(bib)!;
+                alarm.Enabled = false;
+                Alarm.SaveAlarm(e.Identifier, Db, alarm);
+                page.UpdateEnabled();
+            }
+
+            Assert.Equal(["5", "60", "77"], AlarmRows(page).Select(r => Find<TextBox>(r, "BibBox").Text).Order());
+            Assert.False(five.GetUpdatedAlarm().Enabled);
+            // It's for a different bib now, which hasn't gone off.
+            Assert.True(six.GetUpdatedAlarm().Enabled);
+        }
+
+        [AvaloniaFact]
+        public void Spaces_around_an_alarms_chip_are_left_out()
+        {
+            AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenAlarms(out _);
+            Click(Find<Button>(page, "AddButton"));
+            SetAlarm(AlarmRows(page).Single(), "", " 1234 ");
+
+            Click(Find<Button>(page, "SaveButton"));
+
+            Assert.NotNull(Alarm.GetAlarmByChip("1234"));
+        }
+
         [AvaloniaFact]
         public void Leaving_saves_valid_alarms_when_save_on_page_change_is_on()
         {

@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Avalonia.Controls;
 using Chronokeep.Database;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.Util;
 
@@ -42,6 +43,7 @@ public partial class EditApiPage1 : UserControl
         // Check if we've actually got a linked event, then unlink it.
         if (theEvent.ApiId != Constants.ApiConstants.NULL_ID && theEvent.ApiEventId != Constants.ApiConstants.NULL_EVENT_ID)
         {
+            Rescore.Unlinking(theEvent);
             theEvent.ApiId = Constants.ApiConstants.NULL_ID;
             theEvent.ApiEventId = Constants.ApiConstants.NULL_EVENT_ID;
             database.UpdateEvent(theEvent);

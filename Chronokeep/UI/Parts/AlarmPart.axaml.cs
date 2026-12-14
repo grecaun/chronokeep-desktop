@@ -27,26 +27,49 @@ namespace Chronokeep.UI.Parts;
 public partial class AlarmPart : UserControl
 {
     private readonly AlarmsPage page;
-    private readonly Alarm theAlarm;
+    private bool wasEnabled;
+
+    /// <summary>The alarm as it was last saved. Edits aren't made to it until they're saved.</summary>
+    public Alarm Saved { get; private set; }
 
     public AlarmPart(AlarmsPage page, Alarm alarm)
     {
         InitializeComponent();
         this.page = page;
-        theAlarm = alarm;
-        BibBox.Text = theAlarm.Bib;
-        ChipBox.Text = theAlarm.Chip;
-        EnabledBox.IsChecked = theAlarm.Enabled;
-        AlarmSoundBox.SelectedIndex = theAlarm.AlarmSound;
+        Saved = alarm;
+        wasEnabled = alarm.Enabled;
+        BibBox.Text = alarm.Bib;
+        ChipBox.Text = alarm.Chip;
+        EnabledBox.IsChecked = alarm.Enabled;
+        AlarmSoundBox.SelectedIndex = alarm.AlarmSound;
     }
 
+    /// <summary>A new alarm with what's in the boxes now.</summary>
     public Alarm GetUpdatedAlarm()
     {
-        theAlarm.Bib = BibBox.Text!.Trim();
-        theAlarm.Chip = theAlarm.Bib.Length > 0 ? "" : ChipBox.Text!;
-        theAlarm.Enabled = EnabledBox.IsChecked == true;
-        theAlarm.AlarmSound = AlarmSoundBox.SelectedIndex;
-        return theAlarm;
+        string bib = BibBox.Text?.Trim() ?? "";
+        string chip = bib.Length > 0 ? "" : ChipBox.Text?.Trim() ?? "";
+        return new Alarm(Saved.Identifier, bib, chip, EnabledBox.IsChecked == true, AlarmSoundBox.SelectedIndex);
+    }
+
+    /// <summary>Uses the alarm that was just saved from this row.</summary>
+    public void SetSaved(Alarm alarm)
+    {
+        Saved = alarm;
+        wasEnabled = alarm.Enabled;
+    }
+
+    /// <summary>Turns the row off if its alarm went off, keeping anything else that's been changed in it.</summary>
+    public void UpdateEnabled()
+    {
+        if (wasEnabled == Saved.Enabled) return;
+        wasEnabled = Saved.Enabled;
+        Alarm updated = GetUpdatedAlarm();
+        // A row changed to another bib or chip is a different alarm, which hasn't gone off.
+        if (updated.Bib == Saved.Bib && updated.Chip == Saved.Chip)
+        {
+            EnabledBox.IsChecked = Saved.Enabled;
+        }
     }
 
     private void Remove_Click(object? sender, RoutedEventArgs e)

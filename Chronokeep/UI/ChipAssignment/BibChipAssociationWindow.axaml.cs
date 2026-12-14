@@ -123,7 +123,6 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
             int eventId = database.GetCurrentEvent()!.Identifier;
             if (headers.Count == 0)
             {
-                importer.FetchData();
                 keys = new int[3];
                 foreach (BibChipHeaderPart? item in HeaderListBox.Items.Cast<BibChipHeaderPart?>())
                 {
@@ -137,6 +136,8 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                     DialogBox.AsyncShow("Choose both a Bib and a Chip column.");
                     return;
                 }
+                // This closes the file, so it's only done once the columns are right.
+                importer.FetchData();
                 bool extraAssoc = Headers.IsChecked == false;
                 List<BibChipAssociation> conflicts = [];
                 await Task.Run(() =>

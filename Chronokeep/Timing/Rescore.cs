@@ -46,6 +46,8 @@ namespace Chronokeep.Timing
         private static readonly Dictionary<int, HashSet<string>> Uploaded = [];
         // Events with something on the website that's no longer a result. It's cleared just before the next upload.
         private static readonly HashSet<int> OutOfDate = [];
+        // The website link each event had when it was unlinked, in case it's linked to the same one again.
+        private static readonly Dictionary<int, (int ApiId, string ApiEventId)> OldLinks = [];
         private static readonly Lock UploadedLock = new();
 
         /// <summary>
@@ -329,6 +331,33 @@ namespace Chronokeep.Timing
                 Uploaded.Remove(eventId);
                 OutOfDate.Remove(eventId);
             }
+        }
+
+        /// <summary>
+        /// Keeps the event's website link, for when it's about to be unlinked.
+        /// </summary>
+        public static void Unlinking(Event theEvent)
+        {
+            lock (UploadedLock)
+            {
+                OldLinks[theEvent.Identifier] = (theEvent.ApiId, theEvent.ApiEventId);
+            }
+        }
+
+        /// <summary>
+        /// Marks every result to be uploaded after linking the event, since a different website doesn't have any of them.
+        /// Does nothing if it was linked to the same one before.
+        /// </summary>
+        public static void Linked(Event theEvent, IdbInterface database)
+        {
+            lock (UploadedLock)
+            {
+                if (OldLinks.Remove(theEvent.Identifier, out (int ApiId, string ApiEventId) old)
+                    && old == (theEvent.ApiId, theEvent.ApiEventId)) return;
+            }
+            MarkNotUploaded(theEvent, database);
+            // What was uploaded to the old website isn't on this one, so there's nothing to take down.
+            WebsiteCleared(theEvent.Identifier);
         }
 
         /// <summary>

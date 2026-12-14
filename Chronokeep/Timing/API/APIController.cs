@@ -294,6 +294,7 @@ namespace Chronokeep.Timing.API
                     Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
                     // Compare with what was sent, not the batch size: skipped results would never match.
                     if (response.Count != sent.Count) continue;
+                    if (LinkChanged(theEvent, api, eventIds, database)) return;
                     // Updating uploaded value for uploaded results.
                     foreach (TimeResult res in sent)
                     {
@@ -340,7 +341,7 @@ namespace Chronokeep.Timing.API
                     {
                         total += response.Count;
                         Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
-                        if (response.Count == sent.Count)
+                        if (response.Count == sent.Count && !LinkChanged(theEvent, api, eventIds, database))
                         {
                             // Updating uploaded value for uploaded results;
                             foreach (TimeResult res in sent)
@@ -379,6 +380,11 @@ namespace Chronokeep.Timing.API
                 }
             }
         }
+
+        // Whether the event was linked to something else since the upload started. What was just sent isn't on the new one.
+        private static bool LinkChanged(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database) =>
+            database.GetEvent(theEvent.Identifier) is { } now
+            && (now.ApiId != api.Identifier || now.ApiEventId != string.Join(',', eventIds));
 
         public static bool SetUploadableTrue(int millisecondsTimeout)
         {

@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Chronokeep.Objects;
 using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.UI.API.Pages;
+using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Dashboard;
@@ -52,6 +54,74 @@ namespace Chronokeep.Test.UI
             Db.AddChipReads([new ChipRead(Ev.Identifier, TC.LOCATION_FINISH, $"X{occurrence}{unknown}{person?.Bib}", new DateTime(2026, 6, 15, 8, 0, 0).AddSeconds(seconds))]);
             int read = Db.GetChipReads(Ev.Identifier).Max(x => x.ReadId);
             Db.AddTimingResult(new TimeResult(Ev.Identifier, read, person?.EventSpecific.Identifier ?? TC.TIMERESULT_DUMMYPERSON, TC.LOCATION_FINISH, segment, occurrence, seconds, 0, unknown, seconds, 0, DateTime.Now, person?.Bib ?? "", status, "") { Place = place });
+        }
+    }
+
+    /// <summary>Which results are uploaded after linking an event to a website.</summary>
+    public class WebsiteLinkTests : SavingTestBase
+    {
+        private readonly FakeApiServer server = new() { Responder = _ => (System.Net.HttpStatusCode.OK, "{}") };
+        private ApiObject api = null!;
+
+        public override void Dispose()
+        {
+            server.Dispose();
+            base.Dispose();
+        }
+
+        private void SeedUploaded()
+        {
+            Seed();
+            Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_RESULTS, server.Url, "a", "t", ""));
+            api = Db.GetAllApi().Single(x => x.Url == server.Url);
+            Link("race", "2026");
+            AddResult(AddParticipant(Ev.Identifier, Dist, "1"), 1, 1000);
+            List<TimeResult> results = Db.GetTimingResults(Ev.Identifier);
+            results.ForEach(r => r.Uploaded = TC.TIMERESULT_UPLOADED_TRUE);
+            Db.SetUploadedTimingResults(results);
+            Assert.Empty(Db.GetNonUploadedResults(Ev.Identifier));
+        }
+
+        private void Link(string slug, string year)
+        {
+            ApiWindow window = Show(ApiWindow.NewWindow(MainWindow, Db));
+            window.GotoPage2(api);
+            window.GotoPage3(slug);
+            window.Finish(year);
+            Assert.Equal($"{slug},{year}", Db.GetCurrentEvent()!.ApiEventId);
+        }
+
+        private void Unlink()
+        {
+            EditApiPage1 page = new(Show(EditApiWindow.NewWindow(MainWindow, Db)), Db);
+            Host(page);
+            Click(Find<Button>(page, "UnlinkButton"));
+            Assert.Equal(Constants.ApiConstants.NULL_EVENT_ID, Db.GetCurrentEvent()!.ApiEventId);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("race", "2027")]
+        [InlineData("other", "2026")]
+        public void Linking_to_a_different_website_event_uploads_everything_again(string slug, string year)
+        {
+            SeedUploaded();
+            Unlink();
+
+            Link(slug, year);
+
+            Assert.Single(Db.GetNonUploadedResults(Ev.Identifier));
+            Assert.Single(SavedDb.GetNonUploadedResults(Ev.Identifier));
+        }
+
+        [AvaloniaFact]
+        public void Linking_to_the_same_website_event_again_uploads_nothing()
+        {
+            SeedUploaded();
+            Unlink();
+
+            Link("race", "2026");
+
+            Assert.Empty(Db.GetNonUploadedResults(Ev.Identifier));
         }
     }
 

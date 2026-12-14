@@ -132,6 +132,20 @@ namespace Chronokeep.Test.Logic
 
     public class BlockedListApiTests
     {
+        [Fact]
+        public void BannedEmails_IgnoresCapitals()
+        {
+            Constants.GlobalVars.BannedEmails.Add("capitals@example.com");
+            try
+            {
+                Assert.Contains("Capitals@Example.com", (IReadOnlySet<string>)Constants.GlobalVars.BannedEmails);
+            }
+            finally
+            {
+                Constants.GlobalVars.BannedEmails.Remove("capitals@example.com");
+            }
+        }
+
         private static Objects.ApiObject Api(int id, string type, string token = "key") =>
             new(id, type, "https://example.invalid/", $"api{id}", token, "");
 

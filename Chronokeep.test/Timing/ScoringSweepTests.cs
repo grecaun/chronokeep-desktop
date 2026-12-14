@@ -608,8 +608,14 @@ namespace Chronokeep.Test.Timing
         {
             SetupEvent(type, e => e.CommonStartFinish = true);
             var d = Day();
-            AddRunner(d, "1", first: "Winner", gender: "Woman");
+            Participant winner = AddRunner(d, "1", first: "Winner", gender: "Woman");
             Participant other = AddRunner(d, "2", first: "Other", gender: "Woman");
+            int ageGroup = Db.AddAgeGroup(new AgeGroup(TheEvent.Identifier, d.Identifier, 0, 99));
+            foreach (Participant runner in new[] { winner, other })
+            {
+                runner.EventSpecific.AgeGroupId = ageGroup;
+                Db.UpdateParticipant(runner);
+            }
             ReadAt(Chip("1"), 1500);
             if (dns)
             {

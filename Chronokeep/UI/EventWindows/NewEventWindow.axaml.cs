@@ -67,8 +67,8 @@ public partial class NewEventWindow : ChronokeepWindow
 
     private void Submit()
     {
-        string nameString = NameBox.Text!.Trim();
-        string yearString = YearCodeBox.Text!.Trim();
+        string nameString = NameBox.Text?.Trim() ?? "";
+        string yearString = YearCodeBox.Text?.Trim() ?? "";
         // The picked date itself, not its text, which is in the computer's date format.
         long dateVal = (DatePicker.SelectedDate ?? DateTime.Now).Date.Ticks;
         Log.D("NewEventWindow", $"Name given for event: '{nameString}' Date Given: {dateVal} Date Value: {dateVal}");
@@ -78,7 +78,7 @@ public partial class NewEventWindow : ChronokeepWindow
             return;
         }
         int oldEventId = -1;
-        if (OldEvent.Text!.Length > 0 && eventDict.TryGetValue(OldEvent.Text, out Event? oEvent))
+        if (OldEvent.Text is { Length: > 0 } oldName && eventDict.TryGetValue(oldName, out Event? oEvent))
         {
             oldEventId = oEvent.Identifier;
         }

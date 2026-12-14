@@ -417,7 +417,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     {
         if (subPage is AlarmsPage page)
         {
-            page.UpdateAlarms();
+            page.UpdateEnabled();
         }
     }
 

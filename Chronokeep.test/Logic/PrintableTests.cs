@@ -193,13 +193,6 @@ namespace Chronokeep.Test.Logic
             Assert.Equal("Cat Third", Assert.Single(distanceResults["5K"][(4, "Woman")]).ParticipantName);
             Assert.Equal("Dee Fourth", Assert.Single(dnf["5K"][(3, "Woman")]).ParticipantName);
         }
-
-        [Fact]
-        public void AgeGroups_AddsOneForUnknownAges()
-        {
-            Dictionary<int, AgeGroup> groups = PrintableResults.AgeGroups([new AgeGroup(1, 1, 30, 39) { GroupId = 3 }], PrintableData.TheEvent());
-            Assert.Equal([TimingConstants.TIMERESULT_DUMMYAGEGROUP, 3], groups.Keys.Order());
-        }
     }
 
     public class AwardResultsTests
@@ -329,6 +322,38 @@ namespace Chronokeep.Test.Logic
             Assert.DoesNotContain(winners.Keys, k => k.Contains("Not Specified") || k.StartsWith(' '));
         }
 
+        private static TimeResult NoAgeGroup(string bib, int genderPlace) =>
+            PrintableData.R(bib, $"Woman{bib} Runner", "Woman", "5K", genderPlace, genderPlace, 45, TimingConstants.TIMERESULT_DUMMYAGEGROUP, "");
+
+        [Fact]
+        public void PeopleWithoutAnAgeGroup_WinOverallAndCustomAwards_ButHaveNoAgeGroupAwards()
+        {
+            List<TimeResult> results =
+            [
+                NoAgeGroup("1", 1), W("2", 2, 25, "20-29"), W("3", 3, 45, "40-49"), NoAgeGroup("4", 4), W("5", 5, 25, "20-29"), W("6", 6, 25, "20-29"),
+            ];
+            List<AgeGroup> custom = [new AgeGroup(1, 1, 40, 59, "Masters")];
+
+            Dictionary<string, List<string>> winners = Winners(results, new AwardOptions { ExcludeOverallAg = true, ExcludeOverallCustom = true }, custom);
+
+            Assert.Equal(["1", "2", "3"], winners["Women"]);
+            Assert.Equal(["5", "6"], winners["Women 20-29"]);
+            Assert.Equal(["4"], winners["Women Masters"]);
+            Assert.Equal(["Women", "Women 20-29", "Women Masters"], winners.Keys.Order());
+        }
+
+        [Fact]
+        public void DistanceWithoutAgeGroups_OnlyHasOverallAndCustomAwards()
+        {
+            List<AgeGroup> custom = [new AgeGroup(1, 1, 40, 59, "Masters")];
+
+            Dictionary<string, List<string>> winners = Winners([NoAgeGroup("1", 1), NoAgeGroup("2", 2)], new AwardOptions { NumOverall = 1 }, custom);
+
+            Assert.Equal(["1"], winners["Women"]);
+            Assert.Equal(["1", "2"], winners["Women Masters"]);
+            Assert.Equal(2, winners.Count);
+        }
+
         [Fact]
         public void Groups_ListOnlyGroupsWithWinners()
         {
@@ -428,8 +453,11 @@ namespace Chronokeep.Test.Logic
         public void AgeGroup()
         {
             Event e = PrintableData.TheEvent();
-            Dictionary<int, AgeGroup> groups = PrintableResults.AgeGroups(
-                [new AgeGroup(1, 1, 20, 29) { GroupId = 2 }, new AgeGroup(1, 1, 30, 39) { GroupId = 3 }], e);
+            Dictionary<int, AgeGroup> groups = new()
+            {
+                [2] = new AgeGroup(1, 1, 20, 29) { GroupId = 2 },
+                [3] = new AgeGroup(1, 1, 30, 39) { GroupId = 3 },
+            };
             var (results, dnf) = PrintableResults.ByAgeGroup(Results(), e, []);
             List<string> texts = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, groups));
             Assert.Contains("Age Group Results", texts);
@@ -448,6 +476,25 @@ namespace Chronokeep.Test.Logic
             Assert.Contains("Women 20-29", texts);
             Assert.Contains("Ann First", texts);
             Assert.DoesNotContain("Dee Dropped", texts);
+        }
+
+        [Fact]
+        public void Someone_without_an_age_group_is_only_in_the_overall_awards()
+        {
+            Event e = PrintableData.TheEvent();
+            TimeResult result = PrintableData.R("1", "Ann First", ageGroupId: TimingConstants.TIMERESULT_DUMMYAGEGROUP, ageGroupName: "");
+            result.SetParticipant(new Participant("Ann", "First", "", "", "", "", "",
+                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "Woman", "", ""));
+            var (results, dnf) = PrintableResults.ByAgeGroup([result], e, []);
+            List<string> ages = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, []));
+            var (groups, winners) = PrintableResults.Awards([result], e, [], new AwardOptions { PrintCustom = false }, []);
+            List<string> awards = Texts(ResultsPdf.Awards(e, groups, winners));
+
+            Assert.DoesNotContain("Ann First", ages);
+            Assert.DoesNotContain(ages, x => x.StartsWith("Women"));
+            Assert.Contains("Women", awards);
+            Assert.Single(awards, "Ann First");
+            Assert.DoesNotContain("-1", awards);
         }
 
         [Fact]

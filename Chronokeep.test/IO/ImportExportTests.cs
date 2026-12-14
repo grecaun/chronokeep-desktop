@@ -438,6 +438,15 @@ namespace Chronokeep.Test.IO
         }
 
         [Fact]
+        public void A_file_saved_in_the_windows_encoding_keeps_its_curly_apostrophes()
+        {
+            // 0x92 is a curly apostrophe in the Windows code page.
+            string path = WriteBytes("quotes.csv", [.. "Bib,Last\n1,O"u8, 0x92, .. "Brien\n"u8]);
+
+            Assert.Equal("O\u2019Brien", ImportCsv(path).Data.Single()[2]);
+        }
+
+        [Fact]
         public void A_short_row_is_padded_to_the_headers()
         {
             string path = WriteFile("short.csv", "Bib,First,Last,Phone\n1,Ann,Alpha\n2,Ben,Bravo,555-0100\n");

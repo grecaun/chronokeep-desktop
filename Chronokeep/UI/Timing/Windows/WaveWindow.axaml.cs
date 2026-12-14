@@ -79,6 +79,9 @@ public partial class WaveWindow : ChronokeepWindow
         window.WindowFinalize();
     }
 
+    // -1 is a race that hasn't started yet, which is counted from midnight.
+    private long StartInMilliseconds() => (Math.Max(0, theEvent!.StartSeconds) * 1000L) + theEvent.StartMilliseconds;
+
     private void TimeOfDayButton_Checked(object sender, RoutedEventArgs e)
     {
         Log.D("UI.Timing.WaveWindow", "Time of day selected.");
@@ -88,7 +91,7 @@ public partial class WaveWindow : ChronokeepWindow
             {
                 int waveId = wave!.GetWave();
                 // Work in whole milliseconds so offsets like -0.5 seconds carry into the seconds correctly.
-                long timeOfDay = (theEvent!.StartSeconds * 1000) + theEvent.StartMilliseconds
+                long timeOfDay = StartInMilliseconds()
                     + (waveTimes[waveId].seconds * 1000) + waveTimes[waveId].milliseconds;
                 wave.SetTime(timeOfDay / 1000, (int)(timeOfDay % 1000));
             }
@@ -113,8 +116,11 @@ public partial class WaveWindow : ChronokeepWindow
             {
                 // A time of day is always positive; the offset is it minus the race start, which can be
                 // negative. Working in whole milliseconds keeps seconds and milliseconds the same sign.
-                long offset = (Math.Abs(seconds) * 1000) + Math.Abs(milliseconds)
-                    - ((theEvent!.StartSeconds * 1000) + theEvent.StartMilliseconds);
+                long timeOfDay = (Math.Abs(seconds) * 1000) + Math.Abs(milliseconds);
+                long shown = StartInMilliseconds() + (waveTimes[waveNo].seconds * 1000) + waveTimes[waveNo].milliseconds;
+                // A wave from before midnight is shown without its sign, so one that wasn't changed is left as it is.
+                if (timeOfDay == Math.Abs(shown)) continue;
+                long offset = timeOfDay - StartInMilliseconds();
                 seconds = offset / 1000;
                 milliseconds = (int)(offset % 1000);
             }

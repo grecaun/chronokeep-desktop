@@ -230,6 +230,24 @@ namespace Chronokeep.Test.UI
             Assert.Empty(Chips(e));
         }
 
+        [AvaloniaFact]
+        public async Task Bib_chip_import_works_after_picking_a_missed_column()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            BibChipAssociationWindow window = OpenBibChipImport(WriteCsv("chips.csv", "Bib,Tag", "1,1001"));
+            List<BibChipHeaderPart> rows = [.. Find<ListBox>(window, "HeaderListBox").Items.OfType<BibChipHeaderPart>()];
+            Find<ComboBox>(rows[0], "HeaderBox").SelectedIndex = 1;
+            Find<ComboBox>(rows[1], "HeaderBox").SelectedIndex = 0;
+            Click(Find<Button>(window, "Done"));
+            Assert.True(window.IsVisible);
+
+            Find<ComboBox>(rows[1], "HeaderBox").SelectedIndex = 2;
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+
+            Assert.Equal([("1", "1001")], Chips(e));
+        }
+
         private ImportLogWindow OpenLogImport(string path)
         {
             LogImporter importer = new(path);
