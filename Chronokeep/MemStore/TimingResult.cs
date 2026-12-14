@@ -30,6 +30,60 @@ namespace Chronokeep.MemStore
          * TimingResult Functions
          */
 
+        // Fills in what a result shows about its person, read, and place on the course. Caller must hold memStoreLock.
+        private static void FillResult(TimeResult tr)
+        {
+            string bib = "", linkedName = "";
+            int type = Constants.Timing.DISTANCE_TYPE_NORMAL;
+            if (participants.TryGetValue(tr.EventSpecificId, out Participant? p))
+            {
+                bib = p.Bib;
+                tr.SetParticipant(p);
+                if (distances.TryGetValue(p.EventSpecific.DistanceIdentifier, out Distance? distance))
+                {
+                    type = distance.Type;
+                    if (distance.LinkedDistance != Constants.Timing.DISTANCE_NO_LINKED_ID && distances.TryGetValue(distance.LinkedDistance, out Distance? linked))
+                    {
+                        linkedName = linked.Name;
+                    }
+                }
+            }
+            else
+            {
+                tr.SetBlankParticipant();
+            }
+            tr.SetResultType(type);
+            tr.SetLinkedDistanceName(linkedName);
+            if (chipReads.TryGetValue(tr.ReadId, out ChipRead? chipRead))
+            {
+                if (p == null)
+                {
+                    bib = chipRead.Bib;
+                }
+                tr.SetChipRead(chipRead.ChipNumber, bib, chipRead.TimeSeconds, chipRead.TimeMilliseconds);
+            }
+            else
+            {
+                tr.SetChipRead("", bib, 0, 0);
+            }
+            tr.SetFinalValues(
+                locations,
+                segments,
+                distanceNameDict,
+                theEvent!
+            );
+        }
+
+        // Brings results in line with people, distances, locations, or segments that changed. Caller must hold memStoreLock.
+        private static void RefreshResults(HashSet<int>? people = null)
+        {
+            if (theEvent == null) return;
+            foreach (TimeResult tr in timingResults.Values.Where(tr => people == null || people.Contains(tr.EventSpecificId)))
+            {
+                FillResult(tr);
+            }
+        }
+
         public void AddTimingResult(TimeResult tr)
         {
             Log.D("MemStore", "AddTimingResult");
@@ -39,42 +93,7 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    string bib = "";
-                    if (participants.TryGetValue(tr.EventSpecificId, out Participant? p))
-                    {
-                        bib = p.Bib;
-                        tr.SetParticipant(p);
-                        if (distances.TryGetValue(p.EventSpecific.DistanceIdentifier, out Distance? distance))
-                        {
-                            tr.SetResultType(distance.Type);
-                            if (distance.LinkedDistance != Constants.Timing.DISTANCE_NO_LINKED_ID && distances.TryGetValue(distance.LinkedDistance, out Distance? linked))
-                            {
-                                tr.SetLinkedDistanceName(linked.Name);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        tr.SetBlankParticipant();
-                    }
-                    if (chipReads.TryGetValue(tr.ReadId, out ChipRead? chipRead))
-                    {
-                        if (bib.Length < 1)
-                        {
-                            bib = chipRead.Bib;
-                        }
-                        tr.SetChipRead(chipRead.ChipNumber, bib, chipRead.TimeSeconds, chipRead.TimeMilliseconds);
-                    }
-                    else
-                    {
-                        tr.SetChipRead("", bib, 0, 0);
-                    }
-                    tr.SetFinalValues(
-                        locations,
-                        segments,
-                        distanceNameDict,
-                        theEvent!
-                    );
+                    FillResult(tr);
                     timingResults[(tr.EventSpecificId, tr.LocationId, tr.Occurrence, tr.UnknownId)] = tr;
                 }
                 finally
@@ -100,42 +119,7 @@ namespace Chronokeep.MemStore
                 {
                     foreach (TimeResult tr in results)
                     {
-                        string bib = "";
-                        if (participants.TryGetValue(tr.EventSpecificId, out Participant? p))
-                        {
-                            bib = p.Bib;
-                            tr.SetParticipant(p);
-                            if (distances.TryGetValue(p.EventSpecific.DistanceIdentifier, out Distance? distance))
-                            {
-                                tr.SetResultType(distance.Type);
-                                if (distance.LinkedDistance != Constants.Timing.DISTANCE_NO_LINKED_ID && distances.TryGetValue(distance.LinkedDistance, out Distance? linked))
-                                {
-                                    tr.SetLinkedDistanceName(linked.Name);
-                                }
-                            }
-                        }
-                        else
-                        {
-                            tr.SetBlankParticipant();
-                        }
-                        if (chipReads.TryGetValue(tr.ReadId, out ChipRead? chipRead))
-                        {
-                            if (bib.Length < 1)
-                            {
-                                bib = chipRead.Bib;
-                            }
-                            tr.SetChipRead(chipRead.ChipNumber, bib, chipRead.TimeSeconds, chipRead.TimeMilliseconds);
-                        }
-                        else
-                        {
-                            tr.SetChipRead("", bib, 0, 0);
-                        }
-                        tr.SetFinalValues(
-                            locations,
-                            segments,
-                            distanceNameDict,
-                            theEvent!
-                        );
+                        FillResult(tr);
                         timingResults[(tr.EventSpecificId, tr.LocationId, tr.Occurrence, tr.UnknownId)] = tr;
                     }
                 }

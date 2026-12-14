@@ -29,7 +29,7 @@ namespace Chronokeep.Test.UI
         {
             Event theEvent = AddEvent(makeCurrent: true);
             Distance distance = AddDistance(theEvent.Identifier);
-            Participant ann = AddParticipant(theEvent.Identifier, distance, "1", first: "Ann", last: "Alpha");
+            Participant ann = AddParticipant(theEvent.Identifier, distance, "1", first: "Ann", last: "Alpha", division: "Open");
             Db.AddChipReads([NewRead(theEvent.Identifier, "1001", 60)]);
             Db.AddTimingResults([new(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, ann.EventSpecific.Identifier,
                 TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1500, 0, "", 1500, 0,

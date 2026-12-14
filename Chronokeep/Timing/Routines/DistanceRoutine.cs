@@ -140,7 +140,13 @@ namespace Chronokeep.Timing.Routines
                             {
                                 bLastReads = (read, 0);
                             }
-                            bibLastReadDictionary[(read.Bib, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, bLastReads.Occurrence + 1));
+                            // Someone who crossed the finish but did not finish has no result for it, so nothing after it counts either.
+                            int occurrence = Constants.Timing.LOCATION_FINISH == read.LocationId
+                                && dictionary.ParticipantBibDictionary.TryGetValue(read.Bib, out Participant? finisher)
+                                && dictionary.DistanceDictionary.TryGetValue(finisher.EventSpecific.DistanceIdentifier, out Distance? finished)
+                                ? FinishOccurrence(finished, dictionary)
+                                : bLastReads.Occurrence + 1;
+                            bibLastReadDictionary[(read.Bib, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, occurrence));
                             break;
                         }
                         case Constants.Timing.CHIPREAD_STATUS_STARTTIME when
@@ -313,6 +319,11 @@ namespace Chronokeep.Timing.Routines
                             );
                             startTimes[startResult.Identifier] = startResult;
                             newResults.Add(startResult);
+                            if (part != null)
+                            {
+                                // Anywhere they were read before this was before they started.
+                                lastSeen[part.EventSpecific.Identifier] = startResult;
+                            }
                             if (part is { Status: Constants.Timing.EVENTSPECIFIC_UNKNOWN }
                                 && !bibDnfDictionary.ContainsKey(bib))
                             {
@@ -572,7 +583,7 @@ namespace Chronokeep.Timing.Routines
             {
                 (long startSeconds, int startMilliseconds) = dictionary.DistanceStartDict[0];
                 long maxStartSeconds = startSeconds + theEvent.StartWindow;
-                TimeResult? startResult = null;
+                TimeResult? startResult = startTimes.GetValueOrDefault(TimeResult.ChipToIdentifier(chip));
                 foreach (ChipRead read in chipReadPairs[chip].Where(read => Constants.Timing.CHIPREAD_STATUS_NONE == read.Status))
                 {
                     // Check if we're before the start time.

@@ -128,45 +128,9 @@ namespace Chronokeep.Network
                 finishResults.Clear();
                 finishDictionary.Clear();
                 participantResults.Clear();
-                // People removed from the event aren't shown.
-                foreach (TimeResult r in database.GetTimingResults(theEvent!.Identifier).Where(r => !r.Removed))
-                {
-                    if (!finishDictionary.TryGetValue(r.Bib, out TimeResult? finRes) || finRes.SystemTime.CompareTo(r.SystemTime) < 0)
-                    {
-                        finishDictionary[r.Bib] = r;
-                    }
-                    if (!participantResults.TryGetValue(r.Bib, out List<TimeResult>? pResList))
-                    {
-                        pResList = [];
-                        participantResults[r.Bib] = pResList;
-                    }
-                    pResList.Add(r);
-                }
                 distanceDictionary.Clear();
                 distanceStarts.Clear();
-                bool started = theEvent.StartSeconds >= 0 && EventDates.TryParse(theEvent.Date, out _);
-                DateTime gun = started ? EventDates.Parse(theEvent.Date).Date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds) : default;
-                List<Distance> distances = database.GetDistances(theEvent.Identifier);
-                foreach (Distance d in distances.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID))
-                {
-                    distanceDictionary.Add(d.Name, d);
-                    if (started)
-                    {
-                        // The start offset of a backyard ultra is its interval.
-                        distanceStarts[d.Identifier] = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
-                            ? gun
-                            : gun.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
-                    }
-                }
-                finishResults.AddRange(finishDictionary.Values);
-                finishResults.RemoveAll(r => string.IsNullOrEmpty(r.Bib));
-                finishResults.RemoveAll(r => r.DistanceName.Length < 1);
-                DateTime raceStart = DateTime.SpecifyKind(started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : DateTime.Today, DateTimeKind.Local);
-                resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
-                // clear response caches whenever we update information
-                resultsDataCache = null;
                 announcerCache.Clear();
-                announcerGeneration++;
                 participantCache.Clear();
                 printableCache.Clear();
                 emailCache.Clear();
@@ -175,30 +139,12 @@ namespace Chronokeep.Network
                 NumberAgeGroupParticipants.Clear();
                 participantDictionary.Clear();
                 participantBibDictionary.Clear();
-                foreach (Participant p in database.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
+                resultsDataCache = null;
+                announcerGeneration++;
+                // With no event open (it was deleted, say) there's nothing to show.
+                if (theEvent != null)
                 {
-                    participantDictionary[p.Identifier.ToString()] = p;
-                    participantBibDictionary.TryAdd(p.Bib, p);
-                    if (p.EventSpecific.IsRemoved) continue;
-                    // Results are grouped by the main distance, so people in a linked distance count toward it.
-                    Distance? personDistance = distances.Find(d => d.Identifier == p.EventSpecific.DistanceIdentifier);
-                    Distance? mainDistance = distances.Find(d => d.Identifier == personDistance?.LinkedDistance) ?? personDistance;
-                    string distanceName = mainDistance?.Name ?? p.Distance;
-                    if (!NumberOverallParticipants.TryGetValue(distanceName, out int ov))
-                    {
-                        ov = 0;
-                    }
-                    NumberOverallParticipants[distanceName] = ov + 1;
-                    if (!NumberGenderParticipants.TryGetValue((distanceName, p.Gender), out int gnd))
-                    {
-                        gnd = 0;
-                    }
-                    NumberGenderParticipants[(distanceName, p.Gender)] = gnd + 1;
-                    if (!NumberAgeGroupParticipants.TryGetValue((distanceName, p.Gender, p.EventSpecific.AgeGroupName), out int ag))
-                    {
-                        ag = 0;
-                    }
-                    NumberAgeGroupParticipants[(distanceName, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
+                    LoadEventInformation(theEvent);
                 }
                 apiDictionary.Clear();
                 foreach (ApiObject api in database.GetAllApi())
@@ -213,6 +159,69 @@ namespace Chronokeep.Network
             // Tell open results pages to fetch the results again.
             Interlocked.Increment(ref resultsGeneration);
             Interlocked.Exchange(ref resultsChanged, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+        }
+
+        // Loads everyone, their results, and the distances of the event. Caller must hold infoLock and have cleared what was loaded before.
+        private void LoadEventInformation(Event theEvent)
+        {
+            // People removed from the event aren't shown.
+            foreach (TimeResult r in database!.GetTimingResults(theEvent.Identifier).Where(r => !r.Removed))
+            {
+                if (!finishDictionary.TryGetValue(r.Bib, out TimeResult? finRes) || finRes.SystemTime.CompareTo(r.SystemTime) < 0)
+                {
+                    finishDictionary[r.Bib] = r;
+                }
+                if (!participantResults.TryGetValue(r.Bib, out List<TimeResult>? pResList))
+                {
+                    pResList = [];
+                    participantResults[r.Bib] = pResList;
+                }
+                pResList.Add(r);
+            }
+            bool started = theEvent.StartSeconds >= 0 && EventDates.TryParse(theEvent.Date, out _);
+            DateTime gun = started ? EventDates.Parse(theEvent.Date).Date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds) : default;
+            List<Distance> distances = database!.GetDistances(theEvent.Identifier);
+            foreach (Distance d in distances.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID))
+            {
+                distanceDictionary.Add(d.Name, d);
+                if (started)
+                {
+                    // The start offset of a backyard ultra is its interval.
+                    distanceStarts[d.Identifier] = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+                        ? gun
+                        : gun.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
+                }
+            }
+            finishResults.AddRange(finishDictionary.Values);
+            finishResults.RemoveAll(r => string.IsNullOrEmpty(r.Bib));
+            finishResults.RemoveAll(r => r.DistanceName.Length < 1);
+            DateTime raceStart = DateTime.SpecifyKind(started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : DateTime.Today, DateTimeKind.Local);
+            resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
+            foreach (Participant p in database!.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
+            {
+                participantDictionary[p.Identifier.ToString()] = p;
+                participantBibDictionary.TryAdd(p.Bib, p);
+                if (p.EventSpecific.IsRemoved) continue;
+                // Results are grouped by the main distance, so people in a linked distance count toward it.
+                Distance? personDistance = distances.Find(d => d.Identifier == p.EventSpecific.DistanceIdentifier);
+                Distance? mainDistance = distances.Find(d => d.Identifier == personDistance?.LinkedDistance) ?? personDistance;
+                string distanceName = mainDistance?.Name ?? p.Distance;
+                if (!NumberOverallParticipants.TryGetValue(distanceName, out int ov))
+                {
+                    ov = 0;
+                }
+                NumberOverallParticipants[distanceName] = ov + 1;
+                if (!NumberGenderParticipants.TryGetValue((distanceName, p.Gender), out int gnd))
+                {
+                    gnd = 0;
+                }
+                NumberGenderParticipants[(distanceName, p.Gender)] = gnd + 1;
+                if (!NumberAgeGroupParticipants.TryGetValue((distanceName, p.Gender, p.EventSpecific.AgeGroupName), out int ag))
+                {
+                    ag = 0;
+                }
+                NumberAgeGroupParticipants[(distanceName, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
+            }
         }
 
         // The finish to show on a certificate or in an email. Someone who didn't finish doesn't have one. Events with laps
@@ -409,7 +418,11 @@ namespace Chronokeep.Network
                 answer = true;
                 printable = printable[6..];
                 // A bib's certificate (HtmlPrintableTemplate), or with no bib, the page to find someone's certificate.
-                if (printable.Length > 0)
+                if (printable.Length > 0 && theEvent == null)
+                {
+                    answer = false;
+                }
+                else if (printable.Length > 0)
                 {
                     if (!infoLock.TryEnter(3000))
                     {
@@ -473,7 +486,7 @@ namespace Chronokeep.Network
                     }
                 }
             }
-            else if (partBib.Length > 0)
+            else if (partBib.Length > 0 && theEvent != null)
             {
                 answer = true;
                 // Serve up HtmlParticipantTemplate

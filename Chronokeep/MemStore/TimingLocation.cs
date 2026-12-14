@@ -44,6 +44,9 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0 && !locations.ContainsKey(tp.Identifier))
                     {
                         locations[tp.Identifier] = tp.Clone();
+                        // It can have the id of a location that was removed, and reads made there are now its reads.
+                        UpdateReadBibs();
+                        RefreshResults();
                     }
                 }
                 finally
@@ -72,9 +75,11 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent != null && tp.EventIdentifier == theEvent.Identifier && tp.Identifier > 0)
                         {
-                            locations[tp.Identifier] = tp.Clone();
+                            locations.TryAdd(tp.Identifier, tp.Clone());
                         }
                     }
+                    UpdateReadBibs();
+                    RefreshResults();
                 }
                 finally
                 {
@@ -215,6 +220,8 @@ namespace Chronokeep.MemStore
                     if (locations.TryGetValue(tp.Identifier, out TimingLocation? loc))
                     {
                         loc.CopyFrom(tp);
+                        UpdateReadBibs();
+                        RefreshResults();
                     }
                 }
                 finally
@@ -236,6 +243,8 @@ namespace Chronokeep.MemStore
             {
                 segments.Remove(id);
             }
+            UpdateReadBibs();
+            RefreshResults();
         }
     }
 }

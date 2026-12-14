@@ -63,6 +63,11 @@ namespace Chronokeep.Test.Timing
         internal IMainWindow Window { get; }
         internal FakeMainWindow FakeWindow { get; }
 
+        /// <summary>What the routines score, and where the helpers below add their rows.</summary>
+        internal virtual IdbInterface ScoringDb => Db;
+
+        internal override IdbInterface HelperDb => ScoringDb;
+
         protected RoutineTestBase()
         {
             Window = FakeMainWindow.Create(out FakeMainWindow fake);
@@ -83,10 +88,10 @@ namespace Chronokeep.Test.Timing
                 FinishMaxOccurrences = 1,
             };
             configure?.Invoke(e);
-            e.Identifier = Db.AddEvent(e);
-            Db.UpdateEvent(e);
-            Db.SetCurrentEvent(e.Identifier);
-            TheEvent = Db.GetEvent(e.Identifier)!;
+            e.Identifier = ScoringDb.AddEvent(e);
+            ScoringDb.UpdateEvent(e);
+            ScoringDb.SetCurrentEvent(e.Identifier);
+            TheEvent = ScoringDb.GetEvent(e.Identifier)!;
             return TheEvent;
         }
 
@@ -94,9 +99,9 @@ namespace Chronokeep.Test.Timing
         {
             Distance d = new(name, TheEvent.Identifier) { DistanceValue = 3.1 };
             configure?.Invoke(d);
-            d.Identifier = Db.AddDistance(d);
-            Db.UpdateDistance(d);
-            return Db.GetDistance(d.Identifier)!;
+            d.Identifier = ScoringDb.AddDistance(d);
+            ScoringDb.UpdateDistance(d);
+            return ScoringDb.GetDistance(d.Identifier)!;
         }
 
         /// <summary>Adds a runner and links chip "C{bib}" to their bib.</summary>
@@ -104,7 +109,7 @@ namespace Chronokeep.Test.Timing
             string birthday = "01/02/1990", string division = "")
         {
             Participant p = AddParticipant(TheEvent.Identifier, d, bib, first, $"Bib{bib}", birthday, gender, division);
-            Db.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = bib, Chip = Chip(bib) }]);
+            ScoringDb.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = bib, Chip = Chip(bib) }]);
             return p;
         }
 
@@ -114,7 +119,7 @@ namespace Chronokeep.Test.Timing
         internal ChipRead ReadAt(string chip, double secondsAfterGun, int location = TimingConstants.LOCATION_FINISH)
         {
             ChipRead read = new(TheEvent.Identifier, location, chip, Gun.AddSeconds(secondsAfterGun));
-            read.ReadId = Db.AddChipRead(read);
+            read.ReadId = ScoringDb.AddChipRead(read);
             return read;
         }
 
@@ -122,7 +127,7 @@ namespace Chronokeep.Test.Timing
         internal ChipRead ManualAt(string bib, double secondsAfterGun, int status, int location = TimingConstants.LOCATION_FINISH)
         {
             ChipRead read = new(TheEvent.Identifier, location, bib, Gun.AddSeconds(secondsAfterGun), status);
-            read.ReadId = Db.AddChipRead(read);
+            read.ReadId = ScoringDb.AddChipRead(read);
             return read;
         }
 
@@ -131,7 +136,7 @@ namespace Chronokeep.Test.Timing
         {
             Type workerType = typeof(TimingWorker);
             object worker = workerType.GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance,
-                [typeof(IMainWindow), typeof(IdbInterface)])!.Invoke([Window, Db]);
+                [typeof(IMainWindow), typeof(IdbInterface)])!.Invoke([Window, ScoringDb]);
             TimingDictionary dictionary = (TimingDictionary)workerType
                 .GetField("Dictionary", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
             workerType.GetMethod("RecalculateDictionaries", BindingFlags.NonPublic | BindingFlags.Instance)!
@@ -143,11 +148,11 @@ namespace Chronokeep.Test.Timing
         private TimingDictionary DictionaryForPass()
         {
             TimingDictionary dictionary = BuildDictionary();
-            if (Rescore.Needed(TheEvent, Db, dictionary))
+            if (Rescore.Needed(TheEvent, ScoringDb, dictionary))
             {
-                Db.ResetTimingResultsEvent(TheEvent.Identifier);
+                ScoringDb.ResetTimingResultsEvent(TheEvent.Identifier);
                 dictionary = BuildDictionary();
-                Assert.False(Rescore.Needed(TheEvent, Db, dictionary), "Resetting the event didn't stop it needing to be scored again.");
+                Assert.False(Rescore.Needed(TheEvent, ScoringDb, dictionary), "Resetting the event didn't stop it needing to be scored again.");
             }
             return dictionary;
         }
@@ -156,13 +161,14 @@ namespace Chronokeep.Test.Timing
         internal void ProcessDistance()
         {
             TimingDictionary dictionary = DictionaryForPass();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
+            List<TimeResult> scored = [];
+            if (ScoringDb.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, ScoringDb, dictionary))
             {
-                Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+                scored.AddRange(Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, ScoringDb, dictionary, Window));
             }
-            if (Db.UnprocessedResultsExist(TheEvent.Identifier))
+            if (ScoringDb.UnprocessedResultsExist(TheEvent.Identifier) || TimingWorker.NeedsPlacing(scored))
             {
-                Chronokeep.Timing.Routines.DistanceRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+                Chronokeep.Timing.Routines.DistanceRoutine.ProcessPlacements(TheEvent, ScoringDb, dictionary);
             }
         }
 
@@ -170,14 +176,15 @@ namespace Chronokeep.Test.Timing
         internal void ProcessTime()
         {
             TimingDictionary dictionary = DictionaryForPass();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
+            List<TimeResult> scored = [];
+            if (ScoringDb.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, ScoringDb, dictionary))
             {
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+                scored.AddRange(Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, ScoringDb, dictionary, Window));
             }
-            if (Db.UnprocessedResultsExist(TheEvent.Identifier))
+            if (ScoringDb.UnprocessedResultsExist(TheEvent.Identifier) || TimingWorker.NeedsPlacing(scored))
             {
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessLapTimes(TheEvent, Db);
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessLapTimes(TheEvent, ScoringDb);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessPlacements(TheEvent, ScoringDb, dictionary);
             }
         }
 
@@ -185,16 +192,17 @@ namespace Chronokeep.Test.Timing
         internal void ProcessMixed()
         {
             TimingDictionary dictionary = DictionaryForPass();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
+            List<TimeResult> scored = [];
+            if (ScoringDb.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, ScoringDb, dictionary))
             {
-                Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+                scored.AddRange(Chronokeep.Timing.Routines.DistanceRoutine.ProcessRace(TheEvent, ScoringDb, dictionary, Window));
+                scored.AddRange(Chronokeep.Timing.Routines.TimeRoutine.ProcessRace(TheEvent, ScoringDb, dictionary, Window));
             }
-            if (Db.UnprocessedResultsExist(TheEvent.Identifier))
+            if (ScoringDb.UnprocessedResultsExist(TheEvent.Identifier) || TimingWorker.NeedsPlacing(scored))
             {
-                Chronokeep.Timing.Routines.DistanceRoutine.ProcessPlacements(TheEvent, Db, dictionary);
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessLapTimes(TheEvent, Db);
-                Chronokeep.Timing.Routines.TimeRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+                Chronokeep.Timing.Routines.DistanceRoutine.ProcessPlacements(TheEvent, ScoringDb, dictionary);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessLapTimes(TheEvent, ScoringDb);
+                Chronokeep.Timing.Routines.TimeRoutine.ProcessPlacements(TheEvent, ScoringDb, dictionary);
             }
         }
 
@@ -202,17 +210,18 @@ namespace Chronokeep.Test.Timing
         internal void ProcessBackyard()
         {
             TimingDictionary dictionary = DictionaryForPass();
-            if (Db.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, Db, dictionary))
+            List<TimeResult> scored = [];
+            if (ScoringDb.UnprocessedReadsExist(TheEvent.Identifier) || Rescore.Unscored(TheEvent, ScoringDb, dictionary))
             {
-                Chronokeep.Timing.Routines.BackyardUltraRoutine.ProcessRace(TheEvent, Db, dictionary, Window);
+                scored.AddRange(Chronokeep.Timing.Routines.BackyardUltraRoutine.ProcessRace(TheEvent, ScoringDb, dictionary, Window));
             }
-            if (Db.UnprocessedResultsExist(TheEvent.Identifier))
+            if (ScoringDb.UnprocessedResultsExist(TheEvent.Identifier) || TimingWorker.NeedsPlacing(scored))
             {
-                Chronokeep.Timing.Routines.BackyardUltraRoutine.ProcessPlacements(TheEvent, Db, dictionary);
+                Chronokeep.Timing.Routines.BackyardUltraRoutine.ProcessPlacements(TheEvent, ScoringDb, dictionary);
             }
         }
 
-        internal List<TimeResult> Results() => Db.GetTimingResults(TheEvent.Identifier);
+        internal List<TimeResult> Results() => ScoringDb.GetTimingResults(TheEvent.Identifier);
 
         internal List<TimeResult> LapsFor(string bib)
             => [.. Results().Where(r => r.Bib == bib && r.SegmentId == TimingConstants.SEGMENT_FINISH).OrderBy(r => r.Occurrence)];
@@ -220,8 +229,8 @@ namespace Chronokeep.Test.Timing
         internal TimeResult FinishFor(string bib)
             => Assert.Single(Results(), r => r.Bib == bib && r.SegmentId == TimingConstants.SEGMENT_FINISH);
 
-        internal ChipRead ReadById(int readId) => Assert.Single(Db.GetChipReads(TheEvent.Identifier), r => r.ReadId == readId);
+        internal ChipRead ReadById(int readId) => Assert.Single(ScoringDb.GetChipReads(TheEvent.Identifier), r => r.ReadId == readId);
 
-        internal Participant Runner(string bib) => Db.GetParticipantBib(TheEvent.Identifier, bib)!;
+        internal Participant Runner(string bib) => ScoringDb.GetParticipantBib(TheEvent.Identifier, bib)!;
     }
 }

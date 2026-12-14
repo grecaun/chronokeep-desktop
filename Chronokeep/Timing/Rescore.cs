@@ -66,6 +66,20 @@ namespace Chronokeep.Timing
                     lastScored[person] = read.Time;
                 }
             }
+            // In a backyard ultra a DNF goes on the first hour someone didn't complete, so a read from before it can move it.
+            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
+                && reads.Exists(x => Constants.Timing.CHIPREAD_STATUS_DNF == x.Status))
+            {
+                HashSet<string> droppedOut = [.. database.GetTimingResults(theEvent.Identifier).Where(x => x.IsDnf()).Select(x => x.UnknownId)];
+                foreach (ChipRead read in reads.Where(x => Constants.Timing.CHIPREAD_STATUS_DNF == x.Status))
+                {
+                    string person = Identifier(read);
+                    if (droppedOut.Contains(person) && (!lastScored.TryGetValue(person, out DateTime last) || last < read.Time))
+                    {
+                        lastScored[person] = read.Time;
+                    }
+                }
+            }
             Dictionary<string, ChipRead> dnfs = [];
             HashSet<string> dnss = [];
             foreach (ChipRead read in reads)

@@ -257,6 +257,8 @@ namespace Chronokeep.MemStore
                     {
                         theEvent.CopyAll(anEvent);
                         SetBuiltInLocations();
+                        UpdateReadBibs();
+                        RefreshResults();
                     }
                     foreach (Event ev in allEvents.Where(ev => ev.Identifier == anEvent.Identifier))
                     {

@@ -619,7 +619,9 @@
                 showAge = true;
             }
         }
-        const shown = visible(latestByBib(results, (next, current) => current.seconds < next.seconds), onlyAgeGroup)
+        // Someone's finish is the one to show, then their latest read. A DNF or DNS is a finish without a time.
+        const later = (next, current) => next.finish !== current.finish ? next.finish : current.seconds < next.seconds;
+        const shown = visible(latestByBib(results, later), onlyAgeGroup)
             .sort((a, b) => compareDistance(a, b, sortBy, rankByChip));
         const chipColumn = oneTime ? 'hidden' : 'overflow-hidden-lg col-lg text-center';
         const ageColumn = showAge ? 'overflow-hidden-lg col-sm text-center' : 'hidden';
@@ -801,17 +803,23 @@
     function sortedAgeGroups() {
         const groups = new Set();
         for (const result of allResults()) {
-            groups.add(result.age_group);
+            // People without an age group aren't a group of their own.
+            if (result.age_group.trim().length > 0) {
+                groups.add(result.age_group);
+            }
         }
-        return Array.from(groups).sort((g1, g2) => {
-            if (g1.includes('Under') || g2.includes('Over')) {
+        // Groups with their own names go last, by name.
+        const order = group => {
+            if (group.startsWith('Under')) {
                 return -1;
             }
-            if (g2.includes('Under') || g1.includes('Over')) {
-                return 1;
+            if (group.startsWith('Over')) {
+                return 1000;
             }
-            return Number(g1.split('-')[0]) - Number(g2.split('-')[0]);
-        });
+            const start = parseInt(group, 10);
+            return Number.isNaN(start) ? 2000 : start;
+        };
+        return Array.from(groups).sort((g1, g2) => order(g1) - order(g2) || g1.localeCompare(g2));
     }
 
     /** The sort menu: ranking, gender, age group, then one entry for each age group to show only it. */

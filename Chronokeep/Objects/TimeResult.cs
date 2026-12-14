@@ -337,6 +337,7 @@ namespace Chronokeep.Objects
             AgeGroupId = p.EventSpecific.AgeGroupId;
             ageGroupName = p.EventSpecific.AgeGroupName;
             Birthday = p.Birthdate;
+            Division = p.EventSpecific.Division;
         }
 
         public void SetBlankParticipant()
@@ -352,6 +353,7 @@ namespace Chronokeep.Objects
             AgeGroupId = -1;
             ageGroupName = "";
             Birthday = "";
+            Division = "";
             LinkedDistanceName = "";
         }
 
@@ -385,17 +387,19 @@ namespace Chronokeep.Objects
             )
         {
             LocationName = locations.TryGetValue(LocationId, out TimingLocation? loc) ? loc.Name : "Unknown";
+            // Set once it's worked out, since pages and uploads can read it while results are brought up to date.
+            string name;
             switch (SegmentId)
             {
                 case Constants.Timing.SEGMENT_FINISH:
-                    SegmentName = "Finish ";
+                    name = "Finish ";
                     break;
                 case Constants.Timing.SEGMENT_START:
-                    SegmentName = "Start ";
+                    name = "Start ";
                     break;
                 default:
                 {
-                    SegmentName = segments.TryGetValue(SegmentId, out Segment? seg) ? $"{seg.Name} " : "";
+                    name = segments.TryGetValue(SegmentId, out Segment? seg) ? $"{seg.Name} " : "";
                     break;
                 }
             }
@@ -409,7 +413,7 @@ namespace Chronokeep.Objects
             {
                 case Constants.Timing.EVENT_TYPE_TIME when Constants.Timing.SEGMENT_FINISH == SegmentId:
                 {
-                    SegmentName = lapDistance != null
+                    name = lapDistance != null
                         ? string.Format("{1:0.##} {2} - Lap {0}", Lap, lapDistance.DistanceValue * Lap, Distances.DistanceString(lapDistance.DistanceUnit))
                         : $"Lap {Lap}";
                     break;
@@ -426,11 +430,11 @@ namespace Chronokeep.Objects
                             double into = lapDistance != null && lapDistance.DistanceUnit == oSeg.DistanceUnit && oSeg.CumulativeDistance < lapDistance.DistanceValue
                                 ? (Lap - 1) * lapDistance.DistanceValue + oSeg.CumulativeDistance
                                 : oSeg.CumulativeDistance * Lap;
-                            SegmentName = $"{into:0.##} {Distances.DistanceString(oSeg.DistanceUnit)} - {SegmentName}{Lap}";
+                            name = $"{into:0.##} {Distances.DistanceString(oSeg.DistanceUnit)} - {name}{Lap}";
                         }
                         else
                         {
-                            SegmentName = $"{SegmentName.Trim()} {Lap}";
+                            name = $"{name.Trim()} {Lap}";
                         }
                     }
 
@@ -439,7 +443,7 @@ namespace Chronokeep.Objects
                 case Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA:
                 {
                     int hour = (Occurrence / 2) + 1;
-                    SegmentName = SegmentId switch
+                    name = SegmentId switch
                     {
                         Constants.Timing.SEGMENT_FINISH when lapDistance != null => string.Format(
                             "{1:0.##} {2} - Hour {0}", hour, lapDistance.DistanceValue * hour,
@@ -447,8 +451,8 @@ namespace Chronokeep.Objects
                         Constants.Timing.SEGMENT_FINISH => $"Hour {hour}",
                         Constants.Timing.SEGMENT_START => $"Start {hour}",
                         // Points on the course are named for the hour they're in.
-                        _ when Loop > 0 => $"{SegmentName.Trim()} {Loop}",
-                        _ => SegmentName
+                        _ when Loop > 0 => $"{name.Trim()} {Loop}",
+                        _ => name
                     };
 
                     break;
@@ -458,12 +462,12 @@ namespace Chronokeep.Objects
                     // Points inside a loop are named for the time through the loop they're from.
                     if (Loop > 0 && Constants.Timing.SEGMENT_FINISH != SegmentId && Constants.Timing.SEGMENT_START != SegmentId)
                     {
-                        SegmentName = $"{SegmentName.Trim()} {Loop}";
+                        name = $"{name.Trim()} {Loop}";
                     }
                     break;
                 }
             }
-            SegmentName = SegmentName.Trim();
+            SegmentName = name.Trim();
             distanceCompleted = FindDistanceCompleted(segments, lapDistance);
             theEvent = iEvent;
         }

@@ -30,7 +30,7 @@ namespace Chronokeep.MemStore
          * BibChipAssociation Functions
          */
 
-        // Brings every read's bib and name in line with the chips assigned now. Caller must hold memStoreLock.
+        // Brings every read's bib, name, and location in line with what's saved now. Caller must hold memStoreLock.
         private static void UpdateReadBibs()
         {
             Dictionary<string, Participant> bibPartDict = [];
@@ -42,6 +42,7 @@ namespace Chronokeep.MemStore
             {
                 cr.ChipBib = chipToBibAssociations.TryGetValue(cr.ChipNumber, out BibChipAssociation? bc) ? bc.Bib : Constants.Timing.CHIPREAD_DUMMYBIB;
                 cr.Name = bibPartDict.TryGetValue(cr.Bib, out Participant? p) ? $"{p.FirstName} {p.LastName}".Trim() : "";
+                cr.LocationName = locations.TryGetValue(cr.LocationId, out TimingLocation? loc) ? loc.Name : "";
             }
         }
 

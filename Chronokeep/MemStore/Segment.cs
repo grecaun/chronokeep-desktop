@@ -42,7 +42,9 @@ namespace Chronokeep.MemStore
                     seg.Identifier = output;
                     if (theEvent != null && seg.EventId == theEvent.Identifier && seg.Identifier > 0)
                     {
-                        segments[seg.Identifier] = seg.Clone();
+                        // A spot already in use returns the segment that has it, which keeps its own values.
+                        segments.TryAdd(seg.Identifier, seg.Clone());
+                        RefreshResults();
                     }
                 }
                 finally
@@ -71,9 +73,10 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent != null && seg.EventId == theEvent.Identifier && seg.Identifier > 0)
                         {
-                            segments[seg.Identifier] = seg.Clone();
+                            segments.TryAdd(seg.Identifier, seg.Clone());
                         }
                     }
+                    RefreshResults();
                 }
                 finally
                 {
@@ -203,6 +206,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     segments.Remove(seg.Identifier);
+                    RefreshResults();
                 }
                 finally
                 {
@@ -226,6 +230,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     segments.Remove(identifier);
+                    RefreshResults();
                 }
                 finally
                 {
@@ -252,6 +257,7 @@ namespace Chronokeep.MemStore
                     {
                         segments.Remove(s.Identifier);
                     }
+                    RefreshResults();
                 }
                 finally
                 {
@@ -277,6 +283,7 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
                         segments.Clear();
+                        RefreshResults();
                     }
                 }
                 finally
@@ -309,6 +316,7 @@ namespace Chronokeep.MemStore
                     if (segments.TryGetValue(seg.Identifier, out Segment? oldSeg))
                     {
                         oldSeg.CopyFrom(seg);
+                        RefreshResults();
                     }
                 }
                 finally
@@ -351,6 +359,7 @@ namespace Chronokeep.MemStore
                             oldSeg.CopyFrom(s);
                         }
                     }
+                    RefreshResults();
                 }
                 finally
                 {

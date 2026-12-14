@@ -80,6 +80,20 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task Pages_ShowNothingOnceTheEventIsDeleted()
+        {
+            Db.RemoveEvent(theEvent.Identifier);
+            server.UpdateInformation();
+
+            JsonElement data = await ResultsData();
+            Assert.Equal(JsonValueKind.Null, data.GetProperty("event").ValueKind);
+            Assert.Empty(data.GetProperty("results").EnumerateObject());
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("part/1")).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("print/1")).Status);
+            Assert.Equal(HttpStatusCode.OK, (await Get("announcer/data")).Status);
+        }
+
+        [Fact]
         public async Task ResultsPage_IsThePageThatFetchesTheResults()
         {
             foreach (string path in new[] { "", "results.htm", "results.html" })

@@ -732,8 +732,8 @@ namespace Chronokeep.Timing.Routines
                 raceResults[(startTime.Identifier, 0)] = startTime;
             }
             List<TimeResult> laps = database.GetSegmentTimes(theEvent.Identifier, Constants.Timing.SEGMENT_FINISH);
-            // DNSs aren't laps.
-            laps.RemoveAll(x => x.IsDns());
+            // DNFs and DNSs aren't laps.
+            laps.RemoveAll(x => x.IsDnf() || x.IsDns());
             laps.Sort((x1, x2) => x1.Identifier.Equals(x2.Identifier) ? x1.Occurrence.CompareTo(x2.Occurrence) : string.Compare(x1.Identifier, x2.Identifier, StringComparison.Ordinal));
             // A lap can be more than one crossing of the finish, so a lap's time is from the lap before it.
             TimeResult? previousLap = null;

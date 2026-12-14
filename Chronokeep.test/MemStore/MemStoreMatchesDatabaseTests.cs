@@ -72,6 +72,104 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
+        public void Renaming_or_removing_a_location_shows_on_its_reads_and_results()
+        {
+            Setup();
+            TimingLocation aid = new(ev.Identifier, "Aid");
+            aid.Identifier = Store.AddTimingLocation(aid);
+            Participant ann = Person("1", "Ann");
+            Store.AddChipReads([new ChipRead(ev.Identifier, aid.Identifier, "C1", new DateTime(2026, 6, 15, 8, 30, 0))]);
+            int readId = Store.GetChipReads(ev.Identifier)[0].ReadId;
+            Store.AddTimingResults([new(ev.Identifier, readId, ann.EventSpecific.Identifier, aid.Identifier, TC.SEGMENT_NONE, 1, 600, 0, "", 600, 0, DateTime.Now, "1", TC.TIMERESULT_STATUS_PROCESSED, "")]);
+
+            aid.Name = "Bridge";
+            Store.UpdateTimingLocation(aid);
+
+            Assert.Equal("Bridge", Store.GetChipReads(ev.Identifier)[0].LocationName);
+            Assert.Equal("Bridge", Store.GetTimingResults(ev.Identifier)[0].LocationName);
+
+            Store.RemoveTimingLocation(aid);
+
+            Assert.Equal("", Store.GetChipReads(ev.Identifier)[0].LocationName);
+        }
+
+        [Fact]
+        public void Renaming_a_segment_shows_on_its_results()
+        {
+            Setup();
+            Segment half = new(ev.Identifier, distance.Identifier, TC.LOCATION_FINISH, 1, 1, 1, 1, "Half", "", "");
+            half.Identifier = Store.AddSegment(half);
+            Participant ann = Person("1", "Ann");
+            Store.AddTimingResults([new(ev.Identifier, TC.TIMERESULT_DUMMYREAD, ann.EventSpecific.Identifier, TC.LOCATION_FINISH, half.Identifier, 1, 600, 0, "", 600, 0, DateTime.Now, "1", TC.TIMERESULT_STATUS_PROCESSED, "")]);
+
+            half.Name = "Halfway";
+            Store.UpdateSegment(half);
+
+            Assert.Equal("Halfway", Store.GetTimingResults(ev.Identifier)[0].SegmentName);
+        }
+
+        [Fact]
+        public void Changing_a_person_shows_on_their_results()
+        {
+            Setup();
+            Participant ann = Person("1", "Ann");
+            Store.AddTimingResults([Finish(ann, TC.TIMERESULT_DUMMYREAD)]);
+
+            Participant changed = NewParticipant(ev.Identifier, distance, "1", "Anne", division: "Masters");
+            changed.Identifier = ann.Identifier;
+            changed.EventSpecific.Identifier = ann.EventSpecific.Identifier;
+            Store.UpdateParticipants([changed]);
+
+            TimeResult result = Assert.Single(Store.GetTimingResults(ev.Identifier));
+            Assert.Equal("Anne", result.First);
+            Assert.Equal("Masters", result.Division);
+        }
+
+        [Fact]
+        public void Removing_a_person_takes_their_name_off_their_reads()
+        {
+            Setup();
+            Participant ann = Person("1", "Ann");
+            Store.AddChipReads([new ChipRead(ev.Identifier, TC.LOCATION_FINISH, "1", new DateTime(2026, 6, 15, 8, 30, 0), TC.CHIPREAD_STATUS_NONE)]);
+            Assert.Equal("Ann Runner", Store.GetChipReads(ev.Identifier)[0].Name);
+
+            Store.RemoveParticipantEntries([ann]);
+
+            Assert.Equal("", Store.GetChipReads(ev.Identifier)[0].Name);
+        }
+
+        [Fact]
+        public void Adding_a_segment_distance_or_location_that_is_already_there_keeps_whats_saved()
+        {
+            Setup();
+            Segment first = new(ev.Identifier, distance.Identifier, TC.LOCATION_FINISH, 1, 1, 1, 1, "First", "", "");
+            Store.AddSegment(first);
+            Store.AddSegment(new Segment(ev.Identifier, distance.Identifier, TC.LOCATION_FINISH, 1, 2, 2, 1, "Second", "", ""));
+            Store.AddDistance(new Distance(distance.Name, ev.Identifier) { DistanceValue = 99 });
+            Store.AddTimingLocations([new TimingLocation(-1, ev.Identifier, "Aid", 2, 10)]);
+            Store.AddTimingLocations([new TimingLocation(-1, ev.Identifier, "Aid", 5, 50)]);
+
+            Assert.Equal("First", Assert.Single(Store.GetSegments(ev.Identifier)).Name);
+            Assert.Equal(3.1, Assert.Single(Store.GetDistances(ev.Identifier)).DistanceValue);
+            Assert.Equal(2, Assert.Single(Store.GetTimingLocations(ev.Identifier)).MaxOccurrences);
+        }
+
+        [Fact]
+        public void Removing_a_distance_removes_its_peoples_results()
+        {
+            Setup();
+            Distance other = AddStoreDistance(ev.Identifier, "10K");
+            Participant ann = Person("1", "Ann");
+            Participant bob = AddStoreParticipant(ev.Identifier, other, "2", "Bob");
+            Store.AddTimingResults([Finish(ann, TC.TIMERESULT_DUMMYREAD), Finish(bob, TC.TIMERESULT_DUMMYREAD)]);
+
+            Store.RemoveDistance(other);
+
+            Assert.Equal("Ann", Assert.Single(Store.GetTimingResults(ev.Identifier)).First);
+            Assert.Equal("Ann", Assert.Single(Db.GetTimingResults(ev.Identifier)).First);
+        }
+
+        [Fact]
         public void Saving_an_event_to_a_file_copies_everything_and_leaves_the_open_event_alone()
         {
             // Another event first, so the ids in the file aren't the ids in the app.

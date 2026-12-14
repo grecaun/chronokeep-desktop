@@ -50,7 +50,7 @@ namespace Chronokeep.MemStore
             UpdateDistanceNames();
             foreach (int id in (from p in participants.Values where p.EventSpecific.DistanceIdentifier == identifier select p.EventSpecific.Identifier).ToList())
             {
-                participants.Remove(id);
+                RemoveCachedEntry(id);
             }
             foreach (int id in (from s in segments.Values where s.DistanceId == identifier select s.Identifier).ToList())
             {
@@ -58,6 +58,8 @@ namespace Chronokeep.MemStore
             }
             ageGroups.Remove(identifier);
             SetAgeGroups();
+            UpdateReadBibs();
+            RefreshResults();
         }
 
         public int AddDistance(Distance dist)
@@ -71,7 +73,8 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && dist.EventIdentifier == theEvent.Identifier && dist.Identifier > 0)
                     {
-                        distances[dist.Identifier] = dist.Clone();
+                        // A name already in use returns the distance that has it, which keeps its own values.
+                        distances.TryAdd(dist.Identifier, dist.Clone());
                         UpdateDistanceNames();
                     }
                 }
@@ -101,7 +104,7 @@ namespace Chronokeep.MemStore
                     {
                         if (theEvent == null || dist.EventIdentifier != theEvent.Identifier || dist.Identifier <= 0)
                             continue;
-                        distances[dist.Identifier] = dist.Clone();
+                        distances.TryAdd(dist.Identifier, dist.Clone());
                         UpdateDistanceNames();
                     }
                 }
@@ -264,13 +267,8 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    Dictionary<string, string> oldDistanceNameDict = new();
                     foreach (Distance old in distances.Values.Where(dist.Equals))
                     {
-                        if (!dist.Name.Equals(old.Name))
-                        {
-                            oldDistanceNameDict[old.Name] = dist.Name;
-                        }
                         old.Update(dist);
                     }
                     UpdateDistanceNames();
@@ -278,17 +276,7 @@ namespace Chronokeep.MemStore
                     {
                         p.EventSpecific.DistanceName = dist.Name;
                     }
-                    foreach (TimeResult res in timingResults.Values)
-                    {
-                        if (oldDistanceNameDict.TryGetValue(res.RealDistanceName, out string? newDistName))
-                        {
-                            res.RealDistanceName = newDistName;
-                        }
-                        if (res.LinkedDistanceName.Length > 0 && oldDistanceNameDict.TryGetValue(res.LinkedDistanceName, out string? newDistanceName))
-                        {
-                            res.LinkedDistanceName = newDistanceName;
-                        }
-                    }
+                    RefreshResults();
                 }
                 finally
                 {

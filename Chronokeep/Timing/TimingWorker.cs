@@ -750,6 +750,13 @@ namespace Chronokeep.Timing
             }
         }
 
+        /// <summary>
+        /// Checks for new results that aren't counted as unprocessed, since they can't be ranked by themselves, but still
+        /// get something: a DNF in a backyard ultra gets the person's place, and laps by an unknown chip get lap times.
+        /// </summary>
+        internal static bool NeedsPlacing(List<TimeResult> scored) =>
+            scored.Exists(x => Constants.Timing.SEGMENT_FINISH == x.SegmentId && (x.IsDnf() || TimeResult.IsNotKnown(x)));
+
         public void Run()
         {
             try
@@ -801,6 +808,7 @@ namespace Chronokeep.Timing
                             }
                         }
                         bool touched = false;
+                        List<TimeResult> scored = [];
                         // Check if we have new DNS entries and reset if necessary.
                         if (database.GetDnsChipReads(theEvent.Identifier).Count > Dictionary.DnsEntryCount)
                         {
@@ -832,23 +840,23 @@ namespace Chronokeep.Timing
                             {
                                 // If RACE TYPE is DISTANCE
                                 case Constants.Timing.EVENT_TYPE_DISTANCE:
-                                    _ = DistanceRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    scored = DistanceRoutine.ProcessRace(theEvent, database, Dictionary, window);
                                     touched = true;
                                     break;
                                 // Else RACE TYPE is TIME
                                 case Constants.Timing.EVENT_TYPE_TIME:
-                                    _ = TimeRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    scored = TimeRoutine.ProcessRace(theEvent, database, Dictionary, window);
                                     touched = true;
                                     break;
                                 // Else if RACE TYPE is BACKYARD_ULTRA
                                 case Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA:
-                                    _ = BackyardUltraRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    scored = BackyardUltraRoutine.ProcessRace(theEvent, database, Dictionary, window);
                                     touched = true;
                                     break;
                                 // Else RACE TYPE is MIXED, so each distance is scored its own way.
                                 case Constants.Timing.EVENT_TYPE_MIXED:
-                                    _ = DistanceRoutine.ProcessRace(theEvent, database, Dictionary, window);
-                                    _ = TimeRoutine.ProcessRace(theEvent, database, Dictionary, window);
+                                    scored = [.. DistanceRoutine.ProcessRace(theEvent, database, Dictionary, window),
+                                        .. TimeRoutine.ProcessRace(theEvent, database, Dictionary, window)];
                                     touched = true;
                                     break;
                             }
@@ -859,7 +867,7 @@ namespace Chronokeep.Timing
     #endif
                         }
                         // Now process Results that aren't ranked.
-                        if (database.UnprocessedResultsExist(theEvent.Identifier))
+                        if (database.UnprocessedResultsExist(theEvent.Identifier) || NeedsPlacing(scored))
                         {
                             Log.D("Timing.TimingWorker", "Unprocessed results exist.");
     #if DEBUG

@@ -121,35 +121,8 @@ namespace Chronokeep.MemStore
                     {
                         CacheParticipant(output);
                     }
-                    Dictionary<string, string> bibParticipantsList = [];
-                    Dictionary<string, string> chipParticipantsList = [];
-                    // The person in the race is put in last so they win a bib someone removed still holds.
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
-                    {
-                        if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
-                        {
-                            foreach (BibChipAssociation bc in chipList.Values)
-                            {
-                                chipParticipantsList[bc.Chip] = $"{part.FirstName} {part.LastName}".Trim();
-                            }
-                        }
-                        bibParticipantsList[part.Bib] = $"{part.FirstName} {part.LastName}".Trim();
-                    }
-                    foreach (ChipRead read in chipReads.Values)
-                    {
-                        if (bibParticipantsList.TryGetValue(read.Bib, out string? bibName))
-                        {
-                            read.Name = bibName;
-                        }
-                        else if (chipParticipantsList.TryGetValue(read.ChipNumber, out string? chipName))
-                        {
-                            read.Name = chipName;
-                        }
-                        else
-                        {
-                            read.Name = "";
-                        }
-                    }
+                    UpdateReadBibs();
+                    RefreshResults(output != null ? [output.EventSpecific.Identifier] : []);
                 }
                 finally
                 {
@@ -183,35 +156,8 @@ namespace Chronokeep.MemStore
                     {
                         CacheParticipant(person);
                     }
-                    Dictionary<string, string> bibParticipantsList = [];
-                    Dictionary<string, string> chipParticipantsList = [];
-                    // The person in the race is put in last so they win a bib someone removed still holds.
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
-                    {
-                        if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
-                        {
-                            foreach (BibChipAssociation bc in chipList.Values)
-                            {
-                                chipParticipantsList[bc.Chip] = $"{part.FirstName} {part.LastName}".Trim();
-                            }
-                        }
-                        bibParticipantsList[part.Bib] = $"{part.FirstName} {part.LastName}".Trim();
-                    }
-                    foreach (ChipRead read in chipReads.Values)
-                    {
-                        if (bibParticipantsList.TryGetValue(read.Bib, out string? bibName))
-                        {
-                            read.Name = bibName;
-                        }
-                        else if (chipParticipantsList.TryGetValue(read.ChipNumber, out string? chipName))
-                        {
-                            read.Name = chipName;
-                        }
-                        else
-                        {
-                            read.Name = "";
-                        }
-                    }
+                    UpdateReadBibs();
+                    RefreshResults([.. output.Select(x => x.EventSpecific.Identifier)]);
                 }
                 finally
                 {
@@ -528,6 +474,7 @@ namespace Chronokeep.MemStore
                     if (eventSpecId > 0)
                     {
                         RemoveCachedEntry(eventSpecId);
+                        UpdateReadBibs();
                     }
                 }
                 finally
@@ -555,6 +502,7 @@ namespace Chronokeep.MemStore
                     {
                         RemoveCachedEntry(person.EventSpecific.Identifier);
                     }
+                    UpdateReadBibs();
                 }
                 finally
                 {
@@ -578,6 +526,7 @@ namespace Chronokeep.MemStore
                 try
                 {
                     RemoveCachedEntry(person.EventSpecific.Identifier);
+                    UpdateReadBibs();
                 }
                 finally
                 {
@@ -604,35 +553,8 @@ namespace Chronokeep.MemStore
                     // This is because we need to update the age group id before putting it in the database
                     database.UpdateParticipant(person);
                     CacheParticipant(person);
-                    Dictionary<string, string> bibParticipantsList = [];
-                    Dictionary<string, string> chipParticipantsList = [];
-                    // The person in the race is put in last so they win a bib someone removed still holds.
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
-                    {
-                        if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
-                        {
-                            foreach (BibChipAssociation bc in chipList.Values)
-                            {
-                                chipParticipantsList[bc.Chip] = $"{part.FirstName} {part.LastName}".Trim();
-                            }
-                        }
-                        bibParticipantsList[part.Bib] = $"{part.FirstName} {part.LastName}".Trim();
-                    }
-                    foreach (ChipRead read in chipReads.Values)
-                    {
-                        if (bibParticipantsList.TryGetValue(read.Bib, out string? bibName))
-                        {
-                            read.Name = bibName;
-                        }
-                        else if (chipParticipantsList.TryGetValue(read.ChipNumber, out string? chipName))
-                        {
-                            read.Name = chipName;
-                        }
-                        else
-                        {
-                            read.Name = "";
-                        }
-                    }
+                    UpdateReadBibs();
+                    RefreshResults([person.EventSpecific.Identifier]);
                 }
                 finally
                 {
@@ -665,35 +587,8 @@ namespace Chronokeep.MemStore
                     {
                         CacheParticipant(person);
                     }
-                    Dictionary<string, string> bibParticipantsList = [];
-                    Dictionary<string, string> chipParticipantsList = [];
-                    // The person in the race is put in last so they win a bib someone removed still holds.
-                    foreach (Participant part in participants.Values.Where(part => part.Bib.Length > 0).OrderByDescending(part => part.EventSpecific.IsRemoved))
-                    {
-                        if (bibToChipAssociations.TryGetValue(part.Bib, out Dictionary<string, BibChipAssociation>? chipList))
-                        {
-                            foreach (BibChipAssociation bc in chipList.Values)
-                            {
-                                chipParticipantsList[bc.Chip] = $"{part.FirstName} {part.LastName}".Trim();
-                            }
-                        }
-                        bibParticipantsList[part.Bib] = $"{part.FirstName} {part.LastName}".Trim();
-                    }
-                    foreach (ChipRead read in chipReads.Values)
-                    {
-                        if (bibParticipantsList.TryGetValue(read.Bib, out string? bibName))
-                        {
-                            read.Name = bibName;
-                        }
-                        else if (chipParticipantsList.TryGetValue(read.ChipNumber, out string? chipName))
-                        {
-                            read.Name = chipName;
-                        }
-                        else
-                        {
-                            read.Name = "";
-                        }
-                    }
+                    UpdateReadBibs();
+                    RefreshResults([.. parts.Select(x => x.EventSpecific.Identifier)]);
                 }
                 finally
                 {

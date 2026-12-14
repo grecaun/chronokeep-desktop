@@ -123,9 +123,15 @@ namespace Chronokeep.Timing.Routines
             // Pre-process information we'll need to fully process chip reads
             // The occurrence each read was scored as, since it's not always possible to work it out again.
             Dictionary<int, int> savedOccurrences = [];
+            // The hour each person who did not finish has their DNF on.
+            Dictionary<string, int> savedDnfHours = [];
             foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
             {
                 savedOccurrences[result.ReadId] = result.Occurrence;
+                if (result.IsDnf())
+                {
+                    savedDnfHours[result.Identifier] = result.Occurrence / 2;
+                }
             }
             // Create a dictionary for hour starts and ends. (hour, identifier)
             Dictionary<(int, string), (TimeResult? start, TimeResult? end)> backyardResultDictionary = [];
@@ -154,7 +160,8 @@ namespace Chronokeep.Timing.Routines
                     finishTimes[result.Identifier] = fTimes;
                 }
                 fTimes.Add(result);
-                if (result.Bib.Length > 0)
+                // A DNF is on an hour that wasn't finished.
+                if (!result.IsDnf() && result.Bib.Length > 0)
                 {
                     if (!bibLastLoopFinishDictionary.TryGetValue(result.Bib, out TimeResult? res))
                     {
@@ -170,7 +177,7 @@ namespace Chronokeep.Timing.Routines
                         bibLastFinishedHour[result.Bib] = result.Occurrence / 2;
                     }
                 }
-                if (result.Chip.Length > 0)
+                if (!result.IsDnf() && result.Chip.Length > 0)
                 {
                     if (!chipLastLoopFinishDictionary.TryGetValue(result.Chip, out TimeResult? res))
                     {
@@ -353,6 +360,11 @@ namespace Chronokeep.Timing.Routines
                         // If it's a DNF read
                         case Constants.Timing.CHIPREAD_STATUS_DNF:
                         case Constants.Timing.CHIPREAD_STATUS_AUTO_DNF:
+                            // Nothing from that hour on counts, even if a DNF was entered for them later.
+                            if (Constants.Timing.CHIPREAD_STATUS_AUTO_DNF == read.Status && savedDnfHours.TryGetValue(TimeResult.BibToIdentifier(read.Bib), out int dnfHour))
+                            {
+                                dnfHourDictionary[TimeResult.BibToIdentifier(read.Bib)] = dnfHour;
+                            }
                             bibDnfDictionary[read.Bib] = read;
                             break;
                         default:
@@ -413,6 +425,11 @@ namespace Chronokeep.Timing.Routines
                             break;
                         case Constants.Timing.CHIPREAD_STATUS_DNF:
                         case Constants.Timing.CHIPREAD_STATUS_AUTO_DNF:
+                            // Nothing from that hour on counts, even if a DNF was entered for them later.
+                            if (Constants.Timing.CHIPREAD_STATUS_AUTO_DNF == read.Status && savedDnfHours.TryGetValue(TimeResult.ChipToIdentifier(read.ChipNumber), out int dnfHour))
+                            {
+                                dnfHourDictionary[TimeResult.ChipToIdentifier(read.ChipNumber)] = dnfHour;
+                            }
                             chipDnfDictionary[read.ChipNumber] = read;
                             break;
                         default:
@@ -555,7 +572,7 @@ namespace Chronokeep.Timing.Routines
                                         theEvent.Identifier,
                                         read.ReadId,
                                         part == null ? Constants.Timing.TIMERESULT_DUMMYPERSON : part.EventSpecific.Identifier,
-                                        read.LocationId,
+                                        Constants.Timing.LOCATION_FINISH, // where a DNF that was entered goes, so there is only ever one
                                         Constants.Timing.SEGMENT_FINISH,
                                         (lastHour * 2) + 3,
                                         secondsDiff,
@@ -665,7 +682,7 @@ namespace Chronokeep.Timing.Routines
                                             theEvent.Identifier,
                                             read.ReadId,
                                             part == null ? Constants.Timing.TIMERESULT_DUMMYPERSON : part.EventSpecific.Identifier,
-                                            read.LocationId,
+                                            Constants.Timing.LOCATION_FINISH, // where a DNF that was entered goes, so there is only ever one
                                             Constants.Timing.SEGMENT_FINISH,
                                             (lastHour * 2) + 3,
                                             secondsDiff,
@@ -893,7 +910,7 @@ namespace Chronokeep.Timing.Routines
                                         theEvent.Identifier,
                                         read.ReadId,
                                         Constants.Timing.TIMERESULT_DUMMYPERSON,
-                                        read.LocationId,
+                                        Constants.Timing.LOCATION_FINISH, // where a DNF that was entered goes, so there is only ever one
                                         Constants.Timing.SEGMENT_FINISH,
                                         (lastHour * 2) + 3,
                                         secondsDiff,
@@ -986,7 +1003,7 @@ namespace Chronokeep.Timing.Routines
                                             theEvent.Identifier,
                                             read.ReadId,
                                             Constants.Timing.TIMERESULT_DUMMYPERSON,
-                                            read.LocationId,
+                                            Constants.Timing.LOCATION_FINISH, // where a DNF that was entered goes, so there is only ever one
                                             Constants.Timing.SEGMENT_FINISH,
                                             (lastHour * 2) + 3,
                                             secondsDiff,
