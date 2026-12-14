@@ -1,3 +1,4 @@
+using Chronokeep.Database;
 using Chronokeep.Objects;
 using Chronokeep.Test.Database;
 using Chronokeep.Timing.API;
@@ -107,6 +108,64 @@ namespace Chronokeep.Test.Network
 
             Assert.Single(server.Requests);
             Assert.Equal(count, Db.GetNonUploadedResults(theEvent.Identifier).Count);
+        }
+
+        /// <summary>Runs something once, after the first results arrive and before the website has answered.</summary>
+        private void WhileUploading(Action action)
+        {
+            bool ran = false;
+            server.Responder = request =>
+            {
+                if (!ran && request.Path == "results/add")
+                {
+                    ran = true;
+                    action();
+                }
+                return Accept(request);
+            };
+        }
+
+        [Theory]
+        [InlineData(3)]
+        [InlineData(25)]
+        public async Task PlaceThatChangesWhileItsBeingSent_IsSentAgain(int count)
+        {
+            Setup();
+            Finishers(Distance("5K"), count);
+            Db.SetCurrentEvent(theEvent.Identifier);
+            // The way the program runs: what's uploaded and what's scored are the same results.
+            IdbInterface store = MemStore.MemStoreTestBase.CreateStore(Db);
+            foreach (TimeResult result in store.GetTimingResults(theEvent.Identifier)) result.Place = int.Parse(result.Bib);
+            WhileUploading(() =>
+            {
+                TimeResult first = store.GetTimingResults(theEvent.Identifier).Single(x => x.Bib == "1");
+                Chronokeep.Timing.Routines.SavedPlaces places = new([first]);
+                first.Place = 99;
+                store.AddTimingResults(places.MarkChanged());
+            });
+            Task Send() => ApiController.UploadResults(store.GetNonUploadedResults(theEvent.Identifier), api, ["race", "2026"], store, null, null, theEvent);
+
+            await Send();
+
+            Assert.Equal(["1"], store.GetNonUploadedResults(theEvent.Identifier).Select(x => x.Bib));
+            Assert.Equal(["1"], Db.GetNonUploadedResults(theEvent.Identifier).Select(x => x.Bib));
+            await Send();
+            Assert.Equal(99, JsonDocument.Parse(server.Requests.Last().Body).RootElement.GetProperty("results")[0].GetProperty("ranking").GetInt32());
+            Assert.Empty(store.GetNonUploadedResults(theEvent.Identifier));
+        }
+
+        [Fact]
+        public async Task ResultRemovedWhileItsBeingSent_IsKnownToBeOnTheWebsite()
+        {
+            Setup();
+            Finishers(Distance("5K"), 3);
+            _ = Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier);
+            WhileUploading(() => Db.RemoveTimingResult(Db.GetTimingResults(theEvent.Identifier).Single(x => x.Bib == "1")));
+
+            await Upload();
+
+            Assert.Single(Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier) ?? []);
+            Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
         }
 
         [Fact]

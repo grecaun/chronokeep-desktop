@@ -231,7 +231,7 @@ namespace Chronokeep.Timing
             return read.TimeSeconds < start.Seconds || (read.TimeSeconds == start.Seconds && read.TimeMilliseconds < start.Milliseconds);
         }
 
-        private static (int, int, int, string) Key(TimeResult result) => (result.EventSpecificId, result.LocationId, result.Occurrence, result.UnknownId);
+        internal static (int, int, int, string) Key(TimeResult result) => (result.EventSpecificId, result.LocationId, result.Occurrence, result.UnknownId);
 
         private static string Values(TimeResult result) =>
             $"{result.SegmentId} {result.Time} {result.ChipTime} {result.LapTime} {result.Place} {result.GenderPlace} {result.AgePlace} {result.DivisionPlace} {result.IsDnf()} {result.IsDns()}";
@@ -277,9 +277,14 @@ namespace Chronokeep.Timing
         /// Keeps track of the uploaded results that are about to be reset or removed, to find out after scoring again whether
         /// any of them are gone.
         /// </summary>
-        public static void Remember(int eventId, IEnumerable<TimeResult> results)
+        public static void Remember(int eventId, IEnumerable<TimeResult> results) => RememberSent(eventId, results.Where(x => x.IsUploaded()));
+
+        /// <summary>
+        /// The same, for results that were reset or removed while they were being uploaded.
+        /// </summary>
+        public static void RememberSent(int eventId, IEnumerable<TimeResult> results)
         {
-            List<string> uploaded = [.. results.Where(x => x.IsUploaded()).Select(Identity)];
+            List<string> uploaded = [.. results.Select(Identity)];
             if (uploaded.Count < 1) return;
             lock (UploadedLock)
             {

@@ -299,7 +299,7 @@ public partial class DashboardPage : UserControl, IMainPage
         newEvent.Identifier = -1;
         // The event is added through the cache so it shows up in the list of events. Everything else goes straight
         // from database to database. The cache only holds the current event, and its objects are the ones in use.
-        saveTo.AddEvent(newEvent);
+        bool alreadyThere = saveTo.AddEvent(newEvent) <= 0;
         if (loadFrom is MemStore.MemStore loadStore)
         {
             loadFrom = loadStore.Saved;
@@ -317,6 +317,9 @@ public partial class DashboardPage : UserControl, IMainPage
         Log.D("UI.DashboardPage", "Adding bib chip associations.");
         List<BibChipAssociation> bibChipAssociations = loadFrom.GetBibChips(oldEvent.Identifier);
         saveTo.AddBibChipAssociation(newEvent.Identifier, bibChipAssociations);
+        // Alarms go by bib or chip, so they don't have any linked ID's either.
+        Log.D("UI.DashboardPage", "Adding alarms.");
+        saveTo.SaveAlarms(newEvent.Identifier, [.. loadFrom.GetAlarms(oldEvent.Identifier).Select(x => new Alarm(-1, x.Bib, x.Chip, x.Enabled, x.AlarmSound))]);
         // Distances can link to themselves. DistanceID is also used by EVENT_SPECIFIC, SEGMENTS, and AGE_GROUPS
         Log.D("UI.DashboardPage", "Adding distances.");
         Dictionary<int, int> distanceIdTranslation = [];
@@ -368,6 +371,8 @@ public partial class DashboardPage : UserControl, IMainPage
         List<AgeGroup> ageGroups = [];
         Dictionary<int, int> ageGroupIdTranslation = [];
         List<int> oldAgeGroupIds = [];
+        // An event that was already there can have the same age groups.
+        List<AgeGroup> existingAgeGroups = saveTo.GetAgeGroups(newEvent.Identifier);
         foreach (AgeGroup item in loadFrom.GetAgeGroups(oldEvent.Identifier))
         {
             item.EventId = newEvent.Identifier;
@@ -376,6 +381,11 @@ public partial class DashboardPage : UserControl, IMainPage
             {
                 if (!distanceIdTranslation.TryGetValue(item.DistanceId, out int oDistId)) continue;
                 item.DistanceId = oDistId;
+            }
+            if (existingAgeGroups.Find(x => x.DistanceId == item.DistanceId && x.StartAge == item.StartAge && x.EndAge == item.EndAge && x.CustomName == item.CustomName) is { } existing)
+            {
+                ageGroupIdTranslation[item.GroupId] = existing.GroupId;
+                continue;
             }
             ageGroups.Add(item);
             oldAgeGroupIds.Add(item.GroupId);
@@ -522,6 +532,11 @@ public partial class DashboardPage : UserControl, IMainPage
             results.Add(item);
         }
         saveTo.AddTimingResults(results);
+        if (alreadyThere)
+        {
+            // What was there and what was added have to be scored together.
+            saveTo.ResetTimingResultsEvent(newEvent.Identifier);
+        }
         return newEvent.Identifier;
     }
 
@@ -802,6 +817,7 @@ public partial class DashboardPage : UserControl, IMainPage
             }
             UpdateView();
             mWindow.UpdateStatus();
+            mWindow.NotifyTimingWorker();
         }
         catch (Exception ex)
         {
@@ -1005,18 +1021,7 @@ public partial class DashboardPage : UserControl, IMainPage
             theEvent.CommonStartFinish = CommonStartCheckBox.IsChecked ?? false;
             theEvent.DisplayPlacements = PlacementsCheckBox.IsChecked ?? true;
             theEvent.UploadSpecific = UploadSpecificDistanceResults.IsChecked ?? false;
-            bool useMaleFemale = GenderBox.SelectedIndex == 1;
-            if (theEvent.UseMaleFemale != useMaleFemale)
-            {
-                List<Participant> participants = database.GetParticipants(theEvent.Identifier);
-                foreach (Participant part in participants)
-                {
-                    part.FormatData(useMaleFemale);
-                }
-                database.UpdateParticipants(participants);
-                // Results keep their own copy of each runner's gender, so they're built again below.
-            }
-            theEvent.UseMaleFemale = useMaleFemale;
+            theEvent.UseMaleFemale = GenderBox.SelectedIndex == 1;
             try
             {
                 theEvent.EventType = (int)((ComboBoxItem)TypeBox.SelectedItem!).Tag!;
@@ -1033,6 +1038,16 @@ public partial class DashboardPage : UserControl, IMainPage
             if (typedName != theEvent.Name || typedDate != theEvent.Date)
             {
                 DialogBox.AsyncShow($"There's already an event named {typedName} on {EventDates.Display(typedDate)}, so the changes weren't saved.");
+            }
+            if (oldEvent.UseMaleFemale != theEvent.UseMaleFemale)
+            {
+                List<Participant> participants = database.GetParticipants(theEvent.Identifier);
+                foreach (Participant part in participants)
+                {
+                    part.FormatData(theEvent.UseMaleFemale);
+                }
+                database.UpdateParticipants(participants);
+                // Results keep their own copy of each runner's gender, so they're built again below.
             }
             // Every distance is scored the event's way unless it's mixed, which keeps what each distance has.
             if (!theEvent.IsMixed)

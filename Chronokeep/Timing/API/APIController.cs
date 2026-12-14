@@ -264,7 +264,7 @@ namespace Chronokeep.Timing.API
                     // properly update them with the UPLOADED field
                     List<ApiResult> upRes = [];
                     // Results actually sent; the rest are deliberately not uploaded (see below).
-                    List<TimeResult> sent = [];
+                    List<(TimeResult Result, string Values)> sent = [];
                     List<TimeResult> uploaded = results.GetRange(i * Constants.Timing.API_LOOP_COUNT, Constants.Timing.API_LOOP_COUNT);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -272,8 +272,9 @@ namespace Chronokeep.Timing.API
                         DateTime trStart = waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start);
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
-                            upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
-                            sent.Add(tr);
+                            ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            upRes.Add(sending);
+                            sent.Add((tr, JsonSerializer.Serialize(sending)));
                         }
                     }
                     if (upRes.Count == 0) continue;
@@ -295,12 +296,7 @@ namespace Chronokeep.Timing.API
                     // Compare with what was sent, not the batch size: skipped results would never match.
                     if (response.Count != sent.Count) continue;
                     if (LinkChanged(theEvent, api, eventIds, database)) return;
-                    // Updating uploaded value for uploaded results.
-                    foreach (TimeResult res in sent)
-                    {
-                        res.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
-                    }
-                    database.SetUploadedTimingResults(sent);
+                    MarkSent(theEvent, database, sent, tr => new ApiResult(theEvent, tr, waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start), uniquePad));
                 }
                 int leftovers = results.Count - (loops * Constants.Timing.API_LOOP_COUNT);
                 if (leftovers > 0 && !loopError)
@@ -310,7 +306,7 @@ namespace Chronokeep.Timing.API
                     // Change TimeResults to APIResults
                     List<ApiResult> upRes = [];
                     // Results actually sent; the rest are deliberately not uploaded (see below).
-                    List<TimeResult> sent = [];
+                    List<(TimeResult Result, string Values)> sent = [];
                     List<TimeResult> uploaded = results.GetRange(loops * Constants.Timing.API_LOOP_COUNT, leftovers);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -318,8 +314,9 @@ namespace Chronokeep.Timing.API
                         DateTime trStart = waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start);
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
-                            upRes.Add(new ApiResult(theEvent, tr, trStart, uniquePad));
-                            sent.Add(tr);
+                            ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            upRes.Add(sending);
+                            sent.Add((tr, JsonSerializer.Serialize(sending)));
                         }
                     }
                     try
@@ -343,12 +340,7 @@ namespace Chronokeep.Timing.API
                         Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
                         if (response.Count == sent.Count && !LinkChanged(theEvent, api, eventIds, database))
                         {
-                            // Updating uploaded value for uploaded results;
-                            foreach (TimeResult res in sent)
-                            {
-                                res.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
-                            }
-                            database.SetUploadedTimingResults(sent);
+                            MarkSent(theEvent, database, sent, tr => new ApiResult(theEvent, tr, waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start), uniquePad));
                         }
                     }
                     Log.D("API.APIController", $"Upload finished. Count total: {total}");
@@ -379,6 +371,35 @@ namespace Chronokeep.Timing.API
                     throw new Exception("error grabbing lock to signal completion");
                 }
             }
+        }
+
+        /// <summary>
+        /// Marks results as uploaded, except any that changed while they were being sent. Scoring carries on during an upload,
+        /// so someone's place can be different by the time the website answers, and then it has to go up again.
+        /// </summary>
+        private static void MarkSent(Event theEvent, IdbInterface database, List<(TimeResult Result, string Values)> sent, Func<TimeResult, ApiResult> toSend)
+        {
+            Dictionary<(int, int, int, string), string> values = [];
+            foreach ((TimeResult result, string value) in sent)
+            {
+                values[Rescore.Key(result)] = value;
+            }
+            List<TimeResult> now = [.. database.GetTimingResults(theEvent.Identifier).Where(x => values.ContainsKey(Rescore.Key(x)))];
+            foreach (TimeResult result in now)
+            {
+                // Marked before checking, so a change made in between still marks it as not uploaded.
+                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
+                if (JsonSerializer.Serialize(toSend(result)) != values[Rescore.Key(result)])
+                {
+                    result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+                }
+            }
+            database.SetUploadedTimingResults(now);
+            if (now.Count >= values.Count) return;
+            // Results reset or removed in the meantime are on the website, so it has to be checked for ones that don't come back.
+            HashSet<(int, int, int, string)> still = [.. now.Select(Rescore.Key)];
+            Rescore.RememberSent(theEvent.Identifier, sent.Select(x => x.Result).Where(x => !still.Contains(Rescore.Key(x))));
+            TimingWorker.Notify();
         }
 
         // Whether the event was linked to something else since the upload started. What was just sent isn't on the new one.

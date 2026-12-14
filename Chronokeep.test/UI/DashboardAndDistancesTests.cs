@@ -92,6 +92,23 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void An_edit_that_isnt_saved_doesnt_relabel_anyone()
+        {
+            (Event e, _) = SeedEvent();
+            AddEvent("Taken", e.Date);
+            string before = Db.GetParticipants(e.Identifier).Single().Gender;
+            DashboardPage page = OpenDashboard();
+            Click(Find<Button>(page, "EditButton"));
+
+            Find<TextBox>(page, "EventNameTextBox").Text = "Taken";
+            Find<ComboBox>(page, "GenderBox").SelectedIndex = 1;
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.False(SavedDb.GetEvent(e.Identifier)!.UseMaleFemale);
+            Assert.Equal(before, SavedDb.GetParticipants(e.Identifier).Single().Gender);
+        }
+
+        [AvaloniaFact]
         public void Switching_genders_rebuilds_results_and_other_saves_keep_them()
         {
             (Event e, Distance d) = SeedEvent();
