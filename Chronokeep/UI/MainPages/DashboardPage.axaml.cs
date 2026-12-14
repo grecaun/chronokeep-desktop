@@ -284,7 +284,11 @@ public partial class DashboardPage : UserControl, IMainPage
         DeleteEvent,
     }
 
-    /// <summary>Copies an event and everything in it from one database to another (Save Event and Import Event).</summary>
+    /// <summary>
+    /// Copies an event and everything in it from one database to another (Save Event and Import Event), apart from
+    /// alarms, which are only for while a race is happening. Returns the new event's id, or -1 without copying
+    /// anything if an event with the same name and date is already there.
+    /// </summary>
     internal static int Save_Event(Event oldEvent, IdbInterface loadFrom, IdbInterface saveTo)
     {
         // Make some modifications, note that we cannot guarantee API compatibility between events.
@@ -299,7 +303,7 @@ public partial class DashboardPage : UserControl, IMainPage
         newEvent.Identifier = -1;
         // The event is added through the cache so it shows up in the list of events. Everything else goes straight
         // from database to database. The cache only holds the current event, and its objects are the ones in use.
-        bool alreadyThere = saveTo.AddEvent(newEvent) <= 0;
+        if (saveTo.AddEvent(newEvent) <= 0) return -1;
         if (loadFrom is MemStore.MemStore loadStore)
         {
             loadFrom = loadStore.Saved;
@@ -309,17 +313,13 @@ public partial class DashboardPage : UserControl, IMainPage
             saveTo = saveStore.Saved;
         }
         newEvent.Identifier = saveTo.GetEventId(newEvent);
-        // Only proceed if we managed to add the event, or we can find it.
-        if (newEvent.Identifier <= 0) return newEvent.Identifier;
+        if (newEvent.Identifier <= 0) return -1;
         // Get all the parts that don't depend on other parts, then parts that do.
         // Order of operation matters here.
         // Bib chip associations do not have any linked ID's.
         Log.D("UI.DashboardPage", "Adding bib chip associations.");
         List<BibChipAssociation> bibChipAssociations = loadFrom.GetBibChips(oldEvent.Identifier);
         saveTo.AddBibChipAssociation(newEvent.Identifier, bibChipAssociations);
-        // Alarms go by bib or chip, so they don't have any linked ID's either.
-        Log.D("UI.DashboardPage", "Adding alarms.");
-        saveTo.SaveAlarms(newEvent.Identifier, [.. loadFrom.GetAlarms(oldEvent.Identifier).Select(x => new Alarm(-1, x.Bib, x.Chip, x.Enabled, x.AlarmSound))]);
         // Distances can link to themselves. DistanceID is also used by EVENT_SPECIFIC, SEGMENTS, and AGE_GROUPS
         Log.D("UI.DashboardPage", "Adding distances.");
         Dictionary<int, int> distanceIdTranslation = [];
@@ -371,8 +371,6 @@ public partial class DashboardPage : UserControl, IMainPage
         List<AgeGroup> ageGroups = [];
         Dictionary<int, int> ageGroupIdTranslation = [];
         List<int> oldAgeGroupIds = [];
-        // An event that was already there can have the same age groups.
-        List<AgeGroup> existingAgeGroups = saveTo.GetAgeGroups(newEvent.Identifier);
         foreach (AgeGroup item in loadFrom.GetAgeGroups(oldEvent.Identifier))
         {
             item.EventId = newEvent.Identifier;
@@ -381,11 +379,6 @@ public partial class DashboardPage : UserControl, IMainPage
             {
                 if (!distanceIdTranslation.TryGetValue(item.DistanceId, out int oDistId)) continue;
                 item.DistanceId = oDistId;
-            }
-            if (existingAgeGroups.Find(x => x.DistanceId == item.DistanceId && x.StartAge == item.StartAge && x.EndAge == item.EndAge && x.CustomName == item.CustomName) is { } existing)
-            {
-                ageGroupIdTranslation[item.GroupId] = existing.GroupId;
-                continue;
             }
             ageGroups.Add(item);
             oldAgeGroupIds.Add(item.GroupId);
@@ -532,11 +525,6 @@ public partial class DashboardPage : UserControl, IMainPage
             results.Add(item);
         }
         saveTo.AddTimingResults(results);
-        if (alreadyThere)
-        {
-            // What was there and what was added have to be scored together.
-            saveTo.ResetTimingResultsEvent(newEvent.Identifier);
-        }
         return newEvent.Identifier;
     }
 
@@ -730,7 +718,7 @@ public partial class DashboardPage : UserControl, IMainPage
     /// <summary>
     /// Imports the events in an event file. The file is copied first and the copy is read, so the file picked
     /// isn't changed (opening an older file upgrades it) or left locked. Events that already exist, with the
-    /// same name and date, are only added to if the user says so.
+    /// same name and date, aren't imported, and the user is told which.
     /// </summary>
     internal void ImportFromFile(string path)
     {
@@ -781,22 +769,19 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         List<Event> haveEvents = database.GetEvents();
         List<Event> existing = [.. events.Where(ev => haveEvents.Any(have => have.Name == ev.Name && have.Date == ev.Date))];
-        if (0 == existing.Count)
+        if (existing.Count < events.Count)
         {
-            ImportEvents(savedDatabase, events, copyPath);
-            return;
+            ImportEvents(savedDatabase, [.. events.Except(existing)], copyPath);
         }
+        else
+        {
+            DeleteTempFile(copyPath);
+        }
+        if (0 == existing.Count) return;
         string names = string.Join(", ", existing.Select(ev => $"{ev.Name} on {ev.LongDate}"));
-        string message = 1 == existing.Count
-            ? $"There's already an event named {names}. Do you want to add what's in the file to it, or skip it?"
-            : $"These events already exist: {names}. Do you want to add what's in the file to them, or skip them?";
-        DialogBox.AsyncShow(
-            message,
-            "Add",
-            "Skip",
-            () => ImportEvents(savedDatabase, events, copyPath),
-            () => ImportEvents(savedDatabase, [.. events.Except(existing)], copyPath)
-            );
+        DialogBox.AsyncShow(1 == existing.Count
+            ? $"There's already an event named {names}, so it wasn't imported."
+            : $"These events already exist, so they weren't imported: {names}.");
     }
 
     /// <summary>
@@ -1034,10 +1019,12 @@ public partial class DashboardPage : UserControl, IMainPage
             string typedName = theEvent.Name;
             string typedDate = theEvent.Date;
             database.UpdateEvent(theEvent);
-            // A name and date another event already has isn't saved.
+            // None of the changes are saved if another event already has the name and date, so nothing else is changed either.
             if (typedName != theEvent.Name || typedDate != theEvent.Date)
             {
                 DialogBox.AsyncShow($"There's already an event named {typedName} on {EventDates.Display(typedDate)}, so the changes weren't saved.");
+                UpdateView();
+                return;
             }
             if (oldEvent.UseMaleFemale != theEvent.UseMaleFemale)
             {

@@ -59,7 +59,7 @@ namespace Chronokeep.Test.Timing
     {
         protected static readonly DateTime Gun = new(2026, 6, 15, 8, 0, 0);
 
-        internal Event TheEvent { get; private protected set; } = null!;
+        internal Event TheEvent { get; private set; } = null!;
         internal IMainWindow Window { get; }
         internal FakeMainWindow FakeWindow { get; }
 

@@ -92,9 +92,12 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void An_edit_that_isnt_saved_doesnt_relabel_anyone()
+        public async Task An_edit_that_isnt_saved_changes_nothing()
         {
+            AllowDialogs();
             (Event e, _) = SeedEvent();
+            string name = e.Name;
+            bool commonStart = e.CommonStartFinish;
             AddEvent("Taken", e.Date);
             string before = Db.GetParticipants(e.Identifier).Single().Gender;
             DashboardPage page = OpenDashboard();
@@ -102,10 +105,18 @@ namespace Chronokeep.Test.UI
 
             Find<TextBox>(page, "EventNameTextBox").Text = "Taken";
             Find<ComboBox>(page, "GenderBox").SelectedIndex = 1;
+            Find<ToggleSwitch>(page, "CommonStartCheckBox").IsChecked = !commonStart;
             Click(Find<Button>(page, "EditButton"));
 
-            Assert.False(SavedDb.GetEvent(e.Identifier)!.UseMaleFemale);
+            await WaitForDialog("There's already an event named Taken on");
+            Event saved = SavedDb.GetEvent(e.Identifier)!;
+            Assert.Equal(name, saved.Name);
+            Assert.False(saved.UseMaleFemale);
+            Assert.Equal(commonStart, saved.CommonStartFinish);
             Assert.Equal(before, SavedDb.GetParticipants(e.Identifier).Single().Gender);
+            // The page goes back to what's saved.
+            Assert.Equal(name, Find<TextBox>(page, "EventNameTextBox").Text);
+            Assert.Equal("Edit", Find<Button>(page, "EditButton").Content);
         }
 
         [AvaloniaFact]

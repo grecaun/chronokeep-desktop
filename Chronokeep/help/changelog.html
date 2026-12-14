@@ -278,7 +278,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where the Registration button showed Stop Registration even when registration failed to start.</li>
                             <li>Fixed an issue where the tag tester numbered reads on from the last tag tester window.</li>
                             <li>Fixed an issue where a new event copied from an old one didn't keep the setting to upload only some distances, and Copy From on the Distances page didn't copy the time limit and lost changes that hadn't been saved.</li>
-                            <li>Fixed an issue where importing an event changed the file picked, could keep it locked so it couldn't be moved or deleted, added to an event with the same name and date without asking, and showed nothing when the file couldn't be imported.</li>
+                            <li>Fixed an issue where importing an event changed the file picked, could keep it locked so it couldn't be moved or deleted, and showed nothing when the file couldn't be imported. An event with the same name and date as one that's already in Chronokeep is no longer added to it. Chronokeep says it already exists instead.</li>
                             <li>Fixed an issue where Save Event could delete every event by saving over the file Chronokeep keeps them in, kept the saved file locked so it couldn't be moved or deleted, left a half written file and showed nothing when saving failed, and did nothing when no event was open. Save Event is now disabled until an event is open.</li>
                             <li>Fixed an issue where backing up the database before an update could make a broken backup if timing was saving at the same time, and showed nothing when there was no database to back up.</li>
                             <li>Fixed an issue where the Windows installer downloaded for an update was left in the Documents folder.</li>
@@ -342,10 +342,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Removing a distance also removes the results of the people in it.</li>
                             <li>The web server's results page shows DNF for someone who dropped out, rather than the last place they were read, and no longer has a blank age group to pick.</li>
                             <li>The web server's pages no longer keep showing an event that was deleted.</li>
-                            <li>Fixed alarms being left out when saving an event to a file or importing one</li>
-                            <li>Fixed age groups being added twice when importing an event that's already there, and its results are now scored again with what was added</li>
-                            <li>Fixed everyone's gender being relabeled when changes to an event weren't saved because another event has the same name and date</li>
-                            <li>Fixed the results website keeping an old place when someone's place changed while results were uploading</li>
+                            <li>Fixed everyone's gender being relabeled when changes to an event weren't saved because another event has the same name and date.</li>
+                            <li>Fixed the results website keeping an old place when someone's place changed while results were uploading.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

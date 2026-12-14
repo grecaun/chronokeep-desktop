@@ -218,16 +218,25 @@ namespace Chronokeep.Test.Agents
             Assert.Equal(Settings.SETTING_FALSE, made.GetAppSetting(Settings.AI_AGENTS)!.Value);
         }
 
+        // SQLite can still have the file open, and Windows only allows reading it then if writing is shared.
+        private byte[] DatabaseBytes()
+        {
+            using FileStream file = new(DbPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using MemoryStream output = new();
+            file.CopyTo(output);
+            return output.ToArray();
+        }
+
         [Fact]
         public void Asking_never_changes_the_database()
         {
             Race();
-            byte[] before = File.ReadAllBytes(DbPath);
+            byte[] before = DatabaseBytes();
             DateTime written = File.GetLastWriteTimeUtc(DbPath);
 
             Everything();
 
-            Assert.Equal(before, File.ReadAllBytes(DbPath));
+            Assert.Equal(before, DatabaseBytes());
             Assert.Equal(written, File.GetLastWriteTimeUtc(DbPath));
             Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(DbPath)!, "test.sqlite-*"));
         }
@@ -239,11 +248,11 @@ namespace Chronokeep.Test.Agents
         {
             Race();
             Db.SetAppSetting(Settings.DATABASE_VERSION, version.ToString());
-            byte[] before = File.ReadAllBytes(DbPath);
+            byte[] before = DatabaseBytes();
 
             Assert.Contains("version", Assert.Throws<AgentException>(() => Tools.ListEvents()).Message);
 
-            Assert.Equal(before, File.ReadAllBytes(DbPath));
+            Assert.Equal(before, DatabaseBytes());
         }
 
         [Fact]

@@ -158,51 +158,57 @@ namespace Chronokeep.Test.UI
             await WaitForDialog("There are no events in empty.sqlite.");
         }
 
-        [AvaloniaTheory]
-        [InlineData("Skip")]
-        [InlineData("Close")]
-        public async Task An_event_that_already_exists_is_skipped_unless_the_user_adds_to_it(string answer)
+        [AvaloniaFact]
+        public async Task An_event_that_already_exists_isnt_imported_and_says_so()
         {
             Event mine = AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
             Distance tenK = AddDistance(mine.Identifier, "10K");
             AddParticipant(mine.Identifier, tenK, "1", first: "Mine");
+            string path = MakeEventFile("existing.sqlite", "Race One");
+            int copiesBefore = ImportCopiesLeft();
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("There's already an event named Race One on");
+            Assert.Single(Db.GetEvents());
+            Assert.Equal(["10K"], SavedDb.GetDistances(mine.Identifier).Select(d => d.Name));
+            Assert.Equal(["Mine"], SavedDb.GetParticipants(mine.Identifier).Select(p => p.FirstName));
+            Assert.Empty(SavedDb.GetChipReads(mine.Identifier));
+            Assert.Empty(SavedDb.GetBibChips(mine.Identifier));
+            Assert.Equal(mine.Identifier, Db.GetCurrentEvent()!.Identifier);
+            Assert.Equal(copiesBefore, ImportCopiesLeft());
+        }
+
+        [AvaloniaFact]
+        public async Task Other_events_in_the_file_are_still_imported()
+        {
+            Event mine = AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
+            AddDistance(mine.Identifier, "10K");
             string path = MakeEventFile("existing.sqlite", "Race One", "Race Two");
             int copiesBefore = ImportCopiesLeft();
 
             OpenDashboard().ImportFromFile(path);
-            var dialog = await WaitForDialog("There's already an event named Race One on");
-            if ("Skip" == answer)
-            {
-                Answer(dialog, yes: false);
-            }
-            else
-            {
-                dialog.Close();
-            }
-            Pump();
 
+            await WaitForDialog("There's already an event named Race One on");
             Assert.Equal(["10K"], SavedDb.GetDistances(mine.Identifier).Select(d => d.Name));
-            Assert.Equal(["Mine"], SavedDb.GetParticipants(mine.Identifier).Select(p => p.FirstName));
+            Assert.Empty(SavedDb.GetParticipants(mine.Identifier));
             Assert.Equal(2, SavedDb.GetParticipants(Imported("Race Two").Identifier).Count);
             Assert.Equal("Race Two", Db.GetCurrentEvent()!.Name);
             Assert.Equal(copiesBefore, ImportCopiesLeft());
         }
 
         [AvaloniaFact]
-        public async Task Add_puts_what_is_in_the_file_into_the_existing_event()
+        public async Task Every_event_that_already_exists_is_named()
         {
-            Event mine = AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
-            Distance tenK = AddDistance(mine.Identifier, "10K");
-            AddParticipant(mine.Identifier, tenK, "7", first: "Mine");
-            string path = MakeEventFile("existing.sqlite", "Race One");
+            AddEvent("Race One", date: "2026/06/15", makeCurrent: true);
+            AddEvent("Race Two", date: "2026/06/15");
+            string path = MakeEventFile("existing.sqlite", "Race One", "Race Two");
 
             OpenDashboard().ImportFromFile(path);
-            Answer(await WaitForDialog("There's already an event named Race One on"), yes: true);
-            Pump();
 
-            Assert.Single(Db.GetEvents());
-            Assert.Equal(["10K", "5K"], SavedDb.GetDistances(mine.Identifier).Select(d => d.Name).Order());
-            Assert.Equal(3, SavedDb.GetParticipants(mine.Identifier).Count);
+            await WaitForDialog("These events already exist, so they weren't imported: Race One on");
+            Assert.Equal(2, Db.GetEvents().Count);
+            Assert.All(Db.GetEvents(), e => Assert.Empty(SavedDb.GetParticipants(e.Identifier)));
         }
     }
 }

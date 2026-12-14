@@ -11,10 +11,6 @@ namespace Chronokeep.Test.Timing
     /// </summary>
     public class EventFileTests : RoutineTestBase
     {
-        private IdbInterface? imports;
-
-        internal override IdbInterface ScoringDb => imports ?? Db;
-
         private static List<string> Everything(IdbInterface from, int id)
         {
             Dictionary<int, string> distances = from.GetDistances(id).ToDictionary(x => x.Identifier, x => x.Name);
@@ -35,7 +31,6 @@ namespace Chronokeep.Test.Timing
                 .. from.GetChipReads(id).Select(x => $"read {Read(x)} {x.Status} {x.Bib} {x.Name}"),
                 .. from.GetTimingResults(id).Select(x => $"result {x.UnknownId} {x.First} {Location(x.LocationId)} {SegmentName(x.SegmentId)} {x.Occurrence} {x.Time} {x.ChipTime} {x.Place}/{x.AgePlace}/{x.GenderPlace} {x.Status} " +
                     (reads.TryGetValue(x.ReadId, out ChipRead? read) ? Read(read) : $"{x.ReadId}")),
-                .. from.GetAlarms(id).Select(x => $"alarm {x.Bib} {x.Chip} {x.Enabled} {x.AlarmSound}"),
             ];
         }
 
@@ -44,10 +39,8 @@ namespace Chronokeep.Test.Timing
             Assert.True(expected.Order().SequenceEqual(actual.Order()), $"Missing:\n{string.Join("\n", expected.Except(actual))}\nAdded:\n{string.Join("\n", actual.Except(expected))}\nCounts {expected.Count} and {actual.Count}");
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void Everything_in_an_event_is_saved_to_its_file_and_imported(bool twice)
+        [Fact]
+        public void Everything_in_an_event_is_saved_to_its_file_and_imported()
         {
             SetupEvent(TC.EVENT_TYPE_DISTANCE, e => { e.CommonStartFinish = false; e.FinishMaxOccurrences = 3; });
             TimingLocation aid = new(-1, TheEvent.Identifier, "Aid", 5, 0);
@@ -81,6 +74,9 @@ namespace Chronokeep.Test.Timing
             file.Initialize();
             int saved = DashboardPage.Save_Event(TheEvent, Db, file);
             AssertSame(before, Everything(file, saved));
+            // Alarms are only for while a race is happening.
+            Assert.Equal(2, Db.GetAlarms(TheEvent.Identifier).Count);
+            Assert.Empty(file.GetAlarms(saved));
 
             SqLiteInterface other = new(Path.Combine(Path.GetDirectoryName(DbPath)!, "other.sqlite"));
             other.Initialize();
@@ -92,23 +88,14 @@ namespace Chronokeep.Test.Timing
             other.AddParticipant(NewParticipant(first.Identifier, another, "77", "Someone"));
             other.AddChipRead(new ChipRead(first.Identifier, TC.LOCATION_FINISH, "77", Gun));
             IdbInterface into = MemStoreTestBase.CreateStore(other);
-            int imported = 0;
-            for (int i = 0; i < (twice ? 2 : 1); i++)
-            {
-                imported = DashboardPage.Save_Event(file.GetEvent(saved)!, file, into);
-            }
-
+            int imported = DashboardPage.Save_Event(file.GetEvent(saved)!, file, into);
             into.SetCurrentEvent(imported);
-            if (twice)
-            {
-                // Scored again, since what was there and what was added go together.
-                Assert.Empty(other.GetTimingResults(imported));
-                Assert.True(into.UnprocessedReadsExist(imported));
-                imports = into;
-                TheEvent = into.GetCurrentEvent()!;
-                ProcessDistance();
-            }
 
+            AssertSame(before, Everything(other, imported));
+            AssertSame(before, Everything(into, imported));
+
+            // An event that's already there is left alone.
+            Assert.Equal(-1, DashboardPage.Save_Event(file.GetEvent(saved)!, file, into));
             AssertSame(before, Everything(other, imported));
             AssertSame(before, Everything(into, imported));
         }
