@@ -208,15 +208,17 @@ public partial class ExportResults : ChronokeepWindow
     }
 
     /// <summary>
-    /// Writes the chosen columns for every participant, and for every bib with results that isn't a
-    /// participant, to <paramref name="path"/>: Excel for .xls/.xlsx, CSV otherwise.
+    /// Writes the chosen columns for every participant who wasn't removed from registration, and
+    /// for every bib with results that isn't a participant, to <paramref name="path"/>: Excel for .xls/.xlsx, CSV otherwise.
     /// </summary>
     internal void WriteResults(List<string> headersToOutput, string path)
     {
         Event theEvent = this.theEvent!;
         Dictionary<string, int> headerIndex = [];
         List<Participant> participants = database.GetParticipants(theEvent.Identifier);
-        List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+        List<TimeResult> results = ExportDistanceResults.GetResults(database, theEvent.Identifier);
+        // People removed from registration are left out.
+        participants.RemoveAll(x => x.EventSpecific.IsRemoved);
         //results.RemoveAll(x => x.EventSpecificId == Constants.Timing.TIMERESULT_DUMMYPERSON);
         results.Sort(TimeResult.CompareBySystemTime);
         // People are told apart by their entry, since more than one can be without a bib. Unknown runners only have a bib.
@@ -558,6 +560,10 @@ public partial class ExportResults : ChronokeepWindow
                             {
                                 if (Constants.Timing.SEGMENT_NONE != result.SegmentId)
                                 {
+                                    if (segmentNumberDict.TryGetValue((result.SegmentId, result.Loop), out int segNumber))
+                                    {
+                                        segmentNum = segNumber;
+                                    }
                                     string key = $"Segment {segmentNum} Chip Time";
                                     if (headerIndex.TryGetValue(key, out int segChipTimeIx))
                                     {

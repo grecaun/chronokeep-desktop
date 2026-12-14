@@ -108,7 +108,8 @@ public partial class TagRangePart : UserControl
             StartChip.Text = replaceStr;
         }
         _ = (int.TryParse(StartChip.Text, out int startChip));
-        if (string.CompareOrdinal(StartChip.Text, startChip.ToString()) != 0)
+        // A cleared box stays blank, so saving can ask for a number.
+        if (StartChip.Text.Length > 0 && string.CompareOrdinal(StartChip.Text, startChip.ToString()) != 0)
         {
             StartChip.Text = startChip.ToString();
         }

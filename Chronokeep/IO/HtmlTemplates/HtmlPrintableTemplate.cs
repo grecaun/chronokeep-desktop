@@ -200,8 +200,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             this.Write("</div>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t\t<div class=\"row p-1 justify-content-center align-c" +
-                    "ontent-center\">\n\t\t\t\t<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text-" +
-                    "center d-2 m-0\">");
+                    "ontent-center\">\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ if (result.Place > 0) { 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t\t<div class=\"col-auto min-col\">\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(result.Place));
@@ -217,6 +223,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             this.Write("</div>\n\t\t\t\t\t<div class=\"roboto text-center d-2 m-0\">Overall</div>\n\t\t\t\t</div>\n\t\t\t\t");
+            
+            #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
+            this.Write("\n\t\t\t\t");
             
             #line 1 "D:\Chronokeep\desktop\Chronokeep\IO\HtmlTemplates\HtmlPrintableTemplate.tt"
  if (result.GenderPlace > 0) { 

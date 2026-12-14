@@ -62,10 +62,15 @@ public partial class ChipTool : ChronokeepWindow
         foreach (object? tag in CorrelationBox.Items)
         {
             if (tag is not TagRangePart part) continue;
-            _ = int.TryParse(part.StartBib.Text, out int startBib);
-            _ = int.TryParse(part.EndBib.Text, out int endBib);
-            _ = int.TryParse(part.StartChip.Text, out int startChip);
-            _ = int.TryParse(part.EndChip.Text!, out int endChip);
+            // A blank box isn't 0.
+            if (!int.TryParse(part.StartBib.Text, out int startBib)
+                || !int.TryParse(part.EndBib.Text, out int endBib)
+                || !int.TryParse(part.StartChip.Text, out int startChip)
+                || !int.TryParse(part.EndChip.Text, out int endChip))
+            {
+                DialogBox.AsyncShow("One or more bibs or chips is blank or isn't a number. Please fix the error and try again.");
+                return;
+            }
             Log.D("UI.ChipAssignment.ChipTool", $"StartBib {startBib} EndBib {endBib} StartChip {startChip} EndChip {endChip}");
             Range curRange = new()
             {

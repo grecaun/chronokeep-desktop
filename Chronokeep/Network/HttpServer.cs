@@ -215,10 +215,11 @@ namespace Chronokeep.Network
             Interlocked.Exchange(ref resultsChanged, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
         }
 
-        // Events with laps print the last one that was completed.
+        // The finish to show on a certificate or in an email. Someone who didn't finish doesn't have one. Events with laps
+        // use the last one that was completed.
         private static TimeResult? GetPrintResult(Event theEvent, List<TimeResult> results)
         {
-            TimeResult? output = results.Find(r => r.Finish);
+            TimeResult? output = results.Find(r => r.Finish && !r.IsDnf() && !r.IsDns());
             if (Constants.Timing.EVENT_TYPE_DISTANCE != (results.Count > 0 ? theEvent.ResultScoringType(results[0]) : theEvent.ScoringType(null)))
             {
                 output = results.Where(r => r.Finish && !r.IsDnf() && !r.IsDns()).MaxBy(r => r.Occurrence);
@@ -520,7 +521,8 @@ namespace Chronokeep.Network
                     try
                     {
                         message = Encoding.Default.GetBytes("");
-                        if (finishDictionary.TryGetValue(emailBib, out TimeResult? finishResult) && participantDictionary.TryGetValue(finishResult.ParticipantId, out Participant? finPart))
+                        TimeResult? finishResult = participantResults.TryGetValue(emailBib, out List<TimeResult>? emailResults) ? GetPrintResult(theEvent!, emailResults) : null;
+                        if (finishResult != null && participantDictionary.TryGetValue(finishResult.ParticipantId, out Participant? finPart))
                         {
                             if (!emailCache.TryGetValue(emailBib, out byte[]? cachedEmail))
                             {

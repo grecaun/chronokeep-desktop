@@ -367,7 +367,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         {
             participantDictionary[person.Bib] = person;
         }
-        List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+        List<TimeResult> results = GetResults();
         foreach (TimeResult result in results)
         {
             if (Constants.Timing.SEGMENT_FINISH != result.SegmentId ||
@@ -599,7 +599,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             participantDictionary[person.Bib] = person;
         }
         Dictionary<(string, int), TimeResult> segmentResults = [];
-        List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+        List<TimeResult> results = GetResults();
         foreach (TimeResult result in results)
         {
             segmentResults[(result.Bib, result.SegmentId)] = result;
@@ -731,6 +731,18 @@ public partial class ExportDistanceResults : ChronokeepWindow
         return theEvent!.ScoringType(found) is Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA or Constants.Timing.EVENT_TYPE_TIME;
     }
 
+    /// <summary>
+    /// Gets every result except those of people removed from registration. Results only find out that someone was removed
+    /// when they're scored again, so this checks the people.
+    /// </summary>
+    internal static List<TimeResult> GetResults(IdbInterface database, int eventId)
+    {
+        HashSet<int> removed = [.. database.GetParticipants(eventId).Where(x => x.EventSpecific.IsRemoved).Select(x => x.EventSpecific.Identifier)];
+        return [.. database.GetTimingResults(eventId).Where(x => !removed.Contains(x.EventSpecificId))];
+    }
+
+    private List<TimeResult> GetResults() => GetResults(database, theEvent!.Identifier);
+
     private List<LapResult> GetLapResults(string distance)
     {
         List<LapResult> output = [];
@@ -767,7 +779,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
         }
         {
-            foreach (TimeResult result in database.GetTimingResults(theEvent!.Identifier)
+            foreach (TimeResult result in GetResults()
                 .Where(x => x.Finish && distances.Contains(x.DistanceName) && !lapDistances.Contains(x.DistanceName)
                     && Constants.Timing.EVENTSPECIFIC_UNKNOWN != x.EventSpecificId
                     && Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId))
@@ -925,7 +937,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             participantDictionary[person.Bib] = person;
         }
         List<object[]> data = [];
-        List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
+        List<TimeResult> results = GetResults();
         foreach (TimeResult result in results)
         {
             if (Constants.Timing.SEGMENT_FINISH != result.SegmentId ||
@@ -1000,7 +1012,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             participantDictionary[person.Bib] = person;
         }
         List<object[]> data = [];
-        foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+        foreach (TimeResult result in GetResults())
         {
             if (Constants.Timing.SEGMENT_FINISH == result.SegmentId && participantDictionary.TryGetValue(result.Bib, out Participant? zPart) && (result.DistanceName == distance))
             {
@@ -1032,9 +1044,13 @@ public partial class ExportDistanceResults : ChronokeepWindow
 
     private void Done_Click(object? sender, RoutedEventArgs e)
     {
-        // Ensure we've selected a distance and that distance is either known
-        if (DistanceBox.SelectedItem != null
-            && distanceDictionary!.TryGetValue((string)((ComboBoxItem)DistanceBox.SelectedItem).Tag!, out Distance? tDist))
+        if (DistanceBox.SelectedItem == null)
+        {
+            DialogBox.AsyncShow("Please pick a distance to export.");
+            return;
+        }
+        // Check if that distance is known.
+        if (distanceDictionary!.TryGetValue((string)((ComboBoxItem)DistanceBox.SelectedItem).Tag!, out Distance? tDist))
         {
             switch (type)
             {
@@ -1056,7 +1072,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
         }
         // Check if they've told us to save all distances.
-        else if ((string)((ComboBoxItem)DistanceBox.SelectedItem!).Tag! == "ALL_DISTANCES")
+        else if ((string)((ComboBoxItem)DistanceBox.SelectedItem).Tag! == "ALL_DISTANCES")
         {
             switch (type)
             {

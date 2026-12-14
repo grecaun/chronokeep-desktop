@@ -93,12 +93,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 				</div>
 			</div>
 			<div class="row p-1 justify-content-center align-content-center">
+				<# if (result.Place > 0) { #>
 				<div class="col-auto min-col">
 					<div class="roboto text-center d-2 m-0"><#= result.Place #></div>
 					<div class="divider mx-auto"></div>
 					<div class="roboto text-center d-2 m-0"><#= numOverall #></div>
 					<div class="roboto text-center d-2 m-0">Overall</div>
 				</div>
+				<# } #>
 				<# if (result.GenderPlace > 0) { #>
 				<div class="col-auto min-col">
 					<div class="roboto text-center d-2 m-0"><#= result.GenderPlace #></div>
