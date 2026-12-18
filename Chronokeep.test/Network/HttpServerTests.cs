@@ -169,7 +169,7 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public async Task ResultsData_LeavesOutBackyardUltraDnfs()
+        public async Task ResultsData_SendsBackyardUltraDnfsSoThePageKnowsWhoDroppedOut()
         {
             theEvent.EventType = TimingConstants.EVENT_TYPE_BACKYARD_ULTRA;
             Db.UpdateEvent(theEvent);
@@ -181,7 +181,7 @@ namespace Chronokeep.Test.Network
             JsonElement data = await ResultsData();
 
             Assert.Equal("backyardultra", data.GetProperty("event").GetProperty("type").GetString());
-            Assert.DoesNotContain(Results(data, "5K"), r => r.GetProperty("type").GetInt32() == TimingConstants.API_TYPE_DNF);
+            Assert.Contains(Results(data, "5K"), r => r.GetProperty("type").GetInt32() == TimingConstants.API_TYPE_DNF);
         }
 
         /// <summary>Reads the next event's name from a results stream.</summary>

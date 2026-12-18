@@ -167,6 +167,12 @@ namespace Chronokeep.Network
             // People removed from the event aren't shown.
             foreach (TimeResult r in database!.GetTimingResults(theEvent.Identifier).Where(r => !r.Removed))
             {
+                // With Display Placements off no page shows a place: results, participants or certificates.
+                // These are the server's own copies, so the places are still saved for awards and printouts.
+                if (!theEvent.DisplayPlacements)
+                {
+                    r.ClearPlaces();
+                }
                 if (!finishDictionary.TryGetValue(r.Bib, out TimeResult? finRes) || finRes.SystemTime.CompareTo(r.SystemTime) < 0)
                 {
                     finishDictionary[r.Bib] = r;
@@ -607,10 +613,9 @@ namespace Chronokeep.Network
                     {
                         foreach (TimeResult result in participantResults.Values.SelectMany(r => r))
                         {
-                            // Unknown runners aren't shown, and backyard ultras make a DNF for each hour, which the website leaves out too.
+                            // Unknown runners aren't shown. Backyard DNFs are sent so the page knows who dropped out; it doesn't show them.
                             if (Constants.Timing.CHIPREAD_DUMMYBIB == result.Bib
-                                || result.DistanceName.Length < 1
-                                || (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == ev.EventType && Constants.Timing.TIMERESULT_STATUS_DNF == result.Status))
+                                || result.DistanceName.Length < 1)
                             {
                                 continue;
                             }

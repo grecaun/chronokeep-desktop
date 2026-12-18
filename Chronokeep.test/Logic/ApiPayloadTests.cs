@@ -54,6 +54,17 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
+        public void ApiResult_SendsNoPlacesWhenPlacesArentDisplayed()
+        {
+            Event theEvent = TheEvent();
+            theEvent.DisplayPlacements = false;
+
+            var api = new ApiResult(theEvent, Result(), Start, "XYZ");
+
+            Assert.Equal((0, 0, 0, 0), (api.Ranking, api.AgeRanking, api.GenderRanking, api.DivisionRanking));
+        }
+
+        [Fact]
         public void ApiResult_LocalTimeIsStartPlusGunTime()
         {
             var api = new ApiResult(TheEvent(), Result(3725, 5), Start, "XYZ");

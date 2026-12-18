@@ -904,7 +904,6 @@ namespace Chronokeep.Timing
                             TimeSpan time = end - start;
                             Log.D("Timing.TimingWorker", $"Time to process placements was: {time.Hours} hours {time.Minutes} minutes {time.Seconds} seconds {time.Milliseconds} milliseconds");
     #endif
-                            window.NetworkUpdateResults();
                         }
                         // If we scored everything again and it changed what's been uploaded, clear it all and upload again.
                         if (uploaded != null)
@@ -936,6 +935,12 @@ namespace Chronokeep.Timing
                                 }
                             }
                             window.UpdateTiming();
+                            // The web pages show starts and reads that don't need placing too, so they're told after
+                            // every pass that scored anything. Clearing them above already reloads everything.
+                            if (uploaded == null)
+                            {
+                                window.NetworkUpdateResults();
+                            }
                         }
                         // Texts are sent after the results are shown, and on their own, so a slow website can't hold up scoring.
                         StartSmsAlerts(theEvent);

@@ -78,6 +78,21 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void The_web_pages_are_told_about_starts_that_need_no_place()
+        {
+            SetupEvent();
+            var d = AddRaceDistance();
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 5, TimingConstants.LOCATION_START);
+            StartWorker();
+
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => Results().Count == 1), "The start was never scored.");
+            Assert.True(WaitFor(() => CallCount("NetworkUpdateResults") > 0), "The web pages weren't told about the start.");
+        }
+
+        [Fact]
         public void Time_based_reads_become_laps()
         {
             SetupEvent(TimingConstants.EVENT_TYPE_TIME, e => e.FinishMaxOccurrences = 10);

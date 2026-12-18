@@ -125,6 +125,147 @@ namespace Chronokeep.Test.Network
             Assert.All(rows, x => Assert.Equal(shown, x[^1]));
         }
 
+        /// <summary>Changes the event, which the page reads when it loads.</summary>
+        private void ChangeEvent(Action<Event> change)
+        {
+            change(theEvent);
+            Db.UpdateEvent(theEvent);
+        }
+
+        /// <summary>Saves one result with the places scoring would have given it.</summary>
+        private void Result(string bib, int location, int segment, int occurrence, int seconds, int status = TC.TIMERESULT_STATUS_PROCESSED,
+            int place = 0, int genderPlace = 0, int agePlace = 0, int chipSeconds = -1)
+        {
+            Participant person = Db.GetParticipantBib(theEvent.Identifier, bib) ?? AddParticipant(theEvent.Identifier, distance, bib);
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TC.TIMERESULT_DUMMYREAD, person.EventSpecific.Identifier, location, segment, occurrence,
+                seconds, 0, TimeResult.BibToIdentifier(bib), chipSeconds < 0 ? seconds : chipSeconds, 0, DateTime.Now, bib, status, "")
+            {
+                Place = place,
+                GenderPlace = genderPlace,
+                AgePlace = agePlace,
+            });
+        }
+
+        private static string[] RowFor(string[][] rows, string bib) => Assert.Single(rows, x => x[0] == bib);
+
+        [Fact]
+        public async Task Time_events_show_each_persons_latest_read_with_their_lap_places_and_leave_out_who_didnt_start()
+        {
+            ChangeEvent(e => e.EventType = TC.EVENT_TYPE_TIME);
+            // Bib 1 finished a lap and was read at the aid station after it, which has no place of its own.
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 2, genderPlace: 2, agePlace: 2);
+            Result("1", aid, halfWay, 2, 2200);
+            Result("1", aid, halfWay, 1, 700);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1400, place: 1, genderPlace: 1, agePlace: 1);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 2800, place: 1, genderPlace: 1, agePlace: 1);
+            // Bib 3 is still on their first lap, so they have no place yet.
+            Result("3", aid, halfWay, 1, 800);
+            Result("4", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 0, 0, TC.TIMERESULT_STATUS_DNS);
+
+            string[][] rows = Rows(await LoadPage());
+
+            Assert.Equal(["2", "1", "3"], rows.Select(x => x[0]));
+            Assert.Equal("1", RowFor(rows, "2")[1]);
+            string[] one = RowFor(rows, "1");
+            Assert.Equal(["2", "2", "2"], [one[1], one[4], one[6]]);
+            Assert.Contains("Half Way", one[^1]);
+            Assert.Equal("", RowFor(rows, "3")[1]);
+            Assert.Contains("Half Way", RowFor(rows, "3")[^1]);
+        }
+
+        [Fact]
+        public async Task Backyard_ultras_show_runners_still_going_where_they_are_and_dropouts_by_their_last_hour()
+        {
+            ChangeEvent(e => e.EventType = TC.EVENT_TYPE_BACKYARD_ULTRA);
+            // Bib 1 finished hour 1, started hour 2 and is on the course, past a reader they've crossed before.
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 3000, place: 2, genderPlace: 2, agePlace: 2);
+            Result("1", aid, halfWay, 1, 1000);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 3600);
+            Result("1", aid, halfWay, 2, 4500);
+            // Bib 2 finished two hours.
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 2900, place: 1, genderPlace: 1, agePlace: 1);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 3600);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 3, 6500, place: 1, genderPlace: 1, agePlace: 1);
+            // Bib 3 finished hour 1 and dropped out in hour 2.
+            Result("3", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 3100, place: 3, genderPlace: 3, agePlace: 3);
+            Result("3", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 3600);
+            Result("3", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 3, 0, TC.TIMERESULT_STATUS_DNF, place: 3, genderPlace: 3, agePlace: 3);
+            // Bib 4 dropped out before finishing an hour, and bib 5 didn't start.
+            Result("4", aid, halfWay, 1, 1500);
+            Result("4", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, TC.TIMERESULT_STATUS_DNF);
+            Result("5", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 0, 0, TC.TIMERESULT_STATUS_DNS);
+            // Bib 6 crossed the aid station reader three times in the first hour, which must not change anyone else.
+            Result("6", aid, halfWay, 1, 500);
+            Result("6", aid, halfWay, 2, 1000);
+            Result("6", aid, halfWay, 3, 1500);
+
+            string[][] rows = Rows(await LoadPage());
+
+            Assert.Equal(["1", "2", "3", "6"], rows.Select(x => x[0]).Order());
+            Assert.Equal(["2", "1", "3", "6"], rows.Select(x => x[0]));
+            string[] one = RowFor(rows, "1");
+            Assert.Equal("2", one[1]);
+            Assert.Contains("Half Way", one[^1]);
+            Assert.EndsWith("Hour 2", RowFor(rows, "2")[^1]);
+            string[] three = RowFor(rows, "3");
+            Assert.Equal("3", three[1]);
+            Assert.EndsWith("Hour 1", three[^1]);
+            Assert.All(rows, x => Assert.DoesNotContain("DNF", x));
+            Assert.Equal("", RowFor(rows, "6")[1]);
+            Assert.Contains("Half Way", RowFor(rows, "6")[^1]);
+        }
+
+        [Theory]
+        [InlineData(RankingType.Clock)]
+        [InlineData(RankingType.Chip)]
+        public async Task A_DNF_is_shown_once_in_the_last_column(RankingType ranking)
+        {
+            ChangeEvent(e => e.RankedBy = ranking);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1, chipSeconds: 1490);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, TC.TIMERESULT_STATUS_DNF);
+
+            string[] dnf = RowFor(Rows(await LoadPage()), "2");
+
+            Assert.Equal("DNF", dnf[^1]);
+            Assert.Equal(1, dnf.Count(x => x == "DNF"));
+        }
+
+        [Fact]
+        public async Task No_places_are_shown_when_places_arent_displayed()
+        {
+            ChangeEvent(e => e.DisplayPlacements = false);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1, genderPlace: 1, agePlace: 1);
+
+            string[] row = RowFor(Rows(await LoadPage()), "1");
+
+            Assert.Equal(["", "", ""], [row[1], row[4], row[6]]);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Certificates_only_show_places_when_places_are_displayed(bool display)
+        {
+            ChangeEvent(e => e.DisplayPlacements = display);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1, genderPlace: 1, agePlace: 1);
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            HttpServer server = new(Db, port, "localhost");
+            try
+            {
+                using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(5) };
+                string certificate = await client.GetStringAsync($"http://localhost:{port}/print/1", TestContext.Current.CancellationToken);
+
+                Assert.Equal(display, certificate.Contains("Overall"));
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
+
         [Fact]
         public async Task There_is_no_blank_age_group_to_pick()
         {

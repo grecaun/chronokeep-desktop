@@ -50,6 +50,14 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             Division = result.Division;
             DivisionRanking = result.DivisionPlace;
             DistanceType = Event.ApiType(theEvent.ResultScoringType(result));
+            // With Display Placements off places aren't shown anywhere, so they aren't sent to the website either.
+            if (!theEvent.DisplayPlacements)
+            {
+                Ranking = 0;
+                AgeRanking = 0;
+                GenderRanking = 0;
+                DivisionRanking = 0;
+            }
             if (result.Status == Constants.Timing.TIMERESULT_STATUS_DNF)
             {
                 Type = Constants.Timing.API_TYPE_DNF;

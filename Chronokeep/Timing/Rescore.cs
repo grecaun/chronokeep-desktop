@@ -414,7 +414,8 @@ namespace Chronokeep.Timing
             }
         }
 
-        private static void MarkNotUploaded(Event theEvent, IdbInterface database)
+        /// <summary>Marks every result of the event to be uploaded again, which replaces what the website has.</summary>
+        internal static void MarkNotUploaded(Event theEvent, IdbInterface database)
         {
             List<TimeResult> results = database.GetTimingResults(theEvent.Identifier);
             foreach (TimeResult result in results)

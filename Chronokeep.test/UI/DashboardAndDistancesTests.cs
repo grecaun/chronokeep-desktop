@@ -145,6 +145,25 @@ namespace Chronokeep.Test.UI
             Assert.Equal(2, MainWindow.NotifyTimingWorkerCalls);
         }
 
+        [AvaloniaFact]
+        public void Turning_places_off_uploads_every_result_again_and_refreshes_the_pages()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Participant max = AddParticipant(e.Identifier, d, "200", first: "Max", gender: "M");
+            Db.AddTimingResult(new TimeResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYREAD, max.EventSpecific.Identifier,
+                Constants.Timing.LOCATION_FINISH, Constants.Timing.SEGMENT_FINISH, 1, 1800, 0, "", 1800, 0,
+                DateTime.Now, "200", Constants.Timing.TIMERESULT_STATUS_PROCESSED, "") { Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE });
+            DashboardPage page = OpenDashboard();
+
+            Click(Find<Button>(page, "EditButton"));
+            Find<ToggleSwitch>(page, "PlacementsCheckBox").IsChecked = false;
+            Click(Find<Button>(page, "EditButton"));
+
+            TimeResult result = Assert.Single(Db.GetTimingResults(e.Identifier));
+            Assert.Equal(Constants.Timing.TIMERESULT_UPLOADED_FALSE, result.Uploaded);
+            Assert.Equal(1, MainWindow.NetworkUpdateResultsCalls);
+        }
+
         [AvaloniaTheory]
         [InlineData("de-DE")]
         [InlineData("en-GB")]

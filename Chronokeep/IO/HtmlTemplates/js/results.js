@@ -598,6 +598,34 @@
         return Array.from(byBib.values());
     }
 
+    /** True if `next` was read after `current`. A finish wins a tie, since it's the further point. */
+    function readLater(next, current) {
+        if (next.seconds !== current.seconds) {
+            return next.seconds > current.seconds;
+        }
+        if (next.milliseconds !== current.milliseconds) {
+            return next.milliseconds > current.milliseconds;
+        }
+        return next.finish === true && current.finish !== true;
+    }
+
+    /**
+     * Each runner's latest read, with the places of their latest full loop, since places are by loops.
+     * Reads before their first loop have no place. `laps` are the results that are full loops.
+     */
+    function latestWithLoopPlaces(results, laps) {
+        const lastLap = latestByBib(laps, (next, current) => next.occurence > current.occurence);
+        const lapByBib = new Map(lastLap.map(lap => [lap.bib, lap]));
+        return latestByBib(results, readLater).map(result => {
+            const lap = lapByBib.get(result.bib);
+            return Object.assign({}, result, {
+                ranking: lap === undefined ? 0 : lap.ranking,
+                age_ranking: lap === undefined ? 0 : lap.age_ranking,
+                gender_ranking: lap === undefined ? 0 : lap.gender_ranking,
+            });
+        });
+    }
+
     function visible(results, onlyAgeGroup) {
         return results.filter(result => matchesSearch(result, page.search)
             && (onlyAgeGroup.length < 1 || result.age_group === onlyAgeGroup));
@@ -664,11 +692,12 @@
             row.appendChild(cell(ageRank, ageColumn));
             row.appendChild(cell(gender, genderColumn));
             row.appendChild(cell(genderRank, genderColumn));
+            // DNF and DNS are shown once, in the last column, which is never hidden.
             row.appendChild(cell(rankByChip
-                ? formatTime(result.seconds, result.milliseconds, result, true)
+                ? formatTime(result.seconds, result.milliseconds, result)
                 : formatTime(result.chip_seconds, result.chip_milliseconds, result), chipColumn));
             row.appendChild(cell(rankByChip
-                ? formatTime(result.chip_seconds, result.chip_milliseconds, result)
+                ? formatTime(result.chip_seconds, result.chip_milliseconds, result, true)
                 : formatTime(result.seconds, result.milliseconds, result, true), 'text-center'));
             row.dataset.row = `${distance}|${result.bib}`;
             tintIfFresh(row, result);
@@ -681,10 +710,11 @@
         return holder;
     }
 
-    /** A time based event's table, each runner's last lap (TimeResultsTable). */
+    /** A time based event's table, each runner's latest read, placed by their laps. People who didn't start aren't shown. */
     function timeTable(distance, results, showTitle, sortBy, onlyAgeGroup) {
-        const shown = visible(latestByBib(results, (next, current) => next.occurence > current.occurence), onlyAgeGroup)
-            .sort((a, b) => compareLaps(a, b, sortBy, false));
+        const reads = results.filter(result => !isDnfOrDns(result));
+        const shown = visible(latestWithLoopPlaces(reads, reads.filter(result => result.finish === true)), onlyAgeGroup)
+            .sort((a, b) => compareLaps(a, b, sortBy, true));
         const { holder, head, body } = tableHolder(distance, 9, showTitle, shown.length);
         const labels = element('tr');
         labels.appendChild(headerCell('Bib', 'overflow-hidden-sm col-md text-center'));
@@ -701,9 +731,6 @@
             let rank = result.ranking < 1 ? '' : `${result.ranking}`;
             let ageRank = result.age_ranking < 1 ? '' : `${result.age_ranking}`;
             let genderRank = result.gender_ranking < 1 ? '' : `${result.gender_ranking}`;
-            if (result.finish !== true) {
-                rank = ageRank = genderRank = '';
-            }
             const { gender, hidePlaces } = shortGender(result.gender);
             if (hidePlaces) {
                 ageRank = genderRank = '';
@@ -729,22 +756,20 @@
         return holder;
     }
 
-    /** A backyard ultra's table, each runner's latest hour (BackyardResultsTable). */
+    /**
+     * A backyard ultra's table (BackyardResultsTable). Runners still going show their latest read, and runners who
+     * dropped out show their last completed hour. Anyone who didn't start or never completed an hour isn't shown.
+     */
     function backyardTable(distance, results, showTitle, rankByChip, sortBy, onlyAgeGroup) {
-        let maxStart = 0;
-        for (const result of results) {
-            if (result.occurence % 2 === 1 && maxStart < result.occurence - 1) {
-                maxStart = result.occurence - 1;
-            }
-        }
-        // Only the first start of each hour is shown, and hours that haven't started yet.
-        const kept = latestByBib(results.filter(result => result.occurence > maxStart || result.occurence === 0 || result.occurence % 2 === 1),
-            (next, current) => current.seconds < next.seconds);
-        // Someone who started the first hour but didn't finish it is shown as a DNF.
-        const withDnfs = kept.map(result => result.occurence === 0 && (result.location === 'Start' || result.location === 'Start/Finish') && maxStart > 0
-            ? Object.assign({}, result, { seconds: 0, milliseconds: 0, chip_seconds: 0, chip_milliseconds: 0, occurence: 1, finish: true, segment: 'DNF', type: 30, local_time: '' })
-            : result);
-        const shown = visible(withDnfs, onlyAgeGroup).sort((a, b) => compareLaps(a, b, sortBy, true));
+        const dropped = new Set(results.filter(result => result.type === 3 || result.type === 30).map(result => result.bib));
+        const didNotStart = new Set(results.filter(result => result.type === 31).map(result => result.bib));
+        const reads = results.filter(result => !isDnfOrDns(result) && !didNotStart.has(result.bib));
+        // A completed hour is a finish; the start of each hour is a finish with an even occurrence.
+        const hours = reads.filter(result => result.finish === true && result.occurence % 2 === 1);
+        const finished = new Set(hours.map(result => result.bib));
+        const going = latestWithLoopPlaces(reads.filter(result => !dropped.has(result.bib)), hours);
+        const out = latestWithLoopPlaces(hours.filter(result => dropped.has(result.bib) && finished.has(result.bib)), hours);
+        const shown = visible(going.concat(out), onlyAgeGroup).sort((a, b) => compareLaps(a, b, sortBy, true));
         const { holder, head, body } = tableHolder(distance, 10, showTitle, shown.length);
         const labels = element('tr');
         labels.appendChild(headerCell('Bib', 'overflow-hidden-sm col-md text-center'));
@@ -785,7 +810,11 @@
             row.appendChild(cell(!rankByChip
                 ? formatTime(result.seconds, result.milliseconds, result)
                 : formatTime(result.chip_seconds, result.chip_milliseconds, result), 'text-center'));
-            row.appendChild(cell(result.segment === 'Finish' ? `Hour ${Math.floor((result.occurence / 2) + 1)}` : result.segment, 'text-center'));
+            // Crossing the start/finish line again at the top of an hour starts that hour; it isn't a completed one.
+            const hour = Math.floor((result.occurence / 2) + 1);
+            const where = result.finish === true && result.occurence % 2 === 0 ? `Start ${hour}`
+                : result.segment === 'Finish' ? `Hour ${hour}` : result.segment;
+            row.appendChild(cell(where, 'text-center'));
             row.dataset.row = `${distance}|${result.bib}`;
             tintIfFresh(row, result);
             body.appendChild(row);

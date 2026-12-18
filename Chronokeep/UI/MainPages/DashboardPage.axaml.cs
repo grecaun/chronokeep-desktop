@@ -22,6 +22,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages.Dashboard;
@@ -1078,6 +1079,12 @@ public partial class DashboardPage : UserControl, IMainPage
                 database.UpdateStart();
                 database.ResetTimingResultsEvent(theEvent.Identifier);
                 mWindow.NetworkClearResults();
+            }
+            // Places are only shown and uploaded while Display Placements is on, so the pages and the website are brought up to date.
+            else if (oldEvent.DisplayPlacements != theEvent.DisplayPlacements)
+            {
+                Rescore.MarkNotUploaded(theEvent, database);
+                mWindow.NetworkUpdateResults();
             }
             Log.D("UI.DashboardPage", "Updating view.");
             mWindow.NotifyTimingWorker();
