@@ -360,6 +360,19 @@ namespace Chronokeep.Test.Network
             Assert.NotEqual(printable, participant);
         }
 
+        [Theory]
+        [InlineData("127.0.0.1", true)]
+        [InlineData("::1", true)]
+        [InlineData("::ffff:127.0.0.1", true)]
+        [InlineData("192.168.1.20", false)]
+        [InlineData("::ffff:192.168.1.20", false)]
+        [InlineData("fe80::1", false)]
+        public void EmailPage_IsOnlyForThisComputer(string address, bool allowed)
+        {
+            Assert.Equal(allowed, HttpServer.IsThisComputer(new IPEndPoint(IPAddress.Parse(address), 50000)));
+            Assert.False(HttpServer.IsThisComputer(null));
+        }
+
         [Fact]
         public async Task EmailPage_RefreshesWhenResultsChange()
         {

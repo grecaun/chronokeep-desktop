@@ -534,13 +534,12 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
-        public void Someone_with_no_age_group_of_their_own_is_in_the_last_one()
+        public void Someone_older_than_every_age_group_isnt_in_one()
         {
             Setup();
             ev.CommonAgeGroups = true;
             Store.UpdateEvent(ev);
             Store.AddAgeGroups([new AgeGroup(ev.Identifier, -1, 0, 39), new AgeGroup(ev.Identifier, -1, 40, 59)]);
-            int last = Store.GetAgeGroups(ev.Identifier).Single(x => x.StartAge == 40).GroupId;
 
             Participant old = AddStoreParticipant(ev.Identifier, distance, "7", "Old", birthday: "01/01/1940");
             Participant ageless = AddStoreParticipant(ev.Identifier, distance, "8", "None", birthday: "");
@@ -548,10 +547,11 @@ namespace Chronokeep.Test.MemStore
             typeof(Participant).GetField("birthdate", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(ann, "");
             Store.UpdateParticipant(ann);
 
-            Assert.Equal(last, old.EventSpecific.AgeGroupId);
+            // 40-59 isn't an "Over 40" group, so an 86 year old doesn't fit it.
+            Assert.Equal(TC.TIMERESULT_DUMMYAGEGROUP, old.EventSpecific.AgeGroupId);
             Assert.Equal(TC.TIMERESULT_DUMMYAGEGROUP, ageless.EventSpecific.AgeGroupId);
             Assert.Equal(TC.TIMERESULT_DUMMYAGEGROUP, ann.EventSpecific.AgeGroupId);
-            Assert.Equal(last, Db.GetParticipants(ev.Identifier).Single(x => x.Bib == "7").EventSpecific.AgeGroupId);
+            Assert.Equal(TC.TIMERESULT_DUMMYAGEGROUP, Db.GetParticipants(ev.Identifier).Single(x => x.Bib == "7").EventSpecific.AgeGroupId);
         }
 
         [Theory]

@@ -43,7 +43,8 @@ namespace Chronokeep.MemStore
         }
 
         // Works the same way the participant and age group pages do. People older than the last age group
-        // are in it, and people without an age aren't in any. Caller must hold memStoreLock.
+        // are in it when it's an "Over" group, and anyone else who doesn't fit a group, or has no age, isn't in any.
+        // Caller must hold memStoreLock.
         private static void AssignAgeGroup(Participant person)
         {
             if (theEvent == null || person.EventIdentifier != theEvent.Identifier) return;
@@ -52,7 +53,7 @@ namespace Chronokeep.MemStore
             AgeGroup? group = null;
             if (age >= 0 && !currentAgeGroups.TryGetValue((distanceId, age), out group))
             {
-                lastAgeGroup.TryGetValue(distanceId, out group);
+                group = AgeGroup.TooOldFor(lastAgeGroup.GetValueOrDefault(distanceId), age);
             }
             person.EventSpecific.AgeGroupId = group?.GroupId ?? Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
             person.EventSpecific.AgeGroupName = group?.PrettyName() ?? "";

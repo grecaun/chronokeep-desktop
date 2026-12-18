@@ -204,7 +204,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
                 person.EventSpecific.AgeGroupId = group.GroupId;
                 person.EventSpecific.AgeGroupName = group.PrettyName();
             }
-            else if (lastAgeGroup.TryGetValue(agDivId, out AgeGroup? lGroup))
+            else if (AgeGroup.TooOldFor(lastAgeGroup.GetValueOrDefault(agDivId), age) is { } lGroup)
             {
                 person.EventSpecific.AgeGroupId = lGroup.GroupId;
                 person.EventSpecific.AgeGroupName = lGroup.PrettyName();

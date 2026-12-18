@@ -47,6 +47,40 @@ namespace Chronokeep.Test.MemStore
             Assert.Equal(g.GroupId, p.EventSpecific.AgeGroupId);
         }
 
+        // The event is on 15 June 2026.
+        [Theory]
+        [InlineData("01/02/2026", false, "")]          // 0, younger than the first group
+        [InlineData("01/02/1970", false, "40-59")]     // 56
+        [InlineData("01/02/1920", false, "")]          // 106, older than every group
+        [InlineData("01/02/1920", true, "Over 40")]    // 106, in the last group, which takes anyone older
+        [InlineData("01/02/2026", true, "")]
+        public void People_who_dont_fit_an_age_group_arent_put_in_one(string birthday, bool lastGroup, string expected)
+        {
+            var e = AddCurrentEvent();
+            var d = AddStoreDistance(e.Identifier);
+            Store.AddAgeGroup(new AgeGroup(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, 1, 39));
+            Store.AddAgeGroup(new AgeGroup(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, 40, 59) { LastGroup = lastGroup });
+
+            var p = AddStoreParticipant(e.Identifier, d, "1", birthday: birthday);
+
+            Assert.Equal(expected, p.EventSpecific.AgeGroupName);
+            Assert.Equal(expected.Length > 0, p.EventSpecific.AgeGroupId != Constants.Timing.TIMERESULT_DUMMYAGEGROUP);
+        }
+
+        [Fact]
+        public void A_group_that_ends_at_99_takes_anyone_older()
+        {
+            var e = AddCurrentEvent();
+            var d = AddStoreDistance(e.Identifier);
+            var g = new AgeGroup(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, 90, 99);
+            Store.AddAgeGroup(new AgeGroup(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID, 0, 89));
+            Store.AddAgeGroup(g);
+
+            var p = AddStoreParticipant(e.Identifier, d, "1", birthday: "01/02/1920");
+
+            Assert.Equal(g.GroupId, p.EventSpecific.AgeGroupId);
+        }
+
         [Fact]
         public void AddParticipants_CachesEveryone()
         {

@@ -60,6 +60,15 @@ namespace Chronokeep.Objects
             set => lastGroup = value ? Constants.Timing.AGEGROUPS_LASTGROUP_TRUE : Constants.Timing.AGEGROUPS_LASTGROUP_FALSE;
         }
         private string Name => LastGroup ? $"Over {StartAge}" : $"{StartAge}-{EndAge}";
+
+        /// <summary>
+        /// Whether people older than its end age are in it, since it's called "Over" its start age. People who don't fit
+        /// any other way aren't put in an age group.
+        /// </summary>
+        public bool TakesOlder => LastGroup || EndAge >= 99;
+
+        /// <summary>The oldest group if someone this age is too old for every group and it takes them, or null.</summary>
+        public static AgeGroup? TooOldFor(AgeGroup? oldest, int age) => oldest is { TakesOlder: true } && age > oldest.EndAge ? oldest : null;
         public string CustomName { get; set; } = customName;
 
         public string PrettyName()

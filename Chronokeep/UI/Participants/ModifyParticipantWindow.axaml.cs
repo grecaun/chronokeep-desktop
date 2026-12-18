@@ -420,7 +420,7 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             output.EventSpecific.AgeGroupId = group.GroupId;
             output.EventSpecific.AgeGroupName = group.PrettyName();
         }
-        else if (lastAgeGroup.TryGetValue(agDivId, out AgeGroup? lGroup))
+        else if (AgeGroup.TooOldFor(lastAgeGroup.GetValueOrDefault(agDivId), age) is { } lGroup)
         {
             output.EventSpecific.AgeGroupId = lGroup.GroupId;
             output.EventSpecific.AgeGroupName = lGroup.PrettyName();

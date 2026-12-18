@@ -298,6 +298,10 @@ namespace Chronokeep.Network
             }
         }
 
+        /// <summary>Whether a request came from this computer.</summary>
+        internal static bool IsThisComputer(IPEndPoint? from) =>
+            from != null && IPAddress.IsLoopback(from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address);
+
         private void Process(HttpListenerContext context)
         {
             string filename = context.Request.Url!.AbsolutePath;
@@ -526,7 +530,9 @@ namespace Chronokeep.Network
                     }
                 }
             }
-            else if (emailBib.Length > 0)
+            // The email is only a preview for whoever is timing, and it has the runner's email address in it, so
+            // nobody else on the network gets it.
+            else if (emailBib.Length > 0 && IsThisComputer(context.Request.RemoteEndPoint))
             {
                 answer = true;
                 // Serve up the HtmlCertificateEmailTemplate
