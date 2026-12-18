@@ -70,7 +70,26 @@ namespace Chronokeep.Test.Logic
             var api = new ApiObject(1, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://api/", "", "", "https://results.example.com/");
             var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, api);
             Assert.Contains("href=\"https://results.example.com/results/spring-run/2026\"", Field(t, "resultsLink"));
-            Assert.Contains("unsubscribe/jane@example.com", Field(t, "unsubscribe"));
+            Assert.Equal("jane@example.com", UnsubscribeAddress(t));
+        }
+
+        private static string UnsubscribeAddress(HtmlCertificateEmailTemplate t)
+        {
+            string link = Field(t, "unsubscribe");
+            const string start = "href=\"https://www.chronokeep.com/unsubscribe/";
+            int from = link.IndexOf(start, StringComparison.Ordinal) + start.Length;
+            return Uri.UnescapeDataString(link[from..link.IndexOf('"', from)]);
+        }
+
+        [Theory]
+        [InlineData("jane+race@example.com")]
+        [InlineData("x\"><script>alert(1)</script>@example.com")]
+        [InlineData("a#b?c@example.com")]
+        public void UnsubscribeLink_KeepsTheWholeAddressInTheLink(string email)
+        {
+            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), email, false, null);
+            Assert.DoesNotContain("<script>", Field(t, "unsubscribe"));
+            Assert.Equal(email, UnsubscribeAddress(t));
         }
 
         [Fact]

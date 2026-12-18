@@ -228,7 +228,9 @@ namespace Chronokeep.IO.HtmlTemplates
             {
                 resultsLink = eventIds.Length == 2 ? string.Format("<p><a href=\"{2}results/{0}/{1}\">Click here for more results.</a></p>", eventIds[0], eventIds[1], api.WebUrl) : $"<p><a href=\"{api.WebUrl}\">Click here for more results.</a></p>";
             }
-            unsubscribe = $"<br>If you don't want to receive these emails <a href=\"https://www.chronokeep.com/unsubscribe/{email}\">click here</a>.";
+            // People type their own email when they sign up, so it's encoded to keep it in the link and out of the page.
+            // The website decodes it.
+            unsubscribe = $"<br>If you don't want to receive these emails <a href=\"https://www.chronokeep.com/unsubscribe/{Uri.EscapeDataString(email)}\">click here</a>.";
         }
     }
 }
