@@ -479,6 +479,27 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
+        public void Runners_tied_for_an_award_share_its_number()
+        {
+            Event e = PrintableData.TheEvent();
+            List<TimeResult> field =
+            [
+                PrintableData.R("1", "Ann One", place: 1, genderPlace: 1),
+                PrintableData.R("2", "Bea Two", place: 2, genderPlace: 2),
+                PrintableData.R("3", "Cat Tied", place: 3, genderPlace: 3),
+                PrintableData.R("4", "Dot Tied", place: 3, genderPlace: 3),
+                PrintableData.R("5", "Eve Five", place: 5, genderPlace: 5),
+            ];
+            var (groups, winners) = PrintableResults.Awards(field, e, [], new AwardOptions { PrintAgeGroups = false, PrintCustom = false }, []);
+            List<string> texts = Texts(ResultsPdf.Awards(e, groups, winners));
+
+            // Each row is its number, then the bib, then the name.
+            string Number(string name) => texts[texts.IndexOf(name) - 2];
+            Assert.Equal(["1", "2", "3", "3"], new[] { "Ann One", "Bea Two", "Cat Tied", "Dot Tied" }.Select(Number));
+            Assert.DoesNotContain("Eve Five", texts);
+        }
+
+        [Fact]
         public void Someone_without_an_age_group_is_only_in_the_overall_awards()
         {
             Event e = PrintableData.TheEvent();

@@ -184,13 +184,21 @@ namespace Chronokeep.IO.Pdf
                     AddTitleRow(table, group);
                     int scoringType = ScoringType(theEvent, distanceResults[distance][group]);
                     AddLabelRow(table, ["Pl", "Bib", "Name", "Age", ClockLabel(scoringType), ChipLabel(scoringType)]);
-                    int place = 1;
-                    foreach (TimeResult r in distanceResults[distance][group])
+                    // People tied with the one before them won the same award, so they share its number.
+                    int place = 0;
+                    TimeResult? before = null;
+                    List<TimeResult> winners = distanceResults[distance][group];
+                    for (int i = 0; i < winners.Count; i++)
                     {
+                        TimeResult r = winners[i];
+                        if (before == null || r.Place < 1 || r.Place != before.Place)
+                        {
+                            place = i + 1;
+                        }
+                        before = r;
                         // -1 is someone with no birthdate.
                         int age = r.Age(theEvent.Date);
                         AddRow(table, [place.ToString(CultureInfo.InvariantCulture), r.Bib, r.ParticipantName, age < 0 ? "" : age.ToString(CultureInfo.InvariantCulture), ClockValue(scoringType, r), ChipValue(scoringType, r)]);
-                        place++;
                     }
                     AddGap(section);
                 }
