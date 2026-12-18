@@ -190,7 +190,9 @@ namespace Chronokeep.Test.Network
                 List<System.Text.Json.JsonElement> results = [.. data.RootElement.GetProperty("results").EnumerateObject().SelectMany(d => d.Value.EnumerateArray())];
                 Assert.DoesNotContain(results, r => r.GetProperty("bib").GetString() == "2");
                 Assert.Equal("<b>Eve</b>", results.Single(r => r.GetProperty("bib").GetString() == "1").GetProperty("first").GetString());
-                Assert.DoesNotContain("Gone", await client.GetStringAsync("part/2", TestContext.Current.CancellationToken));
+                using HttpResponseMessage page = await client.GetAsync("part/2", TestContext.Current.CancellationToken);
+                Assert.Equal(System.Net.HttpStatusCode.NotFound, page.StatusCode);
+                Assert.DoesNotContain("Gone", await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
             });
         }
 

@@ -33,7 +33,9 @@ namespace Chronokeep.Test.UI
             using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(5) };
             try
             {
-                return await client.GetStringAsync($"http://localhost:{port}/{path}");
+                // A page with nothing to show may answer "not found", and its body is still empty.
+                using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/{path}");
+                return await response.Content.ReadAsStringAsync();
             }
             finally
             {

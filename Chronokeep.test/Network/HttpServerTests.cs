@@ -360,6 +360,49 @@ namespace Chronokeep.Test.Network
             Assert.NotEqual(printable, participant);
         }
 
+        private int Saved(string field) =>
+            ((System.Collections.IDictionary)typeof(HttpServer).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!).Count;
+
+        [Fact]
+        public async Task Pages_for_bibs_nobody_has_arent_made_or_kept()
+        {
+            await Get("part/12");
+            await Get("print/12");
+            int participants = Saved("participantCache"), printables = Saved("printableCache"), results = Saved("participantResults");
+
+            foreach (string bib in new[] { "999", "nobody", "12x" })
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await Get($"part/{bib}")).Status);
+                Assert.Equal(HttpStatusCode.NotFound, (await Get($"print/{bib}")).Status);
+                Assert.Equal(HttpStatusCode.NotFound, (await Get($"email/{bib}")).Status);
+            }
+
+            Assert.Equal(participants, Saved("participantCache"));
+            Assert.Equal(printables, Saved("printableCache"));
+            Assert.Equal(results, Saved("participantResults"));
+        }
+
+        [Fact]
+        public async Task Someone_signed_up_without_results_still_has_a_page()
+        {
+            AddParticipant(theEvent.Identifier, Db.GetDistances(theEvent.Identifier)[0], "20", first: "Waiting");
+            server.UpdateInformation();
+
+            Assert.Equal(HttpStatusCode.OK, (await Get("part/20")).Status);
+            Assert.Equal(HttpStatusCode.OK, (await Get("print/20")).Status);
+        }
+
+        [Fact]
+        public async Task Someone_removed_from_the_event_has_no_page()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, Db.GetDistances(theEvent.Identifier)[0], "21", first: "Gone");
+            p.EventSpecific.Removed = Chronokeep.Constants.Registration.Removed(Chronokeep.Constants.Registration.BIB_CHANGED);
+            Db.UpdateParticipant(p);
+            server.UpdateInformation();
+
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("part/21")).Status);
+        }
+
         [Theory]
         [InlineData("127.0.0.1", true)]
         [InlineData("::1", true)]

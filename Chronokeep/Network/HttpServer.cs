@@ -298,6 +298,11 @@ namespace Chronokeep.Network
             }
         }
 
+        // Whether someone in the event has a bib: they have results, or they're signed up and haven't been removed.
+        // Caller must hold infoLock.
+        private bool InEvent(string bib) =>
+            participantResults.ContainsKey(bib) || (participantBibDictionary.TryGetValue(bib, out Participant? person) && !person.EventSpecific.IsRemoved);
+
         /// <summary>Whether a request came from this computer.</summary>
         internal static bool IsThisComputer(IPEndPoint? from) =>
             from != null && IPAddress.IsLoopback(from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address);
@@ -443,36 +448,40 @@ namespace Chronokeep.Network
                     {
                         try
                         {
-                            if (!participantResults.TryGetValue(printable, out List<TimeResult>? resList))
+                            // Only pages for people in the event are made and kept, so asking for made up bibs can't fill memory.
+                            List<TimeResult> resList = participantResults.GetValueOrDefault(printable) ?? [];
+                            if (!InEvent(printable))
                             {
-                                resList = [];
-                                participantResults[printable] = resList;
+                                answer = false;
                             }
-                            if (!printableCache.TryGetValue(printable, out byte[]? partCache))
+                            else
                             {
-                                partCache = [];
-                                TimeResult? res = GetPrintResult(theEvent!, resList);
-                                if (res != null)
+                                if (!printableCache.TryGetValue(printable, out byte[]? partCache))
                                 {
-                                    int numberOverall = NumberOverallParticipants.GetValueOrDefault(res.DistanceName, 0);
-                                    int numberGender = NumberGenderParticipants.GetValueOrDefault((res.DistanceName, res.Gender), 0);
-                                    int numberAgeGroup = NumberAgeGroupParticipants.GetValueOrDefault((res.DistanceName, res.Gender, res.AgeGroupName), 0);
-                                    distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
-                                    // Each loop of a backyard ultra has two occurrences, the odd one is its finish.
-                                    int laps = res.ScoringType switch
+                                    partCache = [];
+                                    TimeResult? res = GetPrintResult(theEvent!, resList);
+                                    if (res != null)
                                     {
-                                        Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
-                                        Constants.Timing.EVENT_TYPE_TIME => res.Lap,
-                                        _ => 1,
-                                    };
-                                    HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d, laps);
-                                    partCache = Encoding.Default.GetBytes(print.TransformText());
+                                        int numberOverall = NumberOverallParticipants.GetValueOrDefault(res.DistanceName, 0);
+                                        int numberGender = NumberGenderParticipants.GetValueOrDefault((res.DistanceName, res.Gender), 0);
+                                        int numberAgeGroup = NumberAgeGroupParticipants.GetValueOrDefault((res.DistanceName, res.Gender, res.AgeGroupName), 0);
+                                        distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
+                                        // Each loop of a backyard ultra has two occurrences, the odd one is its finish.
+                                        int laps = res.ScoringType switch
+                                        {
+                                            Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
+                                            Constants.Timing.EVENT_TYPE_TIME => res.Lap,
+                                            _ => 1,
+                                        };
+                                        HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d, laps);
+                                        partCache = Encoding.Default.GetBytes(print.TransformText());
+                                    }
+                                    printableCache[printable] = partCache;
                                 }
-                                printableCache[printable] = partCache;
+                                message = partCache;
+                                context.Response.ContentType = "text/html";
+                                Log.D("Network.HttpServer", $"Print html -- bib {printable}");
                             }
-                            message = partCache;
-                            context.Response.ContentType = "text/html";
-                            Log.D("Network.HttpServer", $"Print html -- bib {printable}");
                         }
                         finally
                         {
@@ -509,20 +518,23 @@ namespace Chronokeep.Network
                 {
                     try
                     {
-                        if (!participantResults.TryGetValue(partBib, out List<TimeResult>? resList))
+                        // Only pages for people in the event are made and kept, so asking for made up bibs can't fill memory.
+                        if (!InEvent(partBib))
                         {
-                            resList = [];
-                            participantResults[partBib] = resList;
+                            answer = false;
                         }
-                        if (!participantCache.TryGetValue(partBib, out byte[]? partCache))
+                        else
                         {
-                            HtmlParticipantTemplate results = new(theEvent!, resList);
-                            partCache = Encoding.Default.GetBytes(results.TransformText());
-                            participantCache[partBib] = partCache;
+                            if (!participantCache.TryGetValue(partBib, out byte[]? partCache))
+                            {
+                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? []);
+                                partCache = Encoding.Default.GetBytes(results.TransformText());
+                                participantCache[partBib] = partCache;
+                            }
+                            message = partCache;
+                            context.Response.ContentType = "text/html";
+                            Log.D("Network.HttpServer", "Participant html");
                         }
-                        message = partCache;
-                        context.Response.ContentType = "text/html";
-                        Log.D("Network.HttpServer", "Participant html");
                     }
                     finally
                     {
@@ -534,7 +546,8 @@ namespace Chronokeep.Network
             // nobody else on the network gets it.
             else if (emailBib.Length > 0 && IsThisComputer(context.Request.RemoteEndPoint))
             {
-                answer = true;
+                // Someone without a finish has no email, so there's nothing to show.
+                answer = false;
                 // Serve up the HtmlCertificateEmailTemplate
                 if (!infoLock.TryEnter(3000))
                 {
@@ -564,6 +577,7 @@ namespace Chronokeep.Network
                             Log.D("Network.HttpServer", "Email html");
                             message = cachedEmail;
                             context.Response.ContentType = "text/html";
+                            answer = true;
                         }
                         Log.D("Network.HttpServer", "Email html");
                     }
