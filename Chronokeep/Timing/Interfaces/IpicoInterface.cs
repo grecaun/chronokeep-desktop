@@ -128,10 +128,16 @@ namespace Chronokeep.Timing.Interfaces
             {
                 return output;
             }
-            if (!bufferDict.TryGetValue(sock, out StringBuilder? buff))
+            // A rewind is read on its own thread while the reader's own reads keep coming in, so the dictionary is
+            // shared. Each socket's buffer is only used by the thread reading that socket.
+            StringBuilder? buff;
+            lock (bufferDict)
             {
-                buff = new StringBuilder();
-                bufferDict[sock] = buff;
+                if (!bufferDict.TryGetValue(sock, out buff))
+                {
+                    buff = new StringBuilder();
+                    bufferDict[sock] = buff;
+                }
             }
 
             buff.Append(inMessage);
@@ -280,9 +286,13 @@ namespace Chronokeep.Timing.Interfaces
             }
             finally
             {
-                if (rewindSocket != null && bufferDict.TryGetValue(rewindSocket, out StringBuilder? oBuff))
+                if (rewindSocket != null)
                 {
-                    oBuff.Clear();
+                    // Each rewind has a new socket, so its buffer isn't needed again.
+                    lock (bufferDict)
+                    {
+                        bufferDict.Remove(rewindSocket);
+                    }
                 }
                 rewindSocket?.Close();
                 rewindSocket = null;

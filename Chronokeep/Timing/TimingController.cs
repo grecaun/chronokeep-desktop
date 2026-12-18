@@ -152,11 +152,35 @@ namespace Chronokeep.Timing
             system.Status = SYSTEM_STATUS.DISCONNECTED;
         }
 
+        // One decoder per socket, since a character can be split between two receives.
+        private readonly Dictionary<Socket, Decoder> decoders = [];
+
+        /// <summary>
+        /// Turns what a socket sent into text. Readers send UTF-8, and a character of more than one byte can arrive
+        /// in two pieces; its first bytes are kept until the rest arrives instead of becoming two bad characters.
+        /// </summary>
+        internal string Decode(Socket sock, byte[] bytes, int count)
+        {
+            Decoder? decoder;
+            lock (TimingLock)
+            {
+                if (!decoders.TryGetValue(sock, out decoder))
+                {
+                    decoder = Encoding.UTF8.GetDecoder();
+                    decoders[sock] = decoder;
+                }
+            }
+            char[] chars = new char[decoder.GetCharCount(bytes, 0, count)];
+            int written = decoder.GetChars(bytes, 0, count, chars, 0);
+            return new string(chars, 0, written);
+        }
+
         /// <summary>Removes a socket, returning its timing system if it hadn't already been removed.</summary>
         private TimingSystem? RemoveSocket(Socket sock)
         {
             lock (TimingLock)
             {
+                decoders.Remove(sock);
                 if (!timingSystemDict.Remove(sock, out TimingSystem? system)) return null;
                 timingSystemSockets.Remove(sock);
                 return system;
@@ -233,7 +257,7 @@ namespace Chronokeep.Timing
                         }
                         else
                         {
-                            string msg = Encoding.UTF8.GetString(received, 0, numReceived);
+                            string msg = Decode(sock, received, numReceived);
                             Log.D("Timing.TimingController", $"Timing System - Message is :{msg.Trim()}");
                             Dictionary<MessageType, List<string>> messageTypes = system.SystemInterface!.ParseMessages(msg, sock);
                             foreach (MessageType type in messageTypes.Keys)

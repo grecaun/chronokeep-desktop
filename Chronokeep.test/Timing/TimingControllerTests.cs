@@ -76,6 +76,18 @@ namespace Chronokeep.Test.Timing
         private readonly TimingController controller;
         private readonly List<FakeUltra> readers = [];
 
+        [Fact]
+        public void A_character_split_between_two_receives_is_read_whole()
+        {
+            using Socket sock = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            byte[] bytes = Encoding.UTF8.GetBytes("Zoë\n");
+            int split = Array.IndexOf(bytes, (byte)0xC3) + 1;
+
+            string text = controller.Decode(sock, bytes[..split], split) + controller.Decode(sock, bytes[split..], bytes.Length - split);
+
+            Assert.Equal("Zoë\n", text);
+        }
+
         public TimingControllerTests()
         {
             controller = new TimingController(Window, Db);
