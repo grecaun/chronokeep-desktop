@@ -2122,6 +2122,30 @@ namespace Chronokeep.Database
             }
         }
 
+        public void SetAppSettings(List<AppSetting> settings)
+        {
+            if (settings.Count < 1) return;
+            dbLock.Enter();
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                using (SQLiteTransaction? transaction = connection.BeginTransaction())
+                {
+                    foreach (AppSetting setting in settings)
+                    {
+                        Settings.SetAppSetting(setting, connection);
+                    }
+                    transaction.Commit();
+                }
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+        }
+
         /*
          * Age Group Functions
          */

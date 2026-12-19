@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using System;
+using System.Collections.Generic;
 
 namespace Chronokeep.MemStore
 {
@@ -62,6 +63,32 @@ namespace Chronokeep.MemStore
                 try
                 {
                     settings[name] = new AppSetting { Name = name, Value = value };
+                }
+                finally
+                {
+                    memStoreLock.Exit();
+                }
+            }
+            catch (Exception e)
+            {
+                Log.D("MemStore", $"Exception acquiring memStoreLock. {e.Message}");
+                throw new ChronokeepLockException($"memStoreLock {e.Message}");
+            }
+        }
+
+        public void SetAppSettings(List<AppSetting> toSave)
+        {
+            Log.D("MemStore", "SetAppSettings");
+            database.SetAppSettings(toSave);
+            try
+            {
+                memStoreLock.Enter();
+                try
+                {
+                    foreach (AppSetting setting in toSave)
+                    {
+                        settings[setting.Name] = setting;
+                    }
                 }
                 finally
                 {

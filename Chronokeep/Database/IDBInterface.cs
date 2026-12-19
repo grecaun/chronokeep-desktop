@@ -35,6 +35,8 @@ namespace Chronokeep.Database
         AppSetting? GetAppSetting(string name);
         void SetAppSetting(string name, string value);
         void SetAppSetting(AppSetting setting);
+        /// <summary>Saves several settings at once, in one write to the disk.</summary>
+        void SetAppSettings(List<AppSetting> settings);
 
         // Results API Functions
         int AddApi(ApiObject anApi);

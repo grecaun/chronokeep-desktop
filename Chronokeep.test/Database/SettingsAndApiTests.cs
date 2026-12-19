@@ -21,6 +21,17 @@ namespace Chronokeep.Test.Database
         }
 
         [Fact]
+        public void SetAppSettings_SavesEveryOne_AndReplacesOldValues()
+        {
+            Db.SetAppSetting("color", "blue");
+            Db.SetAppSettings([new AppSetting { Name = "color", Value = "red" }, new AppSetting { Name = "size", Value = "large" }]);
+            Db.SetAppSettings([]);
+            Assert.Equal("red", Db.GetAppSetting("color")!.Value);
+            Assert.Equal("large", Db.GetAppSetting("size")!.Value);
+            Assert.Equal(1L, Count("settings", "setting='color'"));
+        }
+
+        [Fact]
         public void SetAppSetting_SameName_ReplacesValue()
         {
             Db.SetAppSetting("color", "blue");

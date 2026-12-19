@@ -497,6 +497,21 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
+        public void Default_settings_saved_together_are_in_the_store_and_the_database()
+        {
+            Store.SetAppSetting(Constants.Settings.SEEN_WINDOW, "60");
+            Constants.Settings.SetupSettings(Store);
+
+            Assert.Equal("60", Store.GetAppSetting(Constants.Settings.SEEN_WINDOW)!.Value);
+            foreach (string name in new[] { Constants.Settings.SERVER_NAME, Constants.Settings.PROGRAM_UNIQUE_MODIFIER, Constants.Settings.MAILGUN_FROM_NAME })
+            {
+                Assert.NotNull(Store.GetAppSetting(name));
+                Assert.Equal(Store.GetAppSetting(name)!.Value, Db.GetAppSetting(name)!.Value);
+            }
+            Assert.Equal("60", Db.GetAppSetting(Constants.Settings.SEEN_WINDOW)!.Value);
+        }
+
+        [Fact]
         public void The_announcers_repeat_window_is_still_set_after_a_restart()
         {
             Constants.Settings.SetupSettings(Store);

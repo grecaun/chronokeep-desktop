@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Chronokeep.Database;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -101,122 +102,46 @@ namespace Chronokeep.Constants
 
         public static void SetupSettings(IdbInterface database)
         {
-            // Settings 1
-            if (database.GetAppSetting(SERVER_NAME) == null)
+            // Each default is only made when the setting is missing. They're saved together, as one write to the disk.
+            (string Name, Func<string> Value)[] defaults =
+            [
+                (SERVER_NAME, () => "Chronokeep Registration"),
+                (AUTO_SHOW_CHANGELOG, () => SETTING_TRUE),
+                (DEFAULT_EXPORT_DIR, () => Helpers.ProgramFolders.Exports),
+                (DEFAULT_TIMING_SYSTEM, () => Readers.DEFAULT_TIMING_SYSTEM),
+                (CURRENT_EVENT, () => NULL_EVENT_ID),
+                (COMPANY_NAME, () => ""),
+                (CONTACT_EMAIL, () => ""),
+                (UPDATE_ON_PAGE_CHANGE, () => SETTING_TRUE),
+                (EXIT_NO_PROMPT, () => SETTING_FALSE),
+                (DEFAULT_CHIP_TYPE, () => CHIP_TYPE_DEC),
+                (CHECK_UPDATES, () => SETTING_FALSE),
+                (CURRENT_THEME, () => THEME_LIGHT),
+                (UPLOAD_INTERVAL, () => DEFAULT_INTERVAL),
+                (DOWNLOAD_INTERVAL, () => DEFAULT_INTERVAL),
+                (ANNOUNCER_WINDOW, () => DEFAULT_ANNOUNCER),
+                (SEEN_WINDOW, () => DEFAULT_SEEN),
+                (ALARM_SOUND, () => DEFAULT_ALARM),
+                (MINIMUM_COMPATIBLE_DATABASE, () => SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString()),
+                (PROGRAM_UNIQUE_MODIFIER, () => AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3]),
+                (AI_AGENTS, () => SETTING_FALSE),
+                (TWILIO_ACCOUNT_SID, () => ""),
+                (TWILIO_AUTH_TOKEN, () => ""),
+                (TWILIO_PHONE_NUMBER, () => ""),
+                (MAILGUN_API_KEY, () => ""),
+                (MAILGUN_API_URL, () => ""),
+                (MAILGUN_FROM_EMAIL, () => ""),
+                (MAILGUN_FROM_NAME, () => ""),
+            ];
+            List<Objects.AppSetting> missing = [];
+            foreach ((string name, Func<string> value) in defaults)
             {
-                database.SetAppSetting(SERVER_NAME, "Chronokeep Registration");
+                if (database.GetAppSetting(name) == null)
+                {
+                    missing.Add(new Objects.AppSetting { Name = name, Value = value() });
+                }
             }
-            if (database.GetAppSetting(AUTO_SHOW_CHANGELOG) == null)
-            {
-                database.SetAppSetting(AUTO_SHOW_CHANGELOG, SETTING_TRUE);
-            }
-            // Settings 2
-            if (database.GetAppSetting(DEFAULT_EXPORT_DIR) == null)
-            {
-                database.SetAppSetting(DEFAULT_EXPORT_DIR, Helpers.ProgramFolders.Exports);
-            }
-            if (database.GetAppSetting(DEFAULT_TIMING_SYSTEM) == null)
-            {
-                database.SetAppSetting(DEFAULT_TIMING_SYSTEM, Readers.DEFAULT_TIMING_SYSTEM);
-            }
-            if (database.GetAppSetting(CURRENT_EVENT) == null)
-            {
-                database.SetAppSetting(CURRENT_EVENT, NULL_EVENT_ID);
-            }
-            if (database.GetAppSetting(COMPANY_NAME) == null)
-            {
-                database.SetAppSetting(COMPANY_NAME, "");
-            }
-            if (database.GetAppSetting(CONTACT_EMAIL) == null)
-            {
-                database.SetAppSetting(CONTACT_EMAIL, "");
-            }
-            // Settings 3
-            if (database.GetAppSetting(UPDATE_ON_PAGE_CHANGE) == null)
-            {
-                database.SetAppSetting(UPDATE_ON_PAGE_CHANGE, SETTING_TRUE);
-            }
-            if (database.GetAppSetting(EXIT_NO_PROMPT) == null)
-            {
-                database.SetAppSetting(EXIT_NO_PROMPT, SETTING_FALSE);
-            }
-            if (database.GetAppSetting(DEFAULT_CHIP_TYPE) == null)
-            {
-                database.SetAppSetting(DEFAULT_CHIP_TYPE, CHIP_TYPE_DEC);
-            }
-            if (database.GetAppSetting(CHECK_UPDATES) == null)
-            {
-                database.SetAppSetting(CHECK_UPDATES, SETTING_FALSE);
-            }
-            if (database.GetAppSetting(CURRENT_THEME) == null)
-            {
-                database.SetAppSetting(CURRENT_THEME, THEME_LIGHT);
-            }
-            // Settings 4
-            if (database.GetAppSetting(UPLOAD_INTERVAL) == null)
-            {
-                database.SetAppSetting(UPLOAD_INTERVAL, DEFAULT_INTERVAL);
-            }
-            if (database.GetAppSetting(DOWNLOAD_INTERVAL) == null)
-            {
-                database.SetAppSetting(DOWNLOAD_INTERVAL, DEFAULT_INTERVAL);
-            }
-            if (database.GetAppSetting(ANNOUNCER_WINDOW) == null)
-            {
-                database.SetAppSetting(ANNOUNCER_WINDOW, DEFAULT_ANNOUNCER);
-            }
-            if (database.GetAppSetting(SEEN_WINDOW) == null)
-            {
-                database.SetAppSetting(SEEN_WINDOW, DEFAULT_SEEN);
-            }
-            if (database.GetAppSetting(ALARM_SOUND) == null)
-            {
-                database.SetAppSetting(ALARM_SOUND, DEFAULT_ALARM);
-            }
-            if (database.GetAppSetting(MINIMUM_COMPATIBLE_DATABASE) == null)
-            {
-                database.SetAppSetting(MINIMUM_COMPATIBLE_DATABASE, SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString());
-            }
-            // Settings 5
-            if (database.GetAppSetting(PROGRAM_UNIQUE_MODIFIER) == null)
-            {
-                string randomMod = AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3];
-                database.SetAppSetting(PROGRAM_UNIQUE_MODIFIER, randomMod);
-            }
-            if (database.GetAppSetting(AI_AGENTS) == null)
-            {
-                database.SetAppSetting(AI_AGENTS, SETTING_FALSE);
-            }
-            // Twilio
-            if (database.GetAppSetting(TWILIO_ACCOUNT_SID) == null)
-            {
-                database.SetAppSetting(TWILIO_ACCOUNT_SID, "");
-            }
-            if (database.GetAppSetting(TWILIO_AUTH_TOKEN) == null)
-            {
-                database.SetAppSetting(TWILIO_AUTH_TOKEN, "");
-            }
-            if (database.GetAppSetting(TWILIO_PHONE_NUMBER) == null)
-            {
-                database.SetAppSetting(TWILIO_PHONE_NUMBER, "");
-            }
-            // Mailgun
-            if (database.GetAppSetting(MAILGUN_API_KEY) == null)
-            {
-                database.SetAppSetting(MAILGUN_API_KEY, "");
-            }
-            if (database.GetAppSetting(MAILGUN_API_URL) == null)
-            {
-                database.SetAppSetting(MAILGUN_API_URL, "");
-            }
-            if (database.GetAppSetting(MAILGUN_FROM_EMAIL) == null)
-            {
-                database.SetAppSetting(MAILGUN_FROM_EMAIL, "");
-            }
-            if (database.GetAppSetting(MAILGUN_FROM_NAME) == null)
-            {
-                database.SetAppSetting(MAILGUN_FROM_NAME, "");
-            }
+            database.SetAppSettings(missing);
         }
     }
 }
