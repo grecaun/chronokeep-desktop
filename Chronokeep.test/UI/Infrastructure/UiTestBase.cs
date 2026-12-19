@@ -40,7 +40,7 @@ namespace Chronokeep.Test.UI.Infrastructure
         /// <summary>The web pages Chronokeep tried to open in the browser.</summary>
         protected List<Uri> OpenedPages { get; } = [];
 
-        protected UiTestBase()
+        protected UiTestBase() : base(withDefaultSettings: true)
         {
             Db = MemStoreTestBase.CreateStore(base.Db);
             // Pages are recorded instead of opened in the browser.
