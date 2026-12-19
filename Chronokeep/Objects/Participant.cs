@@ -19,6 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Objects.ChronoKeepAPI;
 using Chronokeep.Helpers;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Chronokeep.Objects
@@ -146,17 +148,7 @@ namespace Chronokeep.Objects
             }
             if (!string.IsNullOrEmpty(Street))
             {
-                string[] addressArray = Street.Split(',');
-                switch (addressArray.Length)
-                {
-                    case 2 when Street2.Length == 0:
-                        Street = addressArray[0].Trim();
-                        Street2 = addressArray[1].Trim();
-                        break;
-                    case > 2:
-                        Street = addressArray[0].Trim();
-                        break;
-                }
+                (Street, Street2) = SplitStreet(Street, Street2, City, State, Zip, Country);
             }
             if (!string.IsNullOrEmpty(Country))
             {
@@ -494,6 +486,25 @@ namespace Chronokeep.Objects
             birthdate = Helpers.Birthdates.TryParse(birthdate, out DateTime birthDateTime)
                 ? birthDateTime.ToString(Helpers.Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)
                 : Helpers.Birthdates.JanuaryFirst(DateTime.Now.Year - 130);
+        }
+
+        /// <summary>
+        /// Splits a street typed with commas into the street and the apartment. Parts at the end that repeat the person's
+        /// city, state, zip, or country are dropped, since those have their own fields. What's left after the first part
+        /// goes in the apartment, unless the apartment already has something, in which case the street is left as it is.
+        /// </summary>
+        internal static (string Street, string Street2) SplitStreet(string street, string street2, string city, string state, string zip, string country)
+        {
+            List<string> parts = [.. street.Split(',').Select(x => x.Trim())];
+            if (parts.Count < 2) return (street, street2);
+            string[] known = [.. new[] { city, state, zip, country, $"{state} {zip}" }.Select(x => x.Trim()).Where(x => x.Length > 0)];
+            while (parts.Count > 1 && (parts[^1].Length == 0 || known.Contains(parts[^1], StringComparer.OrdinalIgnoreCase)))
+            {
+                parts.RemoveAt(parts.Count - 1);
+            }
+            string rest = string.Join(", ", parts.Skip(1).Where(x => x.Length > 0));
+            if (rest.Length == 0) return (parts[0], street2);
+            return street2.Trim().Length == 0 ? (parts[0], rest) : (street, street2);
         }
 
         private static bool AllCaps(string val) => val.Equals(val.ToUpper());

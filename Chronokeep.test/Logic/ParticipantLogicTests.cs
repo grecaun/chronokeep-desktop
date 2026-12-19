@@ -141,12 +141,34 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
-        public void FormatData_StreetWithSeveralCommas_KeepsFirstPartTrimmed()
+        public void FormatData_StreetWithSeveralCommas_KeepsEveryPart()
         {
             var p = Make(street: "1 Main St , Apt 4, Building C");
             p.FormatData(false);
             Assert.Equal("1 Main St", p.Street);
-            Assert.Equal("", p.Street2);
+            Assert.Equal("Apt 4, Building C", p.Street2);
+        }
+
+        [Theory]
+        [InlineData("123 Main St, Eugene, OR 97401", "", "123 Main St", "")]
+        [InlineData("123 Main St, Eugene, OR, 97401, US", "", "123 Main St", "")]
+        [InlineData("123 Main St, Apt 4, Building B", "", "123 Main St", "Apt 4, Building B")]
+        [InlineData("123 Main St, Apt 4, Eugene, OR", "", "123 Main St", "Apt 4")]
+        [InlineData("123 Main St, apt 4, EUGENE, or 97401", "", "123 Main St", "apt 4")]
+        [InlineData("123 Main St, Apt 4", "", "123 Main St", "Apt 4")]
+        [InlineData("123 Main St, Apt 4, Building B", "Unit 9", "123 Main St, Apt 4, Building B", "Unit 9")]
+        [InlineData("123 Main St, Eugene, OR", "Unit 9", "123 Main St", "Unit 9")]
+        [InlineData("123 Main St, Springfield, OR", "", "123 Main St", "Springfield")]
+        [InlineData("123 Main St,", "", "123 Main St", "")]
+        [InlineData("123 Main St", "", "123 Main St", "")]
+        public void Streets_with_commas_keep_everything_but_the_city_state_and_zip(string typed, string apartment, string street, string street2)
+        {
+            Participant p = new("Jane", "Runner", typed, "Eugene", "OR", "97401", D(1990, 6, 15),
+                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""),
+                "", "", "", "", "US", apartment, "F", "", "");
+            p.FormatData(false);
+            Assert.Equal(street, p.Street);
+            Assert.Equal(street2, p.Street2);
         }
 
         [Fact]
