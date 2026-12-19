@@ -18,6 +18,26 @@ namespace Chronokeep.Test.Logic
         }
 
         [Theory]
+        [InlineData("=Jane", "Jane")]
+        [InlineData("==Jane", "Jane")]
+        [InlineData(" = Jane", "Jane")]
+        [InlineData("=HYPERLINK(\"http://x\")", "HYPERLINK(\"http://x\")")]
+        [InlineData("=", "")]
+        [InlineData("Mary=Ann", "Mary=Ann")]
+        [InlineData("Jane", "Jane")]
+        public void Names_never_start_with_an_equals_sign(string typed, string kept)
+        {
+            Participant p = Make(first: typed, last: typed);
+            Assert.Equal(kept, p.FirstName);
+            Assert.Equal(kept, p.LastName);
+
+            Participant changed = Make();
+            changed.Update(typed, typed, "F", D(1990, 6, 15), new Distance("5K", 1) { Identifier = 1 }, "1", false, "");
+            Assert.Equal(kept, changed.FirstName);
+            Assert.Equal(kept, changed.LastName);
+        }
+
+        [Theory]
         [InlineData(2026, 6, 14, 35)] // day before birthday
         [InlineData(2026, 6, 15, 36)] // on birthday
         [InlineData(2026, 12, 31, 36)]

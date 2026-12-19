@@ -541,8 +541,19 @@ namespace Chronokeep.Objects
         // Emergency Contact binding stuffs
         public string EcName { get; private set; }
         public string EcPhone { get; private set; }
-        public string FirstName { get; private set; }
-        public string LastName { get; private set; }
+        public string FirstName { get; private set => field = CleanName(value); }
+        public string LastName { get; private set => field = CleanName(value); }
+
+        /// <summary>
+        /// A name never starts with =. Spreadsheets read a cell starting with one as a formula, so any at the start
+        /// are dropped, and a name is never exported that way.
+        /// </summary>
+        internal static string CleanName(string? name)
+        {
+            string output = name ?? "";
+            string trimmed = output.TrimStart();
+            return trimmed.StartsWith('=') ? trimmed.TrimStart('=', ' ', '\t') : output;
+        }
         public string Street { get; private set; }
         public string City { get; private set; }
         public string State { get; private set; }
