@@ -159,7 +159,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             Width="200"
                             FontSize="16"
                             Margin="0,5,15,5">
-                    <ComboBoxItem Content="Not Specified" IsSelected="True"/>
+                    <ComboBoxItem Content="Not Specified"/>
                     <ComboBoxItem Content="Man"/>
                     <ComboBoxItem Content="Woman"/>
                     <ComboBoxItem Content="Non-Binary"/>

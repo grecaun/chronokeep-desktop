@@ -93,7 +93,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 Width="250"
                                 Margin="5,5,5,5"
                                 VerticalAlignment="Center">
-                        <ComboBoxItem Content="Decimal" IsSelected="True" />
+                        <ComboBoxItem Content="Decimal"/>
                         <ComboBoxItem Content="Hexadecimal" />
                     </ComboBox>
                     <Button Name="SaveChip"
@@ -112,7 +112,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 Width="250"
                                 Margin="5,5,5,5"
                                 VerticalAlignment="Center">
-                        <ComboBoxItem Content ="Per Reader" IsSelected="True"/>
+                        <ComboBoxItem Content ="Per Reader"/>
                         <ComboBoxItem Content ="Per Box" />
                         <ComboBoxItem Content ="First Time Seen"/>
                     </ComboBox>
@@ -161,7 +161,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 Width="250"
                                 Margin="5,5,5,5"
                                 VerticalAlignment="Center">
-                        <ComboBoxItem Content="Always" IsSelected="True" />
+                        <ComboBoxItem Content="Always"/>
                         <ComboBoxItem Content="Only First Seen" />
                     </ComboBox>
                     <Button Name="SaveWhenBeep"
@@ -180,7 +180,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 Width="250"
                                 Margin="5,5,5,5"
                                 VerticalAlignment="Center">
-                        <ComboBoxItem Content="Off" IsSelected="True" />
+                        <ComboBoxItem Content="Off"/>
                         <ComboBoxItem Content="Soft" />
                         <ComboBoxItem Content="Loud" />
                     </ComboBox>

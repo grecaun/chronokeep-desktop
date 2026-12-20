@@ -121,7 +121,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     VerticalContentAlignment="Center" 
                     FontSize="16"
                     >
-                    <ComboBoxItem Content="Dec" IsSelected="True" />
+                    <ComboBoxItem Content="Dec" />
                     <ComboBoxItem Content="Hex" />
                 </ComboBox>
             </DockPanel>
