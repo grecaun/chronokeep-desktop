@@ -167,7 +167,7 @@ namespace Chronokeep.Test.UI
         {
             ChipAssignmentPage page = new(MainWindow, Db);
             Host(page);
-            await WaitUntil(() => Find<DataGrid>(page, "BibChipList").ItemsSource != null, because: "chips to load");
+            await WaitUntil(() => Find<ColumnList>(page, "BibChipList").ItemsSource != null, because: "chips to load");
             await Settle(100);
             return page;
         }
@@ -197,7 +197,7 @@ namespace Chronokeep.Test.UI
             ChipAssignmentPage page = await OpenChips();
             Find<TextBox>(page, "IgnoredChipBox").Text = "9999";
             Click(Find<Button>(page, "SaveIgnored"));
-            await WaitUntil(() => Find<DataGrid>(page, "IgnoredChipList").ItemsSource!.Cast<object>().Count() == 1, because: "the chip to be ignored");
+            await WaitUntil(() => Find<ColumnList>(page, "IgnoredChipList").ItemsSource!.Cast<object>().Count() == 1, because: "the chip to be ignored");
 
             Click(Find<Button>(page, "ClearIgnored"));
             Answer(await WaitForDialog("delete everything"), true);

@@ -13,6 +13,7 @@ using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
 using Chronokeep.UI.UhfRfidReader;
+using Chronokeep.UI.Util;
 using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI
@@ -43,7 +44,7 @@ namespace Chronokeep.Test.UI
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
             page.UpdateView();
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
             await WaitUntil(() => list.ItemsSource?.Cast<Participant>().Count() == 2, because: "participants to load");
             await Settle();
             Participant listed = list.ItemsSource!.Cast<Participant>().Single(p => p.Bib == "3");
@@ -82,7 +83,7 @@ namespace Chronokeep.Test.UI
             TimingPage page = new(MainWindow, Db);
             Host(page);
             await Settle();
-            DataGrid stats = Find<DataGrid>(page, "StatsListView");
+            ColumnList stats = Find<ColumnList>(page, "StatsListView");
             DistanceStat tenK = stats.ItemsSource!.Cast<DistanceStat>().Single(s => s.DistanceName == "10K");
 
             DoubleClick(RowOf(stats, tenK));
@@ -101,10 +102,10 @@ namespace Chronokeep.Test.UI
             TimingPage page = new(MainWindow, Db);
             Host(page);
             await Settle();
-            DataGrid stats = Find<DataGrid>(page, "StatsListView");
+            ColumnList stats = Find<ColumnList>(page, "StatsListView");
             DoubleClick(RowOf(stats, stats.ItemsSource!.Cast<DistanceStat>().Single(s => s.DistanceName == "5K")));
             DistanceStatsPage statsPage = Assert.IsType<DistanceStatsPage>(Find<ContentControl>(page, "TimingFrame").Content);
-            DataGrid active = Find<DataGrid>(statsPage, "ActiveListView");
+            ColumnList active = Find<ColumnList>(statsPage, "ActiveListView");
             await WaitUntil(() => active.ItemsSource?.Cast<object>().Count() == 1, because: "the active runner to load");
 
             DoubleClick(RowOf(active, active.ItemsSource!.Cast<object>().Single()));
@@ -140,7 +141,7 @@ namespace Chronokeep.Test.UI
         {
             ChipAssignmentPage page = new(MainWindow, Db);
             Host(page);
-            await WaitUntil(() => Find<DataGrid>(page, "BibChipList").ItemsSource != null, because: "chips to load");
+            await WaitUntil(() => Find<ColumnList>(page, "BibChipList").ItemsSource != null, because: "chips to load");
             await Settle(100);
             return page;
         }

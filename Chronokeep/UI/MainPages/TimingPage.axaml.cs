@@ -114,6 +114,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     public TimingPage(IMainWindow window, IdbInterface database)
     {
         InitializeComponent();
+        StatsListView.Attach<DistanceStat>(new ListColumns(
+        [
+            new ListColumn<DistanceStat>("Distance", "Distance", "Distance", 80, s => s.DistanceName),
+            new ListColumn<DistanceStat>("Dns", "DNS", "DNS", 42, s => s.Dns.ToString()),
+            new ListColumn<DistanceStat>("Dnf", "DNF", "DNF", 42, s => s.Dnf.ToString()),
+            new ListColumn<DistanceStat>("Finished", "Fin", "Finished", 42, s => s.Finished.ToString()),
+            new ListColumn<DistanceStat>("Active", "Act", "Active", 42, s => s.Active.ToString()),
+            new ListColumn<DistanceStat>("Total", "Tot", "Total", 42, s => s.Total.ToString()),
+        ]));
         this.database = database;
         mWindow = window;
         theEvent = database.GetCurrentEvent();
@@ -1316,8 +1325,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
 
     private void StatsListView_MouseDoubleClick(object? sender, TappedEventArgs e)
     {
-        DistanceStat selected = (DistanceStat)StatsListView.SelectedItem;
-        if (selected == null)
+        if (StatsListView.SelectedItem is not DistanceStat selected)
         {
             return;
         }

@@ -64,6 +64,12 @@ namespace Chronokeep.Constants
         // Columns hidden or resized on the Timing page's lists, default is not set (how they start out)
         public const string RESULTS_COLUMNS             = "SETTING_RESULTS_COLUMNS";
         public const string RAW_READS_COLUMNS           = "SETTING_RAW_READS_COLUMNS";
+        // Columns hidden or resized on other lists, default is not set (how they start out)
+        public const string PARTICIPANTS_COLUMNS        = "SETTING_PARTICIPANTS_COLUMNS";
+        public const string CONFLICTS_COLUMNS           = "SETTING_CONFLICTS_COLUMNS";
+        public const string STATS_ACTIVE_COLUMNS        = "SETTING_STATS_ACTIVE_COLUMNS";
+        public const string STATS_PEOPLE_COLUMNS        = "SETTING_STATS_PEOPLE_COLUMNS";
+        public const string CHIP_READER_COLUMNS         = "SETTING_CHIP_READER_COLUMNS";
         // Whether AI agents on this computer can read events and results (see Agents.AgentDatabase), off unless it's turned on
         public const string AI_AGENTS                   = "SETTING_AI_AGENTS";
         // Twilio

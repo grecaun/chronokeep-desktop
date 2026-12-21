@@ -31,6 +31,8 @@ namespace Chronokeep.Test.IO
                 { CHECK_UPDATES, SETTING_TRUE }, { CURRENT_THEME, THEME_SYSTEM }, { UPLOAD_INTERVAL, "12" }, { DOWNLOAD_INTERVAL, "13" },
                 { ANNOUNCER_WINDOW, "90" }, { SEEN_WINDOW, "0" }, { ALARM_SOUND, "10" }, { CERTIFICATE_TOP_MARGIN, "0.5" },
                 { CERTIFICATE_LEFT_MARGIN, "-0.25" }, { CERTIFICATE_SCALE, "1.1" }, { RESULTS_COLUMNS, "{}" }, { RAW_READS_COLUMNS, "{\"a\":1}" },
+                { PARTICIPANTS_COLUMNS, "{\"b\":1}" }, { CONFLICTS_COLUMNS, "{}" }, { STATS_ACTIVE_COLUMNS, "{}" }, { STATS_PEOPLE_COLUMNS, "{}" },
+                { CHIP_READER_COLUMNS, "{}" },
                 { TWILIO_ACCOUNT_SID, "sid" }, { TWILIO_AUTH_TOKEN, "twilio-secret" }, { TWILIO_PHONE_NUMBER, "+13605551234" },
                 { MAILGUN_FROM_NAME, "Results" }, { MAILGUN_FROM_EMAIL, "r@example.com" }, { MAILGUN_API_KEY, "mailgun-secret" }, { MAILGUN_API_URL, "https://mg" },
             };

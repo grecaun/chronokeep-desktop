@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:util="using:Chronokeep.UI.Util"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -36,21 +37,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Margin" Value="10,0,10,5"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
         </Style>
-        <Style Selector="DataGrid">
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="CanUserResizeColumns" Value="True"/>
-            <Setter Property="CanUserSortColumns" Value="False"/>
-        </Style>
         <!-- People removed in Runsignup, tinted the same as their results on the timing page. -->
-        <Style Selector="DataGridRow.removed">
+        <Style Selector=":is(Panel).removed">
             <Setter Property="Background" Value="#40E53935"/>
         </Style>
         <!-- Entries in a conflict (the same bib on different people, or one person with another bib or distance). -->
-        <Style Selector="DataGridRow.conflict">
+        <Style Selector=":is(Panel).conflict">
             <Setter Property="Background" Value="#40FFB300"/>
         </Style>
-        <Style Selector="DataGridRow.checkedin">
+        <Style Selector=":is(Panel).checkedin">
             <Setter Property="Background" Value="#3043A047"/>
         </Style>
     </UserControl.Styles>
@@ -241,119 +236,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 />
                         </DockPanel>
                     </Expander.Header>
-                    <DataGrid Name="StatsListView"
-                              Margin="0"
-                              FontSize="10"
-                              GridLinesVisibility="None"
-                              >
-                        <DataGrid.Columns>
-                            <DataGridTextColumn FontSize="12" Header="Distance" Width="*" Binding="{Binding DistanceName}" x:DataType="objects:BibStats"/>
-                            <DataGridTextColumn FontSize="12" Header="w/" Width="60" Binding="{Binding With}" x:DataType="objects:BibStats"/>
-                            <DataGridTextColumn FontSize="12" Header="w/o" Width="60" Binding="{Binding Without}" x:DataType="objects:BibStats"/>
-                            <DataGridTextColumn FontSize="12" Header="Removed" Width="60" Binding="{Binding Removed}" x:DataType="objects:BibStats"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <util:ColumnList Name="StatsListView"
+                                     Margin="0"
+                                     FontSize="12"/>
                 </Expander>
             </StackPanel>
         </ScrollViewer>
-        <DataGrid Grid.Column="0"
-                  Name="ParticipantsList"
-                  SelectionMode="Extended"
-                  Margin="3,0"
-                  DoubleTapped="ParticipantsList_DoubleTapped"
-                  LoadingRow="ParticipantsList_LoadingRow"
-                  >
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Bib"
-                                    Binding="{Binding Bib}"
-                                    Width="60"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Distance"
-                                    Binding="{Binding Distance}"
-                                    Width="120"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="First"
-                                    Binding="{Binding FirstName}"
-                                    Width="100"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Last"
-                                    Binding="{Binding LastName}"
-                                    Width="170"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Gender"
-                                    Binding="{Binding Gender}"
-                                    Width="80"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Birthday"
-                                    Binding="{Binding Birthdate}"
-                                    Width="105"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Goodies"
-                                    Binding="{Binding Apparel}"
-                                    Width="155"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Division"
-                                    Binding="{Binding Division}"
-                                    Width="155"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Phone"
-                                    Binding="{Binding Phone}"
-                                    Width="130"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Mobile"
-                                    Binding="{Binding Mobile}"
-                                    Width="130"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="EC Name"
-                                    Binding="{Binding EcName}"
-                                    Width="155"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="EC Phone"
-                                    Binding="{Binding EcPhone}"
-                                    Width="155"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Anon"
-                                    Binding="{Binding PrettyAnonymous}"
-                                    Width="40"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Comments"
-                                    Binding="{Binding Comments}"
-                                    Width="205"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Other"
-                                    Binding="{Binding Other}"
-                                    Width="155"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Email"
-                                    Binding="{Binding Email}"
-                                    Width="205"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Street"
-                                    Binding="{Binding Street}"
-                                    Width="180"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Apt"
-                                    Binding="{Binding Street2}"
-                                    Width="55"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="City"
-                                    Binding="{Binding City}"
-                                    Width="125"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="State"
-                                    Binding="{Binding State}"
-                                    Width="55"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Zip"
-                                    Binding="{Binding Zip}"
-                                    Width="75"
-                                    x:DataType="objects:Participant"/>
-                <DataGridTextColumn Header="Country"
-                                    Binding="{Binding Country}"
-                                    Width="65"
-                                    x:DataType="objects:Participant"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        <util:ColumnList Grid.Column="0"
+                         Name="ParticipantsList"
+                         SelectionMode="Multiple"
+                         Margin="3,0"
+                         DoubleTapped="ParticipantsList_DoubleTapped"/>
     </Grid>
 </UserControl>
 

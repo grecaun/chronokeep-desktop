@@ -34,7 +34,7 @@ namespace Chronokeep.Test.UI
         }
 
         private static List<DistanceStat> Stats(TimingPage page) =>
-            [.. Find<DataGrid>(page, "StatsListView").ItemsSource!.Cast<DistanceStat>()];
+            [.. Find<ColumnList>(page, "StatsListView").ItemsSource!.Cast<DistanceStat>()];
 
         [AvaloniaFact]
         public async Task Distance_counts_total_every_participant_with_an_all_row()

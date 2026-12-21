@@ -7,6 +7,7 @@ using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Participants;
+using Chronokeep.UI.Util;
 using static Chronokeep.Constants.ApiConstants;
 
 namespace Chronokeep.Test.UI
@@ -300,13 +301,13 @@ namespace Chronokeep.Test.UI
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
             page.UpdateView();
-            await WaitUntil(() => Find<DataGrid>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
+            await WaitUntil(() => Find<ColumnList>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
             await Settle(100);
             return page;
         }
 
         private static List<Participant> Listed(ParticipantsPage page) =>
-            [.. Find<DataGrid>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
+            [.. Find<ColumnList>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
 
         private (Event Event, Distance FiveK, Distance TenK) SeedRunners()
         {
@@ -358,7 +359,7 @@ namespace Chronokeep.Test.UI
         {
             (Event e, _, _) = SeedRunners();
             ParticipantsPage page = await OpenParticipants();
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
             list.SelectedItems.Add(Listed(page).Single(p => p.Bib == "20"));
 
             Click(Find<Button>(page, "Remove"));
@@ -373,7 +374,7 @@ namespace Chronokeep.Test.UI
             SeedRunners();
             ShowMainWindow();
             ParticipantsPage page = await OpenParticipants();
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
 
             Click(Find<Button>(page, "Add"));
             AddedWindow<ModifyParticipantWindow>().Close();

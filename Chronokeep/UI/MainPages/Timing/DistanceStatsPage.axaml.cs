@@ -22,6 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Participants;
+using Chronokeep.UI.Util;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -49,6 +50,33 @@ public partial class DistanceStatsPage : UserControl, ISubPage
     public DistanceStatsPage(TimingPage parent, IMainWindow window, IdbInterface database, int distanceId, string distanceName, bool condensed = false)
     {
         InitializeComponent();
+        ActiveListView.Attach<StatsParticipant>(new ListColumns(database, Constants.Settings.STATS_ACTIVE_COLUMNS,
+        [
+            new ListColumn<StatsParticipant>("Bib", "Bib", "Bib", 60, p => p.Bib),
+            new ListColumn<StatsParticipant>("First", "First", "First Name", 100, p => p.FirstName),
+            new ListColumn<StatsParticipant>("Last", "Last", "Last Name", 120, p => p.LastName),
+            new ListColumn<StatsParticipant>("Age", "Age", "Age", 40, p => p.CurrentAge),
+            new ListColumn<StatsParticipant>("Gender", "Gender", "Gender", 60, p => p.Gender),
+            new ListColumn<StatsParticipant>("Phone", "Phone", "Phone", 140, p => p.Phone),
+            new ListColumn<StatsParticipant>("Mobile", "Mobile", "Mobile", 140, p => p.Mobile),
+            new ListColumn<StatsParticipant>("Where", "Where", "Last Seen Where", 100, p => p.LastSeen),
+            new ListColumn<StatsParticipant>("When", "When", "Last Seen When", 150, p => p.LastSeenTime),
+        ]));
+        // The other lists show the same things, so they share their columns: resizing one resizes them all.
+        ListColumns people = new(database, Constants.Settings.STATS_PEOPLE_COLUMNS,
+        [
+            new ListColumn<Participant>("Bib", "Bib", "Bib", 60, p => p.Bib),
+            new ListColumn<Participant>("First", "First", "First Name", 100, p => p.FirstName),
+            new ListColumn<Participant>("Last", "Last", "Last Name", 120, p => p.LastName),
+            new ListColumn<Participant>("Age", "Age", "Age", 40, p => p.CurrentAge),
+            new ListColumn<Participant>("Gender", "Gender", "Gender", 60, p => p.Gender),
+            new ListColumn<Participant>("Phone", "Phone", "Phone", 140, p => p.Phone),
+            new ListColumn<Participant>("Mobile", "Mobile", "Mobile", 140, p => p.Mobile),
+        ]);
+        DnsListView.Attach<Participant>(people);
+        UnknownListView.Attach<Participant>(people);
+        DnfListView.Attach<Participant>(people);
+        FinishedListView.Attach<Participant>(people);
         this.parent = parent;
         this.window = window;
         this.database = database;
@@ -184,7 +212,7 @@ public partial class DistanceStatsPage : UserControl, ISubPage
     private void ListView_MouseDoubleClick(object? sender, TappedEventArgs e)
     {
         Log.D("UI.Timing.DistanceStatsPage", "Mouse double clicked in a listview.");
-        if (sender is not DataGrid listView) return;
+        if (sender is not ColumnList listView) return;
         if (listView.SelectedItem == null) return;
         Participant? selected;
         if (listView.SelectedItem is StatsParticipant participant)

@@ -338,6 +338,11 @@ namespace Chronokeep.MemStore
             // List columns
             settings[Constants.Settings.RESULTS_COLUMNS] = database.GetAppSetting(Constants.Settings.RESULTS_COLUMNS)!;
             settings[Constants.Settings.RAW_READS_COLUMNS] = database.GetAppSetting(Constants.Settings.RAW_READS_COLUMNS)!;
+            settings[Constants.Settings.PARTICIPANTS_COLUMNS] = database.GetAppSetting(Constants.Settings.PARTICIPANTS_COLUMNS)!;
+            settings[Constants.Settings.CONFLICTS_COLUMNS] = database.GetAppSetting(Constants.Settings.CONFLICTS_COLUMNS)!;
+            settings[Constants.Settings.STATS_ACTIVE_COLUMNS] = database.GetAppSetting(Constants.Settings.STATS_ACTIVE_COLUMNS)!;
+            settings[Constants.Settings.STATS_PEOPLE_COLUMNS] = database.GetAppSetting(Constants.Settings.STATS_PEOPLE_COLUMNS)!;
+            settings[Constants.Settings.CHIP_READER_COLUMNS] = database.GetAppSetting(Constants.Settings.CHIP_READER_COLUMNS)!;
             // Twilio
             settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
             settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;

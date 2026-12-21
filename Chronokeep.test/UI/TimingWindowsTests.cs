@@ -5,6 +5,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -366,9 +367,9 @@ namespace Chronokeep.Test.UI
             AddParticipant(e.Identifier, fiveK, "1", first: "Annie");
             List<Participant> conflicts = Db.GetParticipants(e.Identifier);
 
-            ParticipantConflicts window = Show(ParticipantConflicts.NewWindow(MainWindow, conflicts));
+            ParticipantConflicts window = Show(ParticipantConflicts.NewWindow(MainWindow, Db, conflicts));
 
-            Assert.Equal(["Ann", "Annie"], Find<DataGrid>(window, "ParticipantsList").ItemsSource!.Cast<Participant>().Select(p => p.FirstName).Order());
+            Assert.Equal(["Ann", "Annie"], Find<ColumnList>(window, "ParticipantsList").ItemsSource!.Cast<Participant>().Select(p => p.FirstName).Order());
         }
     }
 }

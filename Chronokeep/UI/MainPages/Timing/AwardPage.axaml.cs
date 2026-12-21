@@ -50,6 +50,12 @@ public partial class AwardPage : UserControl, ISubPage
     public AwardPage(TimingPage parent, IdbInterface database)
     {
         InitializeComponent();
+        CustomGroupsListView.Attach<AgeGroup>(new ListColumns(
+        [
+            new ListColumn<AgeGroup>("StartAge", "Start Age", "Start Age", 110, a => a.StartAge.ToString()),
+            new ListColumn<AgeGroup>("EndAge", "End Age", "End Age", 110, a => a.EndAge.ToString()),
+            new ListColumn<AgeGroup>("Name", "Name", "Name", 110, a => a.CustomName),
+        ]));
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
         OverallNumberParticipants.FilterTyping(IsNumber);
         AgNumberParticipants.FilterTyping(IsNumber);

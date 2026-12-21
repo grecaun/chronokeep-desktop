@@ -27,10 +27,6 @@ namespace Chronokeep.Test.UI.Infrastructure
         {
             RequestedThemeVariant = ThemeVariant.Light;
             Styles.Add(new FluentTheme());
-            Styles.Add(new StyleInclude(BaseUri)
-            {
-                Source = new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")
-            });
             Resources.MergedDictionaries.Add(new ResourceInclude(BaseUri)
             {
                 Source = new Uri("avares://Chronokeep/Icons.axaml")

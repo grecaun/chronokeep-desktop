@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:util="using:Chronokeep.UI.Util"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -42,22 +43,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Width" Value="150"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="DataGrid">
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="SelectionMode" Value="Extended"/>
-            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-        </Style>
     </UserControl.Styles>
     <Grid ColumnDefinitions="*,230">
         <Grid Grid.Column="1" RowDefinitions="5*,55,auto,2*,55">
-            <DataGrid
+            <util:ColumnList
                 Grid.Row="0"
-                Name="BibChipList">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" Width="70" x:DataType="objects:BibChipAssociation"/>
-                    <DataGridTextColumn Header="Chip" Binding="{Binding Chip}" Width="*" x:DataType="objects:BibChipAssociation"/>
-                </DataGrid.Columns>
-            </DataGrid>
+                Name="BibChipList"
+                SelectionMode="Multiple"/>
             <Grid Grid.Row="1" ColumnDefinitions="130,110">
                 <Button
                     Grid.Column="0"
@@ -77,14 +69,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     />
             </Grid>
             <TextBlock Grid.Row="2" Text="Ignored Chips" HorizontalAlignment="Center" Margin="14,0,14,10" />
-            <DataGrid
+            <util:ColumnList
                 Grid.Row="3"
-                Name="IgnoredChipList">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" Width="70" x:DataType="objects:BibChipAssociation"/>
-                    <DataGridTextColumn Header="Chip" Binding="{Binding Chip}" Width="*" x:DataType="objects:BibChipAssociation"/>
-                </DataGrid.Columns>
-            </DataGrid>
+                Name="IgnoredChipList"
+                SelectionMode="Multiple"/>
             <Grid Grid.Row="4" ColumnDefinitions="130,110">
                 <Button
                     Grid.Column="0"

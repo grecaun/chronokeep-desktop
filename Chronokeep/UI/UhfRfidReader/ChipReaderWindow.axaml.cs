@@ -49,6 +49,15 @@ public partial class ChipReaderWindow : ChronokeepWindow
     {
         InitializeComponent();
         ChronokeepInitialize();
+        ChipNumbers.Attach<RfidInfo>(new ListColumns(database, Constants.Settings.CHIP_READER_COLUMNS,
+        [
+            new ListColumn<RfidInfo>("Dec", "Dec Number", "Dec Number", 130, r => r.DecNumber.ToString()),
+            new ListColumn<RfidInfo>("Hex", "Hex Number", "Hex Number", 200, r => r.HexNumber),
+            new ListColumn<RfidInfo>("Antenna", "Ant Number", "Antenna Number", 100, r => r.AntennaNumber.ToString()),
+            new ListColumn<RfidInfo>("Device", "Dev Number", "Device Number", 100, r => r.DeviceNumber.ToString()),
+            new ListColumn<RfidInfo>("Data", "Data", "Data", 200, r => r.DataRep),
+            new ListColumn<RfidInfo>("Read", "Read Number", "Read Number", 100, r => r.ReadNumber.ToString()),
+        ]));
         InstantiateSerialPortList();
         reader = new NewReader(this);
         this.window = window;

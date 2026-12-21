@@ -6,6 +6,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Util;
 using static Chronokeep.Constants.ApiConstants;
 
 namespace Chronokeep.Test.UI
@@ -30,16 +31,16 @@ namespace Chronokeep.Test.UI
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
             page.UpdateView();
-            await WaitUntil(() => Find<DataGrid>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
+            await WaitUntil(() => Find<ColumnList>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
             await Settle(100);
             return page;
         }
 
         private static List<Participant> Listed(ParticipantsPage page) =>
-            [.. Find<DataGrid>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
+            [.. Find<ColumnList>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
 
         private static List<BibStats> BibStatRows(ParticipantsPage page) =>
-            [.. Find<DataGrid>(page, "StatsListView").ItemsSource!.Cast<BibStats>()];
+            [.. Find<ColumnList>(page, "StatsListView").ItemsSource!.Cast<BibStats>()];
 
         private (Event Event, Distance FiveK, Distance TenK) SeedTwoDistances()
         {

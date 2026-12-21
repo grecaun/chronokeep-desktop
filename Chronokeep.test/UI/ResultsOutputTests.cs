@@ -52,9 +52,9 @@ namespace Chronokeep.Test.UI
             DistanceStatsPage page = ShowSubPage(timing, new DistanceStatsPage(timing, MainWindow, Db, fiveK.Identifier, "5K"));
 
             Assert.Equal("5K", Find<TextBlock>(page, "DistanceName").Text);
-            Assert.Equal("Active", Assert.Single(Find<DataGrid>(page, "ActiveListView").ItemsSource!.Cast<StatsParticipant>()).GetParticipant().FirstName);
-            Assert.Equal("Done", Assert.Single(Find<DataGrid>(page, "FinishedListView").ItemsSource!.Cast<Participant>()).FirstName);
-            Assert.Equal("Quit", Assert.Single(Find<DataGrid>(page, "DnfListView").ItemsSource!.Cast<Participant>()).FirstName);
+            Assert.Equal("Active", Assert.Single(Find<ColumnList>(page, "ActiveListView").ItemsSource!.Cast<StatsParticipant>()).GetParticipant().FirstName);
+            Assert.Equal("Done", Assert.Single(Find<ColumnList>(page, "FinishedListView").ItemsSource!.Cast<Participant>()).FirstName);
+            Assert.Equal("Quit", Assert.Single(Find<ColumnList>(page, "DnfListView").ItemsSource!.Cast<Participant>()).FirstName);
             Assert.False(Find<Expander>(page, "DnsPanel").IsVisible);
             Assert.False(Find<Expander>(page, "UnknownPanel").IsVisible);
         }
@@ -73,7 +73,7 @@ namespace Chronokeep.Test.UI
 
             DistanceStatsPage page = ShowSubPage(timing, new DistanceStatsPage(timing, MainWindow, Db, half.Identifier, "Half", condensed: true));
 
-            Assert.Equal(["Early", "Main"], Find<DataGrid>(page, "FinishedListView").ItemsSource!.Cast<Participant>().Select(p => p.FirstName).Order());
+            Assert.Equal(["Early", "Main"], Find<ColumnList>(page, "FinishedListView").ItemsSource!.Cast<Participant>().Select(p => p.FirstName).Order());
         }
 
         [AvaloniaFact]
@@ -89,7 +89,7 @@ namespace Chronokeep.Test.UI
 
             DistanceStatsPage page = ShowSubPage(timing, new DistanceStatsPage(timing, MainWindow, Db, fiveK.Identifier, "5K"));
 
-            Assert.Equal("Kept", Assert.Single(Find<DataGrid>(page, "FinishedListView").ItemsSource!.Cast<Participant>()).FirstName);
+            Assert.Equal("Kept", Assert.Single(Find<ColumnList>(page, "FinishedListView").ItemsSource!.Cast<Participant>()).FirstName);
         }
 
         [AvaloniaFact]
@@ -145,9 +145,9 @@ namespace Chronokeep.Test.UI
             AddCustomGroup(page, "40", "99", "Masters");
             AgeGroup masters = Assert.Single(CustomGroups(e));
             Assert.Equal((40, 99, "Masters"), (masters.StartAge, masters.EndAge, masters.CustomName));
-            Assert.Single(Find<DataGrid>(page, "CustomGroupsListView").ItemsSource!.Cast<AgeGroup>());
+            Assert.Single(Find<ColumnList>(page, "CustomGroupsListView").ItemsSource!.Cast<AgeGroup>());
 
-            DataGrid list = Find<DataGrid>(page, "CustomGroupsListView");
+            ColumnList list = Find<ColumnList>(page, "CustomGroupsListView");
             list.SelectedItems.Add(list.ItemsSource!.Cast<AgeGroup>().Single());
             Click(Find<Button>(page, "DeleteCustom"));
             Assert.Empty(CustomGroups(e));

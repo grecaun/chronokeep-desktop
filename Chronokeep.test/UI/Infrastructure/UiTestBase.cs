@@ -166,12 +166,12 @@ namespace Chronokeep.Test.UI.Infrastructure
             Pump();
         }
 
-        /// <summary>The row showing an item in a ListBox or DataGrid, once it has been laid out.</summary>
+        /// <summary>The row showing an item in a ListBox, once it has been laid out.</summary>
         protected static Control RowOf(Control list, object item)
         {
             Pump();
             Control? row = list.GetVisualDescendants().OfType<Control>()
-                .FirstOrDefault(c => c is ListBoxItem or DataGridRow && ReferenceEquals(c.DataContext, item)
+                .FirstOrDefault(c => c is ListBoxItem && ReferenceEquals(c.DataContext, item)
                     && c.IsEffectivelyVisible && c.TranslatePoint(default, TopLevel.GetTopLevel(c)!) != null);
             Assert.True(row != null, $"No row shown for {item} in {list.Name}.");
             return row!;

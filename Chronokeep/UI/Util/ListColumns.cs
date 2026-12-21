@@ -52,6 +52,11 @@ internal abstract class ListColumn(string key, string header, string name, doubl
     public bool Hidden { get; set; } = hidden;
     /// <summary>False when the event doesn't use the column. It's left out, but how it was set up is kept.</summary>
     public bool Available { get; set; } = true;
+    /// <summary>
+    /// Takes up whatever width the other columns leave, but never less than <see cref="Width"/>. Only works in a list
+    /// that doesn't scroll sideways.
+    /// </summary>
+    public bool Fill { get; init; } = false;
 }
 
 /// <param name="text">What the column shows for an item.</param>
@@ -79,8 +84,8 @@ internal sealed class ListColumns
 
     private static readonly JsonSerializerOptions saveOptions = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    private readonly IdbInterface database;
-    private readonly string setting;
+    private readonly IdbInterface? database;
+    private readonly string? setting;
 
     public ListColumns(IdbInterface database, string setting, IReadOnlyList<ListColumn> columns)
     {
@@ -91,7 +96,18 @@ internal sealed class ListColumns
         Visible = FindVisible();
     }
 
+    /// <summary>
+    /// Columns that stay as they're made: they can't be resized or hidden, and nothing about them is saved.
+    /// </summary>
+    public ListColumns(IReadOnlyList<ListColumn> columns)
+    {
+        All = columns;
+        Visible = FindVisible();
+    }
+
     public IReadOnlyList<ListColumn> All { get; }
+    /// <summary>Whether the columns stay as they're made, with nothing to resize, pick or save.</summary>
+    public bool Fixed => null == setting;
     /// <summary>The columns shown, in order.</summary>
     public IReadOnlyList<ListColumn> Visible { get; private set; }
 
@@ -126,6 +142,44 @@ internal sealed class ListColumns
         Save();
     }
 
+    /// <summary>
+    /// Leaves a column out, or puts it back, for when what the list shows doesn't need it. Not saved, since it's
+    /// worked out again each time.
+    /// </summary>
+    public void SetAvailable(ListColumn column, bool available)
+    {
+        if (column.Available == available) return;
+        column.Available = available;
+        Visible = FindVisible();
+        VisibleChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// How wide each of some columns is in a row the given width. A column that fills gets what the others leave.
+    /// </summary>
+    /// <param name="shown">The columns in the row, in order.</param>
+    /// <param name="available">The width of the row, or infinity to give every column its own width.</param>
+    internal static double[] Widths(IReadOnlyList<ListColumn> shown, double available)
+    {
+        double[] output = new double[shown.Count];
+        double used = 0;
+        int fill = -1;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            output[i] = shown[i].Width;
+            used += shown[i].Width;
+            if (shown[i].Fill && fill < 0)
+            {
+                fill = i;
+            }
+        }
+        if (0 <= fill && false == double.IsInfinity(available) && available > used)
+        {
+            output[fill] += available - used;
+        }
+        return output;
+    }
+
     /// <summary>Puts every column back to how it started out.</summary>
     public void Reset()
     {
@@ -150,6 +204,7 @@ internal sealed class ListColumns
 
     private void Load()
     {
+        if (null == database || null == setting) return;
         Dictionary<string, Change>? changes = null;
         try
         {
@@ -182,6 +237,7 @@ internal sealed class ListColumns
 
     public void Save()
     {
+        if (null == database || null == setting) return;
         Dictionary<string, Change> changes = [];
         foreach (ListColumn column in All)
         {
@@ -311,11 +367,12 @@ internal sealed class ColumnRow<T> : Panel where T : class
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        double[] widths = ListColumns.Widths(built, availableSize.Width);
         double width = 0;
         double height = 0;
         for (int i = 0; i < built.Count; i++)
         {
-            Children[i].Measure(new Size(built[i].Width, double.PositiveInfinity));
+            Children[i].Measure(new Size(widths[i], double.PositiveInfinity));
             width += built[i].Width;
             height = Math.Max(height, Children[i].DesiredSize.Height);
         }
@@ -324,11 +381,12 @@ internal sealed class ColumnRow<T> : Panel where T : class
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        double[] widths = ListColumns.Widths(built, finalSize.Width);
         double x = 0;
         for (int i = 0; i < built.Count; i++)
         {
-            Children[i].Arrange(new Rect(x, 0, built[i].Width, finalSize.Height));
-            x += built[i].Width;
+            Children[i].Arrange(new Rect(x, 0, widths[i], finalSize.Height));
+            x += widths[i];
         }
         return finalSize;
     }
@@ -355,7 +413,6 @@ public sealed class ColumnHeader : Panel
     {
         // Without a background only the text would react to the mouse.
         Background = Brushes.Transparent;
-        ToolTip.SetTip(this, "Drag the edge of a heading to resize its column. Right-click to pick which columns show.");
     }
 
     internal ListColumns? Columns
@@ -372,7 +429,18 @@ public sealed class ColumnHeader : Panel
             if (columns == null) return;
             columns.Resized += InvalidateMeasure;
             columns.VisibleChanged += Build;
-            BuildMenu(columns);
+            // Fixed columns have nothing to resize or pick.
+            if (columns.Fixed)
+            {
+                menuItems.Clear();
+                ContextMenu = null;
+                ToolTip.SetTip(this, null);
+            }
+            else
+            {
+                BuildMenu(columns);
+                ToolTip.SetTip(this, "Drag the edge of a heading to resize its column. Right-click to pick which columns show.");
+            }
             Build();
         }
     }
@@ -427,6 +495,7 @@ public sealed class ColumnHeader : Panel
     private ListColumn? EdgeAt(double x)
     {
         ListColumn? output = null;
+        if (null == columns || columns.Fixed) return output;
         double nearest = EDGE;
         double edge = 0;
         foreach (ListColumn column in built)
@@ -490,24 +559,25 @@ public sealed class ColumnHeader : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        double[] widths = ListColumns.Widths(built, availableSize.Width);
         double width = 0;
         double height = 0;
         for (int i = 0; i < Children.Count; i++)
         {
-            double column = built[i / 2].Width;
-            Children[i].Measure(new Size(column, double.PositiveInfinity));
+            Children[i].Measure(new Size(widths[i / 2], double.PositiveInfinity));
             height = Math.Max(height, Children[i].DesiredSize.Height);
-            width += i % 2 == 0 ? column : 0;
+            width += i % 2 == 0 ? built[i / 2].Width : 0;
         }
         return new Size(width, height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        double[] widths = ListColumns.Widths(built, finalSize.Width);
         double x = 0;
         for (int i = 0; i < Children.Count; i++)
         {
-            double column = built[i / 2].Width;
+            double column = widths[i / 2];
             Children[i].Arrange(new Rect(x, 0, column, finalSize.Height));
             x += i % 2 == 1 ? column : 0;
         }

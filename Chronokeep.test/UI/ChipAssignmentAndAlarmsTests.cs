@@ -6,6 +6,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -31,13 +32,13 @@ namespace Chronokeep.Test.UI
         {
             ChipAssignmentPage page = new(MainWindow, Db);
             Host(page);
-            await WaitUntil(() => Find<DataGrid>(page, "BibChipList").ItemsSource != null, because: "chips to load");
+            await WaitUntil(() => Find<ColumnList>(page, "BibChipList").ItemsSource != null, because: "chips to load");
             await Settle(100);
             return page;
         }
 
         private static List<BibChipAssociation> Listed(ChipAssignmentPage page, string list = "BibChipList") =>
-            [.. Find<DataGrid>(page, list).ItemsSource!.Cast<BibChipAssociation>()];
+            [.. Find<ColumnList>(page, list).ItemsSource!.Cast<BibChipAssociation>()];
 
         private List<(string Bib, string Chip)> Stored(int eventId) =>
             [.. Db.GetBibChips(eventId).Select(b => (b.Bib, b.Chip)).OrderBy(b => b.Bib.PadLeft(6))];
@@ -126,7 +127,7 @@ namespace Chronokeep.Test.UI
             Event e = AddEvent(makeCurrent: true);
             AddChips(e.Identifier, ("1", "1001"), ("2", "1002"));
             ChipAssignmentPage page = await OpenChips();
-            DataGrid list = Find<DataGrid>(page, "BibChipList");
+            ColumnList list = Find<ColumnList>(page, "BibChipList");
             list.SelectedItem = Listed(page).Single(b => b.Bib == "1");
 
             Click(Find<Button>(page, "Delete"));
@@ -161,7 +162,7 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => Listed(page, "IgnoredChipList").Count == 1, because: "the ignored list to refresh");
             Assert.Contains(Globals.GetIgnoredChips(), c => c.Chip == "9999");
 
-            Find<DataGrid>(page, "IgnoredChipList").SelectedItem = Listed(page, "IgnoredChipList").Single();
+            Find<ColumnList>(page, "IgnoredChipList").SelectedItem = Listed(page, "IgnoredChipList").Single();
             Click(Find<Button>(page, "DeleteIgnored"));
 
             Assert.Empty(Db.GetBibChips(-1));

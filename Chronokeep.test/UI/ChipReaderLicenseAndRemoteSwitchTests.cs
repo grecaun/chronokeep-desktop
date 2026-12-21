@@ -31,7 +31,7 @@ namespace Chronokeep.Test.UI
         private ChipReaderWindow Open() => Show(ChipReaderWindow.NewWindow(MainWindow, Db));
 
         private static List<RfidInfo> Reads(ChipReaderWindow window) =>
-            [.. Find<DataGrid>(window, "ChipNumbers").ItemsSource!.Cast<RfidInfo>()];
+            [.. Find<ColumnList>(window, "ChipNumbers").ItemsSource!.Cast<RfidInfo>()];
 
         [AvaloniaFact]
         public void Shows_the_current_event()

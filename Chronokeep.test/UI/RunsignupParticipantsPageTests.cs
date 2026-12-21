@@ -7,6 +7,7 @@ using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Participants;
+using Chronokeep.UI.Util;
 using System.Net;
 using RegistrationState = Chronokeep.Constants.Registration;
 
@@ -42,16 +43,16 @@ namespace Chronokeep.Test.UI
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
             page.UpdateView();
-            await WaitUntil(() => Find<DataGrid>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
+            await WaitUntil(() => Find<ColumnList>(page, "ParticipantsList").ItemsSource != null, because: "participants to load");
             await Settle(100);
             return page;
         }
 
         private static List<Participant> Listed(ParticipantsPage page) =>
-            [.. Find<DataGrid>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
+            [.. Find<ColumnList>(page, "ParticipantsList").ItemsSource!.Cast<Participant>()];
 
-        private static DataGridRow RowFor(ParticipantsPage page, string first) =>
-            Find<DataGrid>(page, "ParticipantsList").GetVisualDescendants().OfType<DataGridRow>()
+        private static ColumnRow<Participant> RowFor(ParticipantsPage page, string first) =>
+            Find<ColumnList>(page, "ParticipantsList").GetVisualDescendants().OfType<ColumnRow<Participant>>()
                 .Single(r => r.IsVisible && r.DataContext is Participant p && p.FirstName == first);
 
         private Participant Runner(string bib, string first, string removed = "")
@@ -84,7 +85,7 @@ namespace Chronokeep.Test.UI
             ParticipantsPage page = await OpenPage();
 
             Assert.Equal(["Ann", "Bo", "Cy", "Di"], Listed(page).Select(p => p.FirstName).Order());
-            DataGridRow bo = RowFor(page, "Bo");
+            ColumnRow<Participant> bo = RowFor(page, "Bo");
             Assert.True(bo.Classes.Contains("removed"));
             Assert.Equal("Removed in Runsignup: Cleared", ToolTip.GetTip(bo));
             foreach (string inRace in new[] { "Ann", "Cy", "Di" })
@@ -119,9 +120,10 @@ namespace Chronokeep.Test.UI
 
             ParticipantsPage page = await OpenPage();
 
-            BibStats stats = Assert.Single(Find<DataGrid>(page, "StatsListView").ItemsSource!.Cast<BibStats>());
+            BibStats stats = Assert.Single(Find<ColumnList>(page, "StatsListView").ItemsSource!.Cast<BibStats>());
             Assert.Equal((1, 1, 1), (stats.With, stats.Without, stats.Removed));
-            Assert.True(Find<DataGrid>(page, "StatsListView").Columns[3].IsVisible);
+            Assert.Contains("Removed", Find<ColumnList>(page, "StatsListView").GetVisualDescendants().OfType<ColumnHeader>().Single()
+                .Children.OfType<TextBlock>().Select(t => t.Text));
         }
 
         [AvaloniaFact]

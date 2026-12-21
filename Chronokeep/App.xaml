@@ -12,7 +12,6 @@
     </NativeMenu.Menu>
     <Application.Styles>
         <FluentTheme />
-        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="fonts:ChronokeepFonts#Roboto"/>
         </Style>
@@ -80,29 +79,11 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="Background" Value="{DynamicResource PrimaryBackground}"/>
         </Style>
-        <Style Selector="DataGrid">
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource PrimaryBackground}"/>
-        </Style>
-        <Style Selector="DataGridColumnHeader">
-            <Setter Property="Background" Value="{DynamicResource PrimaryBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
-        </Style>
         <Style Selector="Button.mainpage">
             <Setter Property="Margin" Value="5,15,5,0"/>
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="Height" Value="35"/>
             <Setter Property="Width" Value="150"/>
-        </Style>
-        <Style Selector="DataGridCell">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="-5,0"/>
-            <Setter Property="Margin" Value="0"/>
-        </Style>
-        <Style Selector="DataGridColumnHeader">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="5,0"/>
-            <Setter Property="Margin" Value="0"/>
         </Style>
         <Style Selector="Button.title">
             <Setter Property="Width" Value="46"/>
@@ -122,36 +103,25 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="DataGridCell.center TextBlock">
-            <Setter Property="TextAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        </Style>
-        <Style Selector="DataGridCell.right TextBlock">
-            <Setter Property="TextAlignment" Value="Right"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        </Style>
-		<Style Selector="DataGridRow:nth-child(2n+1)">
+        <!-- Lists with column headings (ColumnList), shaded like the timing page's results. -->
+        <Style Selector="ListBox.columns ListBoxItem:nth-child(2n+1)">
             <Setter Property="Background" Value="{DynamicResource SecondaryBackground}"/>
-		</Style>
-		<Style Selector="DataGridRow:pointerover Border">
-            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
-            <Setter Property="Opacity" Value="1"/>
-		</Style>
-		<Style Selector="DataGridRow:focus Border">
-            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
-            <Setter Property="Opacity" Value="1"/>
-		</Style>
-        <Style Selector="DataGridRow:selected Border">
-            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
-            <Setter Property="Opacity" Value="1"/>
         </Style>
-        <Style Selector="DataGridCell:selected Rectangle">
-            <Setter Property="IsVisible" Value="False"/>
+        <Style Selector="ListBox.columns ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
+        </Style>
+        <Style Selector="ListBox.columns ListBoxItem:focus /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
+        </Style>
+        <Style Selector="ListBox.columns ListBoxItem:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
+        </Style>
+        <Style Selector="ListBox.columns ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource LightPrimaryColor}"/>
         </Style>
     </Application.Styles>
     <Application.Resources>
         <ResourceDictionary>
-            <x:Double x:Key="DataGridSortIconMinWidth">0</x:Double>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Chronokeep/Icons.axaml" />
                 <ResourceInclude Source="avares://Chronokeep/Colors.axaml" />

@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:util="using:Chronokeep.UI.Util"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -38,91 +39,29 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <StackPanel>
                 <TextBlock Name="DistanceName" Text="Distance Name" HorizontalAlignment="Center" FontSize="18" Margin="0,10,0,10"/>
                 <Expander Name="ActivePanel" Header="Active" Margin="0,0,0,5" IsExpanded="True" HorizontalAlignment="Stretch">
-                    <DataGrid
+                    <util:ColumnList
                         Name="ActiveListView"
-                        SelectionMode="Single"
-                        DoubleTapped="ListView_MouseDoubleClick"
-                        x:DataType="objects:StatsParticipant">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" MinWidth="60"/>
-                            <DataGridTextColumn Header="First" Binding="{Binding FirstName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Last" Binding="{Binding LastName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Age" Binding="{Binding CurrentAge}" MinWidth="30"/>
-                            <DataGridTextColumn Header="Gender" Binding="{Binding Gender}" MinWidth="60"/>
-                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Mobile" Binding="{Binding Mobile}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Where" Binding="{Binding LastSeen}" MinWidth="100"/>
-                            <DataGridTextColumn Header="When" Binding="{Binding LastSeenTime}" MinWidth="150"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="DnfPanel" Header="Did Not Finish" Margin="0,0,0,5" IsExpanded="True" HorizontalAlignment="Stretch">
-                    <DataGrid
+                    <util:ColumnList
                         Name="DnfListView"
-                        SelectionMode="Single"
-                        DoubleTapped="ListView_MouseDoubleClick"
-                        x:DataType="objects:Participant">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" MinWidth="60"/>
-                            <DataGridTextColumn Header="First" Binding="{Binding FirstName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Last" Binding="{Binding LastName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Age" Binding="{Binding CurrentAge}" MinWidth="30"/>
-                            <DataGridTextColumn Header="Gender" Binding="{Binding Gender}" MinWidth="60"/>
-                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Mobile" Binding="{Binding Mobile}" MinWidth="140"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="DnsPanel" Header="Did Not Start" Margin="0,0,0,5" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <DataGrid
+                    <util:ColumnList
                         Name="DnsListView"
-                        SelectionMode="Single"
-                        DoubleTapped="ListView_MouseDoubleClick"
-                        x:DataType="objects:Participant">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" MinWidth="60"/>
-                            <DataGridTextColumn Header="First" Binding="{Binding FirstName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Last" Binding="{Binding LastName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Age" Binding="{Binding CurrentAge}" MinWidth="30"/>
-                            <DataGridTextColumn Header="Gender" Binding="{Binding Gender}" MinWidth="60"/>
-                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Mobile" Binding="{Binding Mobile}" MinWidth="140"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="UnknownPanel" Header="Unknown" Margin="0,0,0,5" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <DataGrid
+                    <util:ColumnList
                         Name="UnknownListView"
-                        SelectionMode="Single"
-                        DoubleTapped="ListView_MouseDoubleClick"
-                        x:DataType="objects:Participant">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" MinWidth="60"/>
-                            <DataGridTextColumn Header="First" Binding="{Binding FirstName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Last" Binding="{Binding LastName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Age" Binding="{Binding CurrentAge}" MinWidth="30"/>
-                            <DataGridTextColumn Header="Gender" Binding="{Binding Gender}" MinWidth="60"/>
-                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Mobile" Binding="{Binding Mobile}" MinWidth="140"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="FinishedPanel" Header="Finished" Margin="0,0,0,0" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <DataGrid
+                    <util:ColumnList
                         Name="FinishedListView"
-                        SelectionMode="Single"
-                        DoubleTapped="ListView_MouseDoubleClick"
-                        x:DataType="objects:Participant">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" MinWidth="60"/>
-                            <DataGridTextColumn Header="First" Binding="{Binding FirstName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Last" Binding="{Binding LastName}" MinWidth="100"/>
-                            <DataGridTextColumn Header="Age" Binding="{Binding CurrentAge}" MinWidth="30"/>
-                            <DataGridTextColumn Header="Gender" Binding="{Binding Gender}" MinWidth="60"/>
-                            <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" MinWidth="140"/>
-                            <DataGridTextColumn Header="Mobile" Binding="{Binding Mobile}" MinWidth="140"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
             </StackPanel>
         </ScrollViewer>

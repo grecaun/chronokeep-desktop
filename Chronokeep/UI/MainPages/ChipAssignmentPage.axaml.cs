@@ -57,6 +57,16 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
     public ChipAssignmentPage(IMainWindow mWindow, IdbInterface database)
     {
         InitializeComponent();
+        BibChipList.Attach<BibChipAssociation>(new ListColumns(
+        [
+            new ListColumn<BibChipAssociation>("Bib", "Bib", "Bib", 70, b => b.Bib),
+            new ListColumn<BibChipAssociation>("Chip", "Chip", "Chip", 100, b => b.Chip) { Fill = true },
+        ]));
+        IgnoredChipList.Attach<BibChipAssociation>(new ListColumns(
+        [
+            new ListColumn<BibChipAssociation>("Bib", "Bib", "Bib", 70, b => b.Bib),
+            new ListColumn<BibChipAssociation>("Chip", "Chip", "Chip", 100, b => b.Chip) { Fill = true },
+        ]));
         // Filter typing before the box adds the text; a XAML TextInput handler runs too late to block it.
         SingleChipBox.FilterTyping(ChipValidation);
         RangeStartChipBox.FilterTyping(ChipValidation);
@@ -211,7 +221,8 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             "No",
             () =>
             {
-                database.RemoveBibChipAssociations((List<BibChipAssociation>)BibChipList.ItemsSource);
+                if (BibChipList.ItemsSource is not List<BibChipAssociation> all) return;
+                database.RemoveBibChipAssociations(all);
                 bibsChanged = true;
                 UpdateView();
             }
@@ -239,7 +250,8 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             "No",
             () =>
             {
-                database.RemoveBibChipAssociations((List<BibChipAssociation>)IgnoredChipList.ItemsSource);
+                if (IgnoredChipList.ItemsSource is not List<BibChipAssociation> all) return;
+                database.RemoveBibChipAssociations(all);
                 Globals.UpdateIgnoredChips(database);
                 bibsChanged = true;
                 UpdateView();

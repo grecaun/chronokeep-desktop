@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -21,14 +22,14 @@ namespace Chronokeep.Test.UI
 
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
             await WaitUntil(() => list.ItemsSource?.Cast<object>().Count() == 2, because: "the participants load");
             Pump();
 
-            DataGridRow RowFor(string first) => list.GetVisualDescendants().OfType<DataGridRow>()
+            ColumnRow<Participant> RowFor(string first) => list.GetVisualDescendants().OfType<ColumnRow<Participant>>()
                 .Single(r => r.DataContext is Participant p && p.FirstName == first);
-            DataGridRow gone = RowFor("Gone");
-            DataGridRow running = RowFor("Jane");
+            ColumnRow<Participant> gone = RowFor("Gone");
+            ColumnRow<Participant> running = RowFor("Jane");
 
             Assert.Contains("removed", gone.Classes);
             Assert.Equal(Color.Parse("#40E53935"), Assert.IsAssignableFrom<ISolidColorBrush>(gone.Background).Color);
@@ -49,20 +50,20 @@ namespace Chronokeep.Test.UI
 
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
             await WaitUntil(() => list.ItemsSource?.Cast<object>().Count() == 3, because: "the participants load");
             Pump();
 
-            DataGridRow RowFor(string first) => list.GetVisualDescendants().OfType<DataGridRow>()
+            ColumnRow<Participant> RowFor(string first) => list.GetVisualDescendants().OfType<ColumnRow<Participant>>()
                 .Single(r => r.DataContext is Participant p && p.FirstName == first);
             foreach (string first in new[] { "Ann", "Bea" })
             {
-                DataGridRow row = RowFor(first);
+                ColumnRow<Participant> row = RowFor(first);
                 Assert.Contains("conflict", row.Classes);
                 Assert.Equal(Color.Parse("#40FFB300"), Assert.IsAssignableFrom<ISolidColorBrush>(row.Background).Color);
                 Assert.Contains("Conflicts button", ToolTip.GetTip(row) as string);
             }
-            DataGridRow jane = RowFor("Jane");
+            ColumnRow<Participant> jane = RowFor("Jane");
             Assert.DoesNotContain("conflict", jane.Classes);
             Assert.Null(ToolTip.GetTip(jane));
             Assert.True(Find<Button>(page, "ConflictsBtn").IsVisible);

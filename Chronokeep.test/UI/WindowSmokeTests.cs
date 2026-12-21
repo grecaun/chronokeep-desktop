@@ -44,7 +44,7 @@ namespace Chronokeep.Test.UI
                 "ChangeMultiParticipant" => new ChangeMultiParticipantWindow(MainWindow, Db, participants),
                 "ModifyParticipantNew" => ModifyParticipantWindow.NewWindow(MainWindow, Db),
                 "ModifyParticipantExisting" => ModifyParticipantWindow.NewWindow(MainWindow, Db, participants[0]),
-                "ParticipantConflicts" => ParticipantConflicts.NewWindow(MainWindow, participants),
+                "ParticipantConflicts" => ParticipantConflicts.NewWindow(MainWindow, Db, participants),
                 "SmsWaveEnabled" => new SmsWaveEnabledWindow(MainWindow, Db),
                 "ManualEntry" => ManualEntryWindow.NewWindow(MainWindow, Db),
                 "Wave" => new WaveWindow(MainWindow, Db),

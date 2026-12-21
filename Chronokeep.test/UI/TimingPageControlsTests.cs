@@ -5,6 +5,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Export;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
+using Chronokeep.UI.Util;
 using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI
@@ -309,7 +310,7 @@ namespace Chronokeep.Test.UI
             AddParticipant(theEvent.Identifier, halfFiveK, "50");
             TimingPage page = OpenPage();
             await Settle();
-            DataGrid stats = Find<DataGrid>(page, "StatsListView");
+            ColumnList stats = Find<ColumnList>(page, "StatsListView");
             List<string> Names() => [.. stats.ItemsSource!.Cast<DistanceStat>().Select(s => s.DistanceName)];
 
             Assert.DoesNotContain("5K Walk", Names());

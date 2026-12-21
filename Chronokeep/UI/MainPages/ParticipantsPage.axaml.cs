@@ -55,9 +55,48 @@ public partial class ParticipantsPage : UserControl, IMainPage
 
     private readonly bool loaded;
 
+    private readonly ListColumns participantColumns;
+    private readonly ListColumns statsColumns;
+    // Only shown when someone was removed in Runsignup.
+    private readonly ListColumn<BibStats> removedColumn = new("Removed", "Removed", "Removed", 60, s => s.Removed.ToString());
+
     public ParticipantsPage(IMainWindow mainWindow, IdbInterface database)
     {
         InitializeComponent();
+        participantColumns = new ListColumns(database, Constants.Settings.PARTICIPANTS_COLUMNS,
+        [
+            new ListColumn<Participant>("Bib", "Bib", "Bib", 60, p => p.Bib),
+            new ListColumn<Participant>("Distance", "Distance", "Distance", 120, p => p.Distance),
+            new ListColumn<Participant>("First", "First", "First Name", 100, p => p.FirstName),
+            new ListColumn<Participant>("Last", "Last", "Last Name", 170, p => p.LastName),
+            new ListColumn<Participant>("Gender", "Gender", "Gender", 80, p => p.Gender),
+            new ListColumn<Participant>("Birthday", "Birthday", "Birthday", 105, p => p.Birthdate),
+            new ListColumn<Participant>("Goodies", "Goodies", "Goodies", 155, p => p.Apparel),
+            new ListColumn<Participant>("Division", "Division", "Division", 155, p => p.Division),
+            new ListColumn<Participant>("Phone", "Phone", "Phone", 130, p => p.Phone),
+            new ListColumn<Participant>("Mobile", "Mobile", "Mobile", 130, p => p.Mobile),
+            new ListColumn<Participant>("EcName", "EC Name", "Emergency Contact Name", 155, p => p.EcName),
+            new ListColumn<Participant>("EcPhone", "EC Phone", "Emergency Contact Phone", 155, p => p.EcPhone),
+            new ListColumn<Participant>("Anonymous", "Anon", "Anonymous", 40, p => p.PrettyAnonymous),
+            new ListColumn<Participant>("Comments", "Comments", "Comments", 205, p => p.Comments),
+            new ListColumn<Participant>("Other", "Other", "Other", 155, p => p.Other),
+            new ListColumn<Participant>("Email", "Email", "Email", 205, p => p.Email),
+            new ListColumn<Participant>("Street", "Street", "Street", 180, p => p.Street),
+            new ListColumn<Participant>("Apt", "Apt", "Apartment", 55, p => p.Street2),
+            new ListColumn<Participant>("City", "City", "City", 125, p => p.City),
+            new ListColumn<Participant>("State", "State", "State", 55, p => p.State),
+            new ListColumn<Participant>("Zip", "Zip", "Zip", 75, p => p.Zip),
+            new ListColumn<Participant>("Country", "Country", "Country", 65, p => p.Country),
+        ]);
+        ParticipantsList.Attach<Participant>(participantColumns, ShowRow);
+        statsColumns = new ListColumns(
+        [
+            new ListColumn<BibStats>("Distance", "Distance", "Distance", 70, s => s.DistanceName) { Fill = true },
+            new ListColumn<BibStats>("With", "w/", "With a Bib", 60, s => s.With.ToString()),
+            new ListColumn<BibStats>("Without", "w/o", "Without a Bib", 60, s => s.Without.ToString()),
+            removedColumn,
+        ]);
+        StatsListView.Attach<BibStats>(statsColumns);
         mWindow = mainWindow;
         this.database = database;
         theEvent = database.GetCurrentEvent();
@@ -124,6 +163,8 @@ public partial class ParticipantsPage : UserControl, IMainPage
             conflictEntries.Clear();
             conflictEntries.UnionWith(conflicts.Select(p => p.EventSpecific.Identifier));
             ParticipantsList.ItemsSource = newList;
+            // Tints can change without the people changing, such as a conflict being sorted out.
+            participantColumns.RefreshRows();
             if (conflicts.Count > 0)
             {
                 ConflictsBtn.Content = $"Conflicts - {conflicts.Count / 2}";
@@ -681,7 +722,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
     private void ConflictsBtn_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.ParticipantsPage", "Conflicts clicked.");
-        ParticipantConflicts conflictWindow = ParticipantConflicts.NewWindow(mWindow, conflicts);
+        ParticipantConflicts conflictWindow = ParticipantConflicts.NewWindow(mWindow, database, conflicts);
         mWindow.AddWindow(conflictWindow);
         conflictWindow.ShowDialog((Window)mWindow);
     }
@@ -842,7 +883,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         }
         StatsListView.ItemsSource = listStats;
         StatsExpander.IsVisible = totals.Without > 0 || totals.Removed > 0;
-        StatsListView.Columns[3].IsVisible = totals.Removed > 0;
+        statsColumns.SetAvailable(removedColumn, totals.Removed > 0);
     }
 
     /// <summary>
@@ -869,17 +910,16 @@ public partial class ParticipantsPage : UserControl, IMainPage
     /// Tints people removed in Runsignup and says why, as the timing page does for their results, and tints
     /// entries in a conflict. Removed people are never counted as conflicts.
     /// </summary>
-    private void ParticipantsList_LoadingRow(object? sender, DataGridRowEventArgs e)
+    private void ShowRow(ColumnRow<Participant> row, Participant person)
     {
-        Participant? person = e.Row.DataContext as Participant;
-        bool removed = person is { EventSpecific.IsRemoved: true };
-        bool conflict = !removed && person != null && conflictEntries.Contains(person.EventSpecific.Identifier);
+        bool removed = person.EventSpecific.IsRemoved;
+        bool conflict = !removed && conflictEntries.Contains(person.EventSpecific.Identifier);
         // removed and conflicting entries need sorting out, so their colors win over checked in
-        bool checkedIn = !removed && !conflict && person is { IsCheckedIn: true };
-        e.Row.Classes.Set("removed", removed);
-        e.Row.Classes.Set("conflict", conflict);
-        e.Row.Classes.Set("checkedin", checkedIn);
-        ToolTip.SetTip(e.Row, removed ? $"Removed in Runsignup: {person!.RemovedReason}"
+        bool checkedIn = !removed && !conflict && person.IsCheckedIn;
+        row.Classes.Set("removed", removed);
+        row.Classes.Set("conflict", conflict);
+        row.Classes.Set("checkedin", checkedIn);
+        ToolTip.SetTip(row, removed ? $"Removed in Runsignup: {person.RemovedReason}"
             : conflict ? "This entry conflicts with another. Use the Conflicts button to sort it out."
             : checkedIn ? "Checked in."
             : null);

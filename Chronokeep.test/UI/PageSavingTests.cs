@@ -12,6 +12,7 @@ using Chronokeep.UI.MainPages.Dashboard;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 using System.Globalization;
 using TC = Chronokeep.Constants.Timing;
 
@@ -420,7 +421,7 @@ namespace Chronokeep.Test.UI
             AddScoredRead();
             ParticipantsPage page = new(MainWindow, Db);
             Host(page);
-            DataGrid list = Find<DataGrid>(page, "ParticipantsList");
+            ColumnList list = Find<ColumnList>(page, "ParticipantsList");
             await WaitUntil(() => list.ItemsSource?.Cast<object>().Any() == true);
             list.SelectedItem = list.ItemsSource!.Cast<object>().First();
             Pump();

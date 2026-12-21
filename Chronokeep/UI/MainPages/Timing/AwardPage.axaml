@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:util="using:Chronokeep.UI.Util"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -124,13 +125,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                              Text="3"
                              Width="40"/>
                 </DockPanel>
-                <DataGrid Name="CustomGroupsListView" SelectionMode="Extended" Margin="0,0,0,5" CanUserResizeColumns="False">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Start Age" Binding="{Binding StartAge}" Width="110" x:DataType="objects:AgeGroup"/>
-                        <DataGridTextColumn Header="End Age" Binding="{Binding EndAge}" Width="110" x:DataType="objects:AgeGroup"/>
-                        <DataGridTextColumn Header="Name" Binding="{Binding CustomName}" Width="110" x:DataType="objects:AgeGroup"/>
-                    </DataGrid.Columns>
-                </DataGrid>
+                <util:ColumnList Name="CustomGroupsListView" SelectionMode="Multiple" Margin="0,0,0,5"/>
                 <DockPanel HorizontalAlignment="Center" Margin="0,0,0,5">
                     <TextBox Width="100" Name="StartCustom" Margin="0,0,2,0" HorizontalContentAlignment="Center" />
                     <TextBox Width="100" Name="EndCustom" Margin="2,0" HorizontalContentAlignment="Center" />
