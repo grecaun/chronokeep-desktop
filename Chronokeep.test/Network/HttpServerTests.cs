@@ -251,8 +251,9 @@ namespace Chronokeep.Test.Network
                 // enough on a Mac, which holds on to about half a megabyte for a page that isn't reading: the whole file.
                 // They're asked for one at a time, since off Windows only the first of several sent together is answered.
                 const int requests = 10;
-                using Socket stalled = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 1024 };
-                await stalled.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+                // Connects to localhost the way a browser does: off Windows the server only listens on IPv6 (::1) for it.
+                using Socket stalled = new(SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 1024 };
+                await stalled.ConnectAsync("localhost", port, TestContext.Current.CancellationToken);
                 for (int i = 0; i < requests; i++)
                 {
                     await stalled.SendAsync(System.Text.Encoding.ASCII.GetBytes($"GET /js/bootstrap.bundle.js.map HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
