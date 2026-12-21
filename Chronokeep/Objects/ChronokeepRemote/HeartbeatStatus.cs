@@ -68,6 +68,10 @@ namespace Chronokeep.Objects.ChronokeepRemote
         public const double MAX_TEMP = 80.0;
         /// <summary>Shown for a field the device didn't send.</summary>
         public const string MISSING = "--";
+        /// <summary>The battery percentage where Portal sends its BATTERY_LOW warning.</summary>
+        public const int BATTERY_LOW_PERCENT = 30;
+        /// <summary>The battery percentage where Portal sends its BATTERY_CRITICAL warning.</summary>
+        public const int BATTERY_CRITICAL_PERCENT = 15;
 
         public static ReaderStatus Describe(string readerName, ReaderHeartbeat? beat)
         {
@@ -81,7 +85,7 @@ namespace Chronokeep.Objects.ChronokeepRemote
                 Device = hb.Device.Length > 0 && hb.Device != readerName ? hb.Device : null,
                 Received = beat.Received,
                 Temperature = Temperature(hb.Temperature),
-                Battery = Battery(hb.Battery, hb.Charging),
+                Battery = Battery(hb.Battery, hb.Charging, hb.BatteryPercent),
                 Readers = hb.ReadersTotal > 0
                     ? new StatusPart($"{hb.ReadersConnected}/{hb.ReadersTotal}", hb.ReadersConnected < hb.ReadersTotal ? StatusLevel.Warning : StatusLevel.Normal)
                     : new StatusPart("0/0", StatusLevel.Muted),
@@ -123,19 +127,37 @@ namespace Chronokeep.Objects.ChronokeepRemote
         }
 
         /// <summary>
-        /// Portal sends the battery in millivolts ("13150"), older versions in volts ("13.15"), and "0" or nothing when
-        /// it has no battery monitor (null then). Charging is marked with an arrow.
+        /// The battery level as Portal shows it, coloured at the levels where Portal warns. Portal sends "0" or nothing
+        /// for the voltage when it has no battery monitor (null then), and no percentage while charging. Portal versions
+        /// that don't send a percentage show their voltage instead, which they send in millivolts ("13150") or, on
+        /// older versions, volts ("13.15").
         /// </summary>
-        private static StatusPart? Battery(string battery, bool charging)
+        private static StatusPart? Battery(string battery, bool charging, int? percent)
         {
             if (!double.TryParse(battery.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value <= 0)
             {
                 return null;
             }
+            if (charging)
+            {
+                return new StatusPart("Charging ↑");
+            }
+            if (percent is int pct)
+            {
+                StatusLevel level = StatusLevel.Normal;
+                if (BATTERY_CRITICAL_PERCENT >= pct)
+                {
+                    level = StatusLevel.Danger;
+                }
+                else if (BATTERY_LOW_PERCENT >= pct)
+                {
+                    level = StatusLevel.Warning;
+                }
+                return new StatusPart($"{pct}%", level);
+            }
             // No battery Portal runs on is anywhere near 100 V, so anything bigger is millivolts.
             double volts = value >= 100 ? value / 1000.0 : value;
-            string text = $"{volts.ToString("0.00", CultureInfo.InvariantCulture)} V";
-            return new StatusPart(charging ? $"{text} ↑" : text);
+            return new StatusPart($"{volts.ToString("0.00", CultureInfo.InvariantCulture)} V");
         }
 
         /// <summary>

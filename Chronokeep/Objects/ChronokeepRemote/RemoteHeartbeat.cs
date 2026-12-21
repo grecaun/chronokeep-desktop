@@ -60,6 +60,15 @@ namespace Chronokeep.Objects.ChronokeepRemote
         /// <summary>The device's CPU temperature in degrees Celsius, or null when it couldn't be read.</summary>
         [JsonPropertyName("temperature")]
         public double? Temperature { get; init; }
+        /// <summary>The current drawn from the battery in milliamps, or null when the device has no current sensor.</summary>
+        [JsonPropertyName("current_ma")]
+        public int? CurrentMa { get; init; }
+        /// <summary>
+        /// The battery percentage the device shows (0 to 100), or null when it didn't send one: while it's charging, or
+        /// from Portal versions that only sent the voltage.
+        /// </summary>
+        [JsonPropertyName("battery_percent")]
+        public int? BatteryPercent { get; init; }
 
         /// <summary>The device's clock when it sent the heartbeat.</summary>
         [JsonIgnore]

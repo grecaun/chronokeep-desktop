@@ -16,6 +16,7 @@ namespace Chronokeep.Test.Network
             string device = "Portal 1",
             string battery = "13150",
             bool charging = false,
+            int? percent = null,
             double? temperature = null,
             int connected = 2,
             int total = 2,
@@ -32,6 +33,7 @@ namespace Chronokeep.Test.Network
                     Device = device,
                     Battery = battery,
                     Charging = charging,
+                    BatteryPercent = percent,
                     Temperature = temperature,
                     ReadersConnected = connected,
                     ReadersTotal = total,
@@ -113,15 +115,48 @@ namespace Chronokeep.Test.Network
         [InlineData("13.15", "13.15 V")]
         [InlineData(" 12990 ", "12.99 V")]
         [InlineData("13.9", "13.90 V")]
-        public void Battery_shows_volts_whether_sent_as_millivolts_or_volts(string battery, string text)
+        public void Battery_shows_volts_from_portals_that_send_no_percentage(string battery, string text)
         {
             Assert.Equal(new StatusPart(text), Describe(Beat(battery: battery)).Battery);
+        }
+
+        [Theory]
+        [InlineData(100, StatusLevel.Normal)]
+        [InlineData(31, StatusLevel.Normal)]
+        [InlineData(30, StatusLevel.Warning)]
+        [InlineData(16, StatusLevel.Warning)]
+        [InlineData(15, StatusLevel.Danger)]
+        [InlineData(0, StatusLevel.Danger)]
+        public void Battery_shows_portals_percentage_and_warns_at_its_levels(int percent, StatusLevel level)
+        {
+            Assert.Equal(new StatusPart($"{percent}%", level), Describe(Beat(battery: "12870", percent: percent)).Battery);
         }
 
         [Fact]
         public void Charging_is_marked_with_an_arrow()
         {
-            Assert.Equal(new StatusPart("13.90 V ↑"), Describe(Beat(battery: "13900", charging: true)).Battery);
+            Assert.Equal(new StatusPart("Charging ↑"), Describe(Beat(battery: "13900", charging: true)).Battery);
+            // older portals send no percentage either way
+            Assert.Equal(new StatusPart("Charging ↑"), Describe(Beat(battery: "13.9", charging: true, percent: 80)).Battery);
+        }
+
+        [Fact]
+        public void A_percentage_without_a_battery_monitor_is_left_out()
+        {
+            Assert.Null(Describe(Beat(battery: "0", percent: 50)).Battery);
+        }
+
+        [Fact]
+        public void New_heartbeat_fields_are_read_from_json()
+        {
+            RemoteHeartbeat? hb = System.Text.Json.JsonSerializer.Deserialize<RemoteHeartbeat>(
+                "{\"battery\":\"12870\",\"current_ma\":3820,\"battery_percent\":60}");
+            Assert.NotNull(hb);
+            Assert.Equal(3820, hb!.CurrentMa);
+            Assert.Equal(60, hb.BatteryPercent);
+            RemoteHeartbeat? old = System.Text.Json.JsonSerializer.Deserialize<RemoteHeartbeat>("{\"battery\":\"12870\"}");
+            Assert.Null(old!.CurrentMa);
+            Assert.Null(old.BatteryPercent);
         }
 
         [Theory]
