@@ -37,14 +37,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     <DockPanel VerticalAlignment="Center">
         <TextBlock Name="WaveName" Width="60"/>
         <Button Name="WavePlus"
+                Classes="inline icon"
                 Click="SwapWaveType_Click"
-                Width="35"
                 Margin="0,0,3,0"
                 VerticalAlignment="Center"
                 HorizontalAlignment="Center">
             <Grid>
-                <PathIcon Data="{StaticResource add_regular}" Name="PlusIcon" x:DataType="local:WavePart"/>
-                <PathIcon Data="{StaticResource subtract_regular}" Name="MinusIcon" x:DataType="local:WavePart"/>
+                <PathIcon Data="{StaticResource add_16_regular}" Name="PlusIcon" x:DataType="local:WavePart"/>
+                <PathIcon Data="{StaticResource subtract_16_regular}" Name="MinusIcon" x:DataType="local:WavePart"/>
             </Grid>
         </Button>
         <MaskedTextBox Name="StartOffset"

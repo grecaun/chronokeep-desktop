@@ -301,6 +301,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         Content="Save Ignored"
                         Click="SaveIgnored_Click"
                         Classes="chip2"
+                        Height="25"
+                        Padding="8,0"
                         Margin="5,5,5,5"
                         />
                 </StackPanel>

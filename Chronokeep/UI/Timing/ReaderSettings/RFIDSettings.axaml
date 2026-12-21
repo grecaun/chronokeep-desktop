@@ -78,9 +78,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 TextAlignment="Left"
                                 VerticalAlignment="Center"/>
                     <Button Name="SaveId"
+                            Classes="inline icon"
                             Click="SaveID_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -97,9 +98,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <ComboBoxItem Content="Hexadecimal" />
                     </ComboBox>
                     <Button Name="SaveChip"
+                            Classes="inline icon"
                             Click="SaveChip_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -117,9 +119,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <ComboBoxItem Content ="First Time Seen"/>
                     </ComboBox>
                     <Button Name="SaveGatingMode"
+                            Classes="inline icon"
                             Click="SaveGatingMode_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -146,9 +149,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         Margin="5,5,5,5"
                         />
                     <Button Name="SaveGatingInterval"
+                            Classes="inline icon"
                             Click="SaveGatingInterval_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -165,9 +169,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <ComboBoxItem Content="Only First Seen" />
                     </ComboBox>
                     <Button Name="SaveWhenBeep"
+                            Classes="inline icon"
                             Click="SaveWhenBeep_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -185,9 +190,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <ComboBoxItem Content="Loud" />
                     </ComboBox>
                     <Button Name="SaveVolume"
+                            Classes="inline icon"
                             Click="SaveVolume_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Height="45">
@@ -212,9 +218,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 TextAlignment="Left"
                                 VerticalAlignment="Center"/>
                     <Button Name="SaveTimezone"
+                            Classes="inline icon"
                             Click="SaveTimezone_Click"
                             Margin="5,5,5,5">
-                        <PathIcon Data="{StaticResource save_regular}"/>
+                        <PathIcon Data="{StaticResource save_16_regular}"/>
                     </Button>
                 </StackPanel>
                 <StackPanel Height="35"

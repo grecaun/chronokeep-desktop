@@ -33,7 +33,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        VerticalAlignment="Center"/>
             <TextBox Name="ApiNickname"
                      FontSize="15"
-                     Height="45"
                      Margin="10,5,0,5"
                      VerticalAlignment="Center"
                      VerticalContentAlignment="Center"
@@ -47,7 +46,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        VerticalAlignment="Center"/>
             <ComboBox Name="ApiType"
                       FontSize="14"
-                      Height="45"
                       Margin="10,5,0,5"
                       VerticalAlignment="Center"
                       HorizontalAlignment="Stretch"
@@ -62,7 +60,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        VerticalAlignment="Center"/>
             <TextBox Name="ApiUrl"
                      FontSize="15"
-                     Height="45"
                      Margin="10,5,0,5"
                      VerticalAlignment="Center"
                      IsEnabled="False"
@@ -78,7 +75,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        VerticalAlignment="Center"/>
             <TextBox Name="ApiToken"
                      FontSize="15"
-                     Height="45"
                      Margin="10,5,0,5"
                      VerticalAlignment="Center"
                      VerticalContentAlignment="Center"
@@ -92,29 +88,26 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        VerticalAlignment="Center"/>
             <TextBox Name="ApiWebUrl"
                      FontSize="15"
-                     Height="45"
                      Margin="10,5,0,5"
                      VerticalAlignment="Center"
                      VerticalContentAlignment="Center"
                      />
         </StackPanel>
-        <Button Name="TestButton"
+        <Button Classes="inline" Name="TestButton"
                 Grid.Column="5"
                 Content="Test"
                 Click="Test_Click"
-                Height="38"
                 Margin="10,5,0,9"
                 VerticalAlignment="Bottom"
                 HorizontalAlignment="Center"
                 ToolTip.Tip="Check that this API can be reached with these values"/>
-        <Button Name="RemoveButton"
+        <Button Classes="inline icon" Name="RemoveButton"
                 Grid.Column="6"
                 Click="Remove_Click"
-                Height="38"
                 Margin="0,5,0,9"
                 VerticalAlignment="Bottom"
                 HorizontalAlignment="Center">
-            <PathIcon Data="{StaticResource delete_regular}"/>
+            <PathIcon Data="{StaticResource delete_16_regular}"/>
         </Button>
     </Grid>
 </UserControl>

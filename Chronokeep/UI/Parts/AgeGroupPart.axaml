@@ -39,17 +39,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                  FontSize="16"
                  VerticalAlignment="Center"
                  VerticalContentAlignment="Center"/>
-        <Button Name="RemoveButton"
+        <Button Classes="inline icon" Name="RemoveButton"
                 Grid.Column="2"
                 Click="Remove_Click"
-                Width="35"
-                Height="35"
                 Margin="5"
                 VerticalAlignment="Center"
                 HorizontalAlignment="Center"
                 VerticalContentAlignment="Center"
                 HorizontalContentAlignment="Center">
-            <PathIcon Data="{StaticResource delete_regular}"/>
+            <PathIcon Data="{StaticResource delete_16_regular}"/>
         </Button>
     </Grid>
 </UserControl>

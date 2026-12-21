@@ -42,6 +42,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
         </Style>
+        <!-- Next to a field, as tall as the field. -->
+        <Style Selector="Button.setting_two.inline">
+            <Setter Property="Height" Value="25"/>
+            <Setter Property="Padding" Value="8,0"/>
+        </Style>
         <Style Selector="TextBlock.settings">
 			<Setter Property="Width" Value="170"/>
 			<Setter Property="Margin" Value="10,0,10,5"/>
@@ -51,7 +56,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		<Style Selector="TextBox.settings">
 			<Setter Property="Margin" Value="0,0,10,5"/>
 			<Setter Property="FontSize" Value="14"/>
-			<Setter Property="Height" Value="30"/>
 			<Setter Property="VerticalContentAlignment" Value="Top"/>
 		</Style>
 		<Style Selector="TextBlock.Header">
@@ -163,7 +167,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <Button Grid.Column="2"
                                 Name="ChangeExport"
                                 Content="Change"
-                                Classes="setting_two"
+                                Classes="setting_two inline"
                                 Click="ChangeExport_Click" />
                     </Grid>
 					<DockPanel>
@@ -172,7 +176,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						<Button Name="PlayBtn"
                                 Content="Play"
                                 Click="PlayBtn_Click"
-                                Classes="setting_two"
+                                Classes="setting_two inline"
                                 Width="70"/>
 						<ComboBox Name="AlarmSoundBox">
 							<ComboBoxItem Content="Alert 1" />
@@ -200,7 +204,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						<Button Grid.Column="2"
                                 Name="RegenerateUniqueProgramIdButton"
                                 Content="Regenerate"
-                                Classes="setting_two"
+                                Classes="setting_two inline"
                                 Click="RegenerateUniqueProgramIDButton_Click" />
 					</Grid>
 					<DockPanel>

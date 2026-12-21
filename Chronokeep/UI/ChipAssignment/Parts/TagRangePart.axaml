@@ -48,12 +48,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                    Grid.Column="3"
                    Margin="10,5,5,5"
                    VerticalAlignment="Center"/>
-        <Button Name="Remove"
+        <Button Classes="inline icon" Name="Remove"
                 Grid.Column="4"
                 Click="Remove_Click"
-                Height="35"
                 HorizontalAlignment="Center">
-            <PathIcon Data="{StaticResource delete_regular}"/>
+            <PathIcon Data="{StaticResource delete_16_regular}"/>
         </Button>
     </Grid>
 </UserControl>

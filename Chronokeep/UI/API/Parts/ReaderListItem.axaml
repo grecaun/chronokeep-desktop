@@ -42,10 +42,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                    VerticalAlignment="Center"/>
         <ComboBox Name="LocationBox"
                   Margin="5"
-                  Width="150"
-                  Height="35"/>
+                  Width="150"/>
         <CalendarDatePicker Name="StartDatePicker"
-                            Height="35"
                            Width="200"
                            Margin="5"/>
         <MaskedTextBox Name="StartTimeBox"
@@ -53,13 +51,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                        Mask="00:00:00"
                        Width="80"
-                       Height="35"
                        VerticalAlignment="Center"
                        VerticalContentAlignment="Center"
                        TextAlignment="Center"
                        Margin="5"/>
         <CalendarDatePicker Name="EndDatePicker"
-                            Height="35"
                             Width="200"
                             Margin="5"/>
         <MaskedTextBox Name="EndTimeBox"
@@ -67,24 +63,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                        Mask="00:00:00"
                        Width="80"
-                       Height="35"
                        VerticalAlignment="Center"
                        VerticalContentAlignment="Center"
                        TextAlignment="Center"
                        Margin="5"/>
-        <Button Name="RewindButton"
-                Height="35"
-                Width="35"
+        <Button Classes="inline icon" Name="RewindButton"
                 Margin="5"
                 Click="Rewind_Click">
-            <PathIcon Data="{StaticResource rewind_regular}"/>
+            <PathIcon Data="{StaticResource rewind_16_regular}"/>
         </Button>
-        <Button Name="DeleteButton"
-                Height="35"
-                Width="35"
+        <Button Classes="inline icon" Name="DeleteButton"
                 Margin="5"
                 Click="Delete_Click">
-            <PathIcon Data="{StaticResource delete_regular}"/>
+            <PathIcon Data="{StaticResource delete_16_regular}"/>
         </Button>
     </StackPanel>
 </UserControl>

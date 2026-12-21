@@ -80,7 +80,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                            VerticalAlignment="Center"/>
                 <MaskedTextBox Name="TimeBox"
                                KeyUp="Enter_KeyDown"
-                               Height="35"
                                FontSize="16"
                                Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                                Mask="00:00:00.000"

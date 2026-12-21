@@ -68,7 +68,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <ComboBox Grid.Column="0"
                       Name="SheetsBox"
                       SelectionChanged="SheetsBox_SelectionChanged"
-                      Height="35"
                       Width="250"
                       TabIndex="1"
                       Margin="10,0,10,10"

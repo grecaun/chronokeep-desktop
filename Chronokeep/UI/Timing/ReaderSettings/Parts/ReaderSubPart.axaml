@@ -49,16 +49,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                      Width="60"
                      Margin="5" />
 			<Button Name="SaveReaderButton"
-                    Width="40"
+                    Classes="inline icon"
                     Margin="5"
                     Click="SaveReader">
-				<PathIcon Data="{StaticResource save_regular}"/>
+				<PathIcon Data="{StaticResource save_16_regular}"/>
 			</Button>
 			<Button Name="RemoveReaderButton"
-                    Width="40"
+                    Classes="inline icon"
                     Margin="5"
                     Click="DeleteReader">
-				<PathIcon Data="{StaticResource delete_regular}"/>
+				<PathIcon Data="{StaticResource delete_16_regular}"/>
 			</Button>
 		</StackPanel>
 		<StackPanel Orientation="Horizontal"

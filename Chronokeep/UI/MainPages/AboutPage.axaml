@@ -75,6 +75,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <Style Selector="HyperlinkButton.link:visited TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorDark1}"/>
         </Style>
+        <!-- Fluent 2 no longer colours link icons with the accent colour, so the icon would be grey beside blue text. -->
+        <Style Selector="HyperlinkButton.link /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+        </Style>
         <Style Selector="HyperlinkButton.link:focus /template/ ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorLight1}"/>

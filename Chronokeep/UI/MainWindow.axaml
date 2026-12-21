@@ -56,6 +56,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Padding" Value="4,0"/>
             <!-- Not x:Null, the mouse goes through a button without a background everywhere but its icon and label. -->
             <Setter Property="Background" Value="Transparent"/>
+            <!-- Fluent 2 draws toggle buttons as raised cards; the side bar stays flat. -->
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>

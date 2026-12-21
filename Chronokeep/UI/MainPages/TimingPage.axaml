@@ -56,6 +56,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <Style Selector="HyperlinkButton.link:visited TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorDark1}"/>
         </Style>
+        <!-- Fluent 2 no longer colours link icons with the accent colour, so the icon would be grey beside blue text. -->
+        <Style Selector="HyperlinkButton.link /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+        </Style>
         <Style Selector="HyperlinkButton.link:focus /template/ ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorLight1}"/>
@@ -84,7 +88,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         Name="ElapsedRelativeToBox"
                         Margin="0,0,0,5"
                         Width="250"
-                        Height="35"
                         HorizontalAlignment="Stretch"
                         SelectionChanged="ElapsedRelativeToBox_SelectionChanged"
                         IsVisible="False"
@@ -114,7 +117,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                             Mask="00:00:00.000"
                             Width="135"
-                            Height="30"
                             VerticalAlignment="Center"
                             VerticalContentAlignment="Center"
                             HorizontalContentAlignment="Center"
@@ -208,7 +210,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         Name="SearchBox"
                         TextChanged="SearchBox_TextChanged"
                         Width="250" 
-                        Height="35"
                         Margin="0,5,0,0"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
@@ -218,7 +219,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ComboBox
                         Name="ViewOnlyBox"
                         Width="250"
-                        Height="35"
                         Margin="0,5,0,0"
                         HorizontalAlignment="Stretch"
                         SelectionChanged="ViewOnlyBox_SelectionChanged"
@@ -234,7 +234,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ComboBox
                         Name="LocationBox"
                         Width="250"
-                        Height="35"
                         HorizontalAlignment="Stretch"
                         Margin="0,5,0,0"
                         SelectionChanged="LocationBox_SelectionChanged"
@@ -243,7 +242,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ComboBox
                         Name="ReaderSelectionBox"
                         Width="250"
-                        Height="35"
                         HorizontalAlignment="Stretch"
                         Margin="0,5,0,0"
                         SelectionChanged="ReaderSelectionBox_SelectionChanged"
@@ -252,7 +250,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <ComboBox
                         Name="SortBy"
                         Width="250"
-                        Height="35"
                         Margin="0,5,0,0"
                         HorizontalAlignment="Stretch"
                         SelectionChanged="SortBy_SelectionChanged"

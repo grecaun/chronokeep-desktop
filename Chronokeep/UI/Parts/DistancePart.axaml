@@ -80,16 +80,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                          Width="50"
                          VerticalAlignment="Center"
                          TextAlignment="Center"/>
-                <Button Name="AltRemoveBtn"
+                <Button Classes="inline icon" Name="AltRemoveBtn"
                         Click="Remove_Click"
                         FontSize="14"
-                        Width="45"
-                        Height="35"
                         Margin="10,0,0,0"
                         IsVisible="False"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center">
-                    <PathIcon Data="{StaticResource delete_regular}"/>
+                    <PathIcon Data="{StaticResource delete_16_regular}"/>
                 </Button>
             </DockPanel>
         </Grid>

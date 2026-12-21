@@ -50,7 +50,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		    <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBox">
-			<Setter Property="Height" Value="35"/>
 			<Setter Property="VerticalContentAlignment" Value="Center"/>
 			<Setter Property="VerticalAlignment" Value="Center"/>
 			<Setter Property="HorizontalContentAlignment" Value="Center"/>

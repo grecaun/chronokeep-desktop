@@ -116,7 +116,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                              Name="RaceSearch"
                              PlaceholderText="Search..."
                              TextChanged="RaceSearch_TextChanged"
-                             Height="40"
                              Margin="5,0,15,15"
                              VerticalContentAlignment="Center"/>
                 </Grid>

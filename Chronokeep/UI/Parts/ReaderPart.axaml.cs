@@ -209,7 +209,7 @@ public partial class ReaderPart : UserControl
         }
         ConnectButton.IsEnabled = true;
         ConnectButton.Opacity = 1.0;
-        Application.Current!.Resources.TryGetResource("stop_regular", null, out object? icon);
+        Application.Current!.Resources.TryGetResource("stop_16_regular", null, out object? icon);
         ConnectButton.Content = new PathIcon()
         {
             Data = (StreamGeometry?)icon,
@@ -237,7 +237,7 @@ public partial class ReaderPart : UserControl
         RewindButton.Opacity = 0.2;
         SettingsButton.Opacity = 0.2;
         ReaderButton.Opacity = 0.2;
-        Application.Current!.Resources.TryGetResource("play_regular", null, out object? icon);
+        Application.Current!.Resources.TryGetResource("play_16_regular", null, out object? icon);
         ConnectButton.Content = new PathIcon()
         {
             Data = (StreamGeometry?)icon,

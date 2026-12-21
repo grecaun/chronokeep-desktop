@@ -25,12 +25,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Chronokeep.UI.Parts.ReaderPart">
     <Grid VerticalAlignment="Center"
-		  HorizontalAlignment="Center" ColumnDefinitions="140,120,50,130,50,50,50,50,50,50">
+		  HorizontalAlignment="Center" ColumnDefinitions="140,120,50,130,34,34,34,34,34,34">
 	    <ComboBox Grid.Column="0"
 	              Name="ReaderType"
 	              SelectionChanged="ReaderType_SelectionChanged"
 	              Margin="2"
-	              Height="40"
 	              HorizontalAlignment="Stretch"
 	              VerticalContentAlignment="Center"/>
 		<TextBox Grid.Column="1"
@@ -38,7 +37,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		    GotFocus="SelectAll"
 			Text=""
 			Margin="2"
-			Height="40"
 			FontSize="14"
 			VerticalAlignment="Center"
 			HorizontalAlignment="Stretch"
@@ -48,7 +46,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			GotFocus="SelectAll"
 			Text=""
 			Margin="2"
-			Height="40"
 			FontSize="14"
 			VerticalAlignment="Center"
 			HorizontalAlignment="Stretch"
@@ -56,71 +53,64 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		<ComboBox Grid.Column="3"
 			Name="ReaderLocation"
 			Margin="2"
-			Height="40"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center"/>
-		<Button Grid.Column="4"
+		<Button Classes="inline icon" Grid.Column="4"
 			Name="ClockButton"
 			Click="Clock_Click"
 			Margin="2"
-			Height="40"
 			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource clock_regular}"/>
+			<PathIcon Data="{StaticResource clock_16_regular}"/>
 		</Button>
-		<Button Grid.Column="5"
+		<Button Classes="inline icon" Grid.Column="5"
 			Name="RewindButton"
 			Click="Rewind_Click"
 			Margin="2"
-			Height="40"
 			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource rewind_regular}"/>
+			<PathIcon Data="{StaticResource rewind_16_regular}"/>
 		</Button>
-		<Button Grid.Column="6"
+		<Button Classes="inline icon" Grid.Column="6"
 		    Name="SettingsButton"
 			Click="Settings_Click"
 			Margin="2"
-			Height="40"
 			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource settings_regular}"/>
+			<PathIcon Data="{StaticResource settings_16_regular}"/>
 		</Button>
-		<Button Grid.Column="7"
+		<Button Classes="inline icon" Grid.Column="7"
 		    Name="ReaderButton"
 			Click="Readers_Click"
 			Margin="2"
-			Height="40"
 			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource alert_regular}"/>
+			<PathIcon Data="{StaticResource alert_16_regular}"/>
 		</Button>
-		<Button Grid.Column="8"
+		<Button Classes="inline icon" Grid.Column="8"
 			Name="ConnectButton"
 			Click="Connect_Click"
 			Margin="2"
-			Height="40"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource play_regular}"/>
+			<PathIcon Data="{StaticResource play_16_regular}"/>
 		</Button>
-		<Button Grid.Column="9"
+		<Button Classes="inline icon" Grid.Column="9"
 			Name="RemoveButton"
 			Click="Remove_Click"
 			Margin="2"
-			Height="40"
 			IsVisible="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
-			<PathIcon Data="{StaticResource delete_regular}"/>
+			<PathIcon Data="{StaticResource delete_16_regular}"/>
 		</Button>
     </Grid>
 </UserControl>

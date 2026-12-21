@@ -65,7 +65,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                              GotFocus="SelectAll"
                              Culture="{x:Static globalization:CultureInfo.InvariantCulture}"
                              Mask="00:00:00"
-                             Height="35"
                              Margin="0,5"
                              FontSize="16"
                              TextAlignment="Center"
@@ -73,11 +72,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                              VerticalContentAlignment="Center"/>
           </DockPanel>
       </Grid>
-      <Button Name="Remove"
+      <Button Classes="inline" Name="Remove"
               Content="Remove"
               Click="Remove_Click"
               Width="100"
-              Height="35"
               Margin="10,5"
               FontSize="16"
               VerticalAlignment="Center"

@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
+using Avalonia.Themes.Fluent2;
 
 [assembly: AvaloniaTestApplication(typeof(Chronokeep.Test.UI.Infrastructure.UiTestApp))]
 
@@ -26,7 +26,8 @@ namespace Chronokeep.Test.UI.Infrastructure
         public override void Initialize()
         {
             RequestedThemeVariant = ThemeVariant.Light;
-            Styles.Add(new FluentTheme());
+            Styles.Add(new Fluent2Theme { DensityStyle = DensityStyle.Compact });
+            Styles.Add(new StyleInclude(BaseUri) { Source = new Uri("avares://Chronokeep/Styles.axaml") });
             Resources.MergedDictionaries.Add(new ResourceInclude(BaseUri)
             {
                 Source = new Uri("avares://Chronokeep/Icons.axaml")

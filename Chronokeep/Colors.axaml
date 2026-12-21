@@ -33,6 +33,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <SolidColorBrush x:Key='ExpanderHeaderBackground'>White</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPointerOver'>#f9f9f9</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPressed'>#f9f9f9</SolidColorBrush>
+            <!-- Text boxes use the same border as combo boxes (Fluent 2's ControlElevationBorderBrush) instead of a dark bottom line. -->
+            <LinearGradientBrush x:Key='TextControlBorderBrush' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <LinearGradientBrush.Transform>
+                    <ScaleTransform ScaleY="-1"/>
+                </LinearGradientBrush.Transform>
+                <GradientStop Offset="0.33" Color="#29000000"/>
+                <GradientStop Offset="1.0" Color="#0F000000"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key='TextControlBorderBrushPointerOver' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <LinearGradientBrush.Transform>
+                    <ScaleTransform ScaleY="-1"/>
+                </LinearGradientBrush.Transform>
+                <GradientStop Offset="0.33" Color="#29000000"/>
+                <GradientStop Offset="1.0" Color="#0F000000"/>
+            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key='Dark'>
             <SolidColorBrush x:Key='BackgroundBrush'>#2e2e2e</SolidColorBrush>
@@ -46,9 +61,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <SolidColorBrush x:Key='ExpanderHeaderBackground'>#1c1c1c</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPointerOver'>#232323</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPressed'>#232323</SolidColorBrush>
+            <!-- Text boxes use the same border as combo boxes (Fluent 2's ControlElevationBorderBrush) instead of a dark bottom line. -->
+            <LinearGradientBrush x:Key='TextControlBorderBrush' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <GradientStop Offset="0.33" Color="#18FFFFFF"/>
+                <GradientStop Offset="1.0" Color="#12FFFFFF"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key='TextControlBorderBrushPointerOver' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <GradientStop Offset="0.33" Color="#18FFFFFF"/>
+                <GradientStop Offset="1.0" Color="#12FFFFFF"/>
+            </LinearGradientBrush>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <SolidColorBrush x:Key='LightPrimaryColor'>#479ef5</SolidColorBrush>
     <SolidColorBrush x:Key='AlertColor'>Orange</SolidColorBrush>
+    <!-- Fluent 2 makes every toggle switch at least 154 wide, which pushes the ones in expander headers away from the edge. -->
+    <x:Double x:Key='ToggleSwitchThemeMinWidth'>0</x:Double>
+    <!-- Fluent 2 puts 10 above and below each toggle switch, which spreads out lists of them. -->
+    <GridLength x:Key='ToggleSwitchPreContentMargin'>6</GridLength>
+    <GridLength x:Key='ToggleSwitchPostContentMargin'>6</GridLength>
+    <!-- Fluent 2's compact fields leave more room under the text than over it, so the text sat high. -->
+    <Thickness x:Key='TextControlThemePadding'>10,3,6,1</Thickness>
+    <Thickness x:Key='ComboBoxPadding'>12,2,0,2</Thickness>
+    <Thickness x:Key='CalendarDatePickerPadding'>4,2,4,2</Thickness>
 </ResourceDictionary>
 

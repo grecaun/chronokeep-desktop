@@ -83,19 +83,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 						  Width="55"
 						  VerticalAlignment="Center"
 						  Margin="5,-7,-7,-7"/>
-			<Button Name="SaveApiButton"
-                    Width="40"
-                    Height="35"
+			<Button Classes="inline icon" Name="SaveApiButton"
                     Margin="5"
                     Click="SaveApi">
-				<PathIcon Data="{StaticResource save_regular}"/>
+				<PathIcon Data="{StaticResource save_16_regular}"/>
 			</Button>
-			<Button Name="RemoveApiButton"
-                    Width="40"
-                    Height="35"
+			<Button Classes="inline icon" Name="RemoveApiButton"
                     Margin="5"
                     Click="DeleteApi">
-				<PathIcon Data="{StaticResource delete_regular}"/>
+				<PathIcon Data="{StaticResource delete_16_regular}"/>
 			</Button>
 		</StackPanel>
     </StackPanel>

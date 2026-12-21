@@ -35,21 +35,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
           VerticalAlignment="Center" ColumnDefinitions="100,120,175,55,45">
 	    <TextBox Grid.Column="0"
 	             Name="BibBox"
-	             Height="35"
 	             Margin="2"
 	             FontSize="16"
 	             VerticalAlignment="Center"
 	             VerticalContentAlignment="Center"/>
         <TextBox Grid.Column="1"
                  Name="ChipBox"
-                 Height="35"
                  Margin="2"
                  FontSize="16"
                  VerticalAlignment="Center"
                  VerticalContentAlignment="Center"/>
         <ComboBox Grid.Column="2"
                   Name="AlarmSoundBox"
-                  Height="35"
                   Margin="0,5"
                   FontSize="16"
                   SelectedIndex="0"
@@ -77,14 +74,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                       VerticalAlignment="Center"
                       HorizontalAlignment="Center"
                       VerticalContentAlignment="Center"/>
-        <Button Grid.Column="4"
+        <Button Classes="inline icon" Grid.Column="4"
                 Name="RemoveButton"
                 Click="Remove_Click"
-                Height="35"
-                Width="35"
                 Margin="2"
                 VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource delete_regular}"/>
+            <PathIcon Data="{StaticResource delete_16_regular}"/>
         </Button>
     </Grid>
 </UserControl>

@@ -106,7 +106,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                              FilterMode="Contains"
                              >
                 <AutoCompleteBox.InnerLeftContent>
-                   <PathIcon Data="{StaticResource search_regular}" Margin="7"/> 
+                   <PathIcon Data="{StaticResource search_regular}" Margin="7,0"/> 
                 </AutoCompleteBox.InnerLeftContent>
             </AutoCompleteBox>
             <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
