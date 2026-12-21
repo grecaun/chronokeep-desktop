@@ -86,7 +86,7 @@ namespace Chronokeep.Test.UI
         private async Task<PrintWindow> Open(byte[] pdf)
         {
             PrintWindow window = Show(new PrintWindow(pdf, "Spring Run Results", "Spring-Run-Results.pdf", Db));
-            await window.Loaded;
+            await window.Ready;
             Pump();
             return window;
         }

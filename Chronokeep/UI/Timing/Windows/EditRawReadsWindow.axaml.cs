@@ -55,7 +55,7 @@ public partial class EditRawReadsWindow : ChronokeepWindow
 
     private void Window_Closed(object sender, EventArgs e) { }
 
-    private void DaysBox_PreviewTextInput(object sender, TextInputEventArgs e)
+    private void DaysBox_PreviewTextInput(object? sender, TextInputEventArgs e)
     {
         e.Handled = AllowedChars().IsMatch(e.Text!);
     }

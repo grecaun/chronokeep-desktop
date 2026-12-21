@@ -103,9 +103,9 @@ namespace Chronokeep.Test.UI
 
             Control RowFor(string bib) => ((ListBoxItem)grid.ContainerFromItem(grid.ItemsSource!.Cast<TimeResult>().Single(r => r.Bib == bib))!)
                 .GetVisualDescendants().OfType<ColumnRow<TimeResult>>().Single();
-            Assert.True(RowFor("3").Classes.Contains("removed"));
+            Assert.Contains("removed", RowFor("3").Classes);
             Assert.Equal("Removed in Runsignup: Transferred", ToolTip.GetTip(RowFor("3")));
-            Assert.False(RowFor("1").Classes.Contains("removed"));
+            Assert.DoesNotContain("removed", RowFor("1").Classes);
             Assert.Null(ToolTip.GetTip(RowFor("1")));
         }
 

@@ -42,8 +42,8 @@ namespace Chronokeep.Test.UI
                 "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000) INSERT INTO filler (x) SELECT 'new ' || i FROM n;";
             command.ExecuteNonQuery();
 
-            Task backingUp = Task.Run(() => DatabaseHelpers.Backup(DbPath, backup));
-            await Task.Delay(500);
+            Task backingUp = Task.Run(() => DatabaseHelpers.Backup(DbPath, backup), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
             Assert.False(backingUp.IsCompleted);
             command.CommandText = "ROLLBACK;";
             command.ExecuteNonQuery();

@@ -306,7 +306,7 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Copied", ContentText(copyClaude));
             Click(copyOther);
             Assert.Equal(other.Text, await Copied());
-            Assert.Equal(["Copy", "Copied"], [ContentText(copyClaude), ContentText(copyOther)]);
+            Assert.Equal(new string?[] { "Copy", "Copied" }, new[] { ContentText(copyClaude), ContentText(copyOther) });
 
             Click(Find<Button>(window, "HelpButton"));
             Assert.EndsWith("agents.html", Assert.Single(OpenedPages).AbsolutePath);

@@ -253,7 +253,7 @@ namespace Chronokeep.Test.Network
             Finish(first, 5);
             Assert.Empty(Bibs(await Data(refresh: false)));
 
-            await Task.Delay(1100);
+            await Task.Delay(1100, TestContext.Current.CancellationToken);
 
             Assert.Equal(["1"], Bibs(await Data(refresh: false)));
         }

@@ -57,8 +57,8 @@ namespace Chronokeep.Test.Network
 
         private async Task<(HttpStatusCode Status, string Body, string? Type)> Get(string path)
         {
-            using var response = await client.GetAsync($"http://localhost:{port}/{path}");
-            return (response.StatusCode, await response.Content.ReadAsStringAsync(), response.Content.Headers.ContentType?.MediaType);
+            using var response = await client.GetAsync($"http://localhost:{port}/{path}", TestContext.Current.CancellationToken);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), response.Content.Headers.ContentType?.MediaType);
         }
 
         [Theory]
@@ -201,14 +201,14 @@ namespace Chronokeep.Test.Network
         [Fact]
         public async Task ResultsStream_SaysWhenTheResultsChange()
         {
-            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
             Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
-            using StreamReader stream = new(await response.Content.ReadAsStreamAsync());
+            using StreamReader stream = new(await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken));
             Assert.Equal("ready", await NextEvent(stream));
 
             server.UpdateInformation();
 
-            Assert.Equal("results", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal("results", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -218,11 +218,11 @@ namespace Chronokeep.Test.Network
             HttpServer.StreamPingInterval = TimeSpan.FromMilliseconds(200);
             try
             {
-                using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
-                using StreamReader stream = new(await response.Content.ReadAsStreamAsync());
+                using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+                using StreamReader stream = new(await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken));
                 Assert.Equal("ready", await NextEvent(stream));
 
-                Assert.Equal("ping", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.Equal("ping", await NextEvent(stream).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             }
             finally
             {
@@ -233,7 +233,7 @@ namespace Chronokeep.Test.Network
         [Fact]
         public async Task ResultsStream_DoesntHoldUpOtherPages()
         {
-            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead);
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/results/stream", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
 
             var (status, _, _) = await Get("results/data");
 
@@ -252,11 +252,11 @@ namespace Chronokeep.Test.Network
                 // They're asked for one at a time, since off Windows only the first of several sent together is answered.
                 const int requests = 10;
                 using Socket stalled = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 1024 };
-                await stalled.ConnectAsync(IPAddress.Loopback, port);
+                await stalled.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
                 for (int i = 0; i < requests; i++)
                 {
                     await stalled.SendAsync(System.Text.Encoding.ASCII.GetBytes($"GET /js/bootstrap.bundle.js.map HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
-                    await Task.Delay(20);
+                    await Task.Delay(20, TestContext.Current.CancellationToken);
                 }
 
                 var (status, _, _) = await Get("results/data");
@@ -266,7 +266,7 @@ namespace Chronokeep.Test.Network
                 byte[] buffer = new byte[64 * 1024];
                 long total = 0;
                 using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
-                await Task.Delay(1000);
+                await Task.Delay(1000, TestContext.Current.CancellationToken);
                 while (true)
                 {
                     int read;
@@ -324,10 +324,10 @@ namespace Chronokeep.Test.Network
         [Fact]
         public async Task CertificateSearch_WithoutTheSlash_GoesToPrintSlash()
         {
-            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/print");
+            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/print", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("/print/", response.RequestMessage!.RequestUri!.AbsolutePath);
-            Assert.Contains("js/certificates.js", await response.Content.ReadAsStringAsync());
+            Assert.Contains("js/certificates.js", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -336,11 +336,11 @@ namespace Chronokeep.Test.Network
             foreach ((string path, string type) in new[] { ("print/css/results.css", "text/css"), ("print/js/certificates.js", "text/javascript"),
                 ("print/images/logo.png", "image/png"), ("print/results/data", "application/json") })
             {
-                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}");
+                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}", TestContext.Current.CancellationToken);
                 Assert.Equal(HttpStatusCode.OK, file.StatusCode);
                 Assert.Equal(type, file.Content.Headers.ContentType?.MediaType);
             }
-            using HttpResponseMessage stream = await client.GetAsync($"http://localhost:{port}/print/results/stream", HttpCompletionOption.ResponseHeadersRead);
+            using HttpResponseMessage stream = await client.GetAsync($"http://localhost:{port}/print/results/stream", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
             Assert.Equal("text/event-stream", stream.Content.Headers.ContentType?.MediaType);
         }
 
@@ -443,7 +443,7 @@ namespace Chronokeep.Test.Network
             foreach ((string path, string type) in new[] { ("css/results.css", "text/css"), ("js/results.js", "text/javascript"),
                 ("images/logo.png", "image/png"), ("fonts/Roboto_Condensed-Regular.ttf", "font/ttf") })
             {
-                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}");
+                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}", TestContext.Current.CancellationToken);
                 Assert.Equal(HttpStatusCode.OK, file.StatusCode);
                 Assert.Equal(type, file.Content.Headers.ContentType?.MediaType);
             }

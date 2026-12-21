@@ -140,7 +140,7 @@ public partial class ReaderListItem : UserControl
                 }
                 reader.EventId = theEvent.Identifier;
                 reader.LocationId = LocationBox.SelectedItem == null ? Constants.Timing.LOCATION_FINISH : Convert.ToInt32(((ComboBoxItem)LocationBox.SelectedItem).Tag);
-                (List<ChipRead> reads, RemoteNotification _) = await api.GetReads(reader, startDate, endDate);
+                (List<ChipRead> reads, RemoteNotification? _) = await api.GetReads(reader, startDate, endDate);
                 database.AddChipReads(RemoteReadsController.RemoveIgnored(reads, database));
                 if (Constants.Timing.LOCATION_ANNOUNCER == reader.LocationId)
                 {

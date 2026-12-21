@@ -329,25 +329,25 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
-        public void A_write_waits_for_the_database_however_long_it_takes()
+        public async Task A_write_waits_for_the_database_however_long_it_takes()
         {
             Setup();
             Task holder = Hold((Lock)typeof(SqLiteInterface).GetField("dbLock", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Db)!, 4000);
 
             Store.AddChipReads([Read("C1", 5)]);
-            holder.Wait();
+            await holder;
 
             Assert.Single(Db.GetChipReads(ev.Identifier));
         }
 
         [Fact]
-        public void A_person_is_saved_when_the_cache_is_busy_for_longer_than_a_read_would_wait()
+        public async Task A_person_is_saved_when_the_cache_is_busy_for_longer_than_a_read_would_wait()
         {
             Setup();
             Task holder = Hold((Lock)typeof(Chronokeep.MemStore.MemStore).GetField("memStoreLock", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!, 6000);
 
             Store.AddParticipants([NewParticipant(ev.Identifier, distance, "1")]);
-            holder.Wait();
+            await holder;
 
             Assert.Single(Db.GetParticipants(ev.Identifier));
         }

@@ -86,11 +86,11 @@ namespace Chronokeep.Test.UI
 
             Assert.Equal(["Ann", "Bo", "Cy", "Di"], Listed(page).Select(p => p.FirstName).Order());
             ColumnRow<Participant> bo = RowFor(page, "Bo");
-            Assert.True(bo.Classes.Contains("removed"));
+            Assert.Contains("removed", bo.Classes);
             Assert.Equal("Removed in Runsignup: Cleared", ToolTip.GetTip(bo));
             foreach (string inRace in new[] { "Ann", "Cy", "Di" })
             {
-                Assert.False(RowFor(page, inRace).Classes.Contains("removed"));
+                Assert.DoesNotContain("removed", RowFor(page, inRace).Classes);
                 Assert.Null(ToolTip.GetTip(RowFor(page, inRace)));
             }
         }
@@ -100,14 +100,14 @@ namespace Chronokeep.Test.UI
         {
             Participant bo = Runner("2", "Bo", removed: "removed_transferred");
             ParticipantsPage page = await OpenPage();
-            Assert.True(RowFor(page, "Bo").Classes.Contains("removed"));
+            Assert.Contains("removed", RowFor(page, "Bo").Classes);
 
             bo.EventSpecific.Removed = "reactivated_transferred";
             Db.UpdateParticipant(bo);
             page.UpdateView();
             await Settle(200);
 
-            Assert.False(RowFor(page, "Bo").Classes.Contains("removed"));
+            Assert.DoesNotContain("removed", RowFor(page, "Bo").Classes);
         }
 
         [AvaloniaFact]

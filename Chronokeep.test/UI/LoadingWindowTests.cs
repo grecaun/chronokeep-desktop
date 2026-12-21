@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -68,7 +69,7 @@ namespace Chronokeep.Test.UI
 
             Assert.NotNull(Find<Image>(loading, "AppIcon").Source);
             Assert.NotNull(loading.Icon);
-            Assert.Empty(loading.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible && !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible));
+            Assert.DoesNotContain(loading.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible);
             Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(loading.Background).Color);
             Assert.Equal([WindowTransparencyLevel.Transparent], loading.TransparencyLevelHint);
             Assert.Equal(WindowDecorations.None, loading.WindowDecorations);
@@ -84,7 +85,7 @@ namespace Chronokeep.Test.UI
             byte[] Frame()
             {
                 using MemoryStream drawn = new();
-                loading.CaptureRenderedFrame()!.Save(drawn);
+                loading.CaptureRenderedFrame()!.Save(drawn, PngBitmapEncoderOptions.Default);
                 return drawn.ToArray();
             }
 

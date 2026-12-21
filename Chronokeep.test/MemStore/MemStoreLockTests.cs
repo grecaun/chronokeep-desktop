@@ -30,44 +30,44 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
-        public void A_read_waits_out_a_short_busy_spell()
+        public async Task A_read_waits_out_a_short_busy_spell()
         {
             Event e = AddCurrentEvent();
             AddStoreDistance(e.Identifier, "5K");
             using ManualResetEventSlim held = new();
             Task holder = HoldLock(500, held);
-            held.Wait();
+            held.Wait(TestContext.Current.CancellationToken);
 
             List<Distance> distances = Store.GetDistances(e.Identifier);
 
             Assert.Equal("5K", Assert.Single(distances).Name);
-            holder.Wait();
+            await holder;
         }
 
         [Fact]
-        public void A_write_during_a_short_busy_spell_reaches_the_cache()
+        public async Task A_write_during_a_short_busy_spell_reaches_the_cache()
         {
             Event e = AddCurrentEvent();
             using ManualResetEventSlim held = new();
             Task holder = HoldLock(500, held);
-            held.Wait();
+            held.Wait(TestContext.Current.CancellationToken);
 
             AddStoreDistance(e.Identifier, "10K");
-            holder.Wait();
+            await holder;
 
             Assert.Equal("10K", Assert.Single(Store.GetDistances(e.Identifier)).Name);
         }
 
         [Fact]
-        public void A_write_during_a_long_busy_spell_still_reaches_the_cache()
+        public async Task A_write_during_a_long_busy_spell_still_reaches_the_cache()
         {
             Event e = AddCurrentEvent();
             using ManualResetEventSlim held = new();
             Task holder = HoldLock(6000, held);
-            held.Wait();
+            held.Wait(TestContext.Current.CancellationToken);
 
             AddStoreDistance(e.Identifier, "10K");
-            holder.Wait();
+            await holder;
 
             // The database has it either way; the cache must too, or reads miss it until a reload.
             Assert.Equal("10K", Assert.Single(Db.GetDistances(e.Identifier)).Name);

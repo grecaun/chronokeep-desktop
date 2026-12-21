@@ -95,9 +95,6 @@
     <None Remove="IO\HtmlTemplates\js\bootstrap.min.js.map" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="CustomMarshalers" />
-  </ItemGroup>
-  <ItemGroup>
     <Compile Update="IO\HtmlTemplates\HtmlPrintableTemplate.cs">
       <DependentUpon>HtmlPrintableTemplate.tt</DependentUpon>
       <DesignTime>True</DesignTime>
@@ -177,7 +174,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Hardware.Info" Version="110.0.0.1" />
-    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.22.0" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <!-- JsonWebTokens still asks for 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg); remove once it asks for 10.0.16 or newer. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- Lets AI agents connect. Only the core package, the full one brings in hosting the program doesn't use. -->
     <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
     <PackageReference Include="NAudio" Version="2.3.0" />

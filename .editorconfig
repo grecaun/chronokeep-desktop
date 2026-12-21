@@ -1,0 +1,7 @@
+root = true
+
+[*.axaml]
+# AVLN3001: a XAML class has no public parameterless constructor, so the runtime XAML loader couldn't make one.
+# Every window and page is built by compiled XAML (InitializeComponent) with the arguments it needs, and nothing
+# loads XAML by URI at runtime, so it doesn't apply.
+avalonia_xaml_diagnostic.AVLN3001.severity = none

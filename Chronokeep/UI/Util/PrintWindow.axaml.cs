@@ -50,7 +50,7 @@ public partial class PrintWindow : ChronokeepWindow
     /// <summary>
     /// Finishes once the printers have been found and the first page has been drawn.
     /// </summary>
-    internal Task Loaded { get; }
+    internal Task Ready { get; }
 
     /// <param name="pdf">The PDF.</param>
     /// <param name="title">What the PDF is, shown in the printer's queue.</param>
@@ -67,7 +67,7 @@ public partial class PrintWindow : ChronokeepWindow
         pageCount = PdfPages.Count(pdf);
         PageLabel.Text = $"Page 1 of {pageCount}";
         Closed += (_, _) => preview?.Dispose();
-        Loaded = Task.WhenAll(LoadPrinters(), ShowPage(0));
+        Ready = Task.WhenAll(LoadPrinters(), ShowPage(0));
     }
 
     /// <summary>

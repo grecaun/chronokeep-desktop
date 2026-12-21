@@ -791,7 +791,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
                     && Constants.Timing.EVENTSPECIFIC_UNKNOWN != x.EventSpecificId
                     && Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId))
             {
-                if (Refused(result.Gender, result.Age(theEvent.Date).ToString()))
+                if (Refused(result.Gender, result.Age(theEvent!.Date).ToString()))
                 {
                     people.Add(result.Bib);
                 }

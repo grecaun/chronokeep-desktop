@@ -229,7 +229,7 @@ namespace Chronokeep.Test.UI
             Window host = (Window)TopLevel.GetTopLevel(page)!;
             await WaitUntil(() => host.OwnedWindows.OfType<PrintWindow>().Any(), because: "the PDF to be made");
             PrintWindow window = host.OwnedWindows.OfType<PrintWindow>().Single();
-            await window.Loaded;
+            await window.Ready;
             return window;
         }
 
