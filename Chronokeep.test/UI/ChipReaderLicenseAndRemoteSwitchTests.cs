@@ -169,13 +169,13 @@ namespace Chronokeep.Test.UI
         }
     }
 
-    /// <summary>The license window opened from the About page.</summary>
+    /// <summary>The license and third-party notices windows opened from the About page.</summary>
     public class LicenseWindowTests : UiTestBase
     {
         [AvaloniaFact]
         public void Shows_the_agpl_and_closes()
         {
-            LicenseWindow window = Show(new LicenseWindow());
+            LicenseWindow window = Show(new LicenseWindow("Chronokeep.agpl-3.0.txt"));
 
             Assert.Contains("GNU AFFERO GENERAL PUBLIC LICENSE", Find<TextBlock>(window, "MessageBox").Text);
             Click(Find<Button>(window, "RightButton"));
@@ -192,6 +192,30 @@ namespace Chronokeep.Test.UI
             Click(Find<Button>(page, "License"));
 
             Assert.True(AddedWindow<LicenseWindow>().IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void Shows_the_third_party_notices()
+        {
+            LicenseWindow window = Show(new LicenseWindow("Chronokeep.THIRD-PARTY-NOTICES.txt"));
+
+            string text = Find<TextBlock>(window, "MessageBox").Text!;
+            Assert.Contains("Chronokeep Third-Party Notices", text);
+            Assert.Contains("Fluent UI System Icons", text);
+            Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", text);
+        }
+
+        [AvaloniaFact]
+        public void About_page_notices_button_opens_them_with_the_main_window()
+        {
+            AboutPage page = new(MainWindow, Db);
+            Host(page);
+
+            Click(Find<Button>(page, "Notices"));
+
+            LicenseWindow window = AddedWindow<LicenseWindow>();
+            Assert.True(window.IsVisible);
+            Assert.Contains("Chronokeep Third-Party Notices", Find<TextBlock>(window, "MessageBox").Text);
         }
     }
 

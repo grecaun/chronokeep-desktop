@@ -71,7 +71,15 @@ public partial class AboutPage : UserControl, IMainPage
     private void License_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.AboutPage", "License click.");
-        LicenseWindow newWin = new();
+        LicenseWindow newWin = new("Chronokeep.agpl-3.0.txt");
+        mWindow.AddWindow(newWin);
+        newWin.Show();
+    }
+
+    private void Notices_Click(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.AboutPage", "Third-party notices click.");
+        LicenseWindow newWin = new("Chronokeep.THIRD-PARTY-NOTICES.txt");
         mWindow.AddWindow(newWin);
         newWin.Show();
     }

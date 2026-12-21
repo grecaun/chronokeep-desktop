@@ -126,6 +126,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             Classes="up"
             />
 		<Button
+            Name="Notices"
+            Content="Third-Party Notices"
+            Padding="10,10"
+            VerticalAlignment="Top"
+            Margin="0,5,0,5"
+            Width="160"
+            Click="Notices_Click"
+            Classes="up"
+            />
+		<Button
             Name="Update"
             Content="Check for Updates"
             Padding="20,10"

@@ -204,6 +204,9 @@
     <EmbeddedResource Include="agpl-3.0.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </EmbeddedResource>
+    <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </EmbeddedResource>
     <EmbeddedResource Include="IO\HtmlTemplates\images\boston.png" />
     <EmbeddedResource Include="IO\HtmlTemplates\images\personal.png" />
     <EmbeddedResource Include="IO\HtmlTemplates\images\logo.png" />

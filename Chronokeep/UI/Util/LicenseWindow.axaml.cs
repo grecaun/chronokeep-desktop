@@ -24,12 +24,16 @@ namespace Chronokeep.UI.Util;
 
 public partial class LicenseWindow : ChronokeepWindow
 {
-    public LicenseWindow()
+    /// <summary>
+    /// Shows a license file that's built into the program.
+    /// </summary>
+    /// <param name="resource">The file's resource name, such as Chronokeep.agpl-3.0.txt.</param>
+    public LicenseWindow(string resource)
     {
         InitializeComponent();
         ChronokeepInitialize();
         string licenseText;
-        using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.agpl-3.0.txt")!)
+        using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)!)
         {
             using StreamReader reader = new(stream);
             licenseText = reader.ReadToEnd();
