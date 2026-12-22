@@ -366,7 +366,8 @@ public partial class DashboardPage : UserControl, IMainPage
                 distanceIdTranslation[oldDistId] = item.Identifier;
             }
         }
-        // Courses drawn on the map rely only on the event, and the distance.
+        // Courses drawn on the map rely only on the event, and the distance. The other database might not have the event
+        // that owns a shared one, so this event gets its own.
         Log.D("UI.DashboardPage", "Adding courses.");
         foreach (Course course in loadFrom.GetCourses(oldEvent.Identifier))
         {

@@ -182,6 +182,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <TextBlock Text="Drag a point or a segment to move it."/>
                                 <TextBlock Text="Right-click a point or the line to add, delete, or change parts of the course, or to put a segment there."/>
                                 <TextBlock Text="Right-click a segment to set its distance."/>
+                                <TextBlock Text="Draw each loop once. Put its finish on the course, and every time through it is counted."/>
                                 <TextBlock Text="Turn off Draw to look around without adding points."/>
                                 <Button Name="HelpPageButton"
                                         Content="Open Help Page"
@@ -191,6 +192,28 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
+                </Button>
+                <Button Name="ImportButton"
+                        Click="Import_Click"
+                        Height="35"
+                        Width="35"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Import"
+                        ToolTip.Tip="Import a course from a GPX file">
+                    <PathIcon Data="{StaticResource arrow_download_regular}" Width="16" Height="16"/>
+                </Button>
+                <Button Name="ExportButton"
+                        Click="Export_Click"
+                        Height="35"
+                        Width="35"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Export"
+                        ToolTip.Tip="Export the course to a GPX file">
+                    <PathIcon Data="{StaticResource arrow_upload_regular}" Width="16" Height="16"/>
                 </Button>
                 <Button Name="UndoButton"
                         Click="Undo_Click"
@@ -214,6 +237,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         ToolTip.Tip="Clear the whole course">
                     <PathIcon Data="{StaticResource delete_16_regular}" Width="16" Height="16"/>
                 </Button>
+                <Button Name="NewCourseButton"
+                        Content="Make New Course"
+                        Click="NewCourse_Click"
+                        IsVisible="False"
+                        ToolTip.Tip="Make a course for this event that starts out the same and can be changed"
+                        Height="35"
+                        Width="150"/>
                 <Button Name="SaveButton"
                         Content="Save"
                         Click="Save_Click"

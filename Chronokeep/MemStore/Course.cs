@@ -40,6 +40,18 @@ namespace Chronokeep.MemStore
             database.SaveCourse(course);
         }
 
+        public void ShareCourse(int courseId, int eventId, int distanceId)
+        {
+            Log.D("MemStore", "ShareCourse");
+            database.ShareCourse(courseId, eventId, distanceId);
+        }
+
+        public List<int> GetCourseEvents(int courseId)
+        {
+            Log.D("MemStore", "GetCourseEvents");
+            return database.GetCourseEvents(courseId);
+        }
+
         public void RemoveCourse(int distanceId)
         {
             Log.D("MemStore", "RemoveCourse");

@@ -20,6 +20,7 @@ using Chronokeep.Helpers;
 using MapControl;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Chronokeep.Maps
@@ -99,13 +100,49 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Puts a new point in before the given one. It follows roads if the line it's put on does.
+        /// Puts a new point in before the given one. It follows roads if the line it's put on does. A line that came from
+        /// a file keeps its shape.
         /// </summary>
         public async Task Insert(int index, Location place, MapArea? view)
         {
             Remember();
+            if (0 < index && !points[index].Snapped && 1 < points[index].Path.Count)
+            {
+                Split(index, place);
+                Pins.FollowLine(Line());
+                return;
+            }
             points.Insert(index, new CoursePoint(place, points[index].Snapped));
             await Rebuild(index, index + 1, view);
+        }
+
+        // Puts a point on the line to another one, at the closest spot to a place.
+        private void Split(int index, Location place)
+        {
+            List<Location> line = [points[index - 1].Place, .. points[index].Path];
+            double shrink = Math.Cos(place.Latitude * Math.PI / 180);
+            double bestDistance = double.MaxValue;
+            int best = 0;
+            Location spot = place;
+            for (int i = 0; i + 1 < line.Count; i++)
+            {
+                double ax = (line[i].Longitude - place.Longitude) * shrink, ay = line[i].Latitude - place.Latitude;
+                double dx = (line[i + 1].Longitude - line[i].Longitude) * shrink, dy = line[i + 1].Latitude - line[i].Latitude;
+                double lengthSquared = dx * dx + dy * dy;
+                double fraction = 0 < lengthSquared ? Math.Clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1) : 0;
+                double distance = Math.Pow(ax + fraction * dx, 2) + Math.Pow(ay + fraction * dy, 2);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = i;
+                    spot = new Location(
+                        line[i].Latitude + (line[i + 1].Latitude - line[i].Latitude) * fraction,
+                        line[i].Longitude + (line[i + 1].Longitude - line[i].Longitude) * fraction
+                        );
+                }
+            }
+            points.Insert(index, new CoursePoint(spot, false) { Path = [.. points[index].Path.Take(best), spot] });
+            points[index + 1].Path = points[index + 1].Path.GetRange(best, points[index + 1].Path.Count - best);
         }
 
         public async Task Delete(int index, MapArea? view)
@@ -126,7 +163,9 @@ namespace Chronokeep.Maps
         {
             Remember();
             points[index].Snapped = snapped;
-            await Rebuild(index, index + 1, view);
+            // The point can move onto a road, which the line after it follows from. One that doesn't follow roads stays as it is.
+            bool next = index + 1 < points.Count && points[index + 1].Snapped;
+            await Rebuild(index, next ? index + 1 : index, view);
         }
 
         /// <summary>
@@ -166,6 +205,53 @@ namespace Chronokeep.Maps
             Problem = "";
             points[index].Place = place;
             await Rebuild(index, index + 1, view);
+        }
+
+        /// <summary>
+        /// Takes out the part of the course between two times it goes past the same place, such as a lap that was recorded more
+        /// than once. The rest of the line stays as it is.
+        /// </summary>
+        /// <param name="from">How many meters along the line the part starts.</param>
+        /// <param name="to">How many meters along the line it ends.</param>
+        public void TakeOut(double from, double to)
+        {
+            Remember();
+            List<CoursePoint> kept = [];
+            List<Location> path = [];
+            double along = 0;
+            bool joined = false;
+            Location previous = points[0].Place;
+            foreach (CoursePoint point in points)
+            {
+                foreach (Location next in point.Path)
+                {
+                    along += RoadNetwork.Haversine(previous, next);
+                    previous = next;
+                    if (along > from && !joined)
+                    {
+                        // The two ends are joined with a point, so they can be moved.
+                        joined = true;
+                        if (SAME_SPOT_METERS < from)
+                        {
+                            Location join = Pins.LineBetween(from, from)[0];
+                            path.Add(join);
+                            kept.Add(new CoursePoint(join, false) { Path = path });
+                            path = [];
+                        }
+                    }
+                    if (along <= from || along > to)
+                    {
+                        path.Add(next);
+                    }
+                }
+                if (0 < path.Count && ReferenceEquals(path[^1], point.Path[^1]))
+                {
+                    kept.Add(new CoursePoint(point.Place, point.Snapped) { Path = path });
+                    path = [];
+                }
+            }
+            points = kept;
+            Pins.FollowLine(Line());
         }
 
         public void Clear()
@@ -356,6 +442,29 @@ namespace Chronokeep.Maps
         {
             Problem = "";
             undo.Clear();
+            SetPoints(file);
+            Pins.FollowLine(Line());
+            Pins.Load(file.Pins);
+        }
+
+        /// <summary>
+        /// Replaces the course with one from a file. It can be undone. If the file has segments, they're put where it has them.
+        /// </summary>
+        public void Import(CourseFile file)
+        {
+            Remember();
+            SetPoints(file);
+            Pins.FollowLine(Line());
+            Pins.TakeOffFar();
+            if (0 < file.Pins.Count)
+            {
+                Pins.TakeOff();
+                Pins.Load(file.Pins);
+            }
+        }
+
+        private void SetPoints(CourseFile file)
+        {
             points.Clear();
             int start = 0;
             foreach (CourseFile.ClickedPoint clicked in file.Points)
@@ -366,8 +475,6 @@ namespace Chronokeep.Maps
                 });
                 start = clicked.TrackIndex + 1;
             }
-            Pins.FollowLine(Line());
-            Pins.Load(file.Pins);
         }
     }
 }

@@ -166,14 +166,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>Course Map draws a distance's course on a map. It needs an internet connection, except for parts of the map you've already looked at.</p>
                         <ul class="px-5">
                             <li>Click the map to add points to the end of the course. The line between them follows roads and trails, and the length shows at the bottom.</li>
+                            <li>The import button, a down arrow over a line, uses the course from a GPX file, like one from a watch or a mapping website. If there's already a course, it asks before replacing it. Points are put at the main corners. The line between them is kept as it was in the file, until you move one of its points.</li>
                             <li>Hold Shift while clicking, or turn off Follow Roads and Trails, to go straight to a point. Those points are filled in red.</li>
                             <li>Drag a point to move it. Right-click a point or the line to add or delete points, or to change whether that part follows roads.</li>
                             <li>Segments shows the distance's segments on the course. Ones that already have a distance are put where it falls on the line. To put any other segment on the course, right-click the line and pick it from Set Segment Here. If the course goes past that spot more than once, pick which time past it is.</li>
                             <li>Drag a segment to move it along the line. Its distance is worked out from the map, and fitted to the distance's length once the line is close to that long.</li>
                             <li>If a segment's distance is wrong, right-click it and use Set Distance. The segments around it are fitted to it. Use the Map's Distance goes back to the one from the map.</li>
+                            <li>The export button, an up arrow under a line, saves the course and its segments as a GPX file. Importing it puts both back.</li>
+                            <li>A copied event uses the same courses as the event it was copied from, and they still belong to that event. Changes made there show in the copy. To change one in the copy, use Make New Course, which starts with the same course and segments. If the original event is deleted, its courses go to the oldest copy.</li>
                             <li>Undo takes back the last change. Turn off Draw to look around without adding points.</li>
                             <li>Save keeps the course with the event, and changes the distances of the segments you've put on it or moved. Saving with no points removes the course.</li>
-                            <li>Segments can't be put on the map for a distance with loops yet.</li>
+                            <li>Draw each loop once, however many times it's run. A loop starts at the start, or at the segment or loop it starts at on the Segments page, so put that on the course first. Then right-click where the loop ends and pick the loop's finish from Set Segment Here. The loop is drawn in purple.</li>
+                            <li>A loop's distance is how long one time through it is, and Set Length changes it. Points in a loop go on the purple part, and their distances count from where it starts. Everything after a loop is pushed on by the other times it's run, and the length at the bottom counts them too.</li>
+                            <li>A course that was recorded while running every lap has each loop more than once. Right-click where the lap starts and use Take Out Extra Lap until there's one left.</li>
+                            <li>A course can't be saved while a segment that isn't in a loop is partway through one, or a loop finishes before it starts. A message says what to move.</li>
                         </ul>
                         <p>Add Loop adds a part of the course that's run more than once.</p>
                         <ul class="px-5">

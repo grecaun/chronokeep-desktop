@@ -25,21 +25,34 @@ using System.Linq;
 namespace Chronokeep.Maps
 {
     /// <summary>
-    /// A segment on the course map.
+    /// A segment on the course map. A loop's pin is where it finishes, since where it starts is worked out from the other segments.
     /// </summary>
     internal class CoursePin(Segment segment)
     {
         public Segment Segment { get; } = segment;
+        /// <summary>The segment or loop a loop starts at, or null if it starts at the start.</summary>
+        public Segment? StartsAt { get; init; }
+        /// <summary>The loop this is a point in, or null if it isn't in one.</summary>
+        public Segment? InLoop { get; init; }
         /// <summary>Where it was put on the map, or null if it's only where its distance says it is.</summary>
         public Location? Place { get; set; }
         /// <summary>How many meters along the drawn line it is. Only used once it's been put somewhere.</summary>
         public double Along { get; set; }
-        /// <summary>The distance in meters set by hand, or null to go by the map.</summary>
+        /// <summary>
+        /// The distance in meters set by hand, or null to go by the map. It's how long a loop is, how far into its loop a point in one
+        /// is, and how far into the course anything else is.
+        /// </summary>
         public double? ByHand { get; set; }
+
+        /// <summary>How many times a loop is run.</summary>
+        public int Times => Segment.IsLoop ? Math.Max(1, Segment.LoopCount) : 1;
+        /// <summary>The segment's distance, in its own unit. For a loop it's how long it is.</summary>
+        public double Typed => Segment.IsLoop ? Segment.SegmentDistance : Segment.CumulativeDistance;
+        public double TypedMeters => Typed * Segment.UnitMeters;
 
         public CoursePin Copy()
         {
-            return new CoursePin(Segment) { Place = Place, Along = Along, ByHand = ByHand };
+            return new CoursePin(Segment) { StartsAt = StartsAt, InLoop = InLoop, Place = Place, Along = Along, ByHand = ByHand };
         }
     }
 
@@ -50,14 +63,16 @@ namespace Chronokeep.Maps
     /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
     internal class CoursePins(double officialMeters)
     {
-        // A line further than this from the official distance, as a part of it, is most likely not finished. It's measured as drawn.
-        private const double FIT_LIMIT = 0.1;
         // The line passing this much further away than the closest it gets is another time past the same place.
         private const double SAME_PLACE_METERS = 15;
         // Parts of the line further apart than this, going along it, are different times past a place.
         private const double SAME_PASS_METERS = 50;
         // A pin further than this from where it was put isn't on the line anymore.
         private const double OFF_LINE_METERS = 30;
+        // A pin this far from a course that was imported was for a different one.
+        private const double OTHER_COURSE_METERS = 100;
+        // Segments can be this far into a loop they aren't in, or past the ends of one they are.
+        private const double LOOP_END_METERS = 1;
 
         private List<Location> line = [];
         // How far along the line each of its points is.
@@ -71,7 +86,18 @@ namespace Chronokeep.Maps
         public bool HasLine => 0 < LengthMeters;
 
         /// <summary>Whether distances are fitted to the official one, instead of being measured as drawn.</summary>
-        public bool Fitted => 0 < officialMeters && Math.Abs(LengthMeters - officialMeters) <= officialMeters * FIT_LIMIT;
+        public bool Fitted => Fit().Fitted;
+
+        /// <summary>How distances work out with the pins as they are now.</summary>
+        public CourseFit Fit(CoursePin? without = null)
+        {
+            return new CourseFit(Pins, LengthMeters, officialMeters, without);
+        }
+
+        private CoursePin? Find(Segment? segment)
+        {
+            return null == segment ? null : Pins.Find(x => ReferenceEquals(x.Segment, segment));
+        }
 
         public CoursePins Copy()
         {
@@ -133,6 +159,54 @@ namespace Chronokeep.Maps
                 {
                     pin.Along = Closest(Passes(pin.Place!, Math.Max(0, start - 1), Math.Min(line.Count - 1, line.Count - end)), pin.Along);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Takes off the pins that aren't anywhere near the line, after it's been replaced with another one. They go by
+        /// their segment's distance until they're put on it.
+        /// </summary>
+        public void TakeOffFar()
+        {
+            foreach (CoursePin pin in Pins.Where(x => null != x.Place && HasLine))
+            {
+                if (OTHER_COURSE_METERS < RoadNetwork.Haversine(Spot(pin)!, pin.Place!))
+                {
+                    pin.Place = null;
+                    pin.ByHand = null;
+                }
+            }
+            Settle();
+        }
+
+        // Takes off loops that don't have anywhere to start, and points in loops that aren't on the line.
+        private void Settle()
+        {
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (CoursePin pin in Pins.Where(x => null != x.Place))
+                {
+                    if (null != (pin.StartsAt ?? pin.InLoop) && null == Find(pin.StartsAt ?? pin.InLoop)?.Place)
+                    {
+                        pin.Place = null;
+                        pin.ByHand = null;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Takes every pin off, so they go by their segment's distance.
+        /// </summary>
+        public void TakeOff()
+        {
+            foreach (CoursePin pin in Pins)
+            {
+                pin.Place = null;
+                pin.ByHand = null;
             }
         }
 
@@ -233,27 +307,35 @@ namespace Chronokeep.Maps
             {
                 return output;
             }
+            CourseFit fit = Fit();
             if (null != pin.Place)
             {
                 output = pin.Along;
             }
-            else if (0 < pin.Segment.CumulativeMeters)
+            else if (pin.Segment.IsLoop || null != pin.InLoop)
             {
-                List<(double Along, double Meters)> anchors = Anchors();
-                for (int i = 0; i + 1 < anchors.Count && null == output; i++)
+                CourseFit.LoopSpan? loop = fit.Loops.Find(x => ReferenceEquals(x.Pin.Segment, pin.InLoop ?? pin.Segment));
+                // The first crossing of a loop's own reader, with no distance, is where a loop from the start line starts.
+                if (null != loop && null != pin.InLoop && null == loop.Pin.StartsAt && 0 >= pin.TypedMeters
+                    && pin.Segment.LocationId == pin.InLoop.LocationId && 1 == pin.Segment.Occurrence)
                 {
-                    if (pin.Segment.CumulativeMeters <= anchors[i + 1].Meters)
-                    {
-                        double fraction = (pin.Segment.CumulativeMeters - anchors[i].Meters) / (anchors[i + 1].Meters - anchors[i].Meters);
-                        output = anchors[i].Along + (anchors[i + 1].Along - anchors[i].Along) * fraction;
-                    }
+                    output = fit.AlongAt(loop.Once);
                 }
+                else if (null != loop && 0 < pin.TypedMeters && pin.TypedMeters <= loop.Length + 0.01)
+                {
+                    output = fit.AlongAt(loop.Once + pin.TypedMeters);
+                }
+            }
+            else if (0 < pin.TypedMeters && fit.FromMeters(pin.TypedMeters) is double once)
+            {
+                output = fit.AlongAt(once);
             }
             return output;
         }
 
         /// <summary>
-        /// How many meters into the course a pin is.
+        /// How far a pin is in meters: how long a loop is, how far into its loop a point in one is, and how far into the course
+        /// anything else is.
         /// </summary>
         /// <returns>The distance, or null if it isn't on the course.</returns>
         public double? Distance(CoursePin pin)
@@ -263,7 +345,17 @@ namespace Chronokeep.Maps
             {
                 return null;
             }
-            return null == pin.Place ? pin.Segment.CumulativeMeters : pin.ByHand ?? DistanceAt(along.Value);
+            double? output = null == pin.Place ? pin.TypedMeters : pin.ByHand;
+            if (null == output)
+            {
+                CourseFit fit = Fit();
+                CourseFit.LoopSpan? loop = fit.Loops.Find(x => ReferenceEquals(x.Pin.Segment, pin.InLoop ?? pin.Segment));
+                output = pin.Segment.IsLoop ? loop?.Length
+                    : null == pin.InLoop ? fit.MetersAt(along.Value)
+                    : null == loop ? null
+                    : Math.Max(0, fit.OnceAt(along.Value) - loop.Once);
+            }
+            return output;
         }
 
         /// <summary>
@@ -271,48 +363,119 @@ namespace Chronokeep.Maps
         /// </summary>
         public double DistanceAt(double along)
         {
-            List<(double Along, double Meters)> anchors = Anchors();
-            int i = 0;
-            while (i + 2 < anchors.Count && along > anchors[i + 1].Along)
-            {
-                i++;
-            }
-            double fraction = Math.Clamp((along - anchors[i].Along) / (anchors[i + 1].Along - anchors[i].Along), 0, 1);
-            return anchors[i].Meters + (anchors[i + 1].Meters - anchors[i].Meters) * fraction;
+            return Fit().MetersAt(along);
         }
 
         /// <summary>
-        /// The places on the line whose distances are known: the start, pins set by hand, and the end. Everything between
-        /// two of them is fitted to them.
+        /// The part of the line a loop is on.
         /// </summary>
-        /// <param name="without">A pin to leave out.</param>
-        private List<(double Along, double Meters)> Anchors(CoursePin? without = null)
+        /// <returns>Where it starts and finishes, or null if it isn't on the course.</returns>
+        public (double Start, double End)? Part(CoursePin loop)
         {
-            List<(double Along, double Meters)> output = [(0, 0)];
-            foreach (CoursePin pin in Pins.Where(x => null != x.Place && null != x.ByHand && x != without).OrderBy(x => x.Along))
+            if (!HasLine || Fit() is not CourseFit fit || fit.Loops.Find(x => x.Pin == loop) is not CourseFit.LoopSpan span)
             {
-                // One that's been moved past another doesn't fit, so it only counts for itself.
-                if (pin.Along > output[^1].Along && pin.Along < LengthMeters && pin.ByHand > output[^1].Meters)
+                return null;
+            }
+            double? start = fit.AlongAt(span.Once), end = fit.AlongAt(span.Once + span.Length);
+            return null == start || null == end ? null : (start.Value, end.Value);
+        }
+
+        /// <summary>
+        /// The line between two spots on it.
+        /// </summary>
+        public List<Location> LineBetween(double from, double to)
+        {
+            return [SpotOn(line, alongs, from), .. line.Where((_, i) => alongs[i] > from && alongs[i] < to), SpotOn(line, alongs, to)];
+        }
+
+        /// <summary>
+        /// Finds the part of the line a pin can go on. A point in a loop has to be on the loop, and a loop finishes after it starts.
+        /// </summary>
+        /// <returns>Where it starts and ends, or null if the loop, or what it starts at, isn't on the course yet.</returns>
+        public (double Least, double Most)? Room(CoursePin pin)
+        {
+            if (null != pin.InLoop)
+            {
+                return Find(pin.InLoop) is CoursePin loop ? Part(loop) : null;
+            }
+            double? start = null == pin.StartsAt ? 0 : Find(pin.StartsAt) is CoursePin at ? Along(at) : null;
+            return !HasLine || null == start ? null : (start.Value, LengthMeters);
+        }
+
+        /// <summary>
+        /// Finds what's wrong with where the segments are, since they can't be scored that way.
+        /// </summary>
+        /// <returns>What has to be fixed, or "" if nothing does.</returns>
+        public string Problem()
+        {
+            if (!HasLine)
+            {
+                return "";
+            }
+            foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop && null != x.Place))
+            {
+                if (loop.Along <= (Fit().StartAlong(loop) ?? 0) + LOOP_END_METERS)
                 {
-                    output.Add((pin.Along, pin.ByHand!.Value));
+                    return $"{loop.Segment.Name} has to finish further along the course than it starts.";
                 }
             }
-            double end = Fitted ? officialMeters : LengthMeters;
-            if (end <= output[^1].Meters)
+            foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop))
             {
-                end = output[^1].Meters + LengthMeters - output[^1].Along;
+                if (Part(loop) is not (double start, double end))
+                {
+                    continue;
+                }
+                foreach (CoursePin pin in Pins.Where(x => null != x.Place && x != loop))
+                {
+                    if (ReferenceEquals(pin.InLoop, loop.Segment) && (pin.Along < start - LOOP_END_METERS || pin.Along > end + LOOP_END_METERS))
+                    {
+                        return $"{pin.Segment.Name} is a point in {loop.Segment.Name}, but it's on a different part of the course.";
+                    }
+                    if (null == pin.InLoop && pin.Along > start + LOOP_END_METERS && pin.Along < end - LOOP_END_METERS)
+                    {
+                        return $"{pin.Segment.Name} is partway through {loop.Segment.Name}. Move it, or make it a point in the loop on the Segments page.";
+                    }
+                }
             }
-            output.Add((LengthMeters, end));
-            return output;
+            return "";
         }
 
         /// <summary>
-        /// Puts a pin on the line.
+        /// Puts a pin on the line. What a loop starts at, and the loop a point is in, are kept where they are on it too.
         /// </summary>
-        public void Put(CoursePin pin, double along)
+        /// <returns>False if there's nowhere on the line it can go yet. Nothing's changed then.</returns>
+        public bool Put(CoursePin pin, double along)
+        {
+            if (null == Room(pin) || !Keep(pin.StartsAt ?? pin.InLoop))
+            {
+                return false;
+            }
+            Place(pin, along);
+            return true;
+        }
+
+        private void Place(CoursePin pin, double along)
         {
             pin.Along = Math.Clamp(along, 0, LengthMeters);
             pin.Place = SpotOn(line, alongs, pin.Along);
+        }
+
+        // Puts a segment that's only where its distance says it is on the line there. The distance was typed, so it's kept.
+        private bool Keep(Segment? segment)
+        {
+            CoursePin? pin = Find(segment);
+            if (null == pin || null != pin.Place)
+            {
+                return true;
+            }
+            double? along = Along(pin);
+            if (null == along || !Keep(pin.StartsAt ?? pin.InLoop))
+            {
+                return false;
+            }
+            Place(pin, along.Value);
+            pin.ByHand = pin.TypedMeters;
+            return true;
         }
 
         /// <summary>
@@ -321,7 +484,14 @@ namespace Chronokeep.Maps
         /// </summary>
         public void Drag(CoursePin pin, Location to)
         {
-            Put(pin, Closest(Passes(to), Along(pin) ?? 0));
+            if (Room(pin) is not (double least, double most))
+            {
+                return;
+            }
+            List<double> passes = Passes(to);
+            List<double> inside = passes.FindAll(x => x >= least && x <= most);
+            double along = Closest(0 < inside.Count ? inside : passes, Along(pin) ?? least);
+            Put(pin, Math.Clamp(along, least, most));
         }
 
         /// <summary>
@@ -329,12 +499,7 @@ namespace Chronokeep.Maps
         /// </summary>
         public (double Least, double Most) Limits(CoursePin pin)
         {
-            double along = Along(pin) ?? 0;
-            List<(double Along, double Meters)> anchors = Anchors(pin);
-            double least = anchors.Where(x => x.Along <= along).Max(x => x.Meters);
-            // An unfinished line's end doesn't say how far the course goes.
-            double most = anchors.Where((x, i) => x.Along > along && (Fitted || i + 1 < anchors.Count)).Select(x => x.Meters).DefaultIfEmpty(double.MaxValue).Min();
-            return (least, most);
+            return Fit(pin).Limits(pin, Along(pin) ?? 0);
         }
 
         /// <summary>
@@ -345,22 +510,21 @@ namespace Chronokeep.Maps
         {
             (double least, double most) = Limits(pin);
             double? along = Along(pin);
-            if (null == along || meters <= least || meters >= most)
+            if (null == along || meters <= least || meters >= most || !Put(pin, along.Value))
             {
                 return false;
             }
-            Put(pin, along.Value);
             pin.ByHand = meters;
             return true;
         }
 
         /// <summary>
-        /// The distance to save for a pin's segment, in the segment's unit. It's only changed when the map says something
+        /// The distance to save for a pin's segment, in the segment's unit. For a loop it's how long it is. It's only changed when the map says something
         /// different, so a more exact distance that was typed isn't rounded.
         /// </summary>
         public double SegmentDistance(CoursePin pin)
         {
-            double output = pin.Segment.CumulativeDistance;
+            double output = pin.Typed;
             double? meters = Distance(pin);
             if (null == pin.Place || null == meters)
             {
@@ -386,23 +550,38 @@ namespace Chronokeep.Maps
             {
                 return;
             }
-            foreach (CourseFile.SavedPin old in saved)
+            // Loops go first, since the points in one are found by which loop it was.
+            Dictionary<int, CoursePin> loops = [];
+            foreach (CourseFile.SavedPin old in saved.OrderBy(x => 0 < x.Loop ? 0 : 1))
             {
-                List<CoursePin> free = Pins.FindAll(x => null == x.Place);
-                CoursePin? pin = free.Find(x => x.Segment.LocationId == old.LocationId && x.Segment.Occurrence == old.Occurrence)
+                loops.TryGetValue(old.InLoop, out CoursePin? parent);
+                if (0 < old.InLoop && null == parent)
+                {
+                    continue;
+                }
+                List<CoursePin> free = Pins.FindAll(x => null == x.Place && x.Segment.IsLoop == 0 < old.Loop && ReferenceEquals(x.InLoop, parent?.Segment));
+                List<CoursePin> there = free.FindAll(x => x.Segment.LocationId == old.LocationId && x.Segment.Occurrence == old.Occurrence);
+                // Loops at the same location usually have the same crossings.
+                CoursePin? pin = there.Find(x => x.Segment.Name == old.Name)
+                    ?? there.FirstOrDefault()
                     ?? free.Find(x => 0 < old.Name.Length && x.Segment.Name == old.Name);
                 if (null == pin)
                 {
                     continue;
                 }
-                Put(pin, old.Along);
+                Place(pin, old.Along);
                 pin.ByHand = old.ByHand ? old.Meters : null;
                 // A distance typed on the segments page since then was meant, so the map doesn't change it back.
-                if (0 < pin.Segment.CumulativeMeters && 0.01 < Math.Abs(pin.Segment.CumulativeMeters - old.Meters))
+                if (0 < pin.TypedMeters && 0.01 < Math.Abs(pin.TypedMeters - old.Meters))
                 {
-                    pin.ByHand = pin.Segment.CumulativeMeters;
+                    pin.ByHand = pin.TypedMeters;
+                }
+                if (0 < old.Loop)
+                {
+                    loops[old.Loop] = pin;
                 }
             }
+            Settle();
         }
 
         /// <summary>
@@ -411,10 +590,17 @@ namespace Chronokeep.Maps
         public List<CourseFile.SavedPin> ToSave()
         {
             List<CourseFile.SavedPin> output = [];
+            List<Segment> loops = [.. Pins.Where(x => x.Segment.IsLoop).Select(x => x.Segment)];
             foreach (CoursePin pin in Pins.Where(x => null != x.Place && HasLine))
             {
                 output.Add(new CourseFile.SavedPin(pin.Segment.Name, pin.Segment.LocationId, pin.Segment.Occurrence, Spot(pin)!, pin.Along,
-                    SegmentDistance(pin) * pin.Segment.UnitMeters, null != pin.ByHand));
+                    SegmentDistance(pin) * pin.Segment.UnitMeters, null != pin.ByHand)
+                {
+                    Loop = loops.FindIndex(x => ReferenceEquals(x, pin.Segment)) + 1,
+                    InLoop = loops.FindIndex(x => ReferenceEquals(x, pin.InLoop)) + 1,
+                    Start = pin.Segment.IsLoop ? Fit().StartAlong(pin) ?? 0 : 0,
+                    Times = pin.Segment.IsLoop ? pin.Times : 0,
+                });
             }
             return output;
         }

@@ -55,6 +55,11 @@ namespace Chronokeep.Helpers
             Patterns = ["*.xlsx"],
         };
 
+        public static FilePickerFileType GpxType { get; } = new("GPX Files")
+        {
+            Patterns = ["*.gpx"],
+        };
+
         public static FilePickerFileType LogType { get; } = new("Log Files")
         {
             Patterns = ["*.csv", "*.txt", "*.log"],

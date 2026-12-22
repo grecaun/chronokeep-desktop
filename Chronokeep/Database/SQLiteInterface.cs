@@ -35,7 +35,7 @@ namespace Chronokeep.Database
          * HIGHEST LOCK ID = 181
          * NEXT AVAILABLE   = 182
          */
-        internal const int Version = 80;
+        internal const int Version = 81;
         public const int MINIMUM_COMPATIBLE_VERSION = 63;
         // Reads give up after a few seconds. Writes wait for the lock however long it takes, since nothing
         // checks whether a write worked and giving up would lose what was being saved.
@@ -2665,6 +2665,46 @@ namespace Chronokeep.Database
             {
                 dbLock.Exit();
             }
+        }
+
+        public void ShareCourse(int courseId, int eventId, int distanceId)
+        {
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 182");
+            dbLock.Enter();
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                Courses.ShareCourse(courseId, eventId, distanceId, connection);
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+        }
+
+        public List<int> GetCourseEvents(int courseId)
+        {
+            List<int> output = [];
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 183");
+            if (!dbLock.TryEnter(3000))
+            {
+                Log.D("SQLiteInterface", "Failed to grab Lock: ID 183");
+                return output;
+            }
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                output = Courses.GetCourseEvents(courseId, connection);
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+            return output;
         }
 
         public void RemoveCourse(int distanceId)

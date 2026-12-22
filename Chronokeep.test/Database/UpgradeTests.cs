@@ -10,7 +10,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 80;
+        private const int CurrentVersion = 81;
 
         private void Exec(string sql)
         {
@@ -41,8 +41,8 @@ namespace Chronokeep.Test.Database
         /// <summary>Sets an event up the way older versions did when its distances shared segments.</summary>
         private void Share(Event e) => Exec($"UPDATE events SET event_distance_specific_segments=0 WHERE event_id={e.Identifier};");
 
-        /// <summary>Undoes upgrade step 79 (courses drawn on the map).</summary>
-        private void DowngradeTo79() => Exec("DROP TABLE courses;");
+        /// <summary>Undoes upgrade steps 79 and 80 (courses drawn on the map, then sharing them).</summary>
+        private void DowngradeTo79() => Exec("DROP TABLE courses; DROP TABLE distance_courses;");
 
         /// <summary>Undoes upgrade steps 78 and 79 (78 is loop segments, and the loop each result was in).</summary>
         private void DowngradeTo78()
@@ -181,6 +181,25 @@ namespace Chronokeep.Test.Database
             Assert.Equal(Constants.Distances.UNKNOWN, SegmentUnit("No unit"));
             Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 5"));
             Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 10"));
+        }
+
+        [Fact]
+        public void Version80_KeepsCoursesAndGivesThemOwners()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier), without = AddDistance(e.Identifier, "Other");
+            Exec("DROP TABLE courses; DROP TABLE distance_courses; CREATE TABLE courses (event_id INTEGER NOT NULL, distance_id INTEGER NOT NULL, " +
+                "course_gpx VARCHAR NOT NULL DEFAULT '', UNIQUE (event_id, distance_id) ON CONFLICT REPLACE);" +
+                $"INSERT INTO courses VALUES ({e.Identifier}, {d.Identifier}, 'drawn');");
+            SetVersion(80);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Course kept = Assert.Single(db.GetCourses(e.Identifier));
+            Assert.Equal((d.Identifier, "drawn", e.Identifier, false), (kept.DistanceId, kept.Gpx, kept.OwnerEventId, kept.IsShared));
+            db.ShareCourse(kept.Identifier, e.Identifier, without.Identifier);
+            Assert.Equal(2, db.GetCourses(e.Identifier).Count);
         }
 
         [Fact]

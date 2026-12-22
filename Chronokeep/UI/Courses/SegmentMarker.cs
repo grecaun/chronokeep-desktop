@@ -36,13 +36,34 @@ namespace Chronokeep.UI.Courses
         // A teardrop with a hole in its head.
         private const string PIN_SHAPE = "M 11,0 C 4.9,0 0,4.9 0,11 C 0,19 11,30 11,30 C 11,30 22,19 22,11 C 22,4.9 17.1,0 11,0 Z M 11,6.5 A 4.5,4.5 0 1 0 11,15.5 A 4.5,4.5 0 1 0 11,6.5 Z";
 
+        // How much higher each label is than the one under it, when there's more than one at a spot.
+        private const double LABEL_STEP = 44;
+        private const double LABEL_GAP = 3;
+
         private readonly TextBlock distance;
+        private readonly Border label;
+        private readonly Path pin;
 
         /// <summary>The distance shown under the segment's name.</summary>
         public string DistanceText
         {
             get => distance.Text ?? "";
             set => distance.Text = value;
+        }
+
+        /// <summary>
+        /// How many other segments' labels are under this one, since they're at the same spot. They share the first one's pin.
+        /// </summary>
+        public int Lift
+        {
+            set
+            {
+                label.Margin = new Thickness(0, 0, 0, LABEL_GAP + value * LABEL_STEP);
+                pin.Opacity = 0 == value ? 1 : 0;
+                pin.IsHitTestVisible = 0 == value;
+                // Clear but not empty, so the hole in the pin can be clicked too. The labels under this one have to be left clickable.
+                Background = 0 == value ? Brushes.Transparent : null;
+            }
         }
 
         public SegmentMarker(string name)
@@ -63,31 +84,31 @@ namespace Chronokeep.UI.Courses
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
             text.Children.Add(distance);
-            Children.Add(new Border
+            label = new Border
             {
                 Background = LABEL_BACKGROUND,
                 BorderBrush = SEGMENT_COLOR,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 2, 6, 3),
-                Margin = new Thickness(0, 0, 0, 3),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Child = text,
-            });
-            Children.Add(new Path
+            };
+            pin = new Path
             {
                 Data = Geometry.Parse(PIN_SHAPE),
                 Fill = SEGMENT_COLOR,
                 Stroke = Brushes.White,
                 StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
-            });
+            };
+            Children.Add(label);
+            Children.Add(pin);
             // The map puts the middle of the bottom, the pin's tip, on the spot.
             HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Bottom;
             Cursor = new Cursor(StandardCursorType.Hand);
-            // Clear but not empty, so the hole in the pin can be clicked too.
-            Background = Brushes.Transparent;
+            Lift = 0;
         }
     }
 }

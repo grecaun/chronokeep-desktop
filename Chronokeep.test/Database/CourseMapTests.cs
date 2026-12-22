@@ -18,9 +18,38 @@ namespace Chronokeep.Test.Database
             Assert.Empty(Db.GetCourses(other.Identifier));
 
             Db.RemoveCourse(fiveK.Identifier);
-            Assert.Equal(new Course(e.Identifier, tenK.Identifier, "ten"), Assert.Single(Db.GetCourses(e.Identifier)));
+            Course left = Assert.Single(Db.GetCourses(e.Identifier));
+            Assert.Equal((tenK.Identifier, "ten", e.Identifier, false), (left.DistanceId, left.Gpx, left.OwnerEventId, left.IsShared));
             Db.RemoveDistance(tenK.Identifier);
-            Assert.Equal(0, Count("courses"));
+            Assert.Equal((0, 0), (Count("courses"), Count("distance_courses")));
+        }
+
+        [Fact]
+        public void Copies_share_a_course_until_they_save_their_own_and_it_outlives_its_owner()
+        {
+            Event original = AddEvent("Original"), copy = AddEvent("Copy"), second = AddEvent("Second Copy");
+            Distance d = AddDistance(original.Identifier), copied = AddDistance(copy.Identifier), copiedAgain = AddDistance(second.Identifier);
+            Course Of(Event e) => Assert.Single(Db.GetCourses(e.Identifier));
+            Db.SaveCourse(new Course(original.Identifier, d.Identifier, "first"));
+            Db.ShareCourse(Of(original).Identifier, copy.Identifier, copied.Identifier);
+            Db.ShareCourse(Of(copy).Identifier, second.Identifier, copiedAgain.Identifier);
+
+            Db.SaveCourse(new Course(original.Identifier, d.Identifier, "changed"));
+            Assert.Equal(("changed", true, original.Identifier), (Of(second).Gpx, Of(second).IsShared, Of(second).OwnerEventId));
+            Assert.Equal(1, Count("courses"));
+            Assert.Equal([original.Identifier, copy.Identifier, second.Identifier], Db.GetCourseEvents(Of(original).Identifier));
+
+            // A copy that saves gets its own, and the original's stays as it was.
+            Db.SaveCourse(new Course(second.Identifier, copiedAgain.Identifier, "own"));
+            Assert.Equal(("own", false), (Of(second).Gpx, Of(second).IsShared));
+            Assert.Equal(("changed", "changed"), (Of(original).Gpx, Of(copy).Gpx));
+
+            // Without the original, it belongs to the copy.
+            Db.RemoveEvent(original.Identifier);
+            Assert.Equal(("changed", false, copy.Identifier), (Of(copy).Gpx, Of(copy).IsShared, Of(copy).OwnerEventId));
+            Db.RemoveCourse(copied.Identifier);
+            Assert.Empty(Db.GetCourses(copy.Identifier));
+            Assert.Equal(1, Count("courses"));
         }
 
         [Fact]

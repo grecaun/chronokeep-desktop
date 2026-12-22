@@ -16,10 +16,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Objects;
 using MapControl;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Xml.Linq;
 
 namespace Chronokeep.Maps
@@ -33,11 +35,19 @@ namespace Chronokeep.Maps
         private static readonly XNamespace GPX = "http://www.topografix.com/GPX/1/1";
         private static readonly XNamespace CK = "urn:chronokeep:course:1";
         private const string SEGMENT_TYPE = "segment";
+        // A line from another program is only thinned out by this much, since a watch adds a point every second.
+        private const double THIN_METERS = 1;
+        // How far a line from another program can be from the ones between its points, and how many points it can have.
+        // They're for dragging, so a long course gets fewer of them for its size.
+        private const double CORNER_METERS = 20;
+        private const int MAX_CORNERS = 30;
 
         public string Name { get; set; } = "";
         /// <summary>The whole course line, in order.</summary>
         public List<Location> Track { get; } = [];
         public List<ClickedPoint> Points { get; } = [];
+        /// <summary>How many tracks the file has. Only the longest is the course.</summary>
+        public int Tracks { get; private set; } = 0;
         /// <summary>The segments that were put on the course.</summary>
         public List<SavedPin> Pins { get; } = [];
 
@@ -52,7 +62,45 @@ namespace Chronokeep.Maps
         /// <param name="Along">How many meters along the track it is, since a course can go past the same place twice.</param>
         /// <param name="Meters">Its distance, which is fitted to the official one.</param>
         /// <param name="ByHand">Whether the distance was set by hand.</param>
-        public record SavedPin(string Name, int LocationId, int Occurrence, Location Place, double Along, double Meters, bool ByHand);
+        /// <param name="LocationName">What its location is called, since a copied event's locations have other ids.</param>
+        public record SavedPin(string Name, int LocationId, int Occurrence, Location Place, double Along, double Meters, bool ByHand, string LocationName = "")
+        {
+            /// <summary>Which of the course's loops it is, from 1, or 0 if it isn't one. Along is then where it finishes and Meters is how long it is.</summary>
+            public int Loop { get; init; }
+            /// <summary>Which loop it's a point in, or 0 if it isn't in one. Meters is then how far into the loop it is.</summary>
+            public int InLoop { get; init; }
+            /// <summary>How many meters along the track a loop starts.</summary>
+            public double Start { get; init; }
+            /// <summary>How many times a loop is run. It's only drawn once.</summary>
+            public int Times { get; init; }
+        }
+
+        /// <summary>
+        /// Keeps the names of the locations the segments are at.
+        /// </summary>
+        public void NameLocations(List<TimingLocation> locations)
+        {
+            for (int i = 0; i < Pins.Count; i++)
+            {
+                string? name = locations.Find(x => x.Identifier == Pins[i].LocationId)?.Name;
+                Pins[i] = Pins[i] with { LocationName = name ?? "" };
+            }
+        }
+
+        /// <summary>
+        /// Changes the segments' locations to an event's own, by name. The start and finish are the same in every event.
+        /// </summary>
+        public void UseLocations(List<TimingLocation> locations)
+        {
+            for (int i = 0; i < Pins.Count; i++)
+            {
+                if (0 < Pins[i].LocationName.Length)
+                {
+                    int? id = locations.Find(x => x.Name == Pins[i].LocationName)?.Identifier;
+                    Pins[i] = Pins[i] with { LocationId = id ?? Constants.Timing.LOCATION_DUMMY };
+                }
+            }
+        }
 
         public string ToGpx()
         {
@@ -77,10 +125,15 @@ namespace Chronokeep.Maps
                     new XElement(GPX + "type", SEGMENT_TYPE),
                     new XElement(GPX + "extensions",
                         new XElement(CK + "location", pin.LocationId),
+                        0 < pin.LocationName.Length ? new XElement(CK + "locationName", pin.LocationName) : null,
                         new XElement(CK + "occurrence", pin.Occurrence),
                         new XElement(CK + "along", pin.Along),
                         new XElement(CK + "distance", pin.Meters),
-                        new XElement(CK + "byHand", pin.ByHand ? "true" : "false"))));
+                        new XElement(CK + "byHand", pin.ByHand ? "true" : "false"),
+                        0 < pin.Loop ? new XElement(CK + "loop", pin.Loop) : null,
+                        0 < pin.Loop ? new XElement(CK + "start", pin.Start) : null,
+                        0 < pin.Loop ? new XElement(CK + "times", pin.Times) : null,
+                        0 < pin.InLoop ? new XElement(CK + "inLoop", pin.InLoop) : null)));
             }
             XElement gpx = new(GPX + "gpx",
                 new XAttribute("version", "1.1"),
@@ -94,7 +147,8 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Reads a GPX file. One without our additions comes in as a single straight run through its track points.
+        /// Reads a GPX file. One without our additions gets a point at each of its main corners, and its line is kept
+        /// between them. Files with a route instead of a track use that.
         /// </summary>
         /// <exception cref="FormatException">The file isn't a course.</exception>
         public static CourseFile FromGpx(string contents)
@@ -104,10 +158,13 @@ namespace Chronokeep.Maps
             {
                 XElement gpx = XDocument.Parse(contents).Root!;
                 output.Name = gpx.Element(GPX + "metadata")?.Element(GPX + "name")?.Value ?? "";
-                foreach (XElement point in gpx.Descendants(GPX + "trkpt"))
+                List<List<Location>> tracks = Lines(gpx, "trk", "trkpt");
+                if (0 == tracks.Count)
                 {
-                    output.Track.Add(new Location(Degrees(point, "lat"), Degrees(point, "lon")));
+                    tracks = Lines(gpx, "rte", "rtept");
                 }
+                output.Tracks = tracks.Count;
+                output.Track.AddRange(tracks.MaxBy(Length) ?? []);
                 foreach (XElement point in gpx.Elements(GPX + "wpt"))
                 {
                     XElement? extensions = point.Element(GPX + "extensions");
@@ -119,7 +176,14 @@ namespace Chronokeep.Maps
                         && double.TryParse(extensions?.Element(CK + "distance")?.Value, CultureInfo.InvariantCulture, out double meters))
                     {
                         output.Pins.Add(new SavedPin(point.Element(GPX + "name")?.Value ?? "", location, occurrence,
-                            new Location(Degrees(point, "lat"), Degrees(point, "lon")), along, meters, "true" == extensions?.Element(CK + "byHand")?.Value));
+                            new Location(Degrees(point, "lat"), Degrees(point, "lon")), along, meters, "true" == extensions?.Element(CK + "byHand")?.Value,
+                            extensions?.Element(CK + "locationName")?.Value ?? "")
+                        {
+                            Loop = Whole(extensions, "loop"),
+                            InLoop = Whole(extensions, "inLoop"),
+                            Start = double.TryParse(extensions?.Element(CK + "start")?.Value, CultureInfo.InvariantCulture, out double start) ? start : 0,
+                            Times = Whole(extensions, "times"),
+                        });
                     }
                 }
                 int previous = -1;
@@ -138,6 +202,20 @@ namespace Chronokeep.Maps
             {
                 throw new FormatException($"This isn't a course. {e.Message}", e);
             }
+            if (0 == output.Points.Count && 0 < output.Track.Count)
+            {
+                List<Location> thinned = [.. Corners(output.Track, THIN_METERS).Select(x => output.Track[x])];
+                output.Track.Clear();
+                output.Track.AddRange(thinned);
+                double tolerance = CORNER_METERS;
+                List<int> corners = Corners(thinned, tolerance);
+                while (MAX_CORNERS < corners.Count)
+                {
+                    tolerance *= 1.5;
+                    corners = Corners(thinned, tolerance);
+                }
+                output.Points.AddRange(corners.Select(x => new ClickedPoint(x, false)));
+            }
             if (0 < output.Track.Count)
             {
                 if (0 == output.Points.Count || 0 != output.Points[0].TrackIndex)
@@ -152,6 +230,81 @@ namespace Chronokeep.Maps
             return output;
         }
 
+        // Every track or route in a file that has points. Files from other programs can be an older version of GPX, which has
+        // the same names in a different namespace, or not have a namespace.
+        private static List<List<Location>> Lines(XElement gpx, string kind, string point)
+        {
+            List<List<Location>> output = [];
+            foreach (XElement line in gpx.Elements().Where(x => kind == x.Name.LocalName))
+            {
+                List<Location> places = [];
+                foreach (XElement place in line.Descendants().Where(x => point == x.Name.LocalName))
+                {
+                    places.Add(new Location(Degrees(place, "lat"), Degrees(place, "lon")));
+                }
+                if (0 < places.Count)
+                {
+                    output.Add(places);
+                }
+            }
+            return output;
+        }
+
+        private static double Length(List<Location> line)
+        {
+            double output = 0;
+            for (int i = 0; i + 1 < line.Count; i++)
+            {
+                output += RoadNetwork.Haversine(line[i], line[i + 1]);
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Finds the points a line needs to stay within a distance of where it was. The first and last are always kept.
+        /// </summary>
+        private static List<int> Corners(List<Location> line, double meters)
+        {
+            SortedSet<int> output = [0, line.Count - 1];
+            Stack<(int First, int Last)> parts = new([(0, line.Count - 1)]);
+            while (0 < parts.Count)
+            {
+                (int first, int last) = parts.Pop();
+                double most = meters;
+                int farthest = -1;
+                for (int i = first + 1; i < last; i++)
+                {
+                    double away = Away(line[i], line[first], line[last]);
+                    if (away > most)
+                    {
+                        most = away;
+                        farthest = i;
+                    }
+                }
+                if (-1 != farthest)
+                {
+                    output.Add(farthest);
+                    parts.Push((first, farthest));
+                    parts.Push((farthest, last));
+                }
+            }
+            return [.. output];
+        }
+
+        // How many meters a spot is from the line between two others.
+        private static double Away(Location spot, Location from, Location to)
+        {
+            double shrink = Math.Cos(spot.Latitude * Math.PI / 180);
+            double ax = (from.Longitude - spot.Longitude) * shrink, ay = from.Latitude - spot.Latitude;
+            double dx = (to.Longitude - from.Longitude) * shrink, dy = to.Latitude - from.Latitude;
+            double lengthSquared = dx * dx + dy * dy;
+            double fraction = 0 < lengthSquared ? Math.Clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1) : 0;
+            return RoadNetwork.Haversine(spot, new Location(
+                from.Latitude + (to.Latitude - from.Latitude) * fraction,
+                from.Longitude + (to.Longitude - from.Longitude) * fraction
+                ));
+        }
+
         private static XElement Point(string name, Location location, params object[] content)
         {
             return new XElement(GPX + name,
@@ -160,9 +313,20 @@ namespace Chronokeep.Maps
                 content);
         }
 
+        // One of our own whole numbers, or 0 if it isn't there.
+        private static int Whole(XElement? extensions, string name)
+        {
+            return int.TryParse(extensions?.Element(CK + name)?.Value, out int output) ? output : 0;
+        }
+
         private static double Degrees(XElement point, string name)
         {
-            return double.Parse(point.Attribute(name)!.Value, CultureInfo.InvariantCulture);
+            double output = double.Parse(point.Attribute(name)!.Value, CultureInfo.InvariantCulture);
+            if (!(Math.Abs(output) <= ("lat" == name ? 90 : 180)))
+            {
+                throw new FormatException($"{output} isn't somewhere on a map.");
+            }
+            return output;
         }
     }
 }

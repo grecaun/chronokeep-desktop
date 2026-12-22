@@ -52,6 +52,8 @@ namespace Chronokeep.Database
         // Course functions (routes drawn on the map)
         List<Course> GetCourses(int eventId);
         void SaveCourse(Course course);
+        void ShareCourse(int courseId, int eventId, int distanceId);
+        List<int> GetCourseEvents(int courseId);
         void RemoveCourse(int distanceId);
 
         // Event Functions

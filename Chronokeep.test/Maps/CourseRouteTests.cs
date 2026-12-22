@@ -155,15 +155,101 @@ namespace Chronokeep.Test.Maps
             Assert.Equal(2, loaded.Points.Count);
         }
 
+        // A file from another program: a wavy line east with a point every few meters, then back north of it.
+        internal static string OtherGpx(int tracks = 1, string space = " xmlns=\"http://www.topografix.com/GPX/1/0\"", string kind = "trk")
+        {
+            string output = $"<?xml version=\"1.0\"?><gpx version=\"1.0\"{space}>";
+            for (int track = 0; track < tracks; track++)
+            {
+                output += $"<{kind}>";
+                foreach (Location place in OtherLine().Skip(0 == track ? 0 : 200))
+                {
+                    output += FormattableString.Invariant($"<{kind}pt lat=\"{place.Latitude}\" lon=\"{place.Longitude}\"><ele>5</ele></{kind}pt>");
+                }
+                output += $"</{kind}>";
+            }
+            return $"{output}</gpx>";
+        }
+
+        private static List<Location> OtherLine() =>
+            [.. Enumerable.Range(0, 400).Select(i => At(1000 + 5 * i, 2000 + 60 * Math.Sin(i / 20.0))), .. Enumerable.Range(0, 400).Select(i => At(3000 - 5 * i, 1500))];
+
+        [Theory]
+        [InlineData(1, " xmlns=\"http://www.topografix.com/GPX/1/0\"", "trk")]
+        [InlineData(3, " xmlns=\"http://www.topografix.com/GPX/1/1\"", "trk")]
+        [InlineData(1, "", "rte")]
+        public async Task An_imported_course_has_points_to_drag_and_keeps_its_line(int tracks, string space, string kind)
+        {
+            CourseFile file = CourseFile.FromGpx(OtherGpx(tracks, space, kind));
+            Assert.Equal(tracks, file.Tracks);
+            await route.Add(At(0, 0), false, null);
+
+            route.Import(file);
+
+            double length = Meters([.. OtherLine()]);
+            Assert.InRange(route.Points.Count, 5, 30);
+            Assert.InRange(route.LengthMeters(), length * 0.99, length * 1.001);
+            Assert.All(route.Points, x => Assert.False(x.Snapped));
+
+            // Adding a point keeps the line's shape, and moving one only changes the parts it's between.
+            double before = route.LengthMeters();
+            int count = route.Points.Count;
+            await route.Insert(2, route.Midpoint(2), null);
+            Assert.Equal((count + 1, before), (route.Points.Count, route.LengthMeters()), new Near());
+            List<Location> later = route.Points[4].Path;
+            route.StartDrag();
+            await route.Drop(2, At(1300, 2300), null);
+            Assert.Same(later, route.Points[4].Path);
+
+            CourseRoute saved = new(new RoadNetwork(service.Data()));
+            saved.Load(CourseFile.FromGpx(route.ToFile("").ToGpx()));
+            Assert.Equal((route.Points.Count, route.LengthMeters()), (saved.Points.Count, saved.LengthMeters()), new Near());
+
+            while (route.CanUndo && 1 < route.Points.Count)
+            {
+                route.Undo();
+            }
+            AssertAt(At(0, 0), route.Points[0].Place);
+            Assert.Empty(service.Requests);
+        }
+
+        private class Near : IEqualityComparer<(int Count, double Meters)>
+        {
+            public bool Equals((int Count, double Meters) x, (int Count, double Meters) y) => x.Count == y.Count && Math.Abs(x.Meters - y.Meters) < 0.5;
+            public int GetHashCode((int Count, double Meters) x) => x.Count;
+        }
+
+        [Fact]
+        public void Importing_a_day_long_recording_is_quick_and_still_has_few_points()
+        {
+            Random random = new(5);
+            double x = 0, y = 0;
+            string points = string.Concat(Enumerable.Range(0, 60000).Select(i =>
+            {
+                x += 0.4 + random.NextDouble();
+                y += 3 * Math.Sin(i / 90.0) + random.NextDouble() - 0.5;
+                Location place = At(x / 4, 2000 + y / 4);
+                return FormattableString.Invariant($"<trkpt lat=\"{place.Latitude}\" lon=\"{place.Longitude}\"/>");
+            }));
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+
+            CourseFile file = CourseFile.FromGpx($"<gpx><trk><trkseg>{points}</trkseg></trk></gpx>");
+
+            Assert.InRange(file.Points.Count, 2, 30);
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        }
+
         [Fact]
         public void Other_programs_files_can_be_read_and_anything_else_is_refused()
         {
             CourseFile file = CourseFile.FromGpx("<gpx xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><trkseg><trkpt lat=\"47.1\" lon=\"-121.5\"/>"
                 + "<trkpt lat=\"47.2\" lon=\"-121.5\"/><trkpt lat=\"47.3\" lon=\"-121.6\"/></trkseg></trk></gpx>");
 
-            Assert.Equal([0, 2], file.Points.Select(x => x.TrackIndex));
+            Assert.Equal([0, 1, 2], file.Points.Select(x => x.TrackIndex));
             Assert.Throws<FormatException>(() => CourseFile.FromGpx("not a course"));
             Assert.Throws<FormatException>(() => CourseFile.FromGpx("<gpx xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><trkseg><trkpt/></trkseg></trk></gpx>"));
+            Assert.Throws<FormatException>(() => CourseFile.FromGpx("<gpx><trk><trkseg><trkpt lat=\"95\" lon=\"0\"/></trkseg></trk></gpx>"));
+            Assert.Empty(CourseFile.FromGpx("<gpx></gpx>").Track);
         }
     }
 }

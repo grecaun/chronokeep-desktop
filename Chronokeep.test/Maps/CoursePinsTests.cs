@@ -192,5 +192,206 @@ namespace Chronokeep.Test.Maps
             again.Load(CourseFile.FromGpx(gpx));
             Assert.Null(again.Pins.Spot(again.Pins.Pins[0]));
         }
+
+        private static Segment Loop(string name, int times, double length = 0, int id = 10) =>
+            new(id, 1, 1, Constants.Timing.LOCATION_FINISH, 1, length, 0, Constants.Distances.METERS, name, "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = times,
+            };
+
+        // A straight line stands in for a course: a lead in to Start, a loop from there, then the way to the finish.
+        private static async Task<CourseRoute> LoopRoute(double official, Segment start, Segment loop, Segment point, Segment after, bool draw = true)
+        {
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()), official);
+            route.Pins.Pins.AddRange([new CoursePin(start), new CoursePin(loop) { StartsAt = start }, new CoursePin(point) { InLoop = loop }, new CoursePin(after)]);
+            if (draw)
+            {
+                await route.Add(At(0, 1000), false, null);
+                await route.Add(At(2000, 1000), false, null);
+            }
+            return route;
+        }
+
+        private static void PutAll(CourseRoute route, params double[] fractions)
+        {
+            for (int i = 0; i < fractions.Length; i++)
+            {
+                int index = i;
+                route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[index], ACROSS * fractions[index])));
+            }
+        }
+
+        private static double At(CourseRoute route, int pin) => route.Pins.Distance(route.Pins.Pins[pin])!.Value / ACROSS;
+
+        [Fact]
+        public async Task A_loop_is_drawn_once_and_pushes_on_whats_after_it_by_its_other_laps()
+        {
+            CourseRoute route = await LoopRoute(0, Seg("Start"), Loop("Loop", 3), Seg("Aid"), Seg("After", 0, 5));
+            PutAll(route, 0.25, 0.5, 0.35, 0.75);
+
+            Assert.Equal(0.25, At(route, 0), 0.001);
+            Assert.Equal(0.25, At(route, 1), 0.001);
+            Assert.Equal(0.1, At(route, 2), 0.001);
+            Assert.Equal(1.25, At(route, 3), 0.001);
+            Assert.Equal(ACROSS * 1.5, route.Pins.Fit().RunMeters, 0.5);
+            Assert.Equal("", route.Pins.Problem());
+
+            // Fitted to an official distance 4% longer, every lap is stretched the same.
+            CourseRoute fitted = await LoopRoute(ACROSS * 1.56, Seg("Start"), Loop("Loop", 3), Seg("Aid"), Seg("After", 0, 5));
+            PutAll(fitted, 0.25, 0.5, 0.35, 0.75);
+            Assert.True(fitted.Pins.Fitted);
+            Assert.Equal(0.26, At(fitted, 1), 0.001);
+            Assert.Equal(0.104, At(fitted, 2), 0.001);
+            Assert.Equal(1.3, At(fitted, 3), 0.001);
+        }
+
+        [Fact]
+        public async Task A_loops_length_set_by_hand_is_used_for_every_lap_and_the_rest_is_fitted_around_it()
+        {
+            CourseRoute route = await LoopRoute(ACROSS * 1.5, Seg("Start"), Loop("Loop", 3), Seg("Aid"), Seg("After", 0, 5));
+            PutAll(route, 0.25, 0.5, 0.375, 0.75);
+
+            route.ChangePins(pins => Assert.True(pins.SetByHand(pins.Pins[1], ACROSS * 0.3)));
+
+            // 0.9 of the 1.5 is the loop, so the 0.75 that's left of the line is 0.6.
+            Assert.Equal(0.3, At(route, 1), 0.001);
+            Assert.Equal(0.2, At(route, 0), 0.001);
+            Assert.Equal(0.15, At(route, 2), 0.001);
+            Assert.Equal(1.3, At(route, 3), 0.001);
+            // Three laps have to fit in the course, and a point in the loop has to be in it.
+            Assert.False(route.Pins.SetByHand(route.Pins.Pins[1], ACROSS * 0.5));
+            Assert.False(route.Pins.SetByHand(route.Pins.Pins[2], ACROSS * 0.31));
+            Assert.True(route.Pins.SetByHand(route.Pins.Pins[2], ACROSS * 0.2));
+            Assert.Equal(0.2, At(route, 2), 0.001);
+            // What's after it can't be closer than the laps before it.
+            Assert.False(route.Pins.SetByHand(route.Pins.Pins[3], ACROSS * 0.85));
+            Assert.True(route.Pins.SetByHand(route.Pins.Pins[3], ACROSS * 1.35));
+            Assert.Equal(1.35, At(route, 3), 0.001);
+            Assert.Equal(0.3, At(route, 1), 0.001);
+        }
+
+        [Fact]
+        public async Task A_loop_that_is_the_whole_course_can_be_set_to_its_share_of_it()
+        {
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()), ACROSS * 3.06);
+            route.Pins.Pins.Add(new CoursePin(Loop("Lap", 3)));
+            await route.Add(At(0, 1000), false, null);
+            await route.Add(At(2000, 1000), false, null);
+            PutAll(route, 1);
+            Assert.Equal(1.02, At(route, 0), 0.001);
+
+            Assert.True(route.Pins.SetByHand(route.Pins.Pins[0], ACROSS * 1.02));
+            Assert.Equal(1.02, At(route, 0), 0.0001);
+            Assert.True(route.Pins.Fitted);
+            Assert.False(route.Pins.SetByHand(route.Pins.Pins[0], ACROSS * 1.1));
+        }
+
+        [Fact]
+        public async Task A_loop_with_a_typed_length_shows_where_it_falls_and_nothing_is_changed()
+        {
+            Segment start = Seg("Start", ACROSS * 0.25), loop = Loop("Loop", 3, ACROSS * 0.25), aid = Seg("Aid", ACROSS * 0.1), after = Seg("After", ACROSS * 1.25, 5);
+            loop.CumulativeDistance = ACROSS * 0.25;
+            CourseRoute route = await LoopRoute(ACROSS * 1.5, start, loop, aid, after);
+
+            double[] expected = [500, 1000, 700, 1500];
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.True(Meters(At(expected[i], 1000), route.Pins.Spot(route.Pins.Pins[i])!) < 1);
+                Assert.Equal(route.Pins.Pins[i].Typed, route.Pins.SegmentDistance(route.Pins.Pins[i]));
+            }
+            Assert.Empty(route.ToFile("").Pins);
+
+            // Moving a point in it keeps the loop, and what it starts at, where their distances say.
+            route.ChangePins(pins => pins.Drag(pins.Pins[2], At(800, 1010)));
+            Assert.Equal(0.15, At(route, 2), 0.001);
+            Assert.Equal(ACROSS * 0.25, route.Pins.SegmentDistance(route.Pins.Pins[1]), 0.01);
+            Assert.Equal(3, route.ToFile("").Pins.Count);
+            // It can't leave the loop.
+            route.Pins.Drag(route.Pins.Pins[2], At(1900, 1000));
+            Assert.Equal(0.25, At(route, 2), 0.001);
+        }
+
+        [Fact]
+        public async Task A_loop_needs_what_it_starts_at_first_and_whats_wrong_is_said()
+        {
+            CourseRoute route = await LoopRoute(ACROSS * 1.5, Seg("Start"), Loop("Loop", 3), Seg("Aid"), Seg("After", 0, 5));
+
+            Assert.False(route.Pins.Put(route.Pins.Pins[1], ACROSS / 2));
+            Assert.False(route.Pins.Put(route.Pins.Pins[2], ACROSS / 2));
+            Assert.False(route.Pins.Fitted);
+            Assert.Single(route.Pins.Fit().Unmeasured);
+
+            PutAll(route, 0.25, 0.5, 0.35, 0.4);
+            Assert.StartsWith("After is partway through Loop.", route.Pins.Problem());
+            route.Pins.Put(route.Pins.Pins[3], ACROSS * 0.5);
+            Assert.Equal("", route.Pins.Problem());
+            route.Pins.Put(route.Pins.Pins[1], ACROSS * 0.3);
+            Assert.StartsWith("Aid is a point in Loop", route.Pins.Problem());
+            route.Pins.Put(route.Pins.Pins[0], ACROSS * 0.6);
+            Assert.StartsWith("Loop has to finish", route.Pins.Problem());
+        }
+
+        [Fact]
+        public async Task Loops_at_the_same_reader_and_their_points_survive_saving()
+        {
+            Segment[] Course()
+            {
+                Segment a = Loop("A", 2), b = Loop("B", 3, 0, 11);
+                return [a, Seg("In A"), b, Seg("In B"), Seg("Out")];
+            }
+            CourseRoute Route()
+            {
+                Segment[] all = Course();
+                CourseRoute output = new(new RoadNetwork(new MapTestData().Data()));
+                output.Pins.Pins.AddRange([new CoursePin(all[0]), new CoursePin(all[1]) { InLoop = all[0] },
+                    new CoursePin(all[2]) { StartsAt = all[0] }, new CoursePin(all[3]) { InLoop = all[2] }, new CoursePin(all[4])]);
+                return output;
+            }
+            CourseRoute route = Route();
+            await route.Add(At(0, 1000), false, null);
+            await route.Add(At(2000, 1000), false, null);
+            PutAll(route, 0.25, 0.1, 0.5, 0.3, 0.75);
+            double[] expected = [0.25, 0.1, 0.25, 0.05, 1.5];
+
+            string gpx = route.ToFile("").ToGpx();
+            CourseRoute again = Route();
+            again.Load(CourseFile.FromGpx(gpx));
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.Equal(expected[i], At(route, i), 0.001);
+                Assert.Equal(expected[i], At(again, i), 0.001);
+            }
+            CourseFile.SavedPin b = CourseFile.FromGpx(gpx).Pins.Single(x => "B" == x.Name);
+            Assert.Equal((2, 3, 0), (b.Loop, b.Times, b.InLoop));
+            Assert.Equal(ACROSS * 0.25, b.Start, 0.5);
+
+            // Undoing doesn't mix up which loop is which.
+            again.ChangePins(pins => pins.Put(pins.Pins[2], ACROSS * 0.6));
+            Assert.Equal(1.7, At(again, 4), 0.001);
+            again.Undo();
+            Assert.Equal(1.5, At(again, 4), 0.001);
+        }
+
+        [Fact]
+        public async Task An_extra_lap_can_be_taken_out_of_a_recorded_course()
+        {
+            // In, twice around a square, and out.
+            Location[] lap = [At(1000, 2000), At(2000, 2000), At(2000, 1000), At(1000, 1000)];
+            CourseRoute route = await Route(0, [Seg("Out")], [At(0, 1000), At(1000, 1000), .. lap, .. lap, At(1000, 0)]);
+            double whole = route.LengthMeters();
+            List<double> passes = route.Pins.Passes(At(1000, 1000));
+            Assert.Equal(3, passes.Count);
+            route.ChangePins(pins => pins.Put(pins.Pins[0], whole - 100));
+
+            route.TakeOut(passes[0], passes[1]);
+
+            Assert.Equal(whole - (passes[1] - passes[0]), route.LengthMeters(), 1.0);
+            Assert.Equal(2, route.Pins.Passes(At(1000, 1000)).Count);
+            Assert.Equal(route.LengthMeters() - 100, route.Pins.Distance(route.Pins.Pins[0])!.Value, 1.0);
+            route.Undo();
+            Assert.Equal(whole, route.LengthMeters(), 0.01);
+        }
     }
 }

@@ -86,7 +86,8 @@ namespace Chronokeep.Database.SQLite
                 "DELETE FROM timing_locations WHERE event_id=@event;" +
                 "DELETE FROM eventspecific WHERE event_id=@event;" +
                 "DELETE FROM registration_distances WHERE event_id=@event;" +
-                "DELETE FROM courses WHERE event_id=@event;" +
+                "DELETE FROM distance_courses WHERE event_id=@event;" +
+                Courses.TidyQuery +
                 "DELETE FROM events WHERE event_id=@event;";
             command.Parameters.AddRange([
                 new SQLiteParameter("@event", identifier) ]);

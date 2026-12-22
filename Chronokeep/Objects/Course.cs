@@ -20,5 +20,15 @@ namespace Chronokeep.Objects
 {
     /// <summary>The route drawn on the map for a distance.</summary>
     /// <param name="Gpx">The course as a GPX file, with what the course editor needs to carry on editing it.</param>
-    public record Course(int EventId, int DistanceId, string Gpx);
+    public record Course(int EventId, int DistanceId, string Gpx)
+    {
+        public int Identifier { get; init; } = -1;
+        /// <summary>The event the course was drawn for. Events copied from it use the same course, but can't change it.</summary>
+        public int OwnerEventId { get; init; } = -1;
+        /// <summary>The distance the course was drawn for.</summary>
+        public int OwnerDistanceId { get; init; } = -1;
+
+        /// <summary>Whether this distance only uses the course, and another one owns it.</summary>
+        public bool IsShared => -1 != Identifier && OwnerDistanceId != DistanceId;
+    }
 }

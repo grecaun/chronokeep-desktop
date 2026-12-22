@@ -574,7 +574,7 @@ public partial class SegmentsPage : UserControl, IMainPage
     internal void OpenCourse(Distance distance)
     {
         List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
-        mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances));
+        mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance)));
     }
 
     /// <summary>
@@ -589,21 +589,39 @@ public partial class SegmentsPage : UserControl, IMainPage
         List<Segment> updated = [];
         foreach ((Segment segment, double value) in changed)
         {
-            segment.CumulativeDistance = value;
+            SetDistance(segment, value);
             // New segments are saved with the rest of the page.
             if (saved.TryGetValue(segment.Identifier, out Segment? old))
             {
-                old.CumulativeDistance = value;
+                SetDistance(old, value);
                 old.DistanceUnit = segment.DistanceUnit;
                 updated.Add(old);
             }
         }
         if (0 < updated.Count)
         {
+            // Loops start where the segments before them are, which could have moved.
+            HashSet<int> changedDistances = [.. updated.Select(x => x.DistanceId)];
+            List<Segment> loops = [.. saved.Values.Where(x => x.IsLoop && changedDistances.Contains(x.DistanceId))];
+            PlaceLoops([.. saved.Values.Where(x => changedDistances.Contains(x.DistanceId))]);
+            updated.AddRange(loops.Where(x => !updated.Exists(y => y.Identifier == x.Identifier)));
             database.UpdateSegments(updated);
             updateTimingWorker = true;
         }
         UpdateView();
+    }
+
+    // Changes how far a segment is, or how long a loop is.
+    private static void SetDistance(Segment segment, double value)
+    {
+        if (segment.IsLoop)
+        {
+            segment.SegmentDistance = value;
+        }
+        else
+        {
+            segment.CumulativeDistance = value;
+        }
     }
 
     public void CopyFromDistance(int intoDistance, int fromDistance)

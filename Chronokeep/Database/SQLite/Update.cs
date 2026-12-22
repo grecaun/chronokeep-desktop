@@ -46,14 +46,22 @@ namespace Chronokeep.Database.SQLite
             ");";
 
         /// <summary>
-        /// The route drawn on the map for each distance, as a GPX file. Shared by new-database setup and the v80 upgrade.
+        /// The routes drawn on the map, as GPX files, with the event and distance that own each one. The second table is
+        /// which course each distance uses, since copied events use the original's. Shared by new-database setup and the
+        /// v81 upgrade.
         /// </summary>
         internal const string CreateCoursesTable =
             "CREATE TABLE IF NOT EXISTS courses (" +
+            "course_id INTEGER PRIMARY KEY, " +
             "event_id INTEGER NOT NULL REFERENCES events(event_id), " +
             "distance_id INTEGER NOT NULL REFERENCES distances(distance_id), " +
-            "course_gpx VARCHAR NOT NULL DEFAULT '', " +
-            "UNIQUE (event_id, distance_id) ON CONFLICT REPLACE" +
+            "course_gpx VARCHAR NOT NULL DEFAULT ''" +
+            ");" +
+            "CREATE TABLE IF NOT EXISTS distance_courses (" +
+            "event_id INTEGER NOT NULL REFERENCES events(event_id), " +
+            "distance_id INTEGER NOT NULL REFERENCES distances(distance_id), " +
+            "course_id INTEGER NOT NULL REFERENCES courses(course_id), " +
+            "UNIQUE (distance_id) ON CONFLICT REPLACE" +
             ");";
 
         /// <summary>
@@ -2035,8 +2043,25 @@ namespace Chronokeep.Database.SQLite
                         // Version 80: courses drawn on the map.
                         Log.D("Database.SQLite.Update", "Upgrading from version 79.");
                         command = connection.CreateCommand();
-                        command.CommandText = CreateCoursesTable +
+                        command.CommandText = "CREATE TABLE IF NOT EXISTS courses (" +
+                            "event_id INTEGER NOT NULL REFERENCES events(event_id), " +
+                            "distance_id INTEGER NOT NULL REFERENCES distances(distance_id), " +
+                            "course_gpx VARCHAR NOT NULL DEFAULT '', " +
+                            "UNIQUE (event_id, distance_id) ON CONFLICT REPLACE" +
+                            ");" +
                             $"UPDATE settings SET value='80' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 80;
+                    case 80:
+                        // Version 81: courses have an owner, and copied events share them.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 80.");
+                        command = connection.CreateCommand();
+                        command.CommandText = "ALTER TABLE courses RENAME TO courses_old;" +
+                            CreateCoursesTable +
+                            "INSERT INTO courses (event_id, distance_id, course_gpx) SELECT event_id, distance_id, course_gpx FROM courses_old;" +
+                            "INSERT INTO distance_courses (event_id, distance_id, course_id) SELECT event_id, distance_id, course_id FROM courses;" +
+                            "DROP TABLE courses_old;" +
+                            $"UPDATE settings SET value='81' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
                         break;
 
