@@ -94,6 +94,38 @@ namespace Chronokeep.Test.UI
             Assert.Equal((1, 0.0), (told, SavedDb.GetDistance(d.Identifier)!.DistanceValue));
         }
 
+        // The pins where the course starts and finishes, which aren't segments.
+        private static readonly string[] ENDS = ["Start", "Finish", "Start/Finish"];
+
+        [AvaloniaFact]
+        public async Task Pins_show_where_the_course_starts_and_finishes()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment segment = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Bridge", "", "");
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [segment]));
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            Avalonia.Controls.Primitives.ToggleButton toggle = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("SegmentsToggle")!;
+            List<(string, MapControl.Location)> Ends() => [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)
+                .Select(x => (x.Title, MapControl.MapPanel.GetLocation(x)!))];
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            // They're shown with the segments.
+            toggle.IsChecked = false;
+            Assert.Empty(Ends());
+            toggle.IsChecked = true;
+            Assert.Equal([("Start", window.Route.Points[0].Place)], Ends());
+            await window.AddPoint(CourseRouteTests.At(2000, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(2000, 2500), false);
+            Assert.Equal([("Start", window.Route.Points[0].Place), ("Finish", window.Route.Points[2].Place)], Ends());
+            map.Center = CourseRouteTests.At(1000, 1500);
+            map.ZoomLevel = 14;
+            Pump();
+            window.UpdateLayout();
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            Assert.Equal([("Start/Finish", window.Route.Points[0].Place)], Ends());
+            Press(window, "UndoButton");
+            Assert.Equal(["Start", "Finish"], Ends().Select(x => x.Item1));
+        }
+
         [AvaloniaFact]
         public async Task A_drawn_course_is_saved_and_opens_again()
         {
@@ -356,7 +388,7 @@ namespace Chronokeep.Test.UI
             await window.AddPoint(CourseRouteTests.At(0, 1000), false);
             await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
             Avalonia.Controls.Primitives.ToggleButton toggle = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("SegmentsToggle")!;
-            List<SegmentMarker> Shown() => [.. window.FindControl<MapControl.Map>("CourseMap")!.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)];
+            List<SegmentMarker> Shown() => [.. window.FindControl<MapControl.Map>("CourseMap")!.Children.OfType<SegmentMarker>().Where(x => x.IsVisible && !ENDS.Contains(x.Title))];
             Assert.Empty(Shown());
 
             // Putting one on the course shows them.
@@ -428,7 +460,7 @@ namespace Chronokeep.Test.UI
             CoursePin pin = window.Route.Pins.Pins[0];
             Assert.True(pin.Along > window.Route.LengthMeters() / 2);
 
-            SegmentMarker marker = map.Children.OfType<SegmentMarker>().Single();
+            SegmentMarker marker = map.Children.OfType<SegmentMarker>().Single(x => !ENDS.Contains(x.Title));
             List<MenuItem> items = RightClick(pin.Place!, 10, marker.ContextMenu!);
             Assert.Equal(["Set Distance...", "Take Off the Course"], items.Select(x => x.Header));
             // It asks in a box by the segment, which stays open until the distance is one it can be.
@@ -496,7 +528,7 @@ namespace Chronokeep.Test.UI
             window.ChangeSegment(Index(loop), (pins, pin) => pins.Put(pin, passes[1]));
 
             MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
-            List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)];
+            List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible && !ENDS.Contains(x.Title))];
             Assert.Equal(3, markers.Count);
             Assert.Contains(markers, x => x.DistanceText.EndsWith(", Pigtail starts"));
             Assert.Contains(markers, x => x.DistanceText.EndsWith(" long, 3 times"));
@@ -597,7 +629,7 @@ namespace Chronokeep.Test.UI
             Pump();
             window.UpdateLayout();
 
-            Avalonia.Point[] tips = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)
+            Avalonia.Point[] tips = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible && !ENDS.Contains(x.Title))
                 .Select(x => x.Children[1]).Select(x => x.TranslatePoint(new Avalonia.Point(11, x.Bounds.Height), window)!.Value)];
 
             Assert.Equal(2, tips.Length);
@@ -673,7 +705,7 @@ namespace Chronokeep.Test.UI
             window.ChangeSegment(2, (pins, pin) => pins.Put(pin, 100));
             Pump();
             window.UpdateLayout();
-            List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)];
+            List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible && !ENDS.Contains(x.Title))];
             Avalonia.Point View(MapControl.Location place) => map.TranslatePoint(map.LocationToView(place), window)!.Value;
             // The finish's label is over the start's.
             Avalonia.Point grab = View(CourseRouteTests.At(1200, 1000)) - new Avalonia.Point(0, 95);

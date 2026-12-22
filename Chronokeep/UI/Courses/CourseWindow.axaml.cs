@@ -59,6 +59,8 @@ public partial class CourseWindow : ChronokeepWindow
     private const double CLOSE_PIXELS = 12;
     // Segments closer together than this have their labels stacked.
     private const double SAME_SPOT_METERS = 15;
+    // A course that finishes this close to where it starts has one pin for both.
+    private const double TOGETHER_METERS = 1;
     private static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
 
     private readonly IdbInterface database;
@@ -72,6 +74,9 @@ public partial class CourseWindow : ChronokeepWindow
     private readonly List<SegmentMarker> segmentMarkers = [];
     // Where loops that start at the start do so. Other loops start at a segment or loop that has its own marker.
     private readonly Dictionary<CoursePin, SegmentMarker> loopStarts = [];
+    // Where the course starts and finishes. Clicks go through them to the points.
+    private readonly SegmentMarker courseStart = new("Start", color: SegmentMarker.COURSE_COLOR) { IsVisible = false, IsHitTestVisible = false };
+    private readonly SegmentMarker courseFinish = new("Finish", color: SegmentMarker.COURSE_COLOR) { IsVisible = false, IsHitTestVisible = false };
     // The parts of the line that are loops, drawn over it.
     private readonly List<MapPolyline> loopLines = [];
     private readonly Action<Dictionary<Segment, double>>? saveDistances;
@@ -386,7 +391,7 @@ public partial class CourseWindow : ChronokeepWindow
             CourseMap.Children.Add(marker);
         }
         // They go over the points.
-        foreach (SegmentMarker marker in loopStarts.Values.Concat(segmentMarkers))
+        foreach (SegmentMarker marker in loopStarts.Values.Prepend(courseFinish).Prepend(courseStart).Concat(segmentMarkers))
         {
             CourseMap.Children.Remove(marker);
             CourseMap.Children.Add(marker);
@@ -422,6 +427,7 @@ public partial class CourseWindow : ChronokeepWindow
         bool showing = true == SegmentsToggle.IsChecked;
         List<CoursePin> pins = route.Pins.Pins;
         List<Location> taken = [];
+        ShowEnds(showing, taken);
         List<CoursePin> loops = pins.FindAll(x => x.Segment.IsLoop);
         for (int i = 0; i < loops.Count; i++)
         {
@@ -443,6 +449,17 @@ public partial class CourseWindow : ChronokeepWindow
             }
             Mark(segmentMarkers[i], showing ? route.Pins.Spot(pins[i]) : null, text, taken);
         }
+    }
+
+    // Shows where the course starts and finishes along with the segments. They're one pin when that's the same place.
+    private void ShowEnds(bool showing, List<Location> taken)
+    {
+        Location? start = showing && 0 < route.Points.Count ? route.Points[0].Place : null;
+        Location? finish = showing && 1 < route.Points.Count ? route.Points[^1].Place : null;
+        bool together = null != start && null != finish && RoadNetwork.Haversine(start, finish) < TOGETHER_METERS;
+        courseStart.Title = together ? "Start/Finish" : "Start";
+        Mark(courseStart, start, "", taken);
+        Mark(courseFinish, together ? null : finish, "", taken);
     }
 
     // Puts a marker at a spot, with its label over any that are already there, or hides it if it doesn't have one.

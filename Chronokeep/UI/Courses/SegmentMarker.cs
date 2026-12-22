@@ -35,6 +35,8 @@ namespace Chronokeep.UI.Courses
 
         // The map is light in both themes, so these are too.
         private static readonly IBrush SEGMENT_COLOR = new SolidColorBrush(Color.FromRgb(30, 90, 200));
+        /// <summary>For where the whole course starts and finishes.</summary>
+        internal static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(20, 115, 60));
         private static readonly IBrush LABEL_BACKGROUND = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255));
         // A teardrop with a hole in its head.
         private const string PIN_SHAPE = "M 11,0 C 4.9,0 0,4.9 0,11 C 0,19 11,30 11,30 C 11,30 22,19 22,11 C 22,4.9 17.1,0 11,0 Z M 11,6.5 A 4.5,4.5 0 1 0 11,15.5 A 4.5,4.5 0 1 0 11,6.5 Z";
@@ -47,6 +49,7 @@ namespace Chronokeep.UI.Courses
         private const string RIGHT_HALF = "M 11,0 C 17.1,0 22,4.9 22,11 C 22,19 11,30 11,30 L 11,15.5 A 4.5,4.5 0 0 0 11,6.5 Z";
         private const double PIN_WIDTH = 22;
 
+        private readonly TextBlock title;
         private readonly TextBlock distance;
         private readonly Border label;
 
@@ -54,7 +57,18 @@ namespace Chronokeep.UI.Courses
         public string DistanceText
         {
             get => distance.Text ?? "";
-            set => distance.Text = value;
+            set
+            {
+                distance.Text = value;
+                distance.IsVisible = 0 < value.Length;
+            }
+        }
+
+        /// <summary>The name at the top of the label.</summary>
+        public string Title
+        {
+            get => title.Text ?? "";
+            set => title.Text = value;
         }
 
         /// <summary>
@@ -66,8 +80,10 @@ namespace Chronokeep.UI.Courses
             label.Margin = new Thickness(0, 0, 0, LABEL_GAP + under * LABEL_STEP);
         }
 
-        public SegmentMarker(string name, Shape shape = Shape.Whole)
+        /// <param name="color">The pin's and label's color, if it isn't a segment's.</param>
+        public SegmentMarker(string name, Shape shape = Shape.Whole, IBrush? color = null)
         {
+            color ??= SEGMENT_COLOR;
             distance = new TextBlock
             {
                 FontSize = 11,
@@ -75,19 +91,20 @@ namespace Chronokeep.UI.Courses
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
             StackPanel text = new();
-            text.Children.Add(new TextBlock
+            title = new TextBlock
             {
                 Text = name,
                 FontSize = 14,
                 FontWeight = FontWeight.SemiBold,
-                Foreground = SEGMENT_COLOR,
+                Foreground = color,
                 HorizontalAlignment = HorizontalAlignment.Center,
-            });
+            };
+            text.Children.Add(title);
             text.Children.Add(distance);
             label = new Border
             {
                 Background = LABEL_BACKGROUND,
-                BorderBrush = SEGMENT_COLOR,
+                BorderBrush = color,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 2, 6, 3),
@@ -106,7 +123,7 @@ namespace Chronokeep.UI.Courses
             pin.Children.Add(new Path
             {
                 Data = Geometry.Parse(Shape.LoopStart == shape ? LEFT_HALF : Shape.LoopFinish == shape ? RIGHT_HALF : PIN_SHAPE),
-                Fill = SEGMENT_COLOR,
+                Fill = color,
                 Stroke = Brushes.White,
                 StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Left,
