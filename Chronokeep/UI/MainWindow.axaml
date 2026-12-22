@@ -64,6 +64,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Height" Value="40"/>
             <Setter Property="Margin" Value="2,0"/>
         </Style>
+        <!-- Fluent 2 fades between backgrounds, and coming from see-through white that flashes bright grey when it's dark. -->
+        <Style Selector="ToggleButton.nav /template/ ContentPresenter">
+			<Setter Property="Transitions" Value="{x:Null}"/>
+        </Style>
         <Style Selector="ToggleButton.nav Rectangle">
 			<Setter Property="Opacity" Value="0"/>
         </Style>

@@ -27,40 +27,37 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <SolidColorBrush x:Key='PrimaryBackground'>White</SolidColorBrush>
             <SolidColorBrush x:Key='SecondaryBackground'>#efefef</SolidColorBrush>
             <SolidColorBrush x:Key='HoverBackground'>#e4e4e4</SolidColorBrush>
+            <!-- The highlighted and selected rows of tables. Lightened, so black text can be read on a dark accent. -->
+            <SolidColorBrush x:Key='RowHighlight' Color="{DynamicResource SystemAccentColorLight1}"/>
             <SolidColorBrush x:Key='ButtonBackground'>#ffffff</SolidColorBrush>
             <SolidColorBrush x:Key='ButtonHoverBackground'>#f8f8f8</SolidColorBrush>
             <SolidColorBrush x:Key='ButtonHoverForeground'>Black</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackground'>White</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPointerOver'>#f9f9f9</SolidColorBrush>
             <SolidColorBrush x:Key='ExpanderHeaderBackgroundPressed'>#f9f9f9</SolidColorBrush>
-            <!-- Text boxes use the same border as combo boxes (Fluent 2's ControlElevationBorderBrush) instead of a dark bottom line. -->
-            <LinearGradientBrush x:Key='TextControlBorderBrush' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
-                <LinearGradientBrush.Transform>
-                    <ScaleTransform ScaleY="-1"/>
-                </LinearGradientBrush.Transform>
-                <GradientStop Offset="0.33" Color="#29000000"/>
-                <GradientStop Offset="1.0" Color="#0F000000"/>
-            </LinearGradientBrush>
-            <LinearGradientBrush x:Key='TextControlBorderBrushPointerOver' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
-                <LinearGradientBrush.Transform>
-                    <ScaleTransform ScaleY="-1"/>
-                </LinearGradientBrush.Transform>
-                <GradientStop Offset="0.33" Color="#29000000"/>
-                <GradientStop Offset="1.0" Color="#0F000000"/>
-            </LinearGradientBrush>
+            <!-- Boxes to type in or choose from have a darker outline than buttons, so they stand out on the white page. -->
+            <SolidColorBrush x:Key='TextControlBorderBrush'>#bdbdbd</SolidColorBrush>
+            <SolidColorBrush x:Key='TextControlBorderBrushPointerOver'>#9e9e9e</SolidColorBrush>
+            <SolidColorBrush x:Key='ComboBoxBorderBrush'>#bdbdbd</SolidColorBrush>
+            <SolidColorBrush x:Key='ComboBoxBorderBrushPointerOver'>#9e9e9e</SolidColorBrush>
+            <SolidColorBrush x:Key='CalendarDatePickerBorderBrush'>#bdbdbd</SolidColorBrush>
+            <SolidColorBrush x:Key='CalendarDatePickerBorderBrushPointerOver'>#9e9e9e</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key='Dark'>
-            <SolidColorBrush x:Key='BackgroundBrush'>#2e2e2e</SolidColorBrush>
+            <!-- Fluent 2's own dark colors, other than a side bar (SecondaryBackground) that's lighter than the pages. -->
+            <SolidColorBrush x:Key='BackgroundBrush'>#383838</SolidColorBrush>
             <SolidColorBrush x:Key='ForegroundBrush'>White</SolidColorBrush>
-            <SolidColorBrush x:Key='PrimaryBackground'>#1c1c1c</SolidColorBrush>
-            <SolidColorBrush x:Key='SecondaryBackground'>#181818</SolidColorBrush>
-            <SolidColorBrush x:Key='HoverBackground'>#232323</SolidColorBrush>
-            <SolidColorBrush x:Key='ButtonBackground'>#101010</SolidColorBrush>
-            <SolidColorBrush x:Key='ButtonHoverBackground'>#262626</SolidColorBrush>
+            <SolidColorBrush x:Key='PrimaryBackground'>#202020</SolidColorBrush>
+            <SolidColorBrush x:Key='SecondaryBackground'>#282828</SolidColorBrush>
+            <SolidColorBrush x:Key='HoverBackground'>#303030</SolidColorBrush>
+            <!-- The highlighted and selected rows of tables. -->
+            <SolidColorBrush x:Key='RowHighlight' Color="{DynamicResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key='ButtonBackground'>#2d2d2d</SolidColorBrush>
+            <SolidColorBrush x:Key='ButtonHoverBackground'>#323232</SolidColorBrush>
             <SolidColorBrush x:Key='ButtonHoverForeground'>White</SolidColorBrush>
-            <SolidColorBrush x:Key='ExpanderHeaderBackground'>#1c1c1c</SolidColorBrush>
-            <SolidColorBrush x:Key='ExpanderHeaderBackgroundPointerOver'>#232323</SolidColorBrush>
-            <SolidColorBrush x:Key='ExpanderHeaderBackgroundPressed'>#232323</SolidColorBrush>
+            <SolidColorBrush x:Key='ExpanderHeaderBackground'>#2b2b2b</SolidColorBrush>
+            <SolidColorBrush x:Key='ExpanderHeaderBackgroundPointerOver'>#323232</SolidColorBrush>
+            <SolidColorBrush x:Key='ExpanderHeaderBackgroundPressed'>#323232</SolidColorBrush>
             <!-- Text boxes use the same border as combo boxes (Fluent 2's ControlElevationBorderBrush) instead of a dark bottom line. -->
             <LinearGradientBrush x:Key='TextControlBorderBrush' StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
                 <GradientStop Offset="0.33" Color="#18FFFFFF"/>
@@ -70,9 +67,29 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 <GradientStop Offset="0.33" Color="#18FFFFFF"/>
                 <GradientStop Offset="1.0" Color="#12FFFFFF"/>
             </LinearGradientBrush>
+            <!-- Fluent 2 puts black on a lightened accent when it's dark. App keeps the accent at full strength, so this is white. -->
+            <SolidColorBrush x:Key='AccentButtonForeground'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='AccentButtonForegroundPointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='AccentButtonForegroundPressed'>#b3ffffff</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleButtonForegroundChecked'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleButtonForegroundCheckedPointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleButtonForegroundCheckedPressed'>#b3ffffff</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundChecked'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundCheckedPointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundCheckedPressed'>#b3ffffff</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundIndeterminate'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundIndeterminatePointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='CheckBoxCheckGlyphForegroundIndeterminatePressed'>#b3ffffff</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleSwitchKnobFillOn'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleSwitchKnobFillOnPointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='ToggleSwitchKnobFillOnPressed'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='RadioButtonCheckGlyphFill'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='RadioButtonCheckGlyphFillPointerOver'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='RadioButtonCheckGlyphFillPressed'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='CalendarTodayForeground'>White</SolidColorBrush>
+            <SolidColorBrush x:Key='DatePickerFlyoutPresenterHighlightForeground'>White</SolidColorBrush>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
-    <SolidColorBrush x:Key='LightPrimaryColor'>#479ef5</SolidColorBrush>
     <SolidColorBrush x:Key='AlertColor'>Orange</SolidColorBrush>
     <!-- Fluent 2 makes every toggle switch at least 154 wide, which pushes the ones in expander headers away from the edge. -->
     <x:Double x:Key='ToggleSwitchThemeMinWidth'>0</x:Double>

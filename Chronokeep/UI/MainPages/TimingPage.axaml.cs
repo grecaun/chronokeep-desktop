@@ -353,7 +353,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             else
             {
-                ReaderMessageButton.Background = (SolidColorBrush?)Resources["LightPrimaryColor"] ?? Brush.Parse("LightBlue");
+                ReaderMessageButton.Background = Brush.Parse("LightBlue");
             }
         }
         else
@@ -550,7 +550,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             else
             {
-                ReaderMessageButton.Background = (SolidColorBrush?)Resources["LightPrimaryColor"] ?? Brush.Parse("LightBlue");
+                ReaderMessageButton.Background = Brush.Parse("LightBlue");
             }
         }
         else

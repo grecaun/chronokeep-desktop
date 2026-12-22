@@ -21,6 +21,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Fonts;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Chronokeep.Agents;
 using Chronokeep.Helpers;
@@ -77,6 +78,7 @@ namespace Chronokeep
         public override void OnFrameworkInitializationCompleted()
         {
             KeepRunningAfterUiErrors();
+            KeepAccentBright(this);
             if (OperatingSystem.IsMacOS())
             {
                 MacDockIcon.Set();
@@ -108,6 +110,25 @@ namespace Chronokeep
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>
+        /// Fluent 2 fills switches, sliders and so on with a lightened accent color when it's dark. This has it use the
+        /// accent color picked on the computer instead, as it was before. The light theme doesn't use these.
+        /// </summary>
+        internal static void KeepAccentBright(Application app)
+        {
+            if (app.PlatformSettings is { } settings)
+            {
+                Use(settings.GetColorValues());
+                settings.ColorValuesChanged += (_, colors) => Use(colors);
+            }
+
+            void Use(PlatformColorValues colors)
+            {
+                app.Resources["SystemAccentColorLight2"] = colors.AccentColor1;
+                app.Resources["SystemAccentColorLight3"] = colors.AccentColor1;
+            }
         }
 
         /// <summary>
