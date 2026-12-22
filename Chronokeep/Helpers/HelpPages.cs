@@ -33,6 +33,9 @@ namespace Chronokeep.Helpers
         /// <summary>The page on connecting AI agents and what they can see.</summary>
         internal const string Agents = "agents.html";
 
+        /// <summary>The page on segments and drawing courses.</summary>
+        internal const string Segments = "segments.html";
+
         /// <summary>Opens a page. Tests replace it so nothing opens.</summary>
         internal static Action<Uri> Open { get; set; } = OpenInBrowser;
 

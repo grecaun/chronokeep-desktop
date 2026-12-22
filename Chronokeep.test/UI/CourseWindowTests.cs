@@ -77,12 +77,48 @@ namespace Chronokeep.Test.UI
             Assert.Empty(SavedDb.GetCourses(e.Identifier));
         }
 
+        [AvaloniaTheory]
+        [InlineData(5, Constants.Distances.KILOMETERS, "Drawn: 0.00 / 5 km (0.00 mi)")]
+        [InlineData(13.1, Constants.Distances.MILES, "Drawn: 0.00 / 13.1 mi (0.00 km)")]
+        [InlineData(400, Constants.Distances.METERS, "Drawn: 0 / 400 m (0.00 km)")]
+        [InlineData(0, Constants.Distances.MILES, "Drawn: 0.00 mi (0.00 km)")]
+        public void The_length_is_out_of_the_distances_own_in_the_same_unit(double value, int unit, string expected)
+        {
+            Distance d = SeedEvent().Distance;
+            d.DistanceValue = value;
+            d.DistanceUnit = unit;
+
+            Assert.Equal(expected, OpenCourse(d).FindControl<TextBlock>("LengthText")!.Text);
+        }
+
+        [AvaloniaFact]
+        public void Help_shows_tips_and_opens_the_help_page()
+        {
+            CourseWindow window = OpenCourse(SeedEvent().Distance);
+            Button help = window.FindControl<Button>("HelpButton")!;
+            window.UpdateLayout();
+            Avalonia.Point at = help.TranslatePoint(new Avalonia.Point(17, 17), window)!.Value;
+            window.MouseMove(at);
+            window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+            Pump();
+            Assert.True(help.Flyout!.IsOpen);
+
+            Button page = window.FindControl<Button>("HelpPageButton")!;
+            page.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            Assert.False(help.Flyout.IsOpen);
+            Uri opened = Assert.Single(OpenedPages);
+            Assert.EndsWith("segments.html", opened.AbsolutePath);
+            Assert.True(File.Exists(opened.LocalPath));
+        }
+
         [AvaloniaFact]
         public void Hill_shading_is_off_until_its_turned_on_and_brings_its_credit()
         {
             CourseWindow window = OpenCourse(SeedEvent().Distance);
             Control credit = window.FindControl<Control>("ShadingCredit")!;
-            CheckBox shading = window.FindControl<CheckBox>("ShadingBox")!;
+            ToggleSwitch shading = window.FindControl<ToggleSwitch>("ShadingBox")!;
             MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
             int layers = map.Children.Count;
             Assert.Equal((false, false), (shading.IsChecked!.Value, credit.IsVisible));
@@ -101,7 +137,8 @@ namespace Chronokeep.Test.UI
 
             CourseWindow window = OpenCourse(d);
 
-            Assert.Contains("couldn't be read", window.FindControl<TextBlock>("StatusText")!.Text);
+            Assert.Contains("couldn't be read", window.FindControl<TextBlock>("MessageText")!.Text);
+            Assert.True(window.FindControl<Control>("MessagePanel")!.IsVisible);
             Assert.Empty(window.Route.Points);
         }
 
@@ -133,7 +170,12 @@ namespace Chronokeep.Test.UI
             window.ChangeSegment(0, (pins, pin) => pins.Put(pin, 1000));
             Assert.True(toggle.IsChecked);
             Assert.StartsWith("0.62 mi", Assert.Single(Shown()).DistanceText);
-            Assert.Contains("1 segment isn't on the course", window.FindControl<TextBlock>("StatusText")!.Text);
+            Assert.Contains("1 segment isn't on the course", window.FindControl<TextBlock>("MessageText")!.Text);
+            // It's only over the map while there's something to say.
+            toggle.IsChecked = false;
+            Assert.False(window.FindControl<Control>("MessagePanel")!.IsVisible);
+            toggle.IsChecked = true;
+            Assert.True(window.FindControl<Control>("MessagePanel")!.IsVisible);
             Assert.Contains("more than 0", window.SetDistance(0, "0"));
             Assert.Equal("", window.SetDistance(0, "0.7"));
             Assert.Equal("0.70 mi (set by hand)", Assert.Single(Shown()).DistanceText);

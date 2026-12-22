@@ -46,7 +46,6 @@ namespace Chronokeep.UI.Courses;
 /// </summary>
 public partial class CourseWindow : ChronokeepWindow
 {
-    private const string INSTRUCTIONS = "Click the map to start the course. Drag a point to move it, and right-click a point or the line for more.";
     // How much space is left on each side of a course that's fitted in view, as a part of its size.
     private const double FIT_MARGIN = 0.1;
     private static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
@@ -94,7 +93,7 @@ public partial class CourseWindow : ChronokeepWindow
         this.saveDistances = saveDistances;
         route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit));
         AddSegments(segments ?? []);
-        CourseTitle.Text = $"{distance.Name} Course";
+        CourseTitle.Text = distance.Name;
 
         VectorTileSource tiles = new(data);
         CourseMap.MapLayer = new MapTileLayer { TileSource = tiles, MaxZoomLevel = (int)MapView.MAX_ZOOM };
@@ -207,14 +206,22 @@ public partial class CourseWindow : ChronokeepWindow
             // Leaves space around the course, so none of it is against an edge or under the credits.
             double tall = (north - south) * FIT_MARGIN, wide = (east - west) * FIT_MARGIN;
             // The map can't fit a course in view until it knows how big it is.
-            Opened += (_, _) => CourseMap.ZoomToBounds(new BoundingBox(south - tall, west - wide, north + tall, east + wide));
+            Opened += (_, _) =>
+            {
+                // The controls cover the top of the map and a message can cover the bottom, so the course goes between them.
+                double height = Math.Max(1, CourseMap.Bounds.Height);
+                double top = Math.Min(0.4, Controls.Bounds.Bottom / height);
+                double bottom = MessagePanel.IsVisible ? Math.Min(0.4, (height - MessagePanel.Bounds.Top) / height) : 0;
+                double degrees = (north - south + 2 * tall) / (1 - top - bottom);
+                CourseMap.ZoomToBounds(new BoundingBox(south - tall - degrees * bottom, west - wide, north + tall + degrees * top, east + wide));
+            };
         }
         CourseMap.Center = view.Center;
         CourseMap.ZoomLevel = view.Zoom;
         ShowCourse();
         if (0 < problem.Length)
         {
-            StatusText.Text = problem;
+            ShowMessage(problem);
         }
     }
 
@@ -230,7 +237,7 @@ public partial class CourseWindow : ChronokeepWindow
         }
         busy = true;
         unsaved = true;
-        StatusText.Text = "Loading roads and trails...";
+        LengthText.Text = "Loading roads and trails...";
         SaveButton.IsEnabled = false;
         UndoButton.IsEnabled = false;
         ClearButton.IsEnabled = false;
@@ -290,7 +297,20 @@ public partial class CourseWindow : ChronokeepWindow
         ShowSegments();
         UndoButton.IsEnabled = route.CanUndo;
         ClearButton.IsEnabled = 0 < route.Points.Count;
-        StatusText.Text = 0 < route.Problem.Length ? route.Problem : 0 == route.Points.Count ? INSTRUCTIONS : SegmentsNote();
+        ShowStatus();
+    }
+
+    // Says what went wrong or is missing.
+    private void ShowStatus()
+    {
+        ShowMessage(0 < route.Problem.Length ? route.Problem : SegmentsNote());
+    }
+
+    // Shows a message over the map.
+    private void ShowMessage(string message)
+    {
+        MessageText.Text = message;
+        MessagePanel.IsVisible = 0 < message.Length;
     }
 
     // Puts the segments where they are on the line now.
@@ -325,7 +345,7 @@ public partial class CourseWindow : ChronokeepWindow
                 output.Add("The course isn't close to the distance's length, so segments are measured along the line as it's drawn.");
             }
         }
-        return string.Join(" ", output);
+        return string.Join("\n", output);
     }
 
     private static string SegmentName(Segment segment)
@@ -344,13 +364,16 @@ public partial class CourseWindow : ChronokeepWindow
     {
         RouteLine.Locations = route.Line();
         double meters = route.LengthMeters();
-        double miles = meters / Constants.Distances.Meters(Constants.Distances.MILES);
-        double kilometers = meters / Constants.Distances.Meters(Constants.Distances.KILOMETERS);
-        string length = $"Drawn: {miles:0.00} mi ({kilometers:0.00} km)";
-        if (0 < distance.DistanceValue && Constants.Distances.UNKNOWN != distance.DistanceUnit)
+        int official = 0 < distance.DistanceValue ? distance.DistanceUnit : Constants.Distances.UNKNOWN;
+        // How much is drawn out of how much there should be, in the distance's unit, then what's drawn in the other one.
+        int unit = Constants.Distances.UNKNOWN == official ? Constants.Distances.MILES : official;
+        int other = Constants.Distances.KILOMETERS == unit ? Constants.Distances.MILES : Constants.Distances.KILOMETERS;
+        string length = $"Drawn: {(meters / Constants.Distances.Meters(unit)).ToString(1000 <= Constants.Distances.Meters(unit) ? "0.00" : "0")}";
+        if (Constants.Distances.UNKNOWN != official)
         {
-            length += $"\nDistance: {distance.DistanceValue:0.##} {Constants.Distances.DistanceString(distance.DistanceUnit)}";
+            length += $" / {distance.DistanceValue:0.##}";
         }
+        length += $" {Constants.Distances.Abbreviation(unit)} ({meters / Constants.Distances.Meters(other):0.00} {Constants.Distances.Abbreviation(other)})";
         LengthText.Text = length;
     }
 
@@ -698,6 +721,12 @@ public partial class CourseWindow : ChronokeepWindow
         return output;
     }
 
+    private void HelpPage_Click(object? sender, RoutedEventArgs e)
+    {
+        HelpButton.Flyout?.Hide();
+        HelpPages.OpenPage(HelpPages.Segments);
+    }
+
     private void Undo_Click(object? sender, RoutedEventArgs e)
     {
         Undo();
@@ -725,10 +754,7 @@ public partial class CourseWindow : ChronokeepWindow
     private void Segments_Changed(object? sender, RoutedEventArgs e)
     {
         ShowSegments();
-        if (0 == route.Problem.Length && 0 < route.Points.Count)
-        {
-            StatusText.Text = SegmentsNote();
-        }
+        ShowStatus();
     }
 
     private void Shading_Changed(object? sender, RoutedEventArgs e)

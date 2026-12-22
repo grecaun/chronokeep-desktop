@@ -31,12 +31,24 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         Title="Course"
         Width="1100"
         Height="750"
-        MinWidth="1000"
+        MinWidth="720"
         MinHeight="450"
         KeyDown="Window_KeyDown"
         Closing="Window_Closing"
         >
     <Window.Styles>
+        <!-- Behind what's drawn over the map. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BackgroundBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Opacity" Value="0.93"/>
+        </Style>
+        <Style Selector="StackPanel.tips > TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
         <Style Selector="HyperlinkButton.credit">
             <Setter Property="Padding" Value="3,0"/>
             <Setter Property="MinHeight" Value="0"/>
@@ -49,7 +61,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Foreground" Value="#1F5FA8"/>
         </Style>
     </Window.Styles>
-    <Grid RowDefinitions="auto,auto,*,auto">
+    <Grid RowDefinitions="auto,*,auto">
         <Border Grid.Row="0"
                 Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar"
@@ -72,51 +84,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </StackPanel>
             </DockPanel>
         </Border>
-        <DockPanel Grid.Row="1" Margin="10,8">
-            <TextBlock Name="CourseTitle"
-                       DockPanel.Dock="Left"
-                       FontSize="20"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       MaxWidth="230"
-                       Margin="0,0,20,0"/>
-            <TextBlock Name="LengthText"
-                       DockPanel.Dock="Right"
-                       FontSize="12"
-                       TextAlignment="Right"
-                       VerticalAlignment="Center"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <ToggleButton Name="DrawToggle"
-                              Content="Draw"
-                              IsChecked="True"
-                              ToolTip.Tip="Click the map to add points to the end of the course. Turn it off to only look around."
-                              VerticalAlignment="Center"/>
-                <CheckBox Name="SnapBox"
-                          Content="Follow Roads and Trails"
-                          IsChecked="True"
-                          ToolTip.Tip="Hold Shift while clicking to go straight to one point."
-                          VerticalAlignment="Center"/>
-                <Button Name="UndoButton"
-                        Content="Undo"
-                        Click="Undo_Click"
-                        VerticalAlignment="Center"/>
-                <Button Name="ClearButton"
-                        Content="Clear"
-                        Click="Clear_Click"
-                        VerticalAlignment="Center"/>
-                <ToggleButton Name="SegmentsToggle"
-                              Content="Segments"
-                              IsCheckedChanged="Segments_Changed"
-                              ToolTip.ShowOnDisabled="True"
-                              ToolTip.Tip="Show the segments on the course. Drag one to move it, and right-click it to set its distance."
-                              VerticalAlignment="Center"/>
-                <CheckBox Name="ShadingBox"
-                          Content="Hill Shading"
-                          IsCheckedChanged="Shading_Changed"
-                          VerticalAlignment="Center"/>
-            </StackPanel>
-        </DockPanel>
-        <Panel Grid.Row="2" ClipToBounds="True">
+        <Panel Grid.Row="1" ClipToBounds="True">
             <map:Map Name="CourseMap" MinZoomLevel="1" MaxZoomLevel="19">
                 <maps:LabelLayer Name="Labels"/>
                 <map:MapPolyline Name="RouteLine"
@@ -126,6 +94,59 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                  StrokeLineCap="Round"
                                  Cursor="Hand"/>
             </map:Map>
+            <!-- What's being drawn and how, over the top of the map. -->
+            <Panel Name="Controls"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Margin="10">
+                <Border Classes="card"/>
+                <StackPanel Margin="16,8" Spacing="4">
+                    <TextBlock Name="CourseTitle"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Spacing="18">
+                        <ToggleSwitch Name="DrawToggle"
+                                      OnContent="Draw"
+                                      OffContent="Draw"
+                                      IsChecked="True"
+                                      ToolTip.Tip="Click the map to add points to the end of the course. Turn it off to only look around."/>
+                        <ToggleSwitch Name="SnapBox"
+                                      OnContent="Follow Roads and Trails"
+                                      OffContent="Follow Roads and Trails"
+                                      IsChecked="True"
+                                      ToolTip.Tip="Hold Shift while clicking to go straight to one point."/>
+                        <ToggleSwitch Name="SegmentsToggle"
+                                      OnContent="Segments"
+                                      OffContent="Segments"
+                                      IsCheckedChanged="Segments_Changed"
+                                      ToolTip.ShowOnDisabled="True"
+                                      ToolTip.Tip="Show the segments on the course. Drag one to move it, and right-click it to set its distance."/>
+                        <ToggleSwitch Name="ShadingBox"
+                                      OnContent="Hill Shading"
+                                      OffContent="Hill Shading"
+                                      IsCheckedChanged="Shading_Changed"
+                                      ToolTip.Tip="Shade the map to show hills and valleys."/>
+                    </StackPanel>
+                </StackPanel>
+            </Panel>
+            <!-- Anything about the course that needs looking at. Clicks go through it to the map. -->
+            <Panel Name="MessagePanel"
+                   IsVisible="False"
+                   IsHitTestVisible="False"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Bottom"
+                   Margin="10,10,10,28">
+                <Border Classes="card"/>
+                <TextBlock Name="MessageText"
+                           Margin="16,8"
+                           FontSize="14"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
+            </Panel>
             <Border HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
                     Background="#CCFFFFFF"
@@ -142,24 +163,72 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 </StackPanel>
             </Border>
         </Panel>
-        <DockPanel Grid.Row="3" Margin="10,8">
+        <DockPanel Grid.Row="2" Margin="10,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <Button Name="HelpButton"
+                        Height="35"
+                        Width="35"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Help"
+                        ToolTip.Tip="How to draw a course">
+                    <PathIcon Data="{StaticResource question_circle_regular}" Width="16" Height="16"/>
+                    <Button.Flyout>
+                        <Flyout Placement="Top">
+                            <StackPanel Name="HelpTips" Classes="tips" Spacing="8" Width="320">
+                                <TextBlock Text="Click the map to add to the end of the course."/>
+                                <TextBlock Text="Hold Shift while clicking to go straight to a point instead of following roads."/>
+                                <TextBlock Text="Drag a point or a segment to move it."/>
+                                <TextBlock Text="Right-click a point or the line to add, delete, or change parts of the course, or to put a segment there."/>
+                                <TextBlock Text="Right-click a segment to set its distance."/>
+                                <TextBlock Text="Turn off Draw to look around without adding points."/>
+                                <Button Name="HelpPageButton"
+                                        Content="Open Help Page"
+                                        Click="HelpPage_Click"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Name="UndoButton"
+                        Click="Undo_Click"
+                        Height="35"
+                        Width="35"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Undo"
+                        ToolTip.Tip="Undo the last change">
+                    <PathIcon Data="{StaticResource arrow_undo_regular}" Width="16" Height="16"/>
+                </Button>
+                <Button Name="ClearButton"
+                        Click="Clear_Click"
+                        Height="35"
+                        Width="35"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Clear"
+                        ToolTip.Tip="Clear the whole course">
+                    <PathIcon Data="{StaticResource delete_16_regular}" Width="16" Height="16"/>
+                </Button>
                 <Button Name="SaveButton"
                         Content="Save"
                         Click="Save_Click"
                         Height="35"
-                        Width="120"/>
+                        Width="90"/>
                 <Button Name="CancelButton"
                         Content="Cancel"
                         Click="OnClose"
                         Height="35"
-                        Width="120"/>
+                        Width="90"/>
             </StackPanel>
-            <TextBlock Name="StatusText"
+            <TextBlock Name="LengthText"
                        FontSize="14"
                        VerticalAlignment="Center"
-                       TextWrapping="Wrap"
-                       Margin="0,0,10,0"/>
+                       Margin="0,0,16,0"/>
         </DockPanel>
     </Grid>
 </Window>
