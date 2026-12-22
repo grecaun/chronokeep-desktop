@@ -135,9 +135,9 @@ namespace Chronokeep.Test.UI
         public async Task Manual_upload_shows_how_many_results_have_gone()
         {
             using Network.FakeApiServer server = new();
-            // The distance has a certification, so it goes up before the results do.
-            server.Responder = request => (System.Net.HttpStatusCode.OK, request.Path == "distances/add"
-                ? $$"""{"distances":{{System.Text.Json.JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").GetRawText()}}}"""
+            // The distance goes up before the results do.
+            server.Responder = request => (System.Net.HttpStatusCode.OK, request.Path == "courses/add"
+                ? ""
                 : $$"""{"count":{{System.Text.Json.JsonDocument.Parse(request.Body).RootElement.GetProperty("results").GetArrayLength()}}}""");
             Event theEvent = AddEvent(makeCurrent: true);
             Db.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "XYZ");

@@ -1205,6 +1205,109 @@ namespace Chronokeep.Network.API
             throw new ApiException(content);
         }
 
+        // What the API says when the event or year doesn't exist.
+        private const string EVENT_NOT_FOUND = "Event/Year Not Found";
+
+        /// <summary>
+        /// Sends an event's distances, segments and courses, which replace all the ones the API has for it.
+        /// </summary>
+        /// <returns>False if the API is too old to have this, in which case nothing was done.</returns>
+        /// <exception cref="ApiException">The API didn't do it.</exception>
+        public static async Task<bool> AddCourses(ApiObject api, AddCoursesRequest courses)
+        {
+            string content;
+            Log.D("Network.API.APIHandlers", "Adding Courses.");
+            try
+            {
+                // Courses can be large, so they get longer to go up than most requests.
+                using HttpClient client = NewHttpClient(TimeSpan.FromSeconds(30));
+                HttpRequestMessage request = new()
+                {
+                    Method = HttpMethod.Post,
+                    RequestUri = new Uri($"{api.Url}courses/add"),
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(courses),
+                        Encoding.UTF8,
+                        "application/json"
+                        )
+                };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", api.AuthToken);
+                HttpResponseMessage response = await client.SendAsync(request);
+                if (response.StatusCode == System.Net.HttpStatusCode.OK)
+                {
+                    Log.D("Network.API.APIHandlers", "Status code ok.");
+                    return true;
+                }
+                Log.D("Network.API.APIHandlers", "Status code not ok.");
+                string errjson = await response.Content.ReadAsStringAsync();
+                // Not finding the event is also a 404, and says so.
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound && !errjson.Contains(EVENT_NOT_FOUND))
+                {
+                    return false;
+                }
+                ErrorResponse errresult = JsonSerializer.Deserialize<ErrorResponse>(errjson)!;
+                content = errresult.Message;
+            }
+            catch (Exception ex)
+            {
+                Log.D("Network.API.APIHandlers", "Exception thrown.");
+                throw new ApiException($"Exception thrown adding courses: {ex.Message}");
+            }
+            throw new ApiException(content);
+        }
+
+        /// <summary>
+        /// Removes an event's distances, segments and courses from the API.
+        /// </summary>
+        /// <returns>False if the API is too old to have this, in which case nothing was done.</returns>
+        /// <exception cref="ApiException">The API didn't do it.</exception>
+        public static async Task<bool> DeleteCourses(ApiObject api, string slug, string year)
+        {
+            string content;
+            Log.D("Network.API.APIHandlers", "Deleting Courses.");
+            try
+            {
+                // Courses can be large, so they get longer to go up than most requests.
+                using HttpClient client = NewHttpClient(TimeSpan.FromSeconds(30));
+                HttpRequestMessage request = new()
+                {
+                    Method = HttpMethod.Delete,
+                    RequestUri = new Uri($"{api.Url}courses/delete"),
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(new DeleteCoursesRequest
+                        {
+                            Slug = slug,
+                            Year = year,
+                        }),
+                        Encoding.UTF8,
+                        "application/json"
+                        )
+                };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", api.AuthToken);
+                HttpResponseMessage response = await client.SendAsync(request);
+                if (response.StatusCode == System.Net.HttpStatusCode.OK)
+                {
+                    Log.D("Network.API.APIHandlers", "Status code ok.");
+                    return true;
+                }
+                Log.D("Network.API.APIHandlers", "Status code not ok.");
+                string errjson = await response.Content.ReadAsStringAsync();
+                // Not finding the event is also a 404, and says so.
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound && !errjson.Contains(EVENT_NOT_FOUND))
+                {
+                    return false;
+                }
+                ErrorResponse errresult = JsonSerializer.Deserialize<ErrorResponse>(errjson)!;
+                content = errresult.Message;
+            }
+            catch (Exception ex)
+            {
+                Log.D("Network.API.APIHandlers", "Exception thrown.");
+                throw new ApiException($"Exception thrown deleting courses: {ex.Message}");
+            }
+            throw new ApiException(content);
+        }
+
         public static async Task<GetSmsSubscriptionsResponse> GetSmsSubscriptions(ApiObject api, string slug, string year)
         {
             string content;

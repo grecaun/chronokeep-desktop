@@ -122,9 +122,9 @@ namespace Chronokeep.Test.Network
             List<TimeResult> one = Store.GetTimingResults(ev.Identifier);
             ApiObject api = new(1, Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "", "t", "");
             await ApiController.UploadResults(one, api, ["a", "b"], Store, null, null, ev);
-            Assert.Equal(expected, server.Requests.Count);
+            Assert.Equal(expected, server.Requests.Count(r => r.Path == "results/add"));
             await ApiController.UploadResults([.. Enumerable.Repeat(one[0], TC.API_LOOP_COUNT)], api, ["a", "b"], Store, null, null, ev);
-            Assert.Equal(expected * 2, server.Requests.Count);
+            Assert.Equal(expected * 2, server.Requests.Count(r => r.Path == "results/add"));
         }
 
         [Fact]

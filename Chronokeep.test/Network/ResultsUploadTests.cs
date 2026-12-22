@@ -27,8 +27,8 @@ namespace Chronokeep.Test.Network
             server.Responder = Accept;
         }
 
-        private static (HttpStatusCode, string) Accept(FakeApiServer.Request request) => request.Path == "distances/add"
-            ? (HttpStatusCode.OK, $"{{\"distances\":{JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").GetRawText()}}}")
+        private static (HttpStatusCode, string) Accept(FakeApiServer.Request request) => request.Path == "courses/add"
+            ? (HttpStatusCode.OK, "")
             : (HttpStatusCode.OK, $"{{\"count\":{SentCount(request)}}}");
 
         public override void Dispose()
@@ -73,7 +73,10 @@ namespace Chronokeep.Test.Network
         private Task Upload() => ApiController.UploadResults(
             Db.GetNonUploadedResults(theEvent.Identifier), api, ["race", "2026"], Db, null, null, theEvent);
 
-        private List<string> SentBibs() => [.. server.Requests.Where(r => r.Path == "results/add").SelectMany(r =>
+        // The distances go up before the results.
+        private List<FakeApiServer.Request> ResultRequests() => [.. server.Requests.Where(r => r.Path == "results/add")];
+
+        private List<string> SentBibs() => [.. ResultRequests().SelectMany(r =>
             JsonDocument.Parse(r.Body).RootElement.GetProperty("results").EnumerateArray().Select(x => x.GetProperty("bib").GetString()!))];
 
         [Fact]
@@ -84,8 +87,7 @@ namespace Chronokeep.Test.Network
 
             await Upload();
 
-            Assert.Equal([20, 20, 5], server.Requests.Select(SentCount));
-            Assert.All(server.Requests, r => Assert.Equal("results/add", r.Path));
+            Assert.Equal([20, 20, 5], ResultRequests().Select(SentCount));
             Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
         }
 
@@ -106,7 +108,7 @@ namespace Chronokeep.Test.Network
 
             await Upload();
 
-            Assert.Single(server.Requests);
+            Assert.Single(ResultRequests());
             Assert.Equal(count, Db.GetNonUploadedResults(theEvent.Identifier).Count);
         }
 
@@ -187,9 +189,9 @@ namespace Chronokeep.Test.Network
             Setup();
             Finishers(Distance("5K"), 25);
             int calls = 0;
-            server.Responder = request => ++calls == 2
+            server.Responder = request => request.Path == "results/add" && ++calls == 2
                 ? (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")
-                : (HttpStatusCode.OK, $"{{\"count\":{SentCount(request)}}}");
+                : Accept(request);
 
             await Upload();
 
@@ -264,7 +266,7 @@ namespace Chronokeep.Test.Network
 
             await Upload();
 
-            Assert.Empty(server.Requests);
+            Assert.Empty(ResultRequests());
         }
 
         [Fact]
@@ -291,12 +293,12 @@ namespace Chronokeep.Test.Network
 
             await Upload();
 
-            var result = JsonDocument.Parse(server.Single().Body).RootElement.GetProperty("results")[0];
+            var result = JsonDocument.Parse(Assert.Single(ResultRequests()).Body).RootElement.GetProperty("results")[0];
             DateTime expected = DateTime.Parse(theEvent.Date).AddSeconds(8 * 3600 + 600 + 1500);
             Assert.Equal(expected, DateTime.Parse(result.GetProperty("local_time").GetString()!));
             Assert.Equal("XYZ", result.GetProperty("person_id").GetString()!.Split('-')[1]);
         }
-        private List<FakeApiServer.Request> DistanceRequests() => [.. server.Requests.Where(r => r.Path == "distances/add")];
+        private List<FakeApiServer.Request> DistanceRequests() => [.. server.Requests.Where(r => r.Path == "courses/add")];
 
         private static List<(string Name, string Certification)> SentDistances(FakeApiServer.Request request)
             => [.. JsonDocument.Parse(request.Body).RootElement.GetProperty("distances").EnumerateArray()
@@ -316,11 +318,10 @@ namespace Chronokeep.Test.Network
 
             await Upload();
 
-            Assert.Equal("distances/add", server.Requests[0].Path);
-            Assert.Equal([("5K", "WA-1")], SentDistances(Assert.Single(DistanceRequests())));
+            Assert.Equal("courses/add", server.Requests[0].Path);
+            Assert.Equal([("5K", "WA-1"), ("Fun Run", "")], SentDistances(Assert.Single(DistanceRequests())));
             server.Requests.Clear();
-            Finishers(Distance("10K"), 1);
-            await Upload();
+            await CourseUpload.SendChanged(api, ["race", "2026"], Db, theEvent);
             Assert.Empty(DistanceRequests());
         }
 
@@ -335,7 +336,7 @@ namespace Chronokeep.Test.Network
 
             fiveK.Certification = "WA-2";
             Db.UpdateDistance(fiveK);
-            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+            await CourseUpload.SendChanged(api, ["race", "2026"], Db, theEvent);
 
             Assert.Equal([("5K", "WA-2")], SentDistances(Assert.Single(DistanceRequests())));
         }
@@ -355,8 +356,6 @@ namespace Chronokeep.Test.Network
             await Upload();
 
             Assert.Equal(new Dictionary<string, string> { ["1"] = "time", ["2"] = "distance", ["3"] = "time" }, SentDistanceTypes());
-            // Distances without a certification aren't sent; the results say how they're scored.
-            Assert.Empty(DistanceRequests());
         }
 
         [Fact]
@@ -375,7 +374,7 @@ namespace Chronokeep.Test.Network
         {
             Setup();
             Finishers(Distance("5K", certification: "WA-1"), 2);
-            server.Responder = request => request.Path == "distances/add"
+            server.Responder = request => request.Path == "courses/add"
                 ? (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")
                 : Accept(request);
 
@@ -384,7 +383,7 @@ namespace Chronokeep.Test.Network
 
             server.Responder = Accept;
             server.Requests.Clear();
-            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+            await CourseUpload.SendChanged(api, ["race", "2026"], Db, theEvent);
             Assert.Single(DistanceRequests());
         }
 
@@ -396,8 +395,8 @@ namespace Chronokeep.Test.Network
             await Upload();
             server.Requests.Clear();
 
-            ApiController.ForgetSentDistances(api, ["race", "2026"]);
-            await ApiController.SendChangedDistances(api, ["race", "2026"], Db, theEvent);
+            CourseUpload.Forget(api, ["race", "2026"]);
+            await CourseUpload.SendChanged(api, ["race", "2026"], Db, theEvent);
 
             Assert.Single(DistanceRequests());
         }

@@ -237,5 +237,28 @@ namespace Chronokeep.Objects.ChronoKeepAPI
         [JsonPropertyName("year")]
         public string Year { get; set; } = "";
     }
+
+    // Course requests
+    public class AddCoursesRequest
+    {
+        [JsonPropertyName("slug")]
+        public string Slug { get; set; } = "";
+        [JsonPropertyName("year")]
+        public string Year { get; set; } = "";
+        [JsonPropertyName("distances")]
+        public List<ApiDistance> Distances { get; init; } = [];
+        [JsonPropertyName("segments")]
+        public List<ApiSegment> Segments { get; init; } = [];
+        [JsonPropertyName("courses")]
+        public List<ApiCourse> Courses { get; init; } = [];
+    }
+
+    public class DeleteCoursesRequest
+    {
+        [JsonPropertyName("slug")]
+        public string Slug { get; set; } = "";
+        [JsonPropertyName("year")]
+        public string Year { get; set; } = "";
+    }
 }
 

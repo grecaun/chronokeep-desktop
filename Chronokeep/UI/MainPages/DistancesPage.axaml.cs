@@ -295,9 +295,7 @@ public partial class DistancesPage : UserControl, IMainPage
             // Delete old information from the API
             try
             {
-                await ApiHandlers.DeleteDistances(api, eventIds[0], eventIds[1]);
-                // They're gone from the website, so the next upload sends them again.
-                ApiController.ForgetSentDistances(api, eventIds);
+                await CourseUpload.Delete(api, eventIds);
             }
             catch (ApiException ex)
             {
@@ -335,12 +333,12 @@ public partial class DistancesPage : UserControl, IMainPage
             // Save distances displayed
             UpdateDatabase();
             UpdateView();
-            // Get Distances and Locations to get their names
+            // Segments and courses go up with them
             try
             {
-                if (await ApiController.SendDistances(api, eventIds, database, theEvent, true) is (int sent, int taken) && sent != taken)
+                if (!await CourseUpload.Send(api, eventIds, database, theEvent))
                 {
-                    DialogBox.AsyncShow("Error uploading distances. Uploaded count doesn't match.");
+                    DialogBox.AsyncShow("This results API doesn't take courses yet. The distances and segments were uploaded without them.");
                 }
             }
             catch (ApiException ex)

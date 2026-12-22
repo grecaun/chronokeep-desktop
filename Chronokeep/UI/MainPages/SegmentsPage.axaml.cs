@@ -29,6 +29,7 @@ using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
 using Chronokeep.Timing;
+using Chronokeep.Timing.API;
 using Chronokeep.UI.Courses;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
@@ -687,80 +688,12 @@ public partial class SegmentsPage : UserControl, IMainPage
             // Save segments displayed
             UpdateDatabase();
             UpdateSegments();
-            // Get Distances and Locations to get their names
-            Dictionary<int, Distance> iDistances = [];
-            foreach (Distance d in database.GetDistances(theEvent.Identifier))
-            {
-                iDistances.Add(d.Identifier, d);
-            }
-            Dictionary<int, TimingLocation> iLocations = [];
-            foreach (TimingLocation l in database.GetTimingLocations(theEvent.Identifier))
-            {
-                iLocations.Add(l.Identifier, l);
-            }
-            iLocations.Add(Constants.Timing.LOCATION_ANNOUNCER, new TimingLocation(Constants.Timing.LOCATION_ANNOUNCER, theEvent.Identifier, "Announcer", 0, 0));
-            iLocations.Add(Constants.Timing.LOCATION_FINISH, new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Finish", 0, 0));
-            iLocations.Add(Constants.Timing.LOCATION_START, new TimingLocation(Constants.Timing.LOCATION_START, theEvent.Identifier, "Start", 0, 0));
-            Dictionary<int, string> distanceUnits = new()
-            {
-                { Constants.Distances.FEET, "ft" },
-                { Constants.Distances.KILOMETERS, "km" },
-                { Constants.Distances.METERS, "m" },
-                { Constants.Distances.YARDS, "yd" },
-                { Constants.Distances.MILES, "mi" }
-            };
-            // Convert Segments to APISegments
-            List<ApiSegment> segments = [];
-            List<Segment> written = [];
-            foreach (List<Segment> course in CourseLayout.Course(theEvent, database.GetSegments(theEvent.Identifier), database.GetDistances(theEvent.Identifier)).Values)
-            {
-                written.AddRange(course);
-            }
-            foreach (Segment seg in written)
-            {
-                if (seg.LoopNumber > 0)
-                {
-                    seg.Name = $"{seg.Name} {seg.LoopNumber}";
-                }
-                if (!iLocations.TryGetValue(seg.LocationId, out TimingLocation? segmentLocation)) continue;
-                if (!iDistances.TryGetValue(seg.DistanceId, out Distance? segmentDistance)) continue;
-                segments.Add(new ApiSegment
-                {
-                    Location = segmentLocation.Name,
-                    DistanceName = segmentDistance.Name,
-                    Name = seg.Name,
-                    DistanceValue = seg.CumulativeDistance,
-                    DistanceUnit = distanceUnits.GetValueOrDefault(seg.DistanceUnit, "mi"),
-                    Gps = seg.Gps,
-                    MapLink = seg.MapLink,
-                });
-            }
-            // add finish segments
-            foreach (Distance d in iDistances.Values)
-            {
-                if (Constants.Timing.DISTANCE_NO_LINKED_ID == d.LinkedDistance && distanceUnits.TryGetValue(d.DistanceUnit, out string? oDistUnit))
-                {
-                    segments.Add(new ApiSegment
-                    {
-                        Location = "Finish",
-                        DistanceName = d.Name,
-                        Name = "Finish",
-                        DistanceValue = d.DistanceValue,
-                        DistanceUnit = oDistUnit,
-                        Gps = "",
-                        MapLink = "",
-                    });
-                }
-            }
-            // Remove all segments without a distance value set.
-            segments.RemoveAll(x => x.DistanceValue <= 0);
-            Log.D("UI.MainPages.SegmentsPage", $"Attempting to upload {segments.Count} segments.");
+            // Distances and courses go up with them
             try
             {
-                AddSegmentsResponse response = await ApiHandlers.AddSegments(api, eventIds[0], eventIds[1], segments);
-                if (response.Segments.Count != segments.Count)
+                if (!await CourseUpload.Send(api, eventIds, database, theEvent))
                 {
-                    DialogBox.AsyncShow("Error uploading segments. Uploaded count doesn't match.");
+                    DialogBox.AsyncShow("This results API doesn't take courses yet. The distances and segments were uploaded without them.");
                 }
             }
             catch (ApiException ex)
@@ -802,7 +735,7 @@ public partial class SegmentsPage : UserControl, IMainPage
             // Delete old information from the API
             try
             {
-                await ApiHandlers.DeleteSegments(api, eventIds[0], eventIds[1]);
+                await CourseUpload.Delete(api, eventIds);
             }
             catch (ApiException ex)
             {

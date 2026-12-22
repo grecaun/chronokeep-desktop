@@ -26,6 +26,10 @@ namespace Chronokeep.Objects.ChronoKeepAPI
         public string Name { get; set; } = "";
         [JsonPropertyName("certification")]
         public string Certification { get; set; } = "";
+        [JsonPropertyName("distance_value")]
+        public double DistanceValue { get; init; }
+        [JsonPropertyName("distance_unit")]
+        public string DistanceUnit { get; init; } = "";
     }
 }
 
