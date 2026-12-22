@@ -34,6 +34,8 @@ namespace Chronokeep.Maps
     {
         // A line further than this from the official distance, as a part of it, is most likely not finished. It's measured as drawn.
         private const double FIT_LIMIT = 0.1;
+        // How far a lap's length that was typed can be from the distance's, as a part of it. Different units don't convert exactly.
+        private const double LAP_LIMIT = 0.01;
         // Closer than this is the same spot.
         private const double SAME_SPOT = 0.01;
 
@@ -56,6 +58,10 @@ namespace Chronokeep.Maps
         private readonly List<CoursePin> drawn = [];
         private readonly List<CoursePin> typed = [];
         private readonly CoursePin? without;
+        // Whether the end of the line is as far into the course as the official distance.
+        private readonly bool endKnown;
+        // How long a lap is, when the drawn one is fitted to it.
+        private readonly double? lapMeters;
 
         /// <summary>The loops on the course, in order.</summary>
         public List<LoopSpan> Loops { get; } = [];
@@ -66,12 +72,22 @@ namespace Chronokeep.Maps
         /// <summary>How long the course is as it's drawn, counting every time through each loop.</summary>
         public double RunMeters { get; }
 
-        /// <summary>Whether distances are fitted to the official one, instead of being measured as drawn.</summary>
+        /// <summary>
+        /// Whether the course matches the official distance, so it's fitted to it instead of being measured as drawn. In a time based
+        /// race with a loop only the loop is, since the distance is how long a lap is.
+        /// </summary>
         public bool Fitted { get; }
+
+        /// <summary>
+        /// How long the part of the course that the distance is the length of is: a lap in a time based race with a loop, and the whole
+        /// course in any other. Null when it isn't known.
+        /// </summary>
+        public double? Measured { get; }
 
         /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
         /// <param name="without">A pin whose distance set by hand is left out.</param>
-        public CourseFit(IReadOnlyList<CoursePin> pins, double lineMeters, double officialMeters, CoursePin? without = null)
+        /// <param name="laps">Whether the official distance is how long a lap is. It's the whole course when there aren't any loops.</param>
+        public CourseFit(IReadOnlyList<CoursePin> pins, double lineMeters, double officialMeters, CoursePin? without = null, bool laps = false)
         {
             this.pins = pins;
             this.lineMeters = lineMeters;
@@ -85,7 +101,7 @@ namespace Chronokeep.Maps
                     drawn.Add(loop);
                     RunMeters += (loop.Times - 1) * (loop.Along - start.Value);
                 }
-                else if (null == loop.Place && 0 < loop.TypedMeters && (null != start || 0 < loop.Segment.CumulativeMeters))
+                else if (null == loop.Place && 0 < loop.TypedMeters && (null != start || (0 < loop.Segment.CumulativeMeters && !pins.Any(x => x.Removed && ReferenceEquals(x.Segment, loop.StartsAt)))))
                 {
                     typed.Add(loop);
                     RunMeters += (loop.Times - 1) * loop.TypedMeters;
@@ -95,7 +111,18 @@ namespace Chronokeep.Maps
                     Unmeasured.Add(loop);
                 }
             }
-            Fitted = 0 < officialMeters && 0 == Unmeasured.Count && Math.Abs(RunMeters - officialMeters) <= officialMeters * FIT_LIMIT;
+            laps = laps && pins.Any(x => x.Segment.IsLoop);
+            CoursePin? lap = laps ? Lap(pins) : null;
+            if (null != lap && 0 < officialMeters)
+            {
+                double drawnMeters = drawn.Contains(lap) ? lap.Along - StartAlong(lap)!.Value : 0;
+                double typedMeters = ByHand(lap) ? lap.ByHand!.Value : typed.Contains(lap) ? lap.TypedMeters : 0;
+                Fitted = 0 < typedMeters
+                    ? SameLap(typedMeters, officialMeters)
+                    : Math.Abs(drawnMeters - officialMeters) <= officialMeters * FIT_LIMIT;
+                lapMeters = Fitted && 0 >= typedMeters && lap != without ? officialMeters : null;
+            }
+            endKnown = !laps && 0 < officialMeters && 0 == Unmeasured.Count && Math.Abs(RunMeters - officialMeters) <= officialMeters * FIT_LIMIT;
 
             foreach (CoursePin pin in pins.Where(x => x is { Segment.IsLoop: false, InLoop: null } && ByHand(x)).OrderBy(x => x.Along))
             {
@@ -105,11 +132,12 @@ namespace Chronokeep.Maps
                     Reach(pin.Along, pin.ByHand);
                 }
             }
-            if (!Fitted || !Reach(lineMeters, officialMeters))
+            if (!endKnown || !Reach(lineMeters, officialMeters))
             {
-                Fitted = false;
+                endKnown = false;
                 Reach(lineMeters, null);
             }
+            Fitted = laps ? Fitted : endKnown;
             // Loops that only have a length go where it says they are.
             foreach (CoursePin loop in typed.OrderBy(x => x.Segment.CumulativeMeters))
             {
@@ -121,6 +149,43 @@ namespace Chronokeep.Maps
                     Loops.Sort((one, two) => one.Once.CompareTo(two.Once));
                 }
             }
+            Measured = laps ? Loops.Find(x => x.Pin == lap)?.Length
+                : 0 == Unmeasured.Count && 0 < lineMeters ? MetersAt(lineMeters)
+                : null;
+        }
+
+        /// <summary>
+        /// Finds the loop that's a lap: the only one at the finish.
+        /// </summary>
+        public static CoursePin? Lap(IEnumerable<CoursePin> pins)
+        {
+            Segment? lap = Lap(pins.Select(x => x.Segment));
+            return null == lap ? null : pins.First(x => ReferenceEquals(x.Segment, lap));
+        }
+
+        /// <summary>
+        /// Finds the loop that's a lap in a time based race: the only one at the finish.
+        /// </summary>
+        public static Segment? Lap(IEnumerable<Segment> segments)
+        {
+            List<Segment> output = [.. segments.Where(x => x.IsLoop && Constants.Timing.LOCATION_FINISH == x.LocationId)];
+            return 1 == output.Count ? output[0] : null;
+        }
+
+        /// <summary>
+        /// Checks if a lap's length that was typed is the same as the distance's.
+        /// </summary>
+        public static bool SameLap(double typedMeters, double officialMeters)
+        {
+            return Math.Abs(typedMeters - officialMeters) <= officialMeters * LAP_LIMIT;
+        }
+
+        // How long a loop is, if it isn't going by how it's drawn.
+        private double? Fixed(CoursePin loop)
+        {
+            return ByHand(loop) ? loop.ByHand
+                : null != lapMeters && loop == Lap(pins) ? lapMeters
+                : null;
         }
 
         private bool ByHand(CoursePin pin)
@@ -146,9 +211,9 @@ namespace Chronokeep.Maps
         private double Known(double from, double to, double fromMeters, double toMeters)
         {
             double output = 0;
-            foreach (CoursePin loop in drawn.Where(x => ByHand(x) && StartAlong(x) >= from - SAME_SPOT && x.Along <= to + SAME_SPOT))
+            foreach (CoursePin loop in drawn.Where(x => null != Fixed(x) && StartAlong(x) >= from - SAME_SPOT && x.Along <= to + SAME_SPOT))
             {
-                output += loop.Times * loop.ByHand!.Value;
+                output += loop.Times * Fixed(loop)!.Value;
             }
             foreach (CoursePin loop in typed.Where(x => x != without))
             {
@@ -178,7 +243,7 @@ namespace Chronokeep.Maps
             double free = to - along;
             foreach (CoursePin loop in inside)
             {
-                free += (loop.Along - StartAlong(loop)!.Value) * (ByHand(loop) ? -1 : loop.Times - 1);
+                free += (loop.Along - StartAlong(loop)!.Value) * (null != Fixed(loop) ? -1 : loop.Times - 1);
             }
             double scale = 1;
             if (null != meters)
@@ -206,7 +271,7 @@ namespace Chronokeep.Maps
                 double start = StartAlong(loop)!.Value;
                 once += (start - along) * scale;
                 Knot(start, once);
-                double length = ByHand(loop) ? loop.ByHand!.Value : (loop.Along - start) * scale;
+                double length = Fixed(loop) ?? (loop.Along - start) * scale;
                 Loops.Add(new LoopSpan(loop, once, length));
                 double before = 0;
                 foreach (CoursePin point in pins.Where(x => ReferenceEquals(x.InLoop, loop.Segment) && ByHand(x)).OrderBy(x => x.Along))
@@ -311,7 +376,7 @@ namespace Chronokeep.Maps
                 double most = others.Where(x => x.Along > along).Select(x => x.ByHand!.Value).DefaultIfEmpty(double.MaxValue).Min();
                 LoopSpan? loop = Loops.Find(x => ReferenceEquals(x.Pin.Segment, pin.InLoop));
                 // A loop that's measured as it's drawn doesn't say how long it really is.
-                return (least, null != loop && (Fitted || null != loop.Pin.ByHand) ? Math.Min(most, loop.Length) : most);
+                return (least, null != loop && (endKnown || null != Fixed(loop.Pin)) ? Math.Min(most, loop.Length) : most);
             }
             double at = pin.Segment.IsLoop ? StartAlong(pin) ?? 0 : along;
             int before = Math.Max(0, anchors.FindLastIndex(x => x.Along <= at + (pin.Segment.IsLoop ? SAME_SPOT : 0)));
@@ -319,13 +384,13 @@ namespace Chronokeep.Maps
             (double from, double fromMeters) = anchors[before];
             (double to, double toMeters) = anchors[before + 1];
             // An unfinished line's end doesn't say how far the course goes.
-            bool open = !Fitted && before + 2 == anchors.Count;
+            bool open = !endKnown && before + 2 == anchors.Count;
             if (pin.Segment.IsLoop)
             {
                 double inside = pins.Where(x => ReferenceEquals(x.InLoop, pin.Segment) && ByHand(x)).Select(x => x.ByHand!.Value).DefaultIfEmpty(0).Max();
                 double most = (toMeters - fromMeters - Known(from, to, fromMeters, toMeters)) / pin.Times;
                 // Its laps can only fill everything between when there isn't anything else there.
-                double rest = to - from - drawn.Where(x => (x == pin || ByHand(x)) && StartAlong(x) >= from - SAME_SPOT && x.Along <= to + SAME_SPOT).Sum(x => x.Along - StartAlong(x)!.Value);
+                double rest = to - from - drawn.Where(x => (x == pin || null != Fixed(x)) && StartAlong(x) >= from - SAME_SPOT && x.Along <= to + SAME_SPOT).Sum(x => x.Along - StartAlong(x)!.Value);
                 return (inside, open ? double.MaxValue : most + (rest <= SAME_SPOT ? SAME_SPOT / pin.Times : -SAME_SPOT));
             }
             double here = MetersAt(along);

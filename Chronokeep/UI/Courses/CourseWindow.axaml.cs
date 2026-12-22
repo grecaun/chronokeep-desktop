@@ -51,6 +51,10 @@ public partial class CourseWindow : ChronokeepWindow
     // How much space is left on each side of a course that's fitted in view, as a part of its size.
     private const double FIT_MARGIN = 0.1;
     private static readonly IBrush LOOP_COLOR = new SolidColorBrush(Color.FromRgb(0x8a, 0x3c, 0xc4));
+    // How well segments can be seen while something else is being moved.
+    private const double FAINT = 0.35;
+    // How close to a point or the line a click past the segments has to be.
+    private const double CLOSE_PIXELS = 12;
     // Segments closer together than this have their labels stacked.
     private const double SAME_SPOT_METERS = 15;
     private static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
@@ -58,6 +62,8 @@ public partial class CourseWindow : ChronokeepWindow
     private readonly IdbInterface database;
     private readonly Distance distance;
     private readonly CourseRoute route;
+    // Whether the distance is how long a lap is. With a loop, that's one time through it.
+    private readonly bool laps;
     private readonly MapTileLayer shading;
     private readonly List<Ellipse> markers = [];
     // One for each of the course's segments, in the same order. Those that aren't on the course are hidden.
@@ -74,6 +80,8 @@ public partial class CourseWindow : ChronokeepWindow
     private bool dragged = false;
     // How far the pointer was from the middle of the point it grabbed, so the point doesn't jump to it.
     private Point grabOffset = new(0, 0);
+    // The last click on the map, if Shift was held for it.
+    private PointerPressedEventArgs? pastSegments = null;
     // Where the line was right-clicked, to add a point there.
     private Location? lineSpot = null;
     private bool busy = false;
@@ -88,6 +96,9 @@ public partial class CourseWindow : ChronokeepWindow
     internal Task Working { get; private set; } = Task.CompletedTask;
 
     internal CourseRoute Route => route;
+
+    /// <summary>Called when the distance's own length was changed to the course's.</summary>
+    internal Action? LengthSaved { get; init; }
 
     /// <summary>What a segment's distance was last typed into. Tests use it.</summary>
     internal TextBox? DistanceBox { get; private set; }
@@ -106,7 +117,8 @@ public partial class CourseWindow : ChronokeepWindow
         this.database = database;
         this.distance = distance;
         this.saveDistances = saveDistances;
-        route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit));
+        laps = Constants.Timing.EVENT_TYPE_TIME == database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance);
+        route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit), laps);
         AddSegments(segments ?? [], startsAt);
         CourseTitle.Text = distance.Name;
 
@@ -131,6 +143,16 @@ public partial class CourseWindow : ChronokeepWindow
             }
         }, RoutingStrategies.Tunnel);
         RouteLine.ContextMenu = LineMenu();
+        // Segments can cover the points and line, so holding Shift goes past them.
+        CourseMap.AddHandler(PointerPressedEvent, (_, e) => pastSegments = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? e : null, RoutingStrategies.Tunnel, true);
+        CourseMap.AddHandler(ContextRequestedEvent, (_, e) =>
+        {
+            if (null != pastSegments && (e.Source as Visual)?.FindAncestorOfType<SegmentMarker>(true) is not null && e.TryGetPosition(CourseMap, out Point at))
+            {
+                e.Handled = true;
+                OpenMenuUnder(at, pastSegments);
+            }
+        }, RoutingStrategies.Tunnel);
 
         LoadCourse();
     }
@@ -139,9 +161,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// Opens the course editor for a distance over the window a page is in.
     /// </summary>
     internal static CourseWindow Open(Control from, IdbInterface database, Distance distance, List<Segment> segments, Action<Dictionary<Segment, double>> saveDistances,
-        IReadOnlyDictionary<Segment, Segment?> startsAt)
+        IReadOnlyDictionary<Segment, Segment?> startsAt, Action lengthSaved)
     {
-        CourseWindow output = new(database, distance, MapData.FromSettings(database), segments, saveDistances, startsAt);
+        CourseWindow output = new(database, distance, MapData.FromSettings(database), segments, saveDistances, startsAt) { LengthSaved = lengthSaved };
         if (TopLevel.GetTopLevel(from) is Window owner)
         {
             _ = output.ShowDialog(owner);
@@ -412,19 +434,24 @@ public partial class CourseWindow : ChronokeepWindow
         }
     }
 
-    // Puts a marker at a spot, over any that are already there, or hides it if it doesn't have one.
-    private static void Mark(SegmentMarker marker, Location? spot, string text, List<Location> taken)
+    // Puts a marker at a spot, with its label over any that are already there, or hides it if it doesn't have one.
+    private void Mark(SegmentMarker marker, Location? spot, string text, List<Location> taken)
     {
         marker.IsVisible = null != spot;
-        if (null != spot)
+        if (null == spot)
         {
-            List<Location> under = taken.FindAll(x => RoadNetwork.Haversine(x, spot) < SAME_SPOT_METERS);
-            marker.Lift = under.Count;
-            marker.DistanceText = text;
-            // They share a pin, so they have to be in the same place.
-            MapPanel.SetLocation(marker, 0 < under.Count ? under[0] : spot);
-            taken.Add(0 < under.Count ? under[0] : spot);
+            return;
         }
+        bool moving = -1 != draggingSegment && dragged;
+        // The one being moved is easier to see when the rest are faint. The labels stay as they are until it's dropped.
+        marker.Opacity = (moving && marker != segmentMarkers[draggingSegment]) || (-1 != dragging && dragged) ? FAINT : 1;
+        if (!moving)
+        {
+            marker.Stack(taken.Count(x => RoadNetwork.Haversine(x, spot) < SAME_SPOT_METERS));
+        }
+        marker.DistanceText = text;
+        MapPanel.SetLocation(marker, spot);
+        taken.Add(spot);
     }
 
     // What there is to know about the segments being shown, or "" if there's nothing.
@@ -447,12 +474,20 @@ public partial class CourseWindow : ChronokeepWindow
             {
                 output.Add($"Distances don't count every time through {string.Join(" or ", fit.Unmeasured.Select(x => SegmentName(x.Segment)))} until it's on the course.");
             }
-            else if (0 < distance.DistanceValue && !fit.Fitted)
+            if (0 < distance.DistanceValue && !fit.Fitted && null != fit.Measured)
             {
-                output.Add("The course isn't close to the distance's length, so segments are measured along the line as it's drawn.");
+                output.Add(null == Lap()
+                    ? "The course isn't close to the distance's length, so segments are measured along the line as it's drawn."
+                    : $"{SegmentName(Lap()!.Segment)} is a lap, and it isn't as long as the distance.");
             }
         }
         return string.Join("\n", output);
+    }
+
+    // The loop that's a lap in a time based race, or null if there isn't one.
+    private CoursePin? Lap()
+    {
+        return laps ? CourseFit.Lap(route.Pins.Pins) : null;
     }
 
     private static string SegmentName(Segment segment)
@@ -487,11 +522,24 @@ public partial class CourseWindow : ChronokeepWindow
         RouteLine.Locations = route.Line();
         // Loops are drawn once but run more than that.
         double drawn = route.LengthMeters(), meters = Math.Max(drawn, route.Pins.Fit().RunMeters);
-        int official = 0 < distance.DistanceValue ? distance.DistanceUnit : Constants.Distances.UNKNOWN;
+        bool loops = laps && route.Pins.Pins.Exists(x => x.Segment.IsLoop);
+        string title = "Drawn";
+        if (loops)
+        {
+            // How many laps are run isn't set, so only the lap is shown once it's on the course.
+            meters = drawn;
+            if (Lap() is CoursePin { Place: not null } lap && route.Pins.Part(lap) is (double start, double end))
+            {
+                title = SegmentName(lap.Segment);
+                drawn = meters = end - start;
+                loops = false;
+            }
+        }
+        int official = 0 < distance.DistanceValue && !loops ? distance.DistanceUnit : Constants.Distances.UNKNOWN;
         // How much is drawn out of how much there should be, in the distance's unit, then what's drawn in the other one.
         int unit = Constants.Distances.UNKNOWN == official ? Constants.Distances.MILES : official;
         int other = Constants.Distances.KILOMETERS == unit ? Constants.Distances.MILES : Constants.Distances.KILOMETERS;
-        string length = $"Drawn: {(meters / Constants.Distances.Meters(unit)).ToString(1000 <= Constants.Distances.Meters(unit) ? "0.00" : "0")}";
+        string length = $"{title}: {(meters / Constants.Distances.Meters(unit)).ToString(1000 <= Constants.Distances.Meters(unit) ? "0.00" : "0")}";
         if (Constants.Distances.UNKNOWN != official)
         {
             length += $" / {distance.DistanceValue:0.##}";
@@ -679,6 +727,9 @@ public partial class CourseWindow : ChronokeepWindow
                 map.Click += (_, _) => ChangeSegment(index, (_, pin) => pin.ByHand = null);
                 output.Items.Add(map);
             }
+            MenuItem remove = Item("Take Off the Course", "delete_16_regular");
+            remove.Click += (_, _) => ChangeSegment(index, (pins, pin) => pins.Remove(pin));
+            output.Items.Add(remove);
         };
         return output;
     }
@@ -783,6 +834,36 @@ public partial class CourseWindow : ChronokeepWindow
         }
     }
 
+    // Opens the menu of the point at a spot on the map, or of the line if there isn't one. There's nothing to open if neither is close.
+    private void OpenMenuUnder(Point at, PointerPressedEventArgs click)
+    {
+        double Away(Location place)
+        {
+            Point there = CourseMap.LocationToView(place);
+            return Math.Sqrt(Math.Pow(there.X - at.X, 2) + Math.Pow(there.Y - at.Y, 2));
+        }
+        int closest = -1;
+        for (int i = 0; i < route.Points.Count; i++)
+        {
+            // Later points are drawn over the ones before them.
+            if (Away(route.Points[i].Place) <= CLOSE_PIXELS && (-1 == closest || Away(route.Points[i].Place) <= Away(route.Points[closest].Place)))
+            {
+                closest = i;
+            }
+        }
+        Location? spot = CourseMap.ViewToLocation(at);
+        if (-1 != closest && !locked)
+        {
+            markers[closest].RaiseEvent(new ContextRequestedEventArgs(click));
+        }
+        else if (null != spot && route.Pins.HasLine
+            && Away(route.Pins.LineBetween(route.Pins.Passes(spot)[0], route.Pins.Passes(spot)[0])[0]) <= CLOSE_PIXELS)
+        {
+            lineSpot = spot;
+            RouteLine.RaiseEvent(new ContextRequestedEventArgs(click));
+        }
+    }
+
     // The items are worked out when it opens, since they depend on where the point is in the course.
     private ContextMenu PointMenu(Ellipse marker)
     {
@@ -816,6 +897,7 @@ public partial class CourseWindow : ChronokeepWindow
             }
             output.Items.Add(Item("Delete Point", "delete_16_regular", () => route.Delete(index, Shown())));
             AddSegmentItems(output, [route.AlongTo(index)]);
+            AddTakeOffItems(output, route.Points[index].Place);
         };
         return output;
     }
@@ -839,9 +921,26 @@ public partial class CourseWindow : ChronokeepWindow
                 () => route.SetSnapped(index, !snapped, Shown())));
             List<double> passes = route.Pins.Passes(spot);
             AddSegmentItems(output, passes);
+            AddTakeOffItems(output, spot);
             AddLapItems(output, passes);
         };
         return output;
+    }
+
+    // Adds what takes off the segments at a spot.
+    private void AddTakeOffItems(ContextMenu menu, Location spot)
+    {
+        if (true != SegmentsToggle.IsChecked)
+        {
+            return;
+        }
+        foreach (CoursePin pin in route.Pins.PinsAt(spot, SAME_SPOT_METERS))
+        {
+            int index = route.Pins.Pins.IndexOf(pin);
+            MenuItem item = Item($"Take {SegmentName(pin.Segment)}{(pin.Segment.IsLoop ? " Finish" : "")} Off the Course", "delete_16_regular");
+            item.Click += (_, _) => ChangeSegment(index, (pins, changed) => pins.Remove(changed));
+            menu.Items.Add(item);
+        }
     }
 
     // Adds what takes out laps that were recorded more than once. Each loop should only be on the course a single time.
@@ -1081,12 +1180,52 @@ public partial class CourseWindow : ChronokeepWindow
         others.Remove(distance.EventIdentifier);
         if (0 == others.Count)
         {
-            Save();
+            AskLength();
             return;
         }
         string names = string.Join(", ", others.Select(x => EventName(database.GetEvent(x))));
-        DialogBox question = new($"This course is also used by {names}. Saving changes it there too.", "Save", "Keep Editing", true, Save);
+        DialogBox question = new($"This course is also used by {names}. Saving changes it there too.", "Save", "Keep Editing", true, AskLength);
         _ = question.ShowDialog(this);
+    }
+
+    // Saves the course, after asking if the distance should be as long as it is when they aren't close. When they are, the
+    // distance's length is the official one and the course is fitted to it.
+    private void AskLength()
+    {
+        CourseFit fit = route.Pins.Fit();
+        int unit = 0 < Constants.Distances.Meters(distance.DistanceUnit) ? distance.DistanceUnit : Constants.Distances.MILES;
+        double unitMeters = Constants.Distances.Meters(unit);
+        double value = Math.Round((fit.Measured ?? 0) / unitMeters, 1000 <= unitMeters ? 2 : 0);
+        if (fit.Fitted || 0 >= value)
+        {
+            Save();
+            return;
+        }
+        string name = Constants.Distances.Abbreviation(unit);
+        string what = Lap() is CoursePin lap ? SegmentName(lap.Segment) : "This course";
+        bool blank = 0 >= distance.DistanceValue;
+        DialogBox question = new(
+            blank
+                ? $"{what} is {value:0.##} {name}, and {distance.Name} doesn't have a length. Do you want to set it?"
+                : $"{what} is {value:0.##} {name}, but {distance.Name} is set to {distance.DistanceValue:0.##} {name}. Do you want to change it?",
+            $"Use {value:0.##} {name}", blank ? "Leave Blank" : $"Keep {distance.DistanceValue:0.##} {name}", true, () => SaveLength(value, unit), Save);
+        _ = question.ShowDialog(this);
+    }
+
+    private void SaveLength(double value, int unit)
+    {
+        // Segments are saved the way they're shown now, before the distance changes.
+        Save();
+        distance.DistanceValue = value;
+        distance.DistanceUnit = unit;
+        // Only the length is changed, in case something else about the distance has been since the page opened.
+        if (database.GetDistance(distance.Identifier) is Distance current)
+        {
+            current.DistanceValue = value;
+            current.DistanceUnit = unit;
+            database.UpdateDistance(current);
+        }
+        LengthSaved?.Invoke();
     }
 
     private void Save()
@@ -1104,7 +1243,7 @@ public partial class CourseWindow : ChronokeepWindow
         foreach (CoursePin pin in route.Pins.Pins)
         {
             double value = route.Pins.SegmentDistance(pin);
-            if (!value.Equals(pin.Typed))
+            if (!value.Equals(pin.Saved))
             {
                 changed[pin.Segment] = value;
             }

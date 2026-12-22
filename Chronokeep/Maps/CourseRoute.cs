@@ -30,7 +30,8 @@ namespace Chronokeep.Maps
     /// wherever it's asked to. Only one change can be made at a time, so wait for each to finish.
     /// </summary>
     /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
-    internal class CourseRoute(RoadNetwork network, double officialMeters = 0)
+    /// <param name="laps">Whether that's how long a lap is, as in a time based race.</param>
+    internal class CourseRoute(RoadNetwork network, double officialMeters = 0, bool laps = false)
     {
         private const int MAX_UNDO = 100;
         // A path that starts this close to where the course already is starts at the same spot.
@@ -59,7 +60,7 @@ namespace Chronokeep.Maps
         public IReadOnlyList<CoursePoint> Points => points;
 
         /// <summary>The segments on the course. They move with the line when it's changed.</summary>
-        public CoursePins Pins { get; private set; } = new(officialMeters);
+        public CoursePins Pins { get; private set; } = new(officialMeters, laps);
 
         public bool CanUndo => 0 < undo.Count;
 

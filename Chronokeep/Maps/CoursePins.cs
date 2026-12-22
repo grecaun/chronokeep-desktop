@@ -46,13 +46,18 @@ namespace Chronokeep.Maps
 
         /// <summary>How many times a loop is run.</summary>
         public int Times => Segment.IsLoop ? Math.Max(1, Segment.LoopCount) : 1;
-        /// <summary>The segment's distance, in its own unit. For a loop it's how long it is.</summary>
-        public double Typed => Segment.IsLoop ? Segment.SegmentDistance : Segment.CumulativeDistance;
+        /// <summary>Whether it was taken off the course, which takes its distance away too.</summary>
+        public bool Removed { get; set; }
+
+        /// <summary>The segment's distance as it was when the map opened, in its own unit. For a loop it's how long it is.</summary>
+        public double Saved => Segment.IsLoop ? Segment.SegmentDistance : Segment.CumulativeDistance;
+        /// <summary>The distance to go by when it hasn't been put on the map.</summary>
+        public double Typed => Removed ? 0 : Saved;
         public double TypedMeters => Typed * Segment.UnitMeters;
 
         public CoursePin Copy()
         {
-            return new CoursePin(Segment) { StartsAt = StartsAt, InLoop = InLoop, Place = Place, Along = Along, ByHand = ByHand };
+            return new CoursePin(Segment) { StartsAt = StartsAt, InLoop = InLoop, Place = Place, Along = Along, ByHand = ByHand, Removed = Removed };
         }
     }
 
@@ -61,7 +66,8 @@ namespace Chronokeep.Maps
     /// distance, so distances are fitted to it, and to any that were set by hand.
     /// </summary>
     /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
-    internal class CoursePins(double officialMeters)
+    /// <param name="laps">Whether that's how long a lap is, as in a time based race.</param>
+    internal class CoursePins(double officialMeters, bool laps = false)
     {
         // The line passing this much further away than the closest it gets is another time past the same place.
         private const double SAME_PLACE_METERS = 15;
@@ -91,7 +97,7 @@ namespace Chronokeep.Maps
         /// <summary>How distances work out with the pins as they are now.</summary>
         public CourseFit Fit(CoursePin? without = null)
         {
-            return new CourseFit(Pins, LengthMeters, officialMeters, without);
+            return new CourseFit(Pins, LengthMeters, officialMeters, without, laps);
         }
 
         private CoursePin? Find(Segment? segment)
@@ -101,7 +107,7 @@ namespace Chronokeep.Maps
 
         public CoursePins Copy()
         {
-            return new CoursePins(officialMeters)
+            return new CoursePins(officialMeters, laps)
             {
                 line = line,
                 alongs = alongs,
@@ -177,6 +183,29 @@ namespace Chronokeep.Maps
                 }
             }
             Settle();
+        }
+
+        /// <summary>
+        /// Takes a segment off the course, as if it was never put there. It doesn't have a distance until it's put back on. Loops
+        /// that start at it and the points in a loop come off with it, since where they go depends on it.
+        /// </summary>
+        public void Remove(CoursePin pin)
+        {
+            pin.Place = null;
+            pin.ByHand = null;
+            pin.Removed = true;
+            foreach (CoursePin other in Pins.Where(x => !x.Removed && ReferenceEquals(x.StartsAt ?? x.InLoop, pin.Segment)))
+            {
+                Remove(other);
+            }
+        }
+
+        /// <summary>
+        /// Finds the segments that are at a place on the map.
+        /// </summary>
+        public List<CoursePin> PinsAt(Location place, double meters)
+        {
+            return Pins.FindAll(x => Spot(x) is Location spot && RoadNetwork.Haversine(spot, place) <= meters);
         }
 
         // Takes off loops that don't have anywhere to start, and points in loops that aren't on the line.
@@ -316,7 +345,7 @@ namespace Chronokeep.Maps
             {
                 CourseFit.LoopSpan? loop = fit.Loops.Find(x => ReferenceEquals(x.Pin.Segment, pin.InLoop ?? pin.Segment));
                 // The first crossing of a loop's own reader, with no distance, is where a loop from the start line starts.
-                if (null != loop && null != pin.InLoop && null == loop.Pin.StartsAt && 0 >= pin.TypedMeters
+                if (null != loop && !pin.Removed && null != pin.InLoop && null == loop.Pin.StartsAt && 0 >= pin.TypedMeters
                     && pin.Segment.LocationId == pin.InLoop.LocationId && 1 == pin.Segment.Occurrence)
                 {
                     output = fit.AlongAt(loop.Once);
@@ -456,6 +485,7 @@ namespace Chronokeep.Maps
 
         private void Place(CoursePin pin, double along)
         {
+            pin.Removed = false;
             pin.Along = Math.Clamp(along, 0, LengthMeters);
             pin.Place = SpotOn(line, alongs, pin.Along);
         }

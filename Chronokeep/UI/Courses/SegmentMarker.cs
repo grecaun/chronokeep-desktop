@@ -42,7 +42,6 @@ namespace Chronokeep.UI.Courses
 
         private readonly TextBlock distance;
         private readonly Border label;
-        private readonly Path pin;
 
         /// <summary>The distance shown under the segment's name.</summary>
         public string DistanceText
@@ -52,18 +51,14 @@ namespace Chronokeep.UI.Courses
         }
 
         /// <summary>
-        /// How many other segments' labels are under this one, since they're at the same spot. They share the first one's pin.
+        /// Puts the label over the ones of other segments that are at the same spot.
         /// </summary>
-        public int Lift
+        /// <param name="under">How many labels are under this one.</param>
+        public void Stack(int under)
         {
-            set
-            {
-                label.Margin = new Thickness(0, 0, 0, LABEL_GAP + value * LABEL_STEP);
-                pin.Opacity = 0 == value ? 1 : 0;
-                pin.IsHitTestVisible = 0 == value;
-                // Clear but not empty, so the hole in the pin can be clicked too. The labels under this one have to be left clickable.
-                Background = 0 == value ? Brushes.Transparent : null;
-            }
+            label.Margin = new Thickness(0, 0, 0, LABEL_GAP + under * LABEL_STEP);
+            // Clear but not empty, so the hole in the pin can be clicked too. The labels under this one have to be left clickable.
+            Background = 0 == under ? Brushes.Transparent : null;
         }
 
         public SegmentMarker(string name)
@@ -94,7 +89,7 @@ namespace Chronokeep.UI.Courses
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Child = text,
             };
-            pin = new Path
+            Path pin = new()
             {
                 Data = Geometry.Parse(PIN_SHAPE),
                 Fill = SEGMENT_COLOR,
@@ -108,7 +103,7 @@ namespace Chronokeep.UI.Courses
             HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Bottom;
             Cursor = new Cursor(StandardCursorType.Hand);
-            Lift = 0;
+            Stack(0);
         }
     }
 }

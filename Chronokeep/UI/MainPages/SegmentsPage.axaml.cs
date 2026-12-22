@@ -24,6 +24,7 @@ using Avalonia.Threading;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
+using Chronokeep.Maps;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
@@ -437,6 +438,14 @@ public partial class SegmentsPage : UserControl, IMainPage
             CourseLayout layout = new(course, scoringType, d.FinishOccurrence, maxOccurrences, LocationName, CourseLayout.StartReader(theEvent, d));
             errors.AddRange(layout.Errors.Select(x => $"{d.Name}: {x}"));
             warnings.AddRange(layout.Warnings.Select(x => $"{d.Name}: {x}"));
+            // In a time based race the distance is how long a lap is, so the loop that's a lap has to be as long.
+            double official = d.DistanceValue * Constants.Distances.Meters(d.DistanceUnit);
+            if (Constants.Timing.EVENT_TYPE_TIME == scoringType && CourseFit.Lap(course) is Segment lap
+                && 0 < lap.SegmentDistance && 0 < official && !CourseFit.SameLap(lap.SegmentDistance * lap.UnitMeters, official))
+            {
+                warnings.Add($"{d.Name}: {lap.Name} is {lap.SegmentDistance:0.##} {Constants.Distances.Abbreviation(lap.DistanceUnit)} long, but the distance is set to "
+                    + $"{d.DistanceValue:0.##} {Constants.Distances.Abbreviation(d.DistanceUnit)}. They should match, since the distance is how long a lap is.");
+            }
         }
         return ([.. errors.Distinct()], [.. warnings.Distinct()]);
     }
@@ -574,7 +583,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     internal void OpenCourse(Distance distance)
     {
         List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
-        mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance)));
+        mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance),
+            () => updateTimingWorker = true));
     }
 
     /// <summary>

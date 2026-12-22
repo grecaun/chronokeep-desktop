@@ -25,6 +25,74 @@ namespace Chronokeep.Test.UI
         private static void Press(Window window, string name) =>
             window.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+        // The lines here are shorter than the distance, so saving asks about its length. It's left as it is.
+        private static void Save(CourseWindow window)
+        {
+            Press(window, "SaveButton");
+            Pump();
+            KeepLength(window);
+        }
+
+        private static void KeepLength(CourseWindow window)
+        {
+            DialogBox? question = window.OwnedWindows.OfType<DialogBox>().FirstOrDefault(x => x.FindControl<Button>("LeftButton")!.Content!.ToString()!.StartsWith("Use "));
+            if (null != question)
+            {
+                Press(question, "RightButton");
+                Pump();
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task Saving_asks_to_change_the_distances_length_unless_its_close_to_the_course()
+        {
+            (Event e, Distance d) = SeedEvent();
+            d.DistanceValue = 15;
+            d.DistanceUnit = Constants.Distances.MILES;
+            Db.UpdateDistance(d);
+            int told = 0;
+            Segment loop = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Loop", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 5,
+            };
+            CourseWindow Opened() => Show(new CourseWindow(Db, d, service.Data(), [loop]) { LengthSaved = () => told++ });
+            CourseWindow window = Opened();
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters()));
+            double miles = Math.Round(window.Route.LengthMeters() * 5 / 1609.344, 2);
+
+            Press(window, "SaveButton");
+            Pump();
+            DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
+            Assert.Equal(($"Use {miles:0.##} mi", "Keep 15 mi"), (question.FindControl<Button>("LeftButton")!.Content, question.FindControl<Button>("RightButton")!.Content));
+            Press(question, "LeftButton");
+            Pump();
+
+            Assert.False(window.IsVisible);
+            Assert.Equal((1, miles, miles), (told, d.DistanceValue, SavedDb.GetDistance(d.Identifier)!.DistanceValue));
+            Assert.Single(SavedDb.GetCourses(e.Identifier));
+
+            // It matches now, so it isn't asked again.
+            window = Opened();
+            Assert.True(window.Route.Pins.Fitted);
+            Press(window, "SaveButton");
+            Pump();
+            Assert.False(window.IsVisible);
+
+            // Keeping it saves the course and leaves the length.
+            d.DistanceValue = 0;
+            Db.UpdateDistance(d);
+            window = Opened();
+            Press(window, "SaveButton");
+            Pump();
+            Assert.Equal("Leave Blank", Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows)).FindControl<Button>("RightButton")!.Content);
+            KeepLength(window);
+            Assert.False(window.IsVisible);
+            Assert.Equal((1, 0.0), (told, SavedDb.GetDistance(d.Identifier)!.DistanceValue));
+        }
+
         [AvaloniaFact]
         public async Task A_drawn_course_is_saved_and_opens_again()
         {
@@ -34,7 +102,7 @@ namespace Chronokeep.Test.UI
             await window.AddPoint(CourseRouteTests.At(3072, 2048), true);
             string length = window.FindControl<TextBlock>("LengthText")!.Text!;
 
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
 
             Assert.False(window.IsVisible);
@@ -51,7 +119,7 @@ namespace Chronokeep.Test.UI
 
             // Saving it empty removes it.
             Press(again, "ClearButton");
-            Press(again, "SaveButton");
+            Save(again);
             Pump();
             Assert.Empty(SavedDb.GetCourses(e.Identifier));
         }
@@ -179,7 +247,7 @@ namespace Chronokeep.Test.UI
             await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
             window.Route.ChangePins(pins => pins.Put(pins.Pins[0], 1000));
             string exported = window.Gpx();
-            Press(window, "SaveButton");
+            Save(window);
             Db.ShareCourse(Db.GetCourses(e.Identifier).Single().Identifier, copy.Identifier, copied.Identifier);
 
             window = Show(new CourseWindow(Db, copied, service.Data(), [second]));
@@ -193,7 +261,7 @@ namespace Chronokeep.Test.UI
             Press(window, "NewCourseButton");
             Assert.True(Shown("SaveButton"));
             await window.AddPoint(CourseRouteTests.At(3000, 3000), false);
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
             Assert.False(window.IsVisible);
             Assert.Equal((false, true), (Db.GetCourses(copy.Identifier).Single().IsShared, Db.GetCourses(e.Identifier).Single().Gpx == exported));
@@ -219,19 +287,20 @@ namespace Chronokeep.Test.UI
             CourseWindow window = OpenCourse(d);
             await window.AddPoint(CourseRouteTests.At(0, 1000), false);
             await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
-            Press(window, "SaveButton");
+            Save(window);
             Db.ShareCourse(Db.GetCourses(e.Identifier).Single().Identifier, copy.Identifier, Db.GetDistances(copy.Identifier).Single().Identifier);
             string before = Db.GetCourses(copy.Identifier).Single().Gpx;
 
             window = OpenCourse(d);
             await window.AddPoint(CourseRouteTests.At(3000, 3000), false);
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
             DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
             Assert.Contains("2031 Copied Race", DialogText(question));
             Assert.Equal(before, Db.GetCourses(copy.Identifier).Single().Gpx);
             Press(question, "LeftButton");
             Pump();
+            KeepLength(window);
             Assert.False(window.IsVisible);
             Assert.NotEqual(before, Db.GetCourses(copy.Identifier).Single().Gpx);
         }
@@ -302,7 +371,7 @@ namespace Chronokeep.Test.UI
             Assert.Contains("more than 0", window.SetDistance(0, "0"));
             Assert.Equal("", window.SetDistance(0, "0.7"));
             Assert.Equal("0.70 mi (set by hand)", Assert.Single(Shown()).DistanceText);
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
 
             Dictionary<int, Segment> saved = SavedDb.GetSegments(e.Identifier).ToDictionary(x => x.Identifier);
@@ -360,7 +429,7 @@ namespace Chronokeep.Test.UI
 
             SegmentMarker marker = map.Children.OfType<SegmentMarker>().Single();
             List<MenuItem> items = RightClick(pin.Place!, 10, marker.ContextMenu!);
-            Assert.Equal(["Set Distance..."], items.Select(x => x.Header));
+            Assert.Equal(["Set Distance...", "Take Off the Course"], items.Select(x => x.Header));
             // It asks in a box by the segment, which stays open until the distance is one it can be.
             items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Pump();
@@ -376,7 +445,7 @@ namespace Chronokeep.Test.UI
             Assert.False(box.IsAttachedToVisualTree());
             Assert.Equal("2.00 mi (set by hand)", marker.DistanceText);
             items = RightClick(pin.Place!, 10, marker.ContextMenu!);
-            Assert.Equal(["Set Distance...", "Use the Map's Distance"], items.Select(x => x.Header));
+            Assert.Equal(["Set Distance...", "Use the Map's Distance", "Take Off the Course"], items.Select(x => x.Header));
             items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert.Null(window.Route.Pins.Pins[0].ByHand);
         }
@@ -435,13 +504,13 @@ namespace Chronokeep.Test.UI
 
             // It can't be saved with a segment partway through the loop.
             window.ChangeSegment(Index(after), (pins, pin) => pins.Put(pin, passes[0] + 100));
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
             Assert.True(window.IsVisible);
             Assert.StartsWith("Bridge is partway through Pigtail.", window.FindControl<TextBlock>("MessageText")!.Text);
             window.ChangeSegment(Index(after), (pins, pin) => pins.Put(pin, window.Route.LengthMeters() - 200));
             double whole = window.Route.LengthMeters();
-            Press(window, "SaveButton");
+            Save(window);
             Pump();
 
             const double MILE = 1609.344;
@@ -450,6 +519,182 @@ namespace Chronokeep.Test.UI
             Assert.Equal((passes[1] - passes[0]) / MILE, saved[loop].SegmentDistance, 0.006);
             Assert.Equal(saved[start].CumulativeDistance, saved[loop].CumulativeDistance, 0.0001);
             Assert.Equal((whole - 200 + 2 * (passes[1] - passes[0])) / MILE, saved[after].CumulativeDistance, 0.006);
+        }
+
+        [AvaloniaFact]
+        public async Task Holding_shift_right_clicks_whats_under_a_segment()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment segment = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Bridge", "", "");
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [segment]));
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            map.Center = CourseRouteTests.At(1500, 1000);
+            map.ZoomLevel = 14;
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(1500, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            List<string> RightClick(double x, double up, Avalonia.Input.RawInputModifiers held)
+            {
+                Pump();
+                window.UpdateLayout();
+                Avalonia.Point at = map.TranslatePoint(map.LocationToView(CourseRouteTests.At(x, 1000)), window)!.Value - new Avalonia.Point(0, up);
+                window.MouseMove(at, held);
+                window.MouseDown(at, Avalonia.Input.MouseButton.Right, held);
+                window.MouseUp(at, Avalonia.Input.MouseButton.Right, held);
+                Pump();
+                ContextMenu? open = map.Children.Select(c => c.ContextMenu).SingleOrDefault(m => true == m?.IsOpen);
+                List<string> items = [.. open?.Items.OfType<MenuItem>().Select(i => i.Header!.ToString()!) ?? []];
+                open?.Close();
+                return items;
+            }
+            void PutAt(double x) => window.ChangeSegment(0, (pins, pin) => pins.Put(pin, pins.Passes(CourseRouteTests.At(x, 1000))[0]));
+
+            // Over a point.
+            PutAt(1500);
+            Assert.Equal(["Set Distance...", "Take Off the Course"], RightClick(1500, 4, Avalonia.Input.RawInputModifiers.None));
+            List<string> point = RightClick(1500, 4, Avalonia.Input.RawInputModifiers.Shift);
+            Assert.Contains("Delete Point", point);
+            Assert.Contains("Set Segment Here", point);
+            Assert.Contains("Take Bridge Off the Course", point);
+            // Over the line.
+            PutAt(750);
+            List<string> line = RightClick(750, 4, Avalonia.Input.RawInputModifiers.Shift);
+            Assert.Contains("Add Point Here", line);
+            Assert.Contains("Set Segment Here", line);
+            // Its label isn't over either.
+            Assert.Empty(RightClick(750, 45, Avalonia.Input.RawInputModifiers.Shift));
+            Assert.Equal(["Set Distance...", "Take Off the Course"], RightClick(750, 45, Avalonia.Input.RawInputModifiers.None));
+        }
+
+        [AvaloniaFact]
+        public async Task Moving_a_loops_finish_shows_where_it_goes_and_fades_the_rest()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment start = new(1, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Out", "", "");
+            Segment loop = new(2, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Pigtail", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [start, loop], null, new Dictionary<Segment, Segment?> { [loop] = start }));
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            map.Center = CourseRouteTests.At(1500, 1000);
+            map.ZoomLevel = 14;
+            foreach ((double x, double y) in new[] { (0.0, 1000.0), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1000), (1000, 1000) })
+            {
+                await window.AddPoint(CourseRouteTests.At(x, y), false);
+            }
+            List<double> passes = window.Route.Pins.Passes(CourseRouteTests.At(1000, 1000));
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, passes[0]));
+            window.ChangeSegment(1, (pins, pin) => pins.Put(pin, passes[1]));
+            Pump();
+            window.UpdateLayout();
+            List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)];
+            Avalonia.Point View(MapControl.Location place) => map.TranslatePoint(map.LocationToView(place), window)!.Value;
+            // The finish's label is over the start's.
+            Avalonia.Point grab = View(CourseRouteTests.At(1000, 1000)) - new Avalonia.Point(0, 95);
+            Avalonia.Point to = grab + View(CourseRouteTests.At(1500, 1000)) - View(CourseRouteTests.At(1000, 1000));
+
+            window.MouseMove(grab);
+            window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+            window.MouseMove(to, Avalonia.Input.RawInputModifiers.LeftMouseButton);
+            Pump();
+            Assert.Equal([0.35, 1], markers.Select(x => x.Opacity));
+            Assert.True(RoadNetwork.Haversine(MapControl.MapPanel.GetLocation(markers[1])!, CourseRouteTests.At(1500, 1000)) < 5);
+            window.MouseUp(to, Avalonia.Input.MouseButton.Left);
+            Pump();
+
+            Assert.Equal([1.0, 1], markers.Select(x => x.Opacity));
+            Assert.True(window.Route.Pins.Pins[1].Along < passes[1] - 100);
+            Assert.Equal(passes[0], window.Route.Pins.Pins[0].Along);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(1.3, Constants.Distances.MILES, 1, true)]
+        [InlineData(1.609, Constants.Distances.KILOMETERS, 1, false)]
+        [InlineData(0, Constants.Distances.MILES, 1, false)]
+        [InlineData(1.3, Constants.Distances.MILES, 0, false)]
+        public void The_segments_page_warns_when_a_lap_isnt_as_long_as_the_distance(double length, int unit, double official, bool warns)
+        {
+            (Event e, Distance d) = SeedEvent();
+            e.EventType = Constants.Timing.EVENT_TYPE_TIME;
+            e.FinishMaxOccurrences = 10;
+            Db.UpdateEvent(e);
+            d.DistanceValue = official;
+            d.DistanceUnit = Constants.Distances.MILES;
+            Db.UpdateDistance(d);
+            Db.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, length, 0, unit, "Lap", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 5,
+            });
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+
+            List<string> found = page.CourseProblems().Warnings.FindAll(x => x.Contains("They should match"));
+
+            Assert.Equal(warns ? [$"{d.Name}: Lap is 1.3 mi long, but the distance is set to 1 mi. They should match, since the distance is how long a lap is."] : [], found);
+        }
+
+        [AvaloniaFact]
+        public async Task A_segment_taken_off_the_course_loses_its_distance()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment segment = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0.5, Constants.Distances.MILES, "Bridge", "", "");
+            Dictionary<Segment, double> changed = [];
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [segment], x => changed = x));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            CoursePin Pin() => window.Route.Pins.Pins[0];
+            Assert.NotNull(window.Route.Pins.Spot(Pin()));
+
+            window.ChangeSegment(0, (pins, pin) => pins.Remove(pin));
+            Assert.Null(window.Route.Pins.Spot(Pin()));
+            Assert.Contains("1 segment isn't on the course", window.FindControl<TextBlock>("MessageText")!.Text);
+            Press(window, "UndoButton");
+            Assert.NotNull(window.Route.Pins.Spot(Pin()));
+            window.ChangeSegment(0, (pins, pin) => pins.Remove(pin));
+            Save(window);
+
+            Assert.Equal((segment, 0.0), (Assert.Single(changed).Key, changed.Values.Single()));
+        }
+
+        [AvaloniaFact]
+        public async Task In_a_time_based_race_saving_checks_the_loop_against_the_distance()
+        {
+            (Event e, Distance d) = SeedEvent();
+            e.EventType = Constants.Timing.EVENT_TYPE_TIME;
+            Db.UpdateEvent(e);
+            d.DistanceValue = 5;
+            d.DistanceUnit = Constants.Distances.MILES;
+            Db.UpdateDistance(d);
+            Segment loop = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Lap", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 10,
+            };
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [loop]));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            string Length() => window.FindControl<TextBlock>("LengthText")!.Text!;
+            Assert.StartsWith("Drawn: ", Length());
+            Assert.DoesNotContain("/", Length());
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters()));
+            double miles = Math.Round(window.Route.LengthMeters() / 1609.344, 2);
+            Assert.StartsWith($"Lap: {miles:0.00} / 5 mi", Length());
+            Assert.DoesNotContain("every loop", Length());
+            Assert.Contains("isn't as long as the distance", window.FindControl<TextBlock>("MessageText")!.Text);
+
+            Press(window, "SaveButton");
+            Pump();
+            DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
+            Assert.StartsWith($"Lap is {miles:0.##} mi, but {d.Name} is set to 5 mi.", DialogText(question));
+            Press(question, "LeftButton");
+            Pump();
+
+            Assert.Equal(miles, SavedDb.GetDistance(d.Identifier)!.DistanceValue);
+            window = Show(new CourseWindow(Db, d, service.Data(), [loop]));
+            Assert.True(window.Route.Pins.Fitted);
         }
 
         [AvaloniaFact]
