@@ -28,14 +28,15 @@ namespace Chronokeep.Maps
     /// A course being drawn: the points that were clicked and the line between them, which follows roads and trails
     /// wherever it's asked to. Only one change can be made at a time, so wait for each to finish.
     /// </summary>
-    internal class CourseRoute(RoadNetwork network)
+    /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
+    internal class CourseRoute(RoadNetwork network, double officialMeters = 0)
     {
         private const int MAX_UNDO = 100;
         // A path that starts this close to where the course already is starts at the same spot.
         private const double SAME_SPOT_METERS = 0.5;
 
         private List<CoursePoint> points = [];
-        private readonly List<List<CoursePoint>> undo = [];
+        private readonly List<(List<CoursePoint> Points, CoursePins Pins)> undo = [];
 
         /// <summary>
         /// A clicked point and the line that leads to it.
@@ -55,6 +56,9 @@ namespace Chronokeep.Maps
         }
 
         public IReadOnlyList<CoursePoint> Points => points;
+
+        /// <summary>The segments on the course. They move with the line when it's changed.</summary>
+        public CoursePins Pins { get; private set; } = new(officialMeters);
 
         public bool CanUndo => 0 < undo.Count;
 
@@ -112,6 +116,7 @@ namespace Chronokeep.Maps
             {
                 await Rebuild(index, index, view);
             }
+            Pins.FollowLine(Line());
         }
 
         /// <summary>
@@ -125,7 +130,7 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Starts moving a point. Call it once, before the first call to Drag.
+        /// Starts moving a point or a segment. Call it once, before it's first moved.
         /// </summary>
         public void StartDrag()
         {
@@ -141,6 +146,16 @@ namespace Chronokeep.Maps
             points[index].Place = place;
             Build(index);
             Build(index + 1);
+            Pins.FollowLine(Line());
+        }
+
+        /// <summary>
+        /// Changes where a segment is, or its distance.
+        /// </summary>
+        public void ChangePins(Action<CoursePins> change)
+        {
+            Remember();
+            change(Pins);
         }
 
         /// <summary>
@@ -157,6 +172,7 @@ namespace Chronokeep.Maps
         {
             Remember();
             points.Clear();
+            Pins.FollowLine([]);
         }
 
         /// <summary>
@@ -167,7 +183,7 @@ namespace Chronokeep.Maps
             Problem = "";
             if (CanUndo)
             {
-                points = undo[^1];
+                (points, Pins) = undo[^1];
                 undo.RemoveAt(undo.Count - 1);
             }
         }
@@ -176,11 +192,29 @@ namespace Chronokeep.Maps
         private void Remember()
         {
             Problem = "";
-            undo.Add(points.ConvertAll(point => point.Copy()));
+            undo.Add((points.ConvertAll(point => point.Copy()), Pins.Copy()));
             if (MAX_UNDO < undo.Count)
             {
                 undo.RemoveAt(0);
             }
+        }
+
+        /// <summary>
+        /// How many meters along the line a point is.
+        /// </summary>
+        public double AlongTo(int index)
+        {
+            double output = 0;
+            Location previous = points[0].Place;
+            for (int i = 0; i <= index; i++)
+            {
+                foreach (Location next in points[i].Path)
+                {
+                    output += RoadNetwork.Haversine(previous, next);
+                    previous = next;
+                }
+            }
+            return output;
         }
 
         /// <summary>
@@ -266,6 +300,7 @@ namespace Chronokeep.Maps
                 }
                 Build(index);
             }
+            Pins.FollowLine(Line());
         }
 
         /// <summary>
@@ -310,6 +345,7 @@ namespace Chronokeep.Maps
                 output.Track.AddRange(point.Path);
                 output.Points.Add(new CourseFile.ClickedPoint(output.Track.Count - 1, point.Snapped));
             }
+            output.Pins.AddRange(Pins.ToSave());
             return output;
         }
 
@@ -330,6 +366,8 @@ namespace Chronokeep.Maps
                 });
                 start = clicked.TrackIndex + 1;
             }
+            Pins.FollowLine(Line());
+            Pins.Load(file.Pins);
         }
     }
 }

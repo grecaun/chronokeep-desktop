@@ -573,7 +573,37 @@ public partial class SegmentsPage : UserControl, IMainPage
     /// <summary>Opens the map a distance's course is drawn on. What's been typed on the page is left as it is.</summary>
     internal void OpenCourse(Distance distance)
     {
-        mWindow.AddWindow(CourseWindow.Open(this, database, distance));
+        List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
+        mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances));
+    }
+
+    /// <summary>
+    /// Saves the distances worked out on the course map. Only the distances are saved, so anything else that's been typed
+    /// is still waiting to be saved.
+    /// </summary>
+    private void SaveMapDistances(Dictionary<Segment, double> changed)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Saving segment distances from the course map.");
+        Dictionary<int, Segment> saved = database.GetSegments(theEvent!.Identifier).ToDictionary(x => x.Identifier);
+        ShownSegments(typing: true);
+        List<Segment> updated = [];
+        foreach ((Segment segment, double value) in changed)
+        {
+            segment.CumulativeDistance = value;
+            // New segments are saved with the rest of the page.
+            if (saved.TryGetValue(segment.Identifier, out Segment? old))
+            {
+                old.CumulativeDistance = value;
+                old.DistanceUnit = segment.DistanceUnit;
+                updated.Add(old);
+            }
+        }
+        if (0 < updated.Count)
+        {
+            database.UpdateSegments(updated);
+            updateTimingWorker = true;
+        }
+        UpdateView();
     }
 
     public void CopyFromDistance(int intoDistance, int fromDistance)

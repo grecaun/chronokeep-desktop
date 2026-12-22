@@ -43,6 +43,19 @@ namespace Chronokeep.Constants
             };
         }
 
+        /// <summary>A unit's abbreviation. A distance without a unit is in miles.</summary>
+        public static string Abbreviation(int unit)
+        {
+            return unit switch
+            {
+                YARDS => "yd",
+                FEET => "ft",
+                KILOMETERS => "km",
+                METERS => "m",
+                _ => "mi",
+            };
+        }
+
         public static string DistanceString(int dist)
         {
             return dist switch

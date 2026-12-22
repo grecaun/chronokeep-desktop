@@ -32,16 +32,27 @@ namespace Chronokeep.Maps
     {
         private static readonly XNamespace GPX = "http://www.topografix.com/GPX/1/1";
         private static readonly XNamespace CK = "urn:chronokeep:course:1";
+        private const string SEGMENT_TYPE = "segment";
 
         public string Name { get; set; } = "";
         /// <summary>The whole course line, in order.</summary>
         public List<Location> Track { get; } = [];
         public List<ClickedPoint> Points { get; } = [];
+        /// <summary>The segments that were put on the course.</summary>
+        public List<SavedPin> Pins { get; } = [];
 
         /// <summary>
         /// A clicked point: where it is in the track, and whether the way to it follows roads and trails.
         /// </summary>
         public record ClickedPoint(int TrackIndex, bool Snapped);
+
+        /// <summary>
+        /// A segment on the course.
+        /// </summary>
+        /// <param name="Along">How many meters along the track it is, since a course can go past the same place twice.</param>
+        /// <param name="Meters">Its distance, which is fitted to the official one.</param>
+        /// <param name="ByHand">Whether the distance was set by hand.</param>
+        public record SavedPin(string Name, int LocationId, int Occurrence, Location Place, double Along, double Meters, bool ByHand);
 
         public string ToGpx()
         {
@@ -58,11 +69,25 @@ namespace Chronokeep.Maps
                         new XElement(CK + "trackIndex", clicked.TrackIndex),
                         new XElement(CK + "snapped", clicked.Snapped ? "true" : "false"))));
             }
+            List<XElement> pins = [];
+            foreach (SavedPin pin in Pins)
+            {
+                pins.Add(Point("wpt", pin.Place,
+                    new XElement(GPX + "name", pin.Name),
+                    new XElement(GPX + "type", SEGMENT_TYPE),
+                    new XElement(GPX + "extensions",
+                        new XElement(CK + "location", pin.LocationId),
+                        new XElement(CK + "occurrence", pin.Occurrence),
+                        new XElement(CK + "along", pin.Along),
+                        new XElement(CK + "distance", pin.Meters),
+                        new XElement(CK + "byHand", pin.ByHand ? "true" : "false"))));
+            }
             XElement gpx = new(GPX + "gpx",
                 new XAttribute("version", "1.1"),
                 new XAttribute("creator", "Chronokeep"),
                 new XAttribute(XNamespace.Xmlns + "ck", CK.NamespaceName),
                 new XElement(GPX + "metadata", new XElement(GPX + "name", Name)),
+                pins,
                 clicks,
                 new XElement(GPX + "trk", new XElement(GPX + "name", Name), track));
             return $"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n{gpx.ToString(SaveOptions.DisableFormatting)}";
@@ -82,6 +107,20 @@ namespace Chronokeep.Maps
                 foreach (XElement point in gpx.Descendants(GPX + "trkpt"))
                 {
                     output.Track.Add(new Location(Degrees(point, "lat"), Degrees(point, "lon")));
+                }
+                foreach (XElement point in gpx.Elements(GPX + "wpt"))
+                {
+                    XElement? extensions = point.Element(GPX + "extensions");
+                    // Waypoints that aren't ours don't have these.
+                    if (SEGMENT_TYPE == point.Element(GPX + "type")?.Value
+                        && int.TryParse(extensions?.Element(CK + "location")?.Value, out int location)
+                        && int.TryParse(extensions?.Element(CK + "occurrence")?.Value, out int occurrence)
+                        && double.TryParse(extensions?.Element(CK + "along")?.Value, CultureInfo.InvariantCulture, out double along)
+                        && double.TryParse(extensions?.Element(CK + "distance")?.Value, CultureInfo.InvariantCulture, out double meters))
+                    {
+                        output.Pins.Add(new SavedPin(point.Element(GPX + "name")?.Value ?? "", location, occurrence,
+                            new Location(Degrees(point, "lat"), Degrees(point, "lon")), along, meters, "true" == extensions?.Element(CK + "byHand")?.Value));
+                    }
                 }
                 int previous = -1;
                 foreach (XElement point in gpx.Elements(GPX + "rte").Elements(GPX + "rtept"))

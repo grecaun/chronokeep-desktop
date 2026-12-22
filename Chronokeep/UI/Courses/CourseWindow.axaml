@@ -31,7 +31,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         Title="Course"
         Width="1100"
         Height="750"
-        MinWidth="700"
+        MinWidth="1000"
         MinHeight="450"
         KeyDown="Window_KeyDown"
         Closing="Window_Closing"
@@ -78,11 +78,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        FontSize="20"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
-                       MaxWidth="300"
+                       MaxWidth="230"
                        Margin="0,0,20,0"/>
             <TextBlock Name="LengthText"
                        DockPanel.Dock="Right"
-                       FontSize="14"
+                       FontSize="12"
+                       TextAlignment="Right"
                        VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <ToggleButton Name="DrawToggle"
@@ -103,6 +104,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         Content="Clear"
                         Click="Clear_Click"
                         VerticalAlignment="Center"/>
+                <ToggleButton Name="SegmentsToggle"
+                              Content="Segments"
+                              IsCheckedChanged="Segments_Changed"
+                              ToolTip.ShowOnDisabled="True"
+                              ToolTip.Tip="Show the segments on the course. Drag one to move it, and right-click it to set its distance."
+                              VerticalAlignment="Center"/>
                 <CheckBox Name="ShadingBox"
                           Content="Hill Shading"
                           IsCheckedChanged="Shading_Changed"
