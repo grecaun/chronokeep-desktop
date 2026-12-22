@@ -49,6 +49,11 @@ namespace Chronokeep.Database
         List<RegistrationDistance> GetRegistrationDistances(int eventId);
         void SetRegistrationDistances(int eventId, List<RegistrationDistance> distances);
 
+        // Course functions (routes drawn on the map)
+        List<Course> GetCourses(int eventId);
+        void SaveCourse(Course course);
+        void RemoveCourse(int distanceId);
+
         // Event Functions
         int AddEvent(Event anEvent);
         void RemoveEvent(int identifier);

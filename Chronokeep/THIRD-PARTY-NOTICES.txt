@@ -98,6 +98,10 @@ Twilio
     Copyright (C) 2023, Twilio, Inc. <https://www.twilio.com/help/contact>
     https://github.com/twilio/twilio-csharp
 
+XAML Map Control (XAML.MapControl.Avalonia)
+    Copyright (c) 2025 Clemens Fischer
+    https://github.com/ClemensFischer/XAML-Map-Control
+
 
 Apache License 2.0 (text in section B)
 --------------------------------------
@@ -153,6 +157,51 @@ Public domain
 
 SQLite (System.Data.SQLite and SQLitePCLRaw.lib.e_sqlite3)
     SQLite is in the public domain. https://sqlite.org/copyright.html
+
+
+Map data
+--------
+
+The course map is drawn from data downloaded while it's being looked at. None
+of it comes with Chronokeep.
+
+OpenStreetMap
+    Map data from OpenStreetMap and its contributors, available under the Open
+    Database License. https://www.openstreetmap.org/copyright
+
+OpenMapTiles
+    The layout of the map data. (c) OpenMapTiles
+    https://www.openmaptiles.org/
+
+OpenFreeMap
+    Hosts the map data. https://openfreemap.org/
+
+Terrain Tiles
+    The heights used for hill shading, hosted on the Registry of Open Data on
+    AWS. https://registry.opendata.aws/terrain-tiles/
+
+    * ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc.,
+      imagery and funded under National Science Foundation awards 1043681,
+      1559691, and 1542736;
+    * Australia terrain data © Commonwealth of Australia (Geoscience Australia)
+      2017;
+    * Austria terrain data © offene Daten Österreichs – Digitales Geländemodell
+      (DGM) Österreich;
+    * Canada terrain data contains information licensed under the Open
+      Government Licence – Canada;
+    * Europe terrain data produced using Copernicus data and information funded
+      by the European Union - EU-DEM layers;
+    * Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric
+      Administration
+    * Mexico terrain data source: INEGI, Continental relief, 2016;
+    * New Zealand terrain data Copyright 2011 Crown copyright (c) Land
+      Information New Zealand and the New Zealand Government (All rights
+      reserved);
+    * Norway terrain data © Kartverket;
+    * United Kingdom terrain data © Environment Agency copyright and/or database
+      right 2015. All rights reserved;
+    * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain
+      data courtesy of the U.S. Geological Survey.
 
 
 ==============================================================================

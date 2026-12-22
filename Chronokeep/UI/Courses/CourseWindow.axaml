@@ -1,0 +1,158 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:map="clr-namespace:MapControl;assembly=MapControl.Avalonia"
+        xmlns:maps="using:Chronokeep.Maps"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="750"
+        x:Class="Chronokeep.UI.Courses.CourseWindow"
+        Background="{DynamicResource PrimaryBackground}"
+        WindowStartupLocation="CenterOwner"
+        Title="Course"
+        Width="1100"
+        Height="750"
+        MinWidth="700"
+        MinHeight="450"
+        KeyDown="Window_KeyDown"
+        Closing="Window_Closing"
+        >
+    <Window.Styles>
+        <Style Selector="HyperlinkButton.credit">
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#1F5FA8"/>
+        </Style>
+        <!-- The map is light in both themes, so its credits are too. -->
+        <Style Selector="HyperlinkButton.credit /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#1F5FA8"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="auto,auto,*,auto">
+        <Border Grid.Row="0"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped"
+                Name="ChronokeepToolBar"
+                >
+            <DockPanel Margin="0">
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button WindowDecorationProperties.ElementRole="CloseButton"
+                            Name="CloseButton"
+                            Click="OnClose"
+                            Classes="title close">
+                        <PathIcon Classes="title"
+                                  Data="{OnPlatform Linux={StaticResource close_linux_regular}, Default={StaticResource close_win_regular}}"
+                                  />
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Margin="10,8">
+            <TextBlock Name="CourseTitle"
+                       DockPanel.Dock="Left"
+                       FontSize="20"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="300"
+                       Margin="0,0,20,0"/>
+            <TextBlock Name="LengthText"
+                       DockPanel.Dock="Right"
+                       FontSize="14"
+                       VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ToggleButton Name="DrawToggle"
+                              Content="Draw"
+                              IsChecked="True"
+                              ToolTip.Tip="Click the map to add points to the end of the course. Turn it off to only look around."
+                              VerticalAlignment="Center"/>
+                <CheckBox Name="SnapBox"
+                          Content="Follow Roads and Trails"
+                          IsChecked="True"
+                          ToolTip.Tip="Hold Shift while clicking to go straight to one point."
+                          VerticalAlignment="Center"/>
+                <Button Name="UndoButton"
+                        Content="Undo"
+                        Click="Undo_Click"
+                        VerticalAlignment="Center"/>
+                <Button Name="ClearButton"
+                        Content="Clear"
+                        Click="Clear_Click"
+                        VerticalAlignment="Center"/>
+                <CheckBox Name="ShadingBox"
+                          Content="Hill Shading"
+                          IsCheckedChanged="Shading_Changed"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+        </DockPanel>
+        <Panel Grid.Row="2" ClipToBounds="True">
+            <map:Map Name="CourseMap" MinZoomLevel="1" MaxZoomLevel="19">
+                <maps:LabelLayer Name="Labels"/>
+                <map:MapPolyline Name="RouteLine"
+                                 Stroke="#DC2828"
+                                 StrokeThickness="4"
+                                 StrokeJoin="Round"
+                                 StrokeLineCap="Round"
+                                 Cursor="Hand"/>
+            </map:Map>
+            <Border HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Background="#CCFFFFFF"
+                    Padding="3,1">
+                <StackPanel Orientation="Horizontal">
+                    <HyperlinkButton Classes="credit" Content="© OpenFreeMap" NavigateUri="https://openfreemap.org/"/>
+                    <HyperlinkButton Classes="credit" Content="© OpenMapTiles" NavigateUri="https://www.openmaptiles.org/"/>
+                    <HyperlinkButton Classes="credit" Content="Data from OpenStreetMap" NavigateUri="https://www.openstreetmap.org/copyright"/>
+                    <HyperlinkButton Name="ShadingCredit"
+                                     Classes="credit"
+                                     Content="Terrain Tiles"
+                                     IsVisible="False"
+                                     NavigateUri="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"/>
+                </StackPanel>
+            </Border>
+        </Panel>
+        <DockPanel Grid.Row="3" Margin="10,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <Button Name="SaveButton"
+                        Content="Save"
+                        Click="Save_Click"
+                        Height="35"
+                        Width="120"/>
+                <Button Name="CancelButton"
+                        Content="Cancel"
+                        Click="OnClose"
+                        Height="35"
+                        Width="120"/>
+            </StackPanel>
+            <TextBlock Name="StatusText"
+                       FontSize="14"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Margin="0,0,10,0"/>
+        </DockPanel>
+    </Grid>
+</Window>

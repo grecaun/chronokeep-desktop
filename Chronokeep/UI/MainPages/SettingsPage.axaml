@@ -283,6 +283,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                    Classes="settings"/>
 					</Grid>
 					<Grid>
+						<TextBlock Text="Map Settings" Classes="Header" Margin="0,5"/>
+					</Grid>
+                    <DockPanel>
+                        <TextBlock Text="Map Data Address"
+                                   Classes="settings"/>
+                        <TextBox Name="MapDataBox"
+                                 ToolTip.Tip="Where the course map comes from. Leave it blank for OpenFreeMap."
+                                 Classes="settings"/>
+                    </DockPanel>
+                    <DockPanel>
+                        <TextBlock Text="Hill Shading Address"
+                                   Classes="settings"/>
+                        <TextBox Name="MapShadingBox"
+                                 ToolTip.Tip="Where the course map's hill shading comes from. Leave it blank for Terrain Tiles."
+                                 Classes="settings"/>
+                    </DockPanel>
+					<Grid>
 						<TextBlock Text="Twilio Settings" Classes="Header" Margin="0,5"/>
 					</Grid>
                     <DockPanel>

@@ -25,6 +25,39 @@ namespace Chronokeep.Test.MemStore
             Assert.Null(Store.GetCurrentEvent());
         }
 
+        /// <summary>Every setting's name. A new constant that isn't a setting has to be added to the ones left out.</summary>
+        private static IEnumerable<string> SettingNames()
+        {
+            string[] notSettings =
+            [
+                nameof(Constants.Settings.PROGRAM_DIR), nameof(Constants.Settings.HELP_DIR), nameof(Constants.Settings.NULL_EVENT_ID),
+                nameof(Constants.Settings.SETTING_TRUE), nameof(Constants.Settings.SETTING_FALSE), nameof(Constants.Settings.DEFAULT_INTERVAL),
+                nameof(Constants.Settings.DEFAULT_ANNOUNCER), nameof(Constants.Settings.DEFAULT_SEEN), nameof(Constants.Settings.DEFAULT_ALARM),
+            ];
+            return typeof(Constants.Settings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+                .Where(x => x.IsLiteral && x.FieldType == typeof(string) && !notSettings.Contains(x.Name)
+                    && !x.Name.StartsWith("THEME_") && !x.Name.StartsWith("CHIP_TYPE_") && !x.Name.StartsWith("WAIVER_"))
+                .Select(x => (string)x.GetRawConstantValue()!);
+        }
+
+        [Fact]
+        public void Every_setting_is_kept_when_the_program_starts_again()
+        {
+            // These are read as numbers while loading.
+            string[] numbers = [Constants.Settings.DATABASE_VERSION, Constants.Settings.CURRENT_EVENT, Constants.Settings.MINIMUM_COMPATIBLE_DATABASE];
+            string[] names = [.. SettingNames().Except(numbers)];
+            foreach (string name in names)
+            {
+                Db.SetAppSetting(name, $"saved {name}");
+            }
+
+            Reload();
+            Constants.Settings.SetupSettings(Store);
+
+            Assert.All(names, x => Assert.Equal($"saved {x}", Store.GetAppSetting(x)?.Value));
+            Assert.All(names, x => Assert.Equal($"saved {x}", Db.GetAppSetting(x)?.Value));
+        }
+
         [Fact]
         public void Initialize_LoadsCurrentEventData()
         {

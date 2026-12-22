@@ -343,6 +343,12 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.STATS_ACTIVE_COLUMNS] = database.GetAppSetting(Constants.Settings.STATS_ACTIVE_COLUMNS)!;
             settings[Constants.Settings.STATS_PEOPLE_COLUMNS] = database.GetAppSetting(Constants.Settings.STATS_PEOPLE_COLUMNS)!;
             settings[Constants.Settings.CHIP_READER_COLUMNS] = database.GetAppSetting(Constants.Settings.CHIP_READER_COLUMNS)!;
+            // AI agents
+            settings[Constants.Settings.AI_AGENTS] = database.GetAppSetting(Constants.Settings.AI_AGENTS)!;
+            // Course map
+            settings[Constants.Settings.MAP_DATA_URL] = database.GetAppSetting(Constants.Settings.MAP_DATA_URL)!;
+            settings[Constants.Settings.MAP_SHADING_URL] = database.GetAppSetting(Constants.Settings.MAP_SHADING_URL)!;
+            settings[Constants.Settings.MAP_VIEW] = database.GetAppSetting(Constants.Settings.MAP_VIEW)!;
             // Twilio
             settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
             settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;

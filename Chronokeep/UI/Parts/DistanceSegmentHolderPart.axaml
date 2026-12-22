@@ -33,7 +33,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         </Style>
     </UserControl.Styles>
     <StackPanel IsTabStop="False">
-	    <Grid ColumnDefinitions="*,auto,auto,auto,auto,auto" Margin="0,5">
+	    <Grid ColumnDefinitions="*,auto,auto,auto,auto,auto,auto" Margin="0,5">
 		    <TextBlock Name="DistanceName"
 		               FontSize="20"
 		               Margin="10,5,0,5"
@@ -76,7 +76,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     Click="ClearClick"
                     ToolTip.Tip="Removes all of this distance's segments and loops."
                     Grid.Column="4"/>
-            <DockPanel Name="CopyPanel" Grid.Column="5" LastChildFill="True">
+            <Button Classes="inline" Name="CourseButton"
+                    Content="Course Map"
+                    FontSize="14"
+                    VerticalAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Margin="2,0"
+                    Click="CourseClick"
+                    ToolTip.Tip="Draws this distance's course on a map."
+                    Grid.Column="5"/>
+            <DockPanel Name="CopyPanel" Grid.Column="6" LastChildFill="True">
 			    <TextBlock Text="Copy from"
                            FontSize="14"
                            VerticalAlignment="Center"

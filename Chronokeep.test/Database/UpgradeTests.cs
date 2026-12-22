@@ -10,7 +10,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 79;
+        private const int CurrentVersion = 80;
 
         private void Exec(string sql)
         {
@@ -41,9 +41,13 @@ namespace Chronokeep.Test.Database
         /// <summary>Sets an event up the way older versions did when its distances shared segments.</summary>
         private void Share(Event e) => Exec($"UPDATE events SET event_distance_specific_segments=0 WHERE event_id={e.Identifier};");
 
-        /// <summary>Undoes upgrade step 78 (loop segments, and the loop each result was in).</summary>
+        /// <summary>Undoes upgrade step 79 (courses drawn on the map).</summary>
+        private void DowngradeTo79() => Exec("DROP TABLE courses;");
+
+        /// <summary>Undoes upgrade steps 78 and 79 (78 is loop segments, and the loop each result was in).</summary>
         private void DowngradeTo78()
         {
+            DowngradeTo79();
             Exec(
             "CREATE TABLE segments_old (" +
             "segment_id INTEGER PRIMARY KEY," +

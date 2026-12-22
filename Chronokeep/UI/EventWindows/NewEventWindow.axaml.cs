@@ -165,6 +165,14 @@ public partial class NewEventWindow : ChronokeepWindow
             }
             // Update database with new segments.
             SegmentCopies.Add(database, newSegments);
+            // Copy the courses drawn on the map.
+            foreach (Course course in database.GetCourses(oldEventId))
+            {
+                if (distanceTranslationDict.TryGetValue(course.DistanceId, out int tDistId))
+                {
+                    database.SaveCourse(new Course(newEvent.Identifier, tDistId, course.Gpx));
+                }
+            }
             // Get age groups from database.
             List<AgeGroup> ageGroups = database.GetAgeGroups(oldEventId);
             List<AgeGroup> newAgeGroups = [];

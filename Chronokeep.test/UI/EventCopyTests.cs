@@ -92,6 +92,7 @@ namespace Chronokeep.Test.UI
                 new(old.Identifier, ageGroupDistance, 0, 39, "Young"),
                 new(old.Identifier, ageGroupDistance, 40, 99) { LastGroup = true },
             ]);
+            Db.SaveCourse(new Course(old.Identifier, half.Identifier, "<gpx>Half</gpx>"));
             return (Db.GetEvent(old.Identifier)!, half, relay);
         }
 
@@ -116,6 +117,9 @@ namespace Chronokeep.Test.UI
                     output.Add($"Distance {name} linked distance");
                 }
             }
+            Assert.Equal(
+                from.GetCourses(oldId).Select(c => (Named(oldDistanceNames, c.DistanceId), c.Gpx)).Order(),
+                to.GetCourses(newId).Select(c => (Named(newDistanceNames, c.DistanceId), c.Gpx)).Order());
             Dictionary<string, TimingLocation> oldLocations = from.GetTimingLocations(oldId).ToDictionary(l => l.Name);
             Dictionary<string, TimingLocation> newLocations = to.GetTimingLocations(newId).ToDictionary(l => l.Name);
             Assert.Equal(oldLocations.Keys.Order(), newLocations.Keys.Order());

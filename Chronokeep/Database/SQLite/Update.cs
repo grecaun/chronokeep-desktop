@@ -46,6 +46,17 @@ namespace Chronokeep.Database.SQLite
             ");";
 
         /// <summary>
+        /// The route drawn on the map for each distance, as a GPX file. Shared by new-database setup and the v80 upgrade.
+        /// </summary>
+        internal const string CreateCoursesTable =
+            "CREATE TABLE IF NOT EXISTS courses (" +
+            "event_id INTEGER NOT NULL REFERENCES events(event_id), " +
+            "distance_id INTEGER NOT NULL REFERENCES distances(distance_id), " +
+            "course_gpx VARCHAR NOT NULL DEFAULT '', " +
+            "UNIQUE (event_id, distance_id) ON CONFLICT REPLACE" +
+            ");";
+
+        /// <summary>
         /// The segments table. Sub-segments of a loop count their occurrence from the start of the loop, so they can share a
         /// location and occurrence with a normal segment or another loop's sub-segment: the type and parent keep them apart.
         /// </summary>
@@ -2019,6 +2030,14 @@ namespace Chronokeep.Database.SQLite
                             command.CommandText = "ALTER TABLE time_results ADD COLUMN timeresult_loop INT NOT NULL DEFAULT 0;";
                             command.ExecuteNonQuery();
                         }
+                        goto case 79;
+                    case 79:
+                        // Version 80: courses drawn on the map.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 79.");
+                        command = connection.CreateCommand();
+                        command.CommandText = CreateCoursesTable +
+                            $"UPDATE settings SET value='80' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
                         break;
 
                 }

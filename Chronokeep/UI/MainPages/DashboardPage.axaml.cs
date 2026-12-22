@@ -366,6 +366,15 @@ public partial class DashboardPage : UserControl, IMainPage
                 distanceIdTranslation[oldDistId] = item.Identifier;
             }
         }
+        // Courses drawn on the map rely only on the event, and the distance.
+        Log.D("UI.DashboardPage", "Adding courses.");
+        foreach (Course course in loadFrom.GetCourses(oldEvent.Identifier))
+        {
+            if (distanceIdTranslation.TryGetValue(course.DistanceId, out int courseDistId))
+            {
+                saveTo.SaveCourse(new Course(newEvent.Identifier, courseDistId, course.Gpx));
+            }
+        }
         // Age groups rely only on the event, and the distance.
         // Age group id is used by EVENT_SPECIFIC
         Log.D("UI.DashboardPage", "Adding age groups.");

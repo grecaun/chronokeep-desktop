@@ -32,10 +32,10 @@ namespace Chronokeep.Database
     internal class SqLiteInterface(string info) : IdbInterface
     {
         /**
-         * HIGHEST LOCK ID = 178
-         * NEXT AVAILABLE   = 179
+         * HIGHEST LOCK ID = 181
+         * NEXT AVAILABLE   = 182
          */
-        internal const int Version = 79;
+        internal const int Version = 80;
         public const int MINIMUM_COMPATIBLE_VERSION = 63;
         // Reads give up after a few seconds. Writes wait for the lock however long it takes, since nothing
         // checks whether a write worked and giving up would lose what was being saved.
@@ -2615,6 +2615,67 @@ namespace Chronokeep.Database
                 SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
                 connection.Open();
                 RegistrationDistances.SetRegistrationDistances(eventId, distances, connection);
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+        }
+
+        /*
+         * Courses (routes drawn on the map)
+         */
+
+        public List<Course> GetCourses(int eventId)
+        {
+            List<Course> output = [];
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 179");
+            if (!dbLock.TryEnter(3000))
+            {
+                Log.D("SQLiteInterface", "Failed to grab Lock: ID 179");
+                return output;
+            }
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                output = Courses.GetCourses(eventId, connection);
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+            return output;
+        }
+
+        public void SaveCourse(Course course)
+        {
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 180");
+            dbLock.Enter();
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                Courses.SaveCourse(course, connection);
+                connection.Close();
+            }
+            finally
+            {
+                dbLock.Exit();
+            }
+        }
+
+        public void RemoveCourse(int distanceId)
+        {
+            Log.D("SQLiteInterface", "Attempting to grab Lock: ID 181");
+            dbLock.Enter();
+            try
+            {
+                SQLiteConnection connection = new($"Data Source={info};Version=3;Foreign Keys=False");
+                connection.Open();
+                Courses.RemoveCourse(distanceId, connection);
                 connection.Close();
             }
             finally

@@ -201,6 +201,7 @@ namespace Chronokeep.Database.SQLite
                     "UNIQUE (participant_id, event_id, distance_id, eventspecific_bib) ON CONFLICT REPLACE" +
                     ");");
                 queries.Add(Update.CreateRegistrationDistancesTable);
+                queries.Add(Update.CreateCoursesTable);
                 queries.Add(Update.CreateSegmentsTable("segments"));
                 queries.Add("CREATE TABLE IF NOT EXISTS chipreads (" +
                     "read_id INTEGER PRIMARY KEY," +

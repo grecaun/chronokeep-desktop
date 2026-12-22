@@ -113,6 +113,12 @@ public partial class DistanceSegmentHolderPart : UserControl
             () => page.ClearSegments(distance.Identifier));
     }
 
+    private void CourseClick(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Course map clicked.");
+        page.OpenCourse(distance);
+    }
+
     private void CopyFromDistanceSelected(object? sender, SelectionChangedEventArgs e)
     {
         Log.D("UI.MainPages.SegmentsPage", "Copy from distance changed.");

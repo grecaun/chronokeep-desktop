@@ -47,6 +47,7 @@ namespace Chronokeep.Database.SQLite
                 "DROP TABLE IF EXISTS chronoclocks;" +
                 "DROP TABLE IF EXISTS sms_subscriptions;" +
                 "DROP TABLE IF EXISTS registration_distances;" +
+                "DROP TABLE IF EXISTS courses;" +
                 "DROP TABLE email_alert;" +
                 "DROP TABLE email_ban_list;" +
                 "DROP TABLE sms_ban_list;" +
@@ -78,6 +79,7 @@ namespace Chronokeep.Database.SQLite
                 "DELETE FROM chronoclocks;" +
                 "DELETE FROM sms_subscriptions;" +
                 "DELETE FROM registration_distances;" +
+                "DELETE FROM courses;" +
                 "DELETE FROM email_alert;" +
                 "DELETE FROM email_ban_list;" +
                 "DELETE FROM sms_ban_list;" +

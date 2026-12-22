@@ -72,6 +72,11 @@ namespace Chronokeep.Constants
         public const string CHIP_READER_COLUMNS         = "SETTING_CHIP_READER_COLUMNS";
         // Whether AI agents on this computer can read events and results (see Agents.AgentDatabase), off unless it's turned on
         public const string AI_AGENTS                   = "SETTING_AI_AGENTS";
+        // Where the course map comes from, blank for the usual services (see Maps.MapData)
+        public const string MAP_DATA_URL                = "SETTING_MAP_DATA_URL";
+        public const string MAP_SHADING_URL             = "SETTING_MAP_SHADING_URL";
+        // The part of the course map that was last looked at, default is not set
+        public const string MAP_VIEW                    = "SETTING_MAP_VIEW";
         // Twilio
         public const string TWILIO_ACCOUNT_SID    = "TWILIO_ACCOUNT_SID";
         public const string TWILIO_AUTH_TOKEN     = "TWILIO_AUTH_TOKEN";
@@ -131,6 +136,8 @@ namespace Chronokeep.Constants
                 (MINIMUM_COMPATIBLE_DATABASE, () => SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString()),
                 (PROGRAM_UNIQUE_MODIFIER, () => AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3]),
                 (AI_AGENTS, () => SETTING_FALSE),
+                (MAP_DATA_URL, () => ""),
+                (MAP_SHADING_URL, () => ""),
                 (TWILIO_ACCOUNT_SID, () => ""),
                 (TWILIO_AUTH_TOKEN, () => ""),
                 (TWILIO_PHONE_NUMBER, () => ""),

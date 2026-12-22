@@ -28,6 +28,7 @@ using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
 using Chronokeep.Timing;
+using Chronokeep.UI.Courses;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
@@ -567,6 +568,12 @@ public partial class SegmentsPage : UserControl, IMainPage
             ParentId = loop.Identifier,
         });
         UpdateView();
+    }
+
+    /// <summary>Opens the map a distance's course is drawn on. What's been typed on the page is left as it is.</summary>
+    internal void OpenCourse(Distance distance)
+    {
+        mWindow.AddWindow(CourseWindow.Open(this, database, distance));
     }
 
     public void CopyFromDistance(int intoDistance, int fromDistance)
