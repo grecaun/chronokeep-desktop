@@ -200,15 +200,24 @@ namespace Chronokeep.Test.Maps
                 LoopCount = times,
             };
 
-        // A straight line stands in for a course: a lead in to Start, a loop from there, then the way to the finish.
+        // A quarter of the way in is Start, then a loop out and back that's another quarter, then the way to the finish.
+        private static readonly (double X, double Y)[] LOOP_COURSE = [(0, 1000), (500, 1000), (500, 1250), (500, 1000), (1500, 1000)];
+
+        private static async Task Draw(CourseRoute route, params (double X, double Y)[] course)
+        {
+            foreach ((double x, double y) in course)
+            {
+                await route.Add(At(x, y), false, null);
+            }
+        }
+
         private static async Task<CourseRoute> LoopRoute(double official, Segment start, Segment loop, Segment point, Segment after, bool draw = true)
         {
             CourseRoute route = new(new RoadNetwork(new MapTestData().Data()), official);
             route.Pins.Pins.AddRange([new CoursePin(start), new CoursePin(loop) { StartsAt = start }, new CoursePin(point) { InLoop = loop }, new CoursePin(after)]);
             if (draw)
             {
-                await route.Add(At(0, 1000), false, null);
-                await route.Add(At(2000, 1000), false, null);
+                await Draw(route, LOOP_COURSE);
             }
             return route;
         }
@@ -276,8 +285,7 @@ namespace Chronokeep.Test.Maps
         {
             CourseRoute route = new(new RoadNetwork(new MapTestData().Data()), ACROSS * 3.06);
             route.Pins.Pins.Add(new CoursePin(Loop("Lap", 3)));
-            await route.Add(At(0, 1000), false, null);
-            await route.Add(At(2000, 1000), false, null);
+            await Draw(route, (0, 1000), (1000, 1000), (0, 1000));
             PutAll(route, 1);
             Assert.Equal(1.02, At(route, 0), 0.001);
 
@@ -294,17 +302,17 @@ namespace Chronokeep.Test.Maps
             loop.CumulativeDistance = ACROSS * 0.25;
             CourseRoute route = await LoopRoute(ACROSS * 1.5, start, loop, aid, after);
 
-            double[] expected = [500, 1000, 700, 1500];
+            Location[] expected = [At(500, 1000), At(500, 1000), At(500, 1200), At(1000, 1000)];
             for (int i = 0; i < 4; i++)
             {
-                Assert.True(Meters(At(expected[i], 1000), route.Pins.Spot(route.Pins.Pins[i])!) < 1);
+                Assert.True(Meters(expected[i], route.Pins.Spot(route.Pins.Pins[i])!) < 1);
                 Assert.Equal(route.Pins.Pins[i].Typed, route.Pins.SegmentDistance(route.Pins.Pins[i]));
             }
             Assert.Empty(route.ToFile("").Pins);
 
             // Moving a point in it keeps the loop, and what it starts at, where their distances say.
-            route.ChangePins(pins => pins.Drag(pins.Pins[2], At(800, 1010)));
-            Assert.Equal(0.15, At(route, 2), 0.001);
+            route.ChangePins(pins => pins.Drag(pins.Pins[2], At(510, 1150)));
+            Assert.Equal(0.075, At(route, 2), 0.001);
             Assert.Equal(ACROSS * 0.25, route.Pins.SegmentDistance(route.Pins.Pins[1]), 0.01);
             Assert.Equal(3, route.ToFile("").Pins.Count);
             // It can't leave the loop.
@@ -326,10 +334,12 @@ namespace Chronokeep.Test.Maps
             Assert.StartsWith("After is partway through Loop.", route.Pins.Problem());
             route.Pins.Put(route.Pins.Pins[3], ACROSS * 0.5);
             Assert.Equal("", route.Pins.Problem());
-            route.Pins.Put(route.Pins.Pins[1], ACROSS * 0.3);
+            route.Pins.Put(route.Pins.Pins[2], ACROSS * 0.6);
             Assert.StartsWith("Aid is a point in Loop", route.Pins.Problem());
             route.Pins.Put(route.Pins.Pins[0], ACROSS * 0.6);
-            Assert.StartsWith("Loop has to finish", route.Pins.Problem());
+            Assert.StartsWith("Loop has to finish further", route.Pins.Problem());
+            route.Pins.Put(route.Pins.Pins[0], ACROSS * 0.1);
+            Assert.StartsWith("Loop has to finish where it starts", route.Pins.Problem());
         }
 
         [Fact]
@@ -349,8 +359,7 @@ namespace Chronokeep.Test.Maps
                 return output;
             }
             CourseRoute route = Route();
-            await route.Add(At(0, 1000), false, null);
-            await route.Add(At(2000, 1000), false, null);
+            await Draw(route, (0, 1000), (0, 1250), (0, 1000), (250, 1000), (0, 1000), (0, 0));
             PutAll(route, 0.25, 0.1, 0.5, 0.3, 0.75);
             double[] expected = [0.25, 0.1, 0.25, 0.05, 1.5];
 
@@ -368,8 +377,8 @@ namespace Chronokeep.Test.Maps
             Assert.Equal(ACROSS * 0.25, b.Start, 0.5);
 
             // Undoing doesn't mix up which loop is which.
-            again.ChangePins(pins => pins.Put(pins.Pins[2], ACROSS * 0.6));
-            Assert.Equal(1.7, At(again, 4), 0.001);
+            again.ChangePins(pins => Assert.True(pins.SetByHand(pins.Pins[2], ACROSS * 0.3)));
+            Assert.Equal(1.65, At(again, 4), 0.001);
             again.Undo();
             Assert.Equal(1.5, At(again, 4), 0.001);
         }
@@ -403,8 +412,7 @@ namespace Chronokeep.Test.Maps
                 CourseRoute output = new(new RoadNetwork(new MapTestData().Data()), lap, true);
                 output.Pins.Pins.Add(new CoursePin(intro));
                 output.Pins.Pins.AddRange(loops.Select(x => new CoursePin(x) { StartsAt = intro }));
-                await output.Add(At(0, 1000), false, null);
-                await output.Add(At(2000, 1000), false, null);
+                await Draw(output, (0, 1000), (800, 1000), (800, 1500), (800, 1000), (1000, 1000));
                 PutAll(output, 0.4, 0.9);
                 return output;
             }
@@ -447,12 +455,166 @@ namespace Chronokeep.Test.Maps
             Assert.NotNull(route.Pins.Spot(route.Pins.Pins[3]));
             Assert.Equal(0, route.Pins.SegmentDistance(route.Pins.Pins[0]));
             Assert.Equal(0, route.Pins.SegmentDistance(route.Pins.Pins[1]));
-            // Putting it back doesn't bring back the loop, since it might not finish in the same place.
-            route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[0], ACROSS * 0.3)));
-            Assert.All(route.Pins.Pins.Skip(1).Take(2), x => Assert.Null(route.Pins.Spot(x)));
-            route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[1], ACROSS * 0.6)));
-            Assert.Equal(0.3, At(route, 1), 0.001);
+            // Putting it back finishes the loop where the course comes back to it now, however long it was before.
+            route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[0], ACROSS * 0.25)));
+            Assert.Equal(0.25, At(route, 1), 0.001);
             Assert.Null(route.Pins.Spot(route.Pins.Pins[2]));
+        }
+
+        [Fact]
+        public async Task A_loops_start_and_finish_stay_together()
+        {
+            Segment start = Seg("Start");
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()));
+            route.Pins.Pins.AddRange([new CoursePin(start), new CoursePin(Loop("Loop", 2)) { StartsAt = start }]);
+            // It goes over the first part of the loop again on the way out.
+            await Draw(route, (0, 1000), (2000, 1000), (2000, 2000), (1000, 2000), (1000, 1000), (2000, 1000));
+            void Both(double x)
+            {
+                Assert.All(route.Pins.Pins, pin => Assert.True(Meters(At(x, 1000), route.Pins.Spot(pin)!) < 1));
+                Assert.Equal(ACROSS * 2, route.Pins.Pins[1].Along - route.Pins.Pins[0].Along, 1.0);
+                Assert.Equal("", route.Pins.Problem());
+            }
+            // It goes to where the start is, even when that isn't quite where it was put.
+            PutAll(route, 0.6, 2.63);
+            Both(1200);
+            route.Pins.Drag(route.Pins.Pins[1], At(1700, 1010));
+            Both(1700);
+            route.Pins.Drag(route.Pins.Pins[0], At(1400, 990));
+            Both(1400);
+            // The course only goes past these once.
+            route.Pins.Drag(route.Pins.Pins[0], At(300, 1000));
+            Both(1400);
+            route.Pins.Drag(route.Pins.Pins[1], At(1500, 2000));
+            Both(1400);
+            PutAll(route, 0.75);
+            Both(1500);
+        }
+
+        [Fact]
+        public async Task A_loop_cant_finish_until_the_course_comes_back()
+        {
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()));
+            route.Pins.Pins.Add(new CoursePin(Loop("Loop", 2)));
+            await Draw(route, (0, 1000), (1000, 1000), (1000, 2000), (0, 2000));
+            Assert.False(route.Pins.Put(route.Pins.Pins[0], route.LengthMeters()));
+
+            // It doesn't have to be drawn right to the start.
+            await Draw(route, (0, 1080));
+
+            Assert.True(route.Pins.Put(route.Pins.Pins[0], route.LengthMeters()));
+            Assert.Equal("", route.Pins.Problem());
+            Assert.Equal(route.LengthMeters(), route.Pins.Pins[0].Along, 0.01);
+        }
+
+        [Fact]
+        public async Task Setting_a_loops_finish_joins_the_line_and_its_points_move_together()
+        {
+            Segment start = Seg("Start");
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()));
+            route.Pins.Pins.AddRange([new CoursePin(start), new CoursePin(Loop("Loop", 2)) { StartsAt = start }, new CoursePin(Seg("Aid")), new CoursePin(Seg("After", 0, 5))]);
+            await Draw(route, (0, 1000), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1020), (1010, 1020), (1010, 0));
+            double before = route.LengthMeters();
+            route.ChangePins(pins => pins.Put(pins.Pins[3], route.LengthMeters() - 100));
+            Assert.Equal(before, route.LengthMeters(), 0.001);
+
+            // Not quite on its point.
+            route.ChangePins(pins => pins.Put(pins.Pins[0], pins.Passes(At(1000, 1000))[0] - 0.4));
+
+            Assert.Equal(7, route.Points.Count);
+            Assert.True(Meters(route.Points[1].Place, route.Points[5].Place) < 0.001);
+            Assert.True(Meters(At(1000, 1000), route.Points[5].Place) < 0.001);
+            Assert.Equal((route.AlongTo(1), route.AlongTo(5)), (route.Pins.Pins[0].Along, route.Pins.Pins[1].Along));
+            Assert.Equal(route.LengthMeters() - 100, route.Pins.Pins[3].Along, 0.01);
+
+            // Either one takes the other along, and the loop stays on them.
+            route.StartDrag();
+            route.Drag(5, At(1200, 900));
+            route.Drag(5, At(1300, 800));
+            await route.Drop(5, At(1300, 800), null);
+            Assert.All(new int[] { 1, 5 }, i => Assert.True(Meters(At(1300, 800), route.Points[i].Place) < 0.001));
+            Assert.All(route.Pins.Pins.Take(2), x => Assert.True(Meters(At(1300, 800), route.Pins.Spot(x)!) < 0.01));
+            Assert.Equal("", route.Pins.Problem());
+            route.Undo();
+            Assert.All(new int[] { 1, 5 }, i => Assert.True(Meters(At(1000, 1000), route.Points[i].Place) < 0.001));
+            // Undoing the finish puts the line back too.
+            route.Undo();
+            Assert.Equal(before, route.LengthMeters(), 0.001);
+            Assert.Null(route.Pins.Pins[1].Place);
+        }
+
+        [Fact]
+        public async Task Joining_a_loop_adds_points_where_there_arent_any_and_keeps_the_rest_of_the_line()
+        {
+            Segment start = Seg("Start");
+            CourseRoute route = new(new RoadNetwork(new MapTestData().Data()));
+            route.Pins.Pins.AddRange([new CoursePin(start), new CoursePin(Loop("Loop", 2)) { StartsAt = start }]);
+            // It goes past the start on the way back, without a point at either.
+            await Draw(route, (0, 1000), (2000, 1000), (2000, 2000), (1000, 2000), (1000, 1010), (2000, 1010));
+            route.ChangePins(pins => pins.Put(pins.Pins[0], pins.Passes(At(1500, 1000))[0]));
+            route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[1], pins.Passes(At(1500, 1010))[^1])));
+
+            double[] expected = [0, 1500, 2000, 2000, 1000, 1000, 1500, 2000];
+            Assert.Equal(expected.Length, route.Points.Count);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.Equal(At(expected[i], 1000).Longitude, route.Points[i].Place.Longitude, 6);
+            }
+            Assert.True(Meters(route.Points[1].Place, route.Points[6].Place) < 0.001);
+            Assert.Equal("", route.Pins.Problem());
+            // It's already joined, so nothing else is added.
+            route.JoinLoops();
+            Assert.Equal(expected.Length, route.Points.Count);
+        }
+
+        [Fact]
+        public async Task A_loops_finish_is_added_when_the_course_comes_back()
+        {
+            CourseRoute New(out CoursePin start, out CoursePin loop)
+            {
+                Segment intro = Seg("Intro");
+                CourseRoute output = new(new RoadNetwork(new MapTestData().Data()));
+                start = new CoursePin(intro);
+                loop = new CoursePin(Loop("Loop", 2)) { StartsAt = intro };
+                output.Pins.Pins.AddRange([start, loop]);
+                return output;
+            }
+            (double, double)[] course = [(0, 1000), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1010), (1010, 1010), (1010, 0)];
+            // It's drawn first.
+            CourseRoute route = New(out CoursePin start, out CoursePin loop);
+            await Draw(route, course);
+            Assert.Null(loop.Place);
+            route.ChangePins(pins => pins.Put(pins.Pins[0], route.AlongTo(1)));
+            Assert.Equal(route.AlongTo(5), route.Pins.Pins[1].Along);
+            Assert.True(Meters(route.Points[1].Place, route.Points[5].Place) < 0.001);
+
+            // Both times past can be picked where they were joined, and taking off the start and putting it back works.
+            Assert.Equal(2, route.AlongsAt(5).Count);
+            Assert.Equal(route.AlongsAt(1), route.AlongsAt(5));
+            route.ChangePins(pins => pins.Remove(pins.Pins[0]));
+            route.ChangePins(pins => pins.Put(pins.Pins[0], route.AlongsAt(5)[0]));
+            Assert.Equal(route.AlongTo(5), route.Pins.Pins[1].Along, 0.01);
+
+            // One that's taken off by itself stays off until it's put back.
+            route.ChangePins(pins => pins.Remove(pins.Pins[1]));
+            await route.Add(At(2000, 0), false, null);
+            route.ChangePins(pins => pins.Put(pins.Pins[0], route.AlongTo(1)));
+            Assert.Null(route.Pins.Pins[1].Place);
+            route.ChangePins(pins => Assert.True(pins.Put(pins.Pins[1], route.AlongTo(1))));
+            Assert.Equal(route.AlongTo(5), route.Pins.Pins[1].Along, 0.01);
+
+            // The start is set before the loop's drawn.
+            route = New(out start, out loop);
+            await Draw(route, course[..2]);
+            route.Pins.Put(start, route.LengthMeters());
+            await Draw(route, course[2..5]);
+            Assert.Null(loop.Place);
+            // Close isn't back yet.
+            await Draw(route, (1080, 1010));
+            Assert.Null(loop.Place);
+            await Draw(route, course[5..]);
+            Assert.Equal(route.AlongTo(6), loop.Along);
+            Assert.Equal("", route.Pins.Problem());
         }
     }
 }

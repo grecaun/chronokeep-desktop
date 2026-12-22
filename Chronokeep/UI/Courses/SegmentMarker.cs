@@ -30,6 +30,9 @@ namespace Chronokeep.UI.Courses
     /// </summary>
     internal class SegmentMarker : StackPanel
     {
+        /// <summary>What part of the pin is shown. A loop starts and finishes at the same spot, so its two halves make a whole one.</summary>
+        internal enum Shape { Whole, LoopStart, LoopFinish }
+
         // The map is light in both themes, so these are too.
         private static readonly IBrush SEGMENT_COLOR = new SolidColorBrush(Color.FromRgb(30, 90, 200));
         private static readonly IBrush LABEL_BACKGROUND = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255));
@@ -39,6 +42,10 @@ namespace Chronokeep.UI.Courses
         // How much higher each label is than the one under it, when there's more than one at a spot.
         private const double LABEL_STEP = 44;
         private const double LABEL_GAP = 3;
+
+        private const string LEFT_HALF = "M 11,0 C 4.9,0 0,4.9 0,11 C 0,19 11,30 11,30 L 11,15.5 A 4.5,4.5 0 0 1 11,6.5 Z";
+        private const string RIGHT_HALF = "M 11,0 C 17.1,0 22,4.9 22,11 C 22,19 11,30 11,30 L 11,15.5 A 4.5,4.5 0 0 0 11,6.5 Z";
+        private const double PIN_WIDTH = 22;
 
         private readonly TextBlock distance;
         private readonly Border label;
@@ -57,11 +64,9 @@ namespace Chronokeep.UI.Courses
         public void Stack(int under)
         {
             label.Margin = new Thickness(0, 0, 0, LABEL_GAP + under * LABEL_STEP);
-            // Clear but not empty, so the hole in the pin can be clicked too. The labels under this one have to be left clickable.
-            Background = 0 == under ? Brushes.Transparent : null;
         }
 
-        public SegmentMarker(string name)
+        public SegmentMarker(string name, Shape shape = Shape.Whole)
         {
             distance = new TextBlock
             {
@@ -89,20 +94,31 @@ namespace Chronokeep.UI.Courses
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Child = text,
             };
-            Path pin = new()
+            // Half a pin takes up as much room as a whole one, so its tip is still in the middle.
+            Panel pin = new() { Width = PIN_WIDTH, HorizontalAlignment = HorizontalAlignment.Center };
+            // The hole in the pin can be clicked too, but only on this half.
+            pin.Children.Add(new Border
             {
-                Data = Geometry.Parse(PIN_SHAPE),
+                Background = Brushes.Transparent,
+                Width = Shape.Whole == shape ? PIN_WIDTH : PIN_WIDTH / 2,
+                HorizontalAlignment = Shape.LoopFinish == shape ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            });
+            pin.Children.Add(new Path
+            {
+                Data = Geometry.Parse(Shape.LoopStart == shape ? LEFT_HALF : Shape.LoopFinish == shape ? RIGHT_HALF : PIN_SHAPE),
                 Fill = SEGMENT_COLOR,
                 Stroke = Brushes.White,
                 StrokeThickness = 1.5,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
+                HorizontalAlignment = HorizontalAlignment.Left,
+            });
             Children.Add(label);
             Children.Add(pin);
             // The map puts the middle of the bottom, the pin's tip, on the spot.
             HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Bottom;
             Cursor = new Cursor(StandardCursorType.Hand);
+            // The halves are in two markers, and rounding each one to a pixel can put them a pixel apart.
+            UseLayoutRounding = Shape.Whole == shape;
             Stack(0);
         }
     }

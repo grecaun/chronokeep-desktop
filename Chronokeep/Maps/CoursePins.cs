@@ -77,6 +77,8 @@ namespace Chronokeep.Maps
         private const double OFF_LINE_METERS = 30;
         // A pin this far from a course that was imported was for a different one.
         private const double OTHER_COURSE_METERS = 100;
+        // A loop's finish can be this far from its start, since a line isn't always drawn right back to where it was.
+        internal const double LOOP_GAP_METERS = 50;
         // Segments can be this far into a loop they aren't in, or past the ends of one they are.
         private const double LOOP_END_METERS = 1;
 
@@ -100,7 +102,7 @@ namespace Chronokeep.Maps
             return new CourseFit(Pins, LengthMeters, officialMeters, without, laps);
         }
 
-        private CoursePin? Find(Segment? segment)
+        public CoursePin? Find(Segment? segment)
         {
             return null == segment ? null : Pins.Find(x => ReferenceEquals(x.Segment, segment));
         }
@@ -166,6 +168,7 @@ namespace Chronokeep.Maps
                     pin.Along = Closest(Passes(pin.Place!, Math.Max(0, start - 1), Math.Min(line.Count - 1, line.Count - end)), pin.Along);
                 }
             }
+            CloseLoops();
         }
 
         /// <summary>
@@ -205,7 +208,8 @@ namespace Chronokeep.Maps
         /// </summary>
         public List<CoursePin> PinsAt(Location place, double meters)
         {
-            return Pins.FindAll(x => Spot(x) is Location spot && RoadNetwork.Haversine(spot, place) <= meters);
+            return Pins.FindAll(x => (Spot(x) is Location shown && RoadNetwork.Haversine(shown, place) <= meters)
+                || (LineSpot(x) is Location spot && RoadNetwork.Haversine(spot, place) <= meters));
         }
 
         // Takes off loops that don't have anywhere to start, and points in loops that aren't on the line.
@@ -257,8 +261,8 @@ namespace Chronokeep.Maps
             return Passes(spot, 0, line.Count - 1);
         }
 
-        // Only looks at the line between two of its points.
-        private List<double> Passes(Location spot, int first, int last)
+        // Only looks at the line between two of its points. The line has to be within a distance of the spot, or as close as it gets.
+        private List<double> Passes(Location spot, int first, int last, double? within = null)
         {
             if (first >= last)
             {
@@ -277,7 +281,7 @@ namespace Chronokeep.Maps
                     RoadNetwork.Haversine(spot, Between(line[i], line[i + 1], fraction))
                     ));
             }
-            double limit = closest.Min(x => x.Away) + SAME_PLACE_METERS;
+            double limit = within ?? closest.Min(x => x.Away) + SAME_PLACE_METERS;
             List<double> output = [];
             double previous = double.MinValue, bestAway = 0;
             foreach ((double along, double away) in closest.Where(x => x.Away <= limit))
@@ -319,10 +323,76 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Finds where a pin is.
+        /// Finds where a pin is shown. A loop's start and finish are both shown between the two, since the line doesn't always come
+        /// back to the exact same spot.
         /// </summary>
-        /// <returns>Its place on the line, or null if it isn't on the course.</returns>
+        /// <returns>Its place on the map, or null if it isn't on the course.</returns>
         public Location? Spot(CoursePin pin)
+        {
+            Location? output = LineSpot(pin);
+            CoursePin? start = Start(pin);
+            if (null != output && (null != start || pin.Segment.IsLoop))
+            {
+                Location? together = StartSpot(start);
+                Location? from = null == start ? SpotOn(line, alongs, 0) : LineSpot(start);
+                output = null != together && null != from && RoadNetwork.Haversine(from, output) <= LOOP_GAP_METERS ? together : output;
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Finds where the start of loops is shown.
+        /// </summary>
+        /// <param name="start">What they start at, or null for the start line.</param>
+        /// <returns>The middle of where they start and finish, or null if the start isn't on the course.</returns>
+        public Location? StartSpot(CoursePin? start)
+        {
+            Location? from = !HasLine ? null : null == start ? SpotOn(line, alongs, 0) : LineSpot(start);
+            if (null == from)
+            {
+                return null;
+            }
+            List<Location> spots = [from];
+            foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop && Start(x) == start))
+            {
+                if (LineSpot(loop) is Location finish && RoadNetwork.Haversine(from, finish) <= LOOP_GAP_METERS)
+                {
+                    spots.Add(finish);
+                }
+            }
+            return new Location(spots.Average(x => x.Latitude), spots.Average(x => x.Longitude));
+        }
+
+        /// <summary>
+        /// Finds where a loop that was put on the line starts and finishes on it.
+        /// </summary>
+        /// <returns>How far along the line each is, or null if it isn't on it.</returns>
+        public (double Start, double Finish)? Ends(CoursePin loop)
+        {
+            return HasLine && null != loop.Place && Fit().StartAlong(loop) is double start && start < loop.Along ? (start, loop.Along) : null;
+        }
+
+        /// <summary>
+        /// Puts a loop's start or finish right at a spot on the line, after the line was changed to go through it.
+        /// </summary>
+        public void MoveTo(CoursePin pin, double along)
+        {
+            Place(pin, along);
+        }
+
+        // Finds what a loop starts at. For one that starts where another finishes, it's what the first one starts at.
+        private CoursePin? Start(CoursePin pin)
+        {
+            CoursePin? output = pin;
+            while (null != output && output.Segment.IsLoop)
+            {
+                output = Find(output.StartsAt);
+            }
+            return output;
+        }
+
+        // Where a pin is on the line.
+        private Location? LineSpot(CoursePin pin)
         {
             double? along = Along(pin);
             return null == along ? null : SpotOn(line, alongs, along.Value);
@@ -396,6 +466,76 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
+        /// Finds where a loop can finish: each time the course comes back to where it starts.
+        /// </summary>
+        /// <returns>How far along the line each one is. There aren't any if it doesn't come back, or it isn't known where it starts.</returns>
+        public List<double> Finishes(CoursePin loop)
+        {
+            List<double> output = [];
+            if (Room(loop) is (double start, _))
+            {
+                output = Returns(start, SAME_PLACE_METERS);
+                if (0 == output.Count)
+                {
+                    output = Returns(start, LOOP_GAP_METERS);
+                }
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Checks if the course comes back to a spot on it, so a loop could start there.
+        /// </summary>
+        public bool ComesBack(double along)
+        {
+            return 0 < Returns(along, SAME_PLACE_METERS).Count || 0 < Returns(along, LOOP_GAP_METERS).Count;
+        }
+
+        /// <summary>
+        /// Puts the finishes of loops that aren't on the course yet where it first comes back to their starts. Ones that were taken
+        /// off stay off.
+        /// </summary>
+        public void AddFinishes()
+        {
+            // While it's being drawn, a line that's only getting close isn't back yet.
+            foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop && !x.Removed && null == Along(x)))
+            {
+                if ((null == loop.StartsAt || null != Find(loop.StartsAt)?.Place) && Room(loop) is (double start, _)
+                    && Returns(start, SAME_PLACE_METERS) is List<double> finishes && 0 < finishes.Count)
+                {
+                    Place(loop, finishes[0]);
+                }
+            }
+        }
+
+        // Finds each time the course comes back to within a distance of a spot on it.
+        private List<double> Returns(double along, double within)
+        {
+            return Passes(SpotOn(line, alongs, along), 0, line.Count - 1, within).FindAll(x => x > along + within);
+        }
+
+        // Whether a loop that's on the line finishes where it starts.
+        private bool Closed(CoursePin loop)
+        {
+            return null != loop.Place && Fit().StartAlong(loop) is double start
+                && RoadNetwork.Haversine(loop.Place, SpotOn(line, alongs, start)) <= SAME_PLACE_METERS;
+        }
+
+        // Moves the loops' finishes to where the course comes back to their starts. One that it doesn't come back to is left where it is.
+        private void CloseLoops()
+        {
+            // Loops are in course order, and one can start where another finishes.
+            foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop && null != x.Place))
+            {
+                List<double> finishes = Finishes(loop);
+                if (0 < finishes.Count)
+                {
+                    Place(loop, Closest(finishes, loop.Along));
+                }
+            }
+        }
+
+        /// <summary>
         /// The part of the line a loop is on.
         /// </summary>
         /// <returns>Where it starts and finishes, or null if it isn't on the course.</returns>
@@ -447,6 +587,10 @@ namespace Chronokeep.Maps
                 {
                     return $"{loop.Segment.Name} has to finish further along the course than it starts.";
                 }
+                if (LOOP_GAP_METERS < RoadNetwork.Haversine(loop.Place!, SpotOn(line, alongs, Fit().StartAlong(loop) ?? 0)))
+                {
+                    return $"{loop.Segment.Name} has to finish where it starts, but the course doesn't come back to that spot.";
+                }
             }
             foreach (CoursePin loop in Pins.Where(x => x.Segment.IsLoop))
             {
@@ -470,17 +614,37 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Puts a pin on the line. What a loop starts at, and the loop a point is in, are kept where they are on it too.
+        /// Puts a pin on the line. What a loop starts at, and the loop a point is in, are kept where they are on it too. A loop
+        /// finishes where it starts, so it goes to the closest time the course comes back there.
         /// </summary>
         /// <returns>False if there's nowhere on the line it can go yet. Nothing's changed then.</returns>
         public bool Put(CoursePin pin, double along)
         {
-            if (null == Room(pin) || !Keep(pin.StartsAt ?? pin.InLoop))
+            List<double> finishes = pin.Segment.IsLoop ? Finishes(pin) : [];
+            if (null == Room(pin) || (pin.Segment.IsLoop && 0 == finishes.Count) || !Keep(pin.StartsAt ?? pin.InLoop))
             {
                 return false;
             }
-            Place(pin, along);
+            bool added = null == pin.Place;
+            Place(pin, pin.Segment.IsLoop ? Closest(finishes, along) : along);
+            CloseLoops();
+            FinishFrom(pin, added);
             return true;
+        }
+
+        // Puts the finishes of loops that start at a pin where the course first comes back to it, if they aren't on the course. Ones
+        // that were taken off are only put back when what they start at is.
+        private void FinishFrom(CoursePin start, bool added)
+        {
+            foreach (CoursePin loop in Pins.Where(x => ReferenceEquals(x.StartsAt, start.Segment) && null == Along(x) && (added || !x.Removed)))
+            {
+                List<double> finishes = Finishes(loop);
+                if (0 < finishes.Count)
+                {
+                    Place(loop, finishes[0]);
+                    FinishFrom(loop, added);
+                }
+            }
         }
 
         private void Place(CoursePin pin, double along)
@@ -510,18 +674,52 @@ namespace Chronokeep.Maps
 
         /// <summary>
         /// Puts a pin at the closest spot on the line to where it's being dragged. Where the course goes past more than
-        /// once, it stays on the same time past.
+        /// once, it stays on the same time past. A loop's start and finish are in the same place, so dragging one takes the other
+        /// along, and they only go where the course comes back to.
         /// </summary>
         public void Drag(CoursePin pin, Location to)
         {
+            if (pin.Segment.IsLoop)
+            {
+                DragFinish(pin, to);
+                return;
+            }
             if (Room(pin) is not (double least, double most))
             {
                 return;
             }
             List<double> passes = Passes(to);
             List<double> inside = passes.FindAll(x => x >= least && x <= most);
-            double along = Closest(0 < inside.Count ? inside : passes, Along(pin) ?? least);
-            Put(pin, Math.Clamp(along, least, most));
+            double along = Math.Clamp(Closest(0 < inside.Count ? inside : passes, Along(pin) ?? least), least, most);
+            if (!Pins.Exists(x => ReferenceEquals(x.StartsAt, pin.Segment) && Closed(x)) || 0 < Returns(along, SAME_PLACE_METERS).Count)
+            {
+                Put(pin, along);
+            }
+        }
+
+        // Moves a loop's start and finish to where the course goes past a spot twice. Nothing's moved where it doesn't.
+        private void DragFinish(CoursePin loop, Location to)
+        {
+            CoursePin? start = Find(loop.StartsAt);
+            double? startAlong = null == start ? 0 : Along(start), along = Along(loop);
+            if (null == startAlong || null == along)
+            {
+                return;
+            }
+            double finish = Closest(Passes(to), along.Value);
+            if (null == start || start.Segment.IsLoop)
+            {
+                // It starts somewhere that isn't its own to move.
+                Put(loop, finish);
+                return;
+            }
+            // Finds the spot on the way back first, then the time past it that's closest to where the loop starts now.
+            List<double> before = Passes(SpotOn(line, alongs, finish), 0, line.Count - 1, SAME_PLACE_METERS).FindAll(x => x < finish - SAME_PLACE_METERS);
+            if (0 < before.Count)
+            {
+                Put(start, Closest(before, startAlong.Value));
+                Put(loop, finish);
+            }
         }
 
         /// <summary>
@@ -540,9 +738,18 @@ namespace Chronokeep.Maps
         {
             (double least, double most) = Limits(pin);
             double? along = Along(pin);
-            if (null == along || meters <= least || meters >= most || !Put(pin, along.Value))
+            if (null == along || meters <= least || meters >= most)
             {
                 return false;
+            }
+            if (!Put(pin, along.Value))
+            {
+                // A loop's length can be set before the rest of it is drawn.
+                if (!pin.Segment.IsLoop || !Keep(pin.StartsAt))
+                {
+                    return false;
+                }
+                Place(pin, along.Value);
             }
             pin.ByHand = meters;
             return true;
@@ -623,7 +830,7 @@ namespace Chronokeep.Maps
             List<Segment> loops = [.. Pins.Where(x => x.Segment.IsLoop).Select(x => x.Segment)];
             foreach (CoursePin pin in Pins.Where(x => null != x.Place && HasLine))
             {
-                output.Add(new CourseFile.SavedPin(pin.Segment.Name, pin.Segment.LocationId, pin.Segment.Occurrence, Spot(pin)!, pin.Along,
+                output.Add(new CourseFile.SavedPin(pin.Segment.Name, pin.Segment.LocationId, pin.Segment.Occurrence, SpotOn(line, alongs, pin.Along), pin.Along,
                     SegmentDistance(pin) * pin.Segment.UnitMeters, null != pin.ByHand)
                 {
                     Loop = loops.FindIndex(x => ReferenceEquals(x, pin.Segment)) + 1,

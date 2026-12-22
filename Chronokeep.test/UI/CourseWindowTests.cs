@@ -59,7 +59,8 @@ namespace Chronokeep.Test.UI
             CourseWindow Opened() => Show(new CourseWindow(Db, d, service.Data(), [loop]) { LengthSaved = () => told++ });
             CourseWindow window = Opened();
             await window.AddPoint(CourseRouteTests.At(0, 1000), false);
-            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(1500, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
             window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters()));
             double miles = Math.Round(window.Route.LengthMeters() * 5 / 1609.344, 2);
 
@@ -566,8 +567,50 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["Set Distance...", "Take Off the Course"], RightClick(750, 45, Avalonia.Input.RawInputModifiers.None));
         }
 
+        [AvaloniaTheory]
+        [InlineData(14)]
+        [InlineData(17.3)]
+        [InlineData(19)]
+        public async Task The_halves_of_a_loops_pin_line_up_when_the_line_doesnt_quite_close(double zoom)
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment start = new(1, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Out", "", "");
+            Segment loop = new(2, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Long Pigtail", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [start, loop], null, new Dictionary<Segment, Segment?> { [loop] = start }));
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            map.Center = CourseRouteTests.At(1003, 1007);
+            map.ZoomLevel = zoom;
+            foreach ((double x, double y) in new[] { (0.0, 1000.0), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1020), (1010, 1020) })
+            {
+                await window.AddPoint(CourseRouteTests.At(x, y), false);
+            }
+            window.Route.Pins.Put(window.Route.Pins.Pins[0], window.Route.Pins.Passes(CourseRouteTests.At(1000, 1000))[0]);
+            // One that was saved before the line was joined there.
+            Assert.True(window.Route.Pins.Put(window.Route.Pins.Pins[1], window.Route.LengthMeters()));
+            Avalonia.Controls.Primitives.ToggleButton toggle = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("SegmentsToggle")!;
+            toggle.IsChecked = false;
+            toggle.IsChecked = true;
+            Pump();
+            window.UpdateLayout();
+
+            Avalonia.Point[] tips = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)
+                .Select(x => x.Children[1]).Select(x => x.TranslatePoint(new Avalonia.Point(11, x.Bounds.Height), window)!.Value)];
+
+            Assert.Equal(2, tips.Length);
+            Assert.Equal(tips[0].X, tips[1].X, 0.01);
+            Assert.Equal(tips[0].Y, tips[1].Y, 0.01);
+            // They're between the two ends.
+            Avalonia.Point middle = map.TranslatePoint(map.LocationToView(CourseRouteTests.At(1005, 1010)), window)!.Value;
+            Assert.Equal(middle.X, tips[0].X, 1.5);
+            Assert.Equal(middle.Y, tips[0].Y, 1.5);
+        }
+
         [AvaloniaFact]
-        public async Task Moving_a_loops_finish_shows_where_it_goes_and_fades_the_rest()
+        public async Task A_loop_can_be_put_back_where_its_points_were_joined()
         {
             (Event e, Distance d) = SeedEvent();
             Segment start = new(1, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Out", "", "");
@@ -580,33 +623,74 @@ namespace Chronokeep.Test.UI
             MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
             map.Center = CourseRouteTests.At(1500, 1000);
             map.ZoomLevel = 14;
-            foreach ((double x, double y) in new[] { (0.0, 1000.0), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1000), (1000, 1000) })
+            foreach ((double x, double y) in new[] { (0.0, 1000.0), (1000, 1000), (1000, 2000), (2000, 2000), (2000, 1010), (1010, 1010), (1010, 0) })
             {
                 await window.AddPoint(CourseRouteTests.At(x, y), false);
             }
-            List<double> passes = window.Route.Pins.Passes(CourseRouteTests.At(1000, 1000));
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.AlongTo(1)));
+            window.ChangeSegment(0, (pins, pin) => pins.Remove(pin));
+            Assert.All(window.Route.Pins.Pins, x => Assert.Null(x.Place));
+            Pump();
+            window.UpdateLayout();
+            Avalonia.Point at = map.TranslatePoint(map.LocationToView(window.Route.Points[1].Place), window)!.Value;
+            window.MouseMove(at);
+            window.MouseDown(at, Avalonia.Input.MouseButton.Right);
+            window.MouseUp(at, Avalonia.Input.MouseButton.Right);
+            Pump();
+            ContextMenu menu = map.Children.OfType<Avalonia.Controls.Shapes.Ellipse>().Select(x => x.ContextMenu!).Single(x => x.IsOpen);
+
+            List<MenuItem> passes = [.. menu.Items.OfType<MenuItem>().Where(x => x.Header!.ToString()!.StartsWith("Set Segment Here"))];
+            Assert.Equal(2, passes.Count);
+            passes[0].Items.OfType<MenuItem>().First().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Pump();
+
+            Assert.All(window.Route.Pins.Pins, x => Assert.NotNull(x.Place));
+            Assert.Equal(window.Route.AlongTo(5), window.Route.Pins.Pins[1].Along, 0.01);
+        }
+
+        [AvaloniaFact]
+        public async Task Moving_a_loops_finish_takes_its_start_along_and_fades_the_rest()
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment start = new(1, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Out", "", "");
+            Segment loop = new(2, e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Pigtail", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            Segment bridge = new(3, e.Identifier, d.Identifier, 5, 1, 0, 0, Constants.Distances.MILES, "Bridge", "", "");
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [start, loop, bridge], null, new Dictionary<Segment, Segment?> { [loop] = start }));
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            map.Center = CourseRouteTests.At(1500, 1000);
+            map.ZoomLevel = 14;
+            foreach ((double x, double y) in new[] { (0.0, 1000.0), (2000, 1000), (2000, 2000), (1000, 2000), (1000, 1000), (2000, 1000) })
+            {
+                await window.AddPoint(CourseRouteTests.At(x, y), false);
+            }
+            List<double> passes = window.Route.Pins.Passes(CourseRouteTests.At(1200, 1000));
             window.ChangeSegment(0, (pins, pin) => pins.Put(pin, passes[0]));
             window.ChangeSegment(1, (pins, pin) => pins.Put(pin, passes[1]));
+            window.ChangeSegment(2, (pins, pin) => pins.Put(pin, 100));
             Pump();
             window.UpdateLayout();
             List<SegmentMarker> markers = [.. map.Children.OfType<SegmentMarker>().Where(x => x.IsVisible)];
             Avalonia.Point View(MapControl.Location place) => map.TranslatePoint(map.LocationToView(place), window)!.Value;
             // The finish's label is over the start's.
-            Avalonia.Point grab = View(CourseRouteTests.At(1000, 1000)) - new Avalonia.Point(0, 95);
-            Avalonia.Point to = grab + View(CourseRouteTests.At(1500, 1000)) - View(CourseRouteTests.At(1000, 1000));
+            Avalonia.Point grab = View(CourseRouteTests.At(1200, 1000)) - new Avalonia.Point(0, 95);
+            Avalonia.Point to = grab + View(CourseRouteTests.At(1700, 1000)) - View(CourseRouteTests.At(1200, 1000));
 
             window.MouseMove(grab);
             window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
             window.MouseMove(to, Avalonia.Input.RawInputModifiers.LeftMouseButton);
             Pump();
-            Assert.Equal([0.35, 1], markers.Select(x => x.Opacity));
-            Assert.True(RoadNetwork.Haversine(MapControl.MapPanel.GetLocation(markers[1])!, CourseRouteTests.At(1500, 1000)) < 5);
+            Assert.Equal([1, 1, 0.35], markers.Select(x => x.Opacity));
+            Assert.All(markers.Take(2), x => Assert.True(RoadNetwork.Haversine(MapControl.MapPanel.GetLocation(x)!, CourseRouteTests.At(1700, 1000)) < 5));
             window.MouseUp(to, Avalonia.Input.MouseButton.Left);
             Pump();
 
-            Assert.Equal([1.0, 1], markers.Select(x => x.Opacity));
-            Assert.True(window.Route.Pins.Pins[1].Along < passes[1] - 100);
-            Assert.Equal(passes[0], window.Route.Pins.Pins[0].Along);
+            Assert.All(markers, x => Assert.Equal(1, x.Opacity));
+            Assert.True(window.Route.Pins.Pins[0].Along > passes[0] + 100);
+            Assert.True(window.Route.Pins.Pins[1].Along > passes[1] + 100);
         }
 
         [AvaloniaTheory]
@@ -675,11 +759,12 @@ namespace Chronokeep.Test.UI
             };
             CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [loop]));
             await window.AddPoint(CourseRouteTests.At(0, 1000), false);
-            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(1500, 1000), false);
             string Length() => window.FindControl<TextBlock>("LengthText")!.Text!;
             Assert.StartsWith("Drawn: ", Length());
             Assert.DoesNotContain("/", Length());
-            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters()));
+            // The lap finishes once it's back at the start.
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
             double miles = Math.Round(window.Route.LengthMeters() / 1609.344, 2);
             Assert.StartsWith($"Lap: {miles:0.00} / 5 mi", Length());
             Assert.DoesNotContain("every loop", Length());
@@ -738,11 +823,23 @@ namespace Chronokeep.Test.UI
                 .Items.OfType<MenuItem>().Select(x => (x.Header!.ToString()!, x.IsEnabled))];
 
             Assert.Equal([("Out", true), ("Pigtail Finish (put Out on the course first)", false), ("Aid (put Pigtail on the course first)", false)], Offered(0));
-            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, 1500));
-            Assert.Equal(("Pigtail Finish (this is before it starts)", false), Offered(0)[1]);
-            Assert.Equal(("Pigtail Finish", true), Offered(1)[1]);
-            window.ChangeSegment(1, (pins, pin) => pins.Put(pin, window.Route.LengthMeters() - 100));
+            void Start(double x) => window.ChangeSegment(0, (pins, pin) => pins.Put(pin, pins.Passes(CourseRouteTests.At(x, 1000))[0]));
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters() - 100));
+            Assert.Equal(("Pigtail Finish (the course doesn't come back to where it starts)", false), Offered(0)[1]);
+            // The finish is added where the course comes back.
+            Start(1000);
+            Assert.All(new int[] { 0, 1 }, x => Assert.StartsWith("Pigtail Finish (now ", Offered(x)[1].Item1));
+            Assert.DoesNotContain("couldn't finish", Offered(0)[0].Item1);
+            Assert.EndsWith("(Pigtail couldn't finish after this)", Offered(1)[0].Item1);
+            window.ChangeSegment(1, (pins, pin) => pins.Remove(pin));
+            Assert.Equal([("Pigtail Finish", true), ("Pigtail Finish", true)], new int[] { 0, 1 }.Select(x => Offered(x)[1]));
+            window.ChangeSegment(1, (pins, pin) => pins.Put(pin, 0));
+            // The finish goes with the start.
+            Start(1500);
+            Assert.Equal(("Pigtail Finish (this isn't where it starts)", false), Offered(0)[1]);
             Assert.Equal(("Aid (this isn't in Pigtail)", false), Offered(0)[2]);
+            Start(500);
+            Assert.Equal(("Aid", true), Offered(0)[2]);
             Assert.Equal(("Aid", true), Offered(1)[2]);
 
             // The recorded lap between the two times past is taken out.

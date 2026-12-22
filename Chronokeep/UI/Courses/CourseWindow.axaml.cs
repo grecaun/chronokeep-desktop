@@ -51,6 +51,8 @@ public partial class CourseWindow : ChronokeepWindow
     // How much space is left on each side of a course that's fitted in view, as a part of its size.
     private const double FIT_MARGIN = 0.1;
     private static readonly IBrush LOOP_COLOR = new SolidColorBrush(Color.FromRgb(0x8a, 0x3c, 0xc4));
+    // How close to where a loop starts its finish has to be put. It's moved the rest of the way.
+    private const double FINISH_METERS = 50;
     // How well segments can be seen while something else is being moved.
     private const double FAINT = 0.35;
     // How close to a point or the line a click past the segments has to be.
@@ -201,10 +203,13 @@ public partial class CourseWindow : ChronokeepWindow
                 CourseMap.Children.Insert(CourseMap.Children.IndexOf(RouteLine) + loopLines.Count, loopLine);
                 if (null == pin.StartsAt)
                 {
-                    loopStarts[pin] = new SegmentMarker($"{SegmentName(segment)} Start") { IsVisible = false, IsHitTestVisible = false };
+                    loopStarts[pin] = new SegmentMarker($"{SegmentName(segment)} Start", SegmentMarker.Shape.LoopStart) { IsVisible = false, IsHitTestVisible = false };
                 }
             }
-            SegmentMarker marker = new(SegmentName(segment)) { IsVisible = false };
+            bool startsLoop = null != startsAt && startsAt.Values.Any(x => ReferenceEquals(x, segment));
+            // One that's both the end of a loop and the start of another is a whole pin.
+            SegmentMarker marker = new(SegmentName(segment), segment.IsLoop == startsLoop ? SegmentMarker.Shape.Whole
+                : startsLoop ? SegmentMarker.Shape.LoopStart : SegmentMarker.Shape.LoopFinish) { IsVisible = false };
             marker.ContextMenu = SegmentMenu(marker);
             marker.PointerPressed += Segment_PointerPressed;
             marker.PointerMoved += Segment_PointerMoved;
@@ -319,6 +324,7 @@ public partial class CourseWindow : ChronokeepWindow
         busy = true;
         unsaved = true;
         LengthText.Text = "Loading roads and trails...";
+        int finished = route.Pins.Pins.Count(x => x.Segment.IsLoop && null != x.Place);
         SaveButton.IsEnabled = false;
         ImportButton.IsEnabled = false;
         ExportButton.IsEnabled = false;
@@ -335,6 +341,11 @@ public partial class CourseWindow : ChronokeepWindow
         busy = false;
         SaveButton.IsEnabled = true;
         ImportButton.IsEnabled = true;
+        if (finished < route.Pins.Pins.Count(x => x.Segment.IsLoop && null != x.Place))
+        {
+            // A loop's finish was added, which should be seen.
+            SegmentsToggle.IsChecked = true;
+        }
         ShowCourse();
     }
 
@@ -420,7 +431,7 @@ public partial class CourseWindow : ChronokeepWindow
             SegmentMarker? start = loopStarts.FirstOrDefault(x => ReferenceEquals(x.Key.Segment, loops[i].Segment)).Value;
             if (null != start)
             {
-                Mark(start, null == part ? null : loopLines[i].Locations!.First(), DistanceText(loops[i].Segment, 0), taken);
+                Mark(start, null == part ? null : route.Pins.StartSpot(null), DistanceText(loops[i].Segment, 0), taken);
             }
         }
         for (int i = 0; i < segmentMarkers.Count; i++)
@@ -444,7 +455,7 @@ public partial class CourseWindow : ChronokeepWindow
         }
         bool moving = -1 != draggingSegment && dragged;
         // The one being moved is easier to see when the rest are faint. The labels stay as they are until it's dropped.
-        marker.Opacity = (moving && marker != segmentMarkers[draggingSegment]) || (-1 != dragging && dragged) ? FAINT : 1;
+        marker.Opacity = (moving && !MovesTogether(segmentMarkers.IndexOf(marker), draggingSegment)) || (-1 != dragging && dragged) ? FAINT : 1;
         if (!moving)
         {
             marker.Stack(taken.Count(x => RoadNetwork.Haversine(x, spot) < SAME_SPOT_METERS));
@@ -452,6 +463,13 @@ public partial class CourseWindow : ChronokeepWindow
         marker.DistanceText = text;
         MapPanel.SetLocation(marker, spot);
         taken.Add(spot);
+    }
+
+    // Whether two segments are the same one, or a loop and what it starts at.
+    private bool MovesTogether(int one, int two)
+    {
+        List<CoursePin> pins = route.Pins.Pins;
+        return one == two || (-1 != one && (ReferenceEquals(pins[one].StartsAt, pins[two].Segment) || ReferenceEquals(pins[two].StartsAt, pins[one].Segment)));
     }
 
     // What there is to know about the segments being shown, or "" if there's nothing.
@@ -611,7 +629,7 @@ public partial class CourseWindow : ChronokeepWindow
             route.Drag(dragging, place);
             ShowLine();
             ShowSegments();
-            for (int i = dragging; i <= dragging + 1 && i < markers.Count; i++)
+            for (int i = 0; i < markers.Count; i++)
             {
                 MapPanel.SetLocation(markers[i], route.Points[i].Place);
             }
@@ -687,6 +705,7 @@ public partial class CourseWindow : ChronokeepWindow
         e.Handled = true;
         if (dragged)
         {
+            route.JoinLoops();
             ShowCourse();
         }
     }
@@ -817,16 +836,31 @@ public partial class CourseWindow : ChronokeepWindow
                 double? now = route.Pins.Distance(pin);
                 (double Least, double Most)? room = route.Pins.Room(pin);
                 string name = SegmentName(pin.Segment) + (pin.Segment.IsLoop ? " Finish" : "");
+                bool fits = true;
                 string about = null == now ? "" : $" (now {(pin.Segment.IsLoop ? "" : "at ")}{PinText(pin, now.Value)})";
                 if (null == room)
                 {
                     about = $" (put {SegmentName((pin.StartsAt ?? pin.InLoop)!)} on the course first)";
                 }
+                else if (pin.Segment.IsLoop)
+                {
+                    // It finishes where it starts, so this has to be one of the times the course comes back there.
+                    List<double> finishes = route.Pins.Finishes(pin);
+                    // Picking the start is close enough, since it's the same spot.
+                    fits = 0 < finishes.Count && (Math.Abs(room.Value.Least - along) <= FINISH_METERS || finishes.Exists(x => Math.Abs(x - along) <= FINISH_METERS));
+                    about = fits ? about : 0 == finishes.Count ? " (the course doesn't come back to where it starts)" : " (this isn't where it starts)";
+                }
                 else if (along < room.Value.Least || along > room.Value.Most)
                 {
-                    about = pin.Segment.IsLoop ? " (this is before it starts)" : $" (this isn't in {SegmentName(pin.InLoop!)})";
+                    fits = false;
+                    about = $" (this isn't in {SegmentName(pin.InLoop!)})";
                 }
-                MenuItem item = new() { Header = name + about, IsEnabled = null != room && along >= room.Value.Least && along <= room.Value.Most };
+                else if (1 < alongs.Count && !route.Pins.ComesBack(along)
+                    && route.Pins.Pins.Find(x => ReferenceEquals(x.StartsAt, pin.Segment)) is CoursePin loop)
+                {
+                    about += $" ({SegmentName(loop.Segment)} couldn't finish after this)";
+                }
+                MenuItem item = new() { Header = name + about, IsEnabled = null != room && fits };
                 item.Click += (_, _) => ChangeSegment(index, (pins, changed) => pins.Put(changed, along));
                 here.Items.Add(item);
             }
@@ -896,7 +930,7 @@ public partial class CourseWindow : ChronokeepWindow
                 output.Items.Add(new Separator());
             }
             output.Items.Add(Item("Delete Point", "delete_16_regular", () => route.Delete(index, Shown())));
-            AddSegmentItems(output, [route.AlongTo(index)]);
+            AddSegmentItems(output, route.AlongsAt(index));
             AddTakeOffItems(output, route.Points[index].Place);
         };
         return output;

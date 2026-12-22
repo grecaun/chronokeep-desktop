@@ -37,7 +37,13 @@ namespace Chronokeep.Maps
         // A path that starts this close to where the course already is starts at the same spot.
         private const double SAME_SPOT_METERS = 0.5;
 
+        // A loop's finish uses a point this close to it, instead of adding one.
+        private const double NEAR_POINT_METERS = 15;
+
         private List<CoursePoint> points = [];
+        // The points being moved, and the ends of loops that are at them. Null when nothing is.
+        private List<int>? moving;
+        private List<(CoursePin Pin, int Point)> riding = [];
         private readonly List<(List<CoursePoint> Points, CoursePins Pins)> undo = [];
 
         /// <summary>
@@ -98,6 +104,7 @@ namespace Chronokeep.Maps
             Remember();
             points.Add(new CoursePoint(place, snapped));
             await Rebuild(points.Count - 1, points.Count - 1, view);
+            Finish();
         }
 
         /// <summary>
@@ -115,6 +122,14 @@ namespace Chronokeep.Maps
             }
             points.Insert(index, new CoursePoint(place, points[index].Snapped));
             await Rebuild(index, index + 1, view);
+            Finish();
+        }
+
+        // Finishes loops that the line comes back to the start of now.
+        private void Finish()
+        {
+            Pins.AddFinishes();
+            JoinLoops();
         }
 
         // Puts a point on the line to another one, at the closest spot to a place.
@@ -174,28 +189,172 @@ namespace Chronokeep.Maps
         /// </summary>
         public void StartDrag()
         {
+            moving = null;
             Remember();
         }
 
         /// <summary>
         /// Moves a point while it's being dragged. Lines that follow roads do so where the roads are loaded, and are
-        /// straight anywhere else until the point is dropped.
+        /// straight anywhere else until the point is dropped. Where a loop starts and finishes, both of its points move.
         /// </summary>
         public void Drag(int index, Location place)
         {
-            points[index].Place = place;
-            Build(index);
-            Build(index + 1);
+            Hold(index);
+            foreach (int point in moving!)
+            {
+                points[point].Place = place;
+            }
+            foreach (int point in moving.SelectMany(x => new int[] { x, x + 1 }).Distinct().Order())
+            {
+                Build(point);
+            }
             Pins.FollowLine(Line());
+            Ride();
+        }
+
+        // Finds what moves with a point. It's only the point, unless it's where a loop starts and finishes.
+        private void Hold(int index)
+        {
+            if (null != moving && moving.Contains(index))
+            {
+                return;
+            }
+            moving = [index];
+            riding = [];
+            foreach (CoursePin loop in Pins.Pins.Where(x => x.Segment.IsLoop))
+            {
+                if (Pins.Ends(loop) is not (double start, double finish))
+                {
+                    continue;
+                }
+                int first = PointAt(start), last = PointAt(finish);
+                if (-1 == first || -1 == last || (index != first && index != last)
+                    || SAME_SPOT_METERS < RoadNetwork.Haversine(points[first].Place, points[last].Place))
+                {
+                    continue;
+                }
+                moving = [.. moving.Union([first, last])];
+                riding.Add((loop, last));
+                if (Pins.Find(loop.StartsAt) is CoursePin at && null != at.Place)
+                {
+                    riding.Add((at, first));
+                }
+            }
+        }
+
+        // Keeps the ends of loops at the points they were at.
+        private void Ride()
+        {
+            foreach ((CoursePin pin, int point) in riding)
+            {
+                Pins.MoveTo(pin, AlongTo(point));
+            }
+        }
+
+        // Finds the point that's at a spot on the line, or -1 if there isn't one.
+        private int PointAt(double along, double within = SAME_SPOT_METERS)
+        {
+            int output = -1;
+            double closest = within;
+            for (int i = 0; i < points.Count; i++)
+            {
+                double away = Math.Abs(AlongTo(i) - along);
+                if (away <= closest)
+                {
+                    closest = away;
+                    output = i;
+                }
+            }
+            return output;
         }
 
         /// <summary>
-        /// Changes where a segment is, or its distance.
+        /// Moves the line's points where loops finish onto the spots they start at, if they're close. The rest of the line keeps
+        /// its shape.
+        /// </summary>
+        public void JoinLoops()
+        {
+            foreach (CoursePin loop in Pins.Pins.Where(x => x.Segment.IsLoop))
+            {
+                if (Pins.Ends(loop) is not (double start, double finish))
+                {
+                    continue;
+                }
+                // The start can be just off of its point.
+                int first = PointAt(start);
+                Location spot = -1 == first ? Pins.LineBetween(start, start)[0] : points[first].Place;
+                double gap = RoadNetwork.Haversine(spot, Pins.LineBetween(finish, finish)[0]);
+                if (0.01 > gap || CoursePins.LOOP_GAP_METERS < gap)
+                {
+                    continue;
+                }
+                int last = PointAt(finish, NEAR_POINT_METERS);
+                if (-1 == last || AlongTo(last) <= start + NEAR_POINT_METERS)
+                {
+                    last = SplitAt(finish);
+                }
+                // The part between the point and the finish would be a spur.
+                List<Location> before = [.. PathWithAlongs(last).SkipLast(1).Where(x => x.Along < finish).Select(x => x.Place), spot];
+                if (last + 1 < points.Count)
+                {
+                    List<(Location Place, double Along)> after = PathWithAlongs(last + 1);
+                    points[last + 1].Path = [.. after.SkipLast(1).Where(x => x.Along > finish).Select(x => x.Place), after[^1].Place];
+                }
+                points[last].Path = before;
+                points[last].Place = spot;
+                if (-1 == first)
+                {
+                    // Then the two can be moved together.
+                    first = SplitAt(start);
+                    last++;
+                }
+                Pins.FollowLine(Line());
+                Pins.MoveTo(loop, AlongTo(last));
+                if (Pins.Find(loop.StartsAt) is CoursePin at && null != at.Place)
+                {
+                    Pins.MoveTo(at, AlongTo(first));
+                }
+            }
+        }
+
+        // The line to a point, with how far along the course each part of it is.
+        private List<(Location Place, double Along)> PathWithAlongs(int index)
+        {
+            List<(Location, double)> output = [];
+            double along = 0 < index ? AlongTo(index - 1) : 0;
+            Location previous = 0 < index ? points[index - 1].Place : points[0].Place;
+            foreach (Location next in points[index].Path)
+            {
+                along += RoadNetwork.Haversine(previous, next);
+                previous = next;
+                output.Add((next, along));
+            }
+            return output;
+        }
+
+        // Adds a point to the line without changing its shape.
+        private int SplitAt(double along)
+        {
+            int output = 1;
+            while (output + 1 < points.Count && AlongTo(output) < along)
+            {
+                output++;
+            }
+            Location spot = Pins.LineBetween(along, along)[0];
+            List<(Location Place, double Along)> path = PathWithAlongs(output);
+            points[output].Path = [.. path.SkipLast(1).Where(x => x.Along > along).Select(x => x.Place), path[^1].Place];
+            points.Insert(output, new CoursePoint(spot, points[output].Snapped) { Path = [.. path.Where(x => x.Along < along).Select(x => x.Place), spot] });
+            return output;
+        }
+
+        /// <summary>
+        /// Changes where a segment is, or its distance. The line is joined where a loop starts and finishes.
         /// </summary>
         public void ChangePins(Action<CoursePins> change)
         {
             Remember();
             change(Pins);
+            JoinLoops();
         }
 
         /// <summary>
@@ -204,8 +363,18 @@ namespace Chronokeep.Maps
         public async Task Drop(int index, Location place, MapArea? view)
         {
             Problem = "";
-            points[index].Place = place;
-            await Rebuild(index, index + 1, view);
+            Hold(index);
+            foreach (int point in moving!)
+            {
+                points[point].Place = place;
+            }
+            foreach (int point in moving)
+            {
+                await Rebuild(point, point + 1, view);
+            }
+            Ride();
+            moving = null;
+            Finish();
         }
 
         /// <summary>
@@ -302,6 +471,19 @@ namespace Chronokeep.Maps
                 }
             }
             return output;
+        }
+
+        /// <summary>
+        /// How many meters along the line each time it goes through a point's spot is. There's more than one where a loop's start and
+        /// finish were joined.
+        /// </summary>
+        public List<double> AlongsAt(int index)
+        {
+            Location place = points[index].Place;
+            List<double> output = Pins.HasLine
+                ? Pins.Passes(place).FindAll(x => RoadNetwork.Haversine(Pins.LineBetween(x, x)[0], place) <= SAME_SPOT_METERS)
+                : [];
+            return 1 < output.Count ? output : [AlongTo(index)];
         }
 
         /// <summary>
