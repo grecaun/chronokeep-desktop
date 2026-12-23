@@ -30,7 +30,7 @@ namespace Chronokeep.Maps
         // How big a tile is drawn. The canvas is scaled up for sharper pictures.
         internal const float SIZE = 256;
 
-        private static readonly SKColor LAND = new(0xf2, 0xef, 0xe9);
+        internal static readonly SKColor LAND = new(0xf2, 0xef, 0xe9);
         private static readonly SKColor WATER = new(0xaa, 0xd3, 0xdf);
         private static readonly SKColor WOOD = new(0xad, 0xd1, 0x9e);
         private static readonly SKColor GRASS = new(0xcd, 0xeb, 0xb0);

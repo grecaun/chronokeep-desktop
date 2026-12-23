@@ -27,12 +27,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!doctype html>
 <html lang="en">
 	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<link rel='stylesheet' href='css/bootstrap.min.css'>
 		<link rel='stylesheet' href='css/style.min.css'>
-		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> - <#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown") #></title>
+		<link rel='stylesheet' href='/css/course.css'>
+		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> - <#= System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown") #></title>
 	</head>
 	<body>
 		<div>
+            <div id="runner">
             <div class="container-sm m-2 p-4 mx-auto">
                 <div class="p-2">
                     <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(theEvent.YearCode) #> <#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #></div>
@@ -41,11 +45,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             </div>
             <div class="container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow">
                 <div class="p-2">
-                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.PrettyParticipantName : "Unknown") #></div>
-                    <div class="text-center text-important text-secondary m-0"><#= finish == null ? "" : finish.Gender.Length < 1 || finish.Gender == "Not Specified" ? finish.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(finish.Gender)} - {finish.Age(theEvent.Date)}" #></div>
+                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown") #></div>
+                    <div class="text-center text-important text-secondary m-0"><#= person == null ? "" : person.Gender.Length < 1 || person.Gender == "Not Specified" ? person.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(person.Gender)} - {person.Age(theEvent.Date)}" #></div>
                 </div>
-                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.DistanceName : "") #></div>
-                <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(finish != null ? finish.Bib : "") #></div>
+                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.DistanceName : "") #></div>
+                <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.Bib : "") #></div>
             </div>
             <div class="row container-lg lg-max-width shadow mx-auto gx-6 gy-3 pb-3 justify-content-center align-items-center">
                 <div class="col-lg-8 p-4">
@@ -91,6 +95,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <# } #>
                 </div>
             </div>
+            </div>
+            <# if (courseBib.Length > 0) { #>
+                <div id="course" data-bib="<#= System.Net.WebUtility.HtmlEncode(courseBib) #>"></div>
+            <# } #>
+            <div id="times">
             <# if (resultList.Count > 0) { #>
                 <div class="container-lg lg-max-width m-4 mx-auto shadow p-5">
                     <table class="table table-sm text-center">
@@ -142,8 +151,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </table>
                 </div>
             <# } #>
+            </div>
 		</div>
 		<script type="text/javascript" src='js/jquery.min.js'></script>
 		<script type="text/javascript" src='js/bootstrap.min.js'></script>
+		<# if (courseBib.Length > 0) { #>
+			<script type="text/javascript" src='/js/course.js'></script>
+		<# } #>
 	</body>
 </html>

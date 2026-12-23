@@ -1,0 +1,224 @@
+using Chronokeep.Maps;
+using Chronokeep.Network;
+using Chronokeep.Objects;
+using Chronokeep.Test.Database;
+using Chronokeep.Test.Maps;
+using Jint;
+using MapControl;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using TC = Chronokeep.Constants.Timing;
+
+namespace Chronokeep.Test.Network
+{
+    /// <summary>
+    /// The course on a runner's page on the web server. The page's own script is run on what the server sends it.
+    /// </summary>
+    public class CoursePageTests : DatabaseTestBase
+    {
+        /// <summary>The parts of a browser the script uses, without drawing anything.</summary>
+        private const string Browser = """
+            class Element {
+                constructor(tag) {
+                    this.tag = tag; this.children = []; this.dataset = {}; this.style = {}; this.className = ''; this.text = ''; this.attributes = {}; this.listeners = {};
+                }
+                get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
+                set textContent(text) { this.text = text; this.children = []; }
+                appendChild(child) { child.parent = this; this.children.push(child); return child; }
+                replaceChildren(...children) { this.children = children; children.forEach(child => { child.parent = this; }); }
+                remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
+                setAttribute(name, value) { this.attributes[name] = `${value}`; if (name === 'class') { this.className = value; } }
+                addEventListener(name, listener) { this.listeners[name] = listener; }
+                getBoundingClientRect() { return { top: 0, bottom: 420, left: 0, right: 900, width: 900, height: 420 }; }
+                all(name) { return this.children.flatMap(child => [...(` ${child.className} `.includes(` ${name} `) ? [child] : []), ...child.all(name)]); }
+            }
+            const found = { course: new Element('div') };
+            found.course.dataset.bib = '12';
+            const document = {
+                activeElement: null,
+                createElement: tag => new Element(tag),
+                createElementNS: (_, tag) => new Element(tag),
+                getElementById: id => found[id],
+                addEventListener() {},
+            };
+            const window = { addEventListener() {}, location: { href: '' } };
+            const console = { warn: (_, error) => { throw error; } };
+            const setTimeout = () => 0, setInterval = () => 0, clearTimeout = () => {}, clearInterval = () => {};
+            const fetch = async () => ({ ok: true, json: async () => JSON.parse(sent) });
+            const all = name => found.course.all(name);
+            const texts = name => JSON.stringify(all(name).map(x => x.textContent));
+            """;
+
+        private readonly Event theEvent;
+        private readonly Distance distance;
+        private readonly int aid;
+        private readonly int intro;
+        private readonly int loop;
+        private readonly MapTestData map = new();
+        private readonly HttpClient client = new() { Timeout = TimeSpan.FromSeconds(10) };
+        private HttpServer? server;
+        private int port;
+
+        public CoursePageTests()
+        {
+            theEvent = AddEvent(makeCurrent: true);
+            distance = AddDistance(theEvent.Identifier);
+            distance.DistanceValue = 5;
+            distance.DistanceUnit = Constants.Distances.KILOMETERS;
+            Db.UpdateDistance(distance);
+            aid = Db.AddTimingLocation(new TimingLocation(theEvent.Identifier, "Aid"));
+            intro = Db.AddSegment(new Segment(theEvent.Identifier, distance.Identifier, aid, 1, 0, 1, Constants.Distances.KILOMETERS, "Intro", "", ""));
+            loop = Db.AddSegment(new Segment(theEvent.Identifier, distance.Identifier, aid, 1, 1, 1, Constants.Distances.KILOMETERS, "Loop", "", "") { Type = TC.SEGMENT_TYPE_LOOP, LoopCount = 3 });
+        }
+
+        public override void Dispose()
+        {
+            server?.Stop();
+            client.Dispose();
+            base.Dispose();
+        }
+
+        /// <summary>A course that's 3 km drawn: 1 km out, a 1 km loop that's run 3 times, and 1 km to the finish.</summary>
+        private void AddCourse()
+        {
+            CourseFile file = new() { Name = "Course", Profile = new ElevationProfile([10, 20, 60, 20, 10], 750) };
+            for (int i = 0; i <= 3; i++)
+            {
+                file.Track.Add(new Location(0, i * 1000 / 111195.08));
+            }
+            file.Pins.Add(new CourseFile.SavedPin("Intro", aid, 1, file.Track[1], 1000, 1000, false));
+            file.Pins.Add(new CourseFile.SavedPin("Loop", aid, 1, file.Track[2], 2000, 1000, false) { Loop = 1, Start = 1000, Times = 3 });
+            Db.SaveCourse(new Course(theEvent.Identifier, distance.Identifier, file.ToGpx()));
+        }
+
+        /// <summary>Adds someone who started some seconds ago, with when they were read after that.</summary>
+        private void AddRunner(string bib, int ago, params (int Location, int Segment, int Occurrence, int Loop, int Seconds)[] reads)
+        {
+            DateTime start = DateTime.Now.AddSeconds(-ago);
+            theEvent.Date = start.ToString("MM/dd/yyyy");
+            theEvent.StartSeconds = (int)start.TimeOfDay.TotalSeconds;
+            Db.UpdateEvent(theEvent);
+            Participant person = AddParticipant(theEvent.Identifier, distance, bib, first: "Jane");
+            foreach ((int location, int segment, int occurrence, int time, int seconds) in reads)
+            {
+                Db.AddTimingResult(new TimeResult(theEvent.Identifier, TC.TIMERESULT_DUMMYREAD, person.EventSpecific.Identifier, location, segment, occurrence,
+                    seconds, 0, TimeResult.BibToIdentifier(bib), seconds, 0, DateTime.Now, bib, TC.TIMERESULT_STATUS_PROCESSED, "") { Loop = time });
+            }
+        }
+
+        private async Task<HttpResponseMessage> Get(string path)
+        {
+            if (server == null)
+            {
+                using TcpListener listener = new(IPAddress.Loopback, 0);
+                listener.Start();
+                port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                listener.Stop();
+                server = new HttpServer(Db, port, "localhost", map.Data());
+            }
+            return await client.GetAsync($"http://localhost:{port}/{path}", TestContext.Current.CancellationToken);
+        }
+
+        private async Task<string> Text(string path) => await (await Get(path)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        private async Task<Engine> LoadPage()
+        {
+            Engine engine = new();
+            engine.SetValue("sent", await Text("course/data/12"));
+            engine.Execute(Browser);
+            engine.Execute(await Text("js/course.js"));
+            engine.Advanced.ProcessTasks();
+            return engine;
+        }
+
+        private static string[] Texts(Engine engine, string name) => JsonSerializer.Deserialize<string[]>(engine.Evaluate($"texts('{name}')").AsString())!;
+
+        [Fact]
+        public async Task Page_shows_where_a_runner_might_be()
+        {
+            AddCourse();
+            // 5 minutes a kilometer, and 2.5 minutes into the second time through the loop.
+            AddRunner("12", 750, (TC.LOCATION_START, TC.SEGMENT_START, 0, 0, 0), (aid, intro, 1, 0, 300), (aid, loop, 2, 1, 600));
+            Engine engine = await LoadPage();
+            Assert.Equal(["Start", "Intro, Loop", "Finish"], Texts(engine, "course-label").Select(x => x.StartsWith("Intro") ? "Intro, Loop" : x).Where(x => !x.StartsWith("Loop")));
+            Assert.Matches(@"^Jane is about 2\.5\d km\*Estimate based on Loop 1 at .+ in, on loop 2 of 3$", Assert.Single(Texts(engine, "h5"), x => x.StartsWith("Jane")));
+            Assert.Single(Texts(engine, "course-runner"));
+            Assert.Single(Texts(engine, "course-chart-runner"));
+            Assert.Equal(3, Texts(engine, "course-chart-loop").Length);
+            Assert.DoesNotContain("next timing point", engine.Evaluate("found.course.textContent").AsString());
+            // Halfway through the loop, which is halfway along the line.
+            Assert.InRange(double.Parse(engine.Evaluate("all('course-runner')[0].style.left").AsString().TrimEnd('%')), 49, 51.5);
+        }
+
+        [Fact]
+        public async Task Page_says_when_a_runner_should_be_at_the_next_timing_point()
+        {
+            AddCourse();
+            AddRunner("12", 1000, (TC.LOCATION_START, TC.SEGMENT_START, 0, 0, 0), (aid, intro, 1, 0, 300), (aid, loop, 2, 1, 600));
+            Assert.Contains("They should be at the next timing point any time now.", (await LoadPage()).Evaluate("found.course.textContent").AsString());
+        }
+
+        [Fact]
+        public async Task Page_doesnt_guess_where_a_finisher_is()
+        {
+            AddCourse();
+            AddRunner("12", 1600, (aid, intro, 1, 0, 300), (TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, 1500));
+            Engine engine = await LoadPage();
+            Assert.Empty(Texts(engine, "course-runner"));
+            Assert.DoesNotContain("is about", engine.Evaluate("found.course.textContent").AsString());
+            Assert.Contains("Elevation", engine.Evaluate("found.course.textContent").AsString());
+        }
+
+        [Fact]
+        public async Task Map_is_a_picture_of_each_size()
+        {
+            AddCourse();
+            AddRunner("12", 100);
+            using JsonDocument data = JsonDocument.Parse(await Text("course/data/12"));
+            Assert.Equal(CoursePictures.SIZES.Length, data.RootElement.GetProperty("maps").GetArrayLength());
+            foreach (JsonElement size in data.RootElement.GetProperty("maps").EnumerateArray())
+            {
+                using HttpResponseMessage response = await Get(size.GetProperty("url").GetString()![1..]);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal("image/webp", response.Content.Headers.ContentType?.MediaType);
+                Assert.NotEmpty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            }
+        }
+
+        [Fact]
+        public async Task Course_shows_without_a_connection()
+        {
+            map.Offline = true;
+            AddCourse();
+            AddRunner("12", 100);
+            Assert.Equal(HttpStatusCode.OK, (await Get("course/data/12")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("course/map/0/12")).StatusCode);
+        }
+
+        [Fact]
+        public async Task Only_people_with_a_course_get_one()
+        {
+            AddRunner("12", 100, (aid, intro, 1, 0, 50));
+            Assert.DoesNotContain("course.js", await Text("part/12"));
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("course/data/12")).StatusCode);
+            AddCourse();
+            server!.UpdateInformation();
+            Assert.Contains("data-bib=\"12\"", await Text("part/12"));
+            Assert.Contains("course.js", await Text("part/12"));
+            foreach (string path in new[] { "course/data/99", "course/map/0/99", "course/map/7/12", "course/map/x" })
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await Get(path)).StatusCode);
+            }
+        }
+
+        [Fact]
+        public async Task Someone_who_hasnt_finished_is_named()
+        {
+            AddRunner("12", 100, (aid, intro, 1, 0, 50));
+            string page = await Text("part/12");
+            Assert.Contains("Jane", page);
+            Assert.DoesNotContain("Unknown", page);
+        }
+    }
+}

@@ -191,6 +191,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>While reads are being downloaded from Chronokeep Remote, Remote Status under Stats on the Timing page shows how each remote reader is doing, including its temperature, battery percentage (or voltage from older Portal versions), connected readers, upload errors and when it was last heard from. Problems are shown in orange or red.</li>
                             <li>The web server and the announcer always run together, since the announcer is a page on the web server. Starting or stopping either one does the same to the other.</li>
                             <li>A distance's course can be drawn on a map with the Course Map button on the Segments page. The line follows roads and trails, or goes straight where you want it to. Courses can also be imported from and exported to GPX files. The course is saved with the event, and copies of the event use the same one. Segments and loops can be put on the course to work out their distances. Each loop is drawn once, and every time through it is counted. The course's elevation, climb and descent show under the map.</li>
+                            <li>A runner's page on the built-in web server shows their course, with their times at each segment, the elevation, and an estimate of where they are while they're running.</li>
                             <li>Distances, segments and courses are now uploaded together, from the Distances or Segments page or along with results when they've changed. They replace what was uploaded before, so ones that were renamed or removed no longer stay on the website.</li>
                         </ul>
                         <h5>Fixes</h5>
@@ -345,6 +346,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Removing a distance also removes the results of the people in it.</li>
                             <li>The web server's results page shows DNF for someone who dropped out, rather than the last place they were read, and no longer has a blank age group to pick.</li>
                             <li>The web server's pages no longer keep showing an event that was deleted.</li>
+                            <li>A runner's page on the web server shows their name before they finish, rather than Unknown.</li>
                             <li>Fixed everyone's gender being relabeled when changes to an event weren't saved because another event has the same name and date.</li>
                             <li>Fixed the results website keeping an old place when someone's place changed while results were uploading.</li>
                         </ul>

@@ -72,6 +72,7 @@ public partial class CourseWindow : ChronokeepWindow
     private readonly bool laps;
     private readonly MapTileLayer shading;
     private readonly Elevation elevation;
+    private readonly CoursePictures pictures;
     // How high the course is, and the line that's for. The course can have changed since.
     private ElevationProfile? profile = null;
     private List<Location> profileLine = [];
@@ -152,6 +153,7 @@ public partial class CourseWindow : ChronokeepWindow
         laps = Constants.Timing.EVENT_TYPE_TIME == database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance);
         route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit), laps);
         elevation = new Elevation(data);
+        pictures = new CoursePictures(data);
         Chart.Pointed = ShowPointedAt;
         AddSegments(segments ?? [], startsAt);
         CourseTitle.Text = distance.Name;
@@ -1517,6 +1519,8 @@ public partial class CourseWindow : ChronokeepWindow
         else
         {
             database.SaveCourse(new Course(distance.EventIdentifier, distance.Identifier, Gpx()));
+            // The web server's pages can show it at the race without a connection.
+            pictures.Prepare(route.Line());
         }
         Dictionary<Segment, double> changed = new(ReferenceEqualityComparer.Instance);
         foreach (CoursePin pin in route.Pins.Pins)

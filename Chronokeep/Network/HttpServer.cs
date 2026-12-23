@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.IO.HtmlTemplates;
+using Chronokeep.Maps;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronoKeepAPI;
 using Chronokeep.Timing.API;
@@ -90,6 +91,17 @@ namespace Chronokeep.Network
         private readonly Dictionary<int, DateTime> distanceStarts = [];
         private readonly Dictionary<int, ApiObject> apiDictionary = [];
 
+        // The distances with a course, by name, with what a runner's page needs to show it.
+        private readonly Dictionary<string, CourseInfo> courses = [];
+        // The name of the distance people in each distance are shown under, by identifier. It's the main one for a linked distance.
+        private readonly Dictionary<int, string> mainDistanceNames = [];
+        // Null until there's a course to draw.
+        private CoursePictures? pictures;
+        private readonly MapData? mapData;
+
+        /// <summary>A distance's course, how long it is, and the segments on it the way they're sent to the website.</summary>
+        private record CourseInfo(CourseFile File, double Length, string Unit, string Type, List<ApiSegment> Segments);
+
         private readonly Dictionary<string, int> NumberOverallParticipants = [];
         private readonly Dictionary<(string, string), int> NumberGenderParticipants = [];
         private readonly Dictionary<(string, string, string), int> NumberAgeGroupParticipants = [];
@@ -106,10 +118,11 @@ namespace Chronokeep.Network
         private volatile bool keepAlive = true;
 
         // host is "*" in the app (any address, which needs a URL reservation on Windows);
-        // tests use "localhost", which doesn't.
-        public HttpServer(IdbInterface database, int port, string host = "*")
+        // tests use "localhost", which doesn't. mapData is where course maps come from, or null for the ones in the settings.
+        public HttpServer(IdbInterface database, int port, string host = "*", MapData? mapData = null)
         {
             this.host = host;
+            this.mapData = mapData;
             Initialize(database, port);
         }
 
@@ -130,6 +143,8 @@ namespace Chronokeep.Network
                 participantResults.Clear();
                 distanceDictionary.Clear();
                 distanceStarts.Clear();
+                courses.Clear();
+                mainDistanceNames.Clear();
                 announcerCache.Clear();
                 participantCache.Clear();
                 printableCache.Clear();
@@ -198,6 +213,11 @@ namespace Chronokeep.Network
                         : gun.AddSeconds(d.StartOffsetSeconds).AddMilliseconds(d.StartOffsetMilliseconds);
                 }
             }
+            foreach (Distance d in distances)
+            {
+                mainDistanceNames[d.Identifier] = (distances.Find(x => x.Identifier == d.LinkedDistance) ?? d).Name;
+            }
+            LoadCourses(theEvent);
             finishResults.AddRange(finishDictionary.Values);
             finishResults.RemoveAll(r => string.IsNullOrEmpty(r.Bib));
             finishResults.RemoveAll(r => r.DistanceName.Length < 1);
@@ -227,6 +247,163 @@ namespace Chronokeep.Network
                     ag = 0;
                 }
                 NumberAgeGroupParticipants[(distanceName, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
+            }
+        }
+
+        // Loads the courses of the event's distances. Caller must hold infoLock.
+        private void LoadCourses(Event theEvent)
+        {
+            // The same as what's sent to the website, so a course looks the same on both.
+            AddCoursesRequest sent = CourseUpload.ToSend(database!, theEvent, ["", ""]);
+            foreach (ApiCourse course in sent.Courses)
+            {
+                Distance? distance = distanceDictionary.Values.FirstOrDefault(d => d.Name.Trim() == course.DistanceName);
+                ApiDistance? length = sent.Distances.Find(d => d.Name == course.DistanceName);
+                if (distance == null || length == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    CourseFile file = CourseFile.FromGpx(course.Gpx);
+                    if (file.Track.Count < 2)
+                    {
+                        continue;
+                    }
+                    courses[distance.Name] = new CourseInfo(file, length.DistanceValue, length.DistanceUnit, Event.ApiType(theEvent.ScoringType(distance)),
+                        sent.Segments.FindAll(s => s.DistanceName == course.DistanceName));
+                    // Drawn now, so it's ready when someone opens a page.
+                    pictures ??= new CoursePictures(mapData ?? MapData.FromSettings(database!));
+                    pictures.Prepare(file.Track);
+                }
+                catch (Exception ex)
+                {
+                    Log.E("Network.HttpServer", $"Unable to read the course for {course.DistanceName}. {ex.Message}");
+                }
+            }
+        }
+
+        // The course someone is running, or null if their distance doesn't have one. Caller must hold infoLock.
+        private CourseInfo? CourseFor(string bib)
+        {
+            string? name = null;
+            if (participantResults.TryGetValue(bib, out List<TimeResult>? results) && results.Count > 0)
+            {
+                name = results[0].DistanceName;
+            }
+            else if (participantBibDictionary.TryGetValue(bib, out Participant? person))
+            {
+                name = mainDistanceNames.GetValueOrDefault(person.EventSpecific.DistanceIdentifier);
+            }
+            // Unknown runners aren't on a course.
+            return name == null || Constants.Timing.CHIPREAD_DUMMYBIB == bib ? null : courses.GetValueOrDefault(name);
+        }
+
+        /// <summary>
+        /// The course of someone's distance, with their results and what the map under it covers, for js/course.js to show.
+        /// </summary>
+        /// <returns>The data, or null if they aren't in the event or their distance doesn't have a course.</returns>
+        private byte[]? CourseData(string bib)
+        {
+            byte[]? output = null;
+            lock (infoLock)
+            {
+                if (theEvent is Event ev && InEvent(bib) && CourseFor(bib) is CourseInfo course)
+                {
+                    List<ApiResult> results = [];
+                    foreach (TimeResult result in participantResults.GetValueOrDefault(bib) ?? [])
+                    {
+                        DateTime start = resultsStartTimes.GetValueOrDefault(result.RealDistanceName, resultsStartTimes.GetValueOrDefault(result.DistanceName));
+                        results.Add(new ApiResult(ev, result, start, ""));
+                    }
+                    List<object> maps = [];
+                    for (int i = 0; i < CoursePictures.SIZES.Length; i++)
+                    {
+                        (int width, int height) = CoursePictures.SIZES[i];
+                        PictureArea area = PictureArea.Around(course.File.Track, width, height);
+                        maps.Add(new
+                        {
+                            // The area is in the address, so a changed course isn't shown on the map of the old one.
+                            url = $"/course/map/{i}/{Uri.EscapeDataString(bib)}?{HashCode.Combine(area.Left, area.Top, area.Right, area.Bottom):x}",
+                            width,
+                            height,
+                            left = area.Left,
+                            top = area.Top,
+                            right = area.Right,
+                            bottom = area.Bottom,
+                        });
+                    }
+                    output = JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        line = course.File.Track.Select(x => new[] { x.Longitude, x.Latitude }),
+                        pins = course.File.Pins.Select(x => new
+                        {
+                            name = x.Name,
+                            location = x.LocationId,
+                            along = x.Along,
+                            meters = x.Meters,
+                            loop = x.Loop,
+                            inLoop = x.InLoop,
+                            start = x.Start,
+                            times = x.Times,
+                        }),
+                        heights = course.File.Profile?.Heights,
+                        length = course.Length,
+                        unit = course.Unit,
+                        type = course.Type,
+                        segments = course.Segments,
+                        results,
+                        maps,
+                        // The device's clock can be wrong, and where someone is depends on it.
+                        now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    });
+                }
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Sends the picture of the map under a course. Drawing it can take a while when it has to be downloaded, so it's
+        /// waited for without keeping anyone else waiting.
+        /// </summary>
+        /// <param name="wanted">Which size of picture, then whose course, such as 0/12.</param>
+        private async Task SendCourseMap(HttpListenerResponse response, string wanted)
+        {
+            try
+            {
+                Task<CoursePictures.Picture>? drawing = null;
+                string[] parts = wanted.Split('/', 2);
+                if (parts.Length == 2 && int.TryParse(parts[0], out int size) && size >= 0 && size < CoursePictures.SIZES.Length)
+                {
+                    lock (infoLock)
+                    {
+                        if (InEvent(parts[1]) && CourseFor(parts[1]) is CourseInfo course)
+                        {
+                            drawing = pictures?.Get(PictureArea.Around(course.File.Track, CoursePictures.SIZES[size].Width, CoursePictures.SIZES[size].Height));
+                        }
+                    }
+                }
+                CoursePictures.Picture? picture = drawing == null ? null : await drawing;
+                byte[] message = picture?.Contents ?? [];
+                response.StatusCode = (int)(message.Length > 0 ? HttpStatusCode.OK : HttpStatusCode.NotFound);
+                response.ContentType = "image/webp";
+                // One that's missing part of the map is asked for again, since the connection could be back.
+                response.Headers["Cache-Control"] = picture is { Complete: true } ? "max-age=86400" : "no-store";
+                response.ContentLength64 = message.Length;
+                await response.OutputStream.WriteAsync(message).AsTask().WaitAsync(WriteTimeout);
+                response.Close();
+            }
+            catch (Exception ex)
+            {
+                Log.D("Network.HttpServer", $"Unable to send a course's map. {ex.Message}");
+                try
+                {
+                    response.Abort();
+                }
+                catch (Exception)
+                {
+                    // Already closed.
+                }
             }
         }
 
@@ -384,6 +561,19 @@ namespace Chronokeep.Network
                 StartResultsStream(context.Response);
                 return;
             }
+            else if (filename.StartsWith("course/data/", StringComparison.OrdinalIgnoreCase) && CourseData(filename[12..]) is byte[] courseData)
+            {
+                answer = true;
+                message = courseData;
+                context.Response.ContentType = "application/json";
+                context.Response.Headers["Cache-Control"] = "no-store";
+            }
+            else if (filename.StartsWith("course/map/", StringComparison.OrdinalIgnoreCase))
+            {
+                // It's sent on its own and isn't answered below.
+                _ = SendCourseMap(context.Response, filename[11..]);
+                return;
+            }
             else if (filename.StartsWith("css/", StringComparison.OrdinalIgnoreCase)
                 || filename.StartsWith("js/", StringComparison.OrdinalIgnoreCase)
                 || filename.StartsWith("fonts/", StringComparison.OrdinalIgnoreCase)
@@ -527,7 +717,7 @@ namespace Chronokeep.Network
                         {
                             if (!participantCache.TryGetValue(partBib, out byte[]? partCache))
                             {
-                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? []);
+                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? [], CourseFor(partBib) == null ? "" : partBib);
                                 partCache = Encoding.Default.GetBytes(results.TransformText());
                                 participantCache[partBib] = partCache;
                             }

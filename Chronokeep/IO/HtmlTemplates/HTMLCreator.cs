@@ -21,6 +21,7 @@ using Chronokeep.Objects;
 using DocumentFormat.OpenXml.Wordprocessing;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 
 namespace Chronokeep.IO.HtmlTemplates
@@ -147,12 +148,18 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly List<TimeResult> resultList;
         private readonly TimeResult? finish;
         private readonly TimeResult? start;
+        // Who the page is about. Someone who hasn't finished is known from the last place they were read.
+        private readonly TimeResult? person;
         private readonly string rankingGender = "";
+        // Whose course to show, or blank when their distance doesn't have one.
+        private readonly string courseBib;
 
         public HtmlParticipantTemplate(
             Event theEvent,
-            List<TimeResult> rList)
+            List<TimeResult> rList,
+            string courseBib = "")
         {
+            this.courseBib = courseBib;
             this.theEvent = theEvent;
             // Work on a copy: the caller's list is reused (the web server caches it per bib),
             // and this constructor sorts and removes items.
@@ -172,6 +179,7 @@ namespace Chronokeep.IO.HtmlTemplates
                     start = result;
                 }
             }
+            person = finish ?? resultList.LastOrDefault();
             if (finish != null)
             {
                 resultList.RemoveAll(r =>
