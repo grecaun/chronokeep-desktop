@@ -24,6 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:map="clr-namespace:MapControl;assembly=MapControl.Avalonia"
         xmlns:maps="using:Chronokeep.Maps"
+        xmlns:courses="using:Chronokeep.UI.Courses"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="750"
         x:Class="Chronokeep.UI.Courses.CourseWindow"
         Background="{DynamicResource PrimaryBackground}"
@@ -61,7 +62,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Foreground" Value="#1F5FA8"/>
         </Style>
     </Window.Styles>
-    <Grid RowDefinitions="auto,*,auto">
+    <Grid RowDefinitions="auto,*,auto,auto">
         <Border Grid.Row="0"
                 Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar"
@@ -106,9 +107,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                FontWeight="SemiBold"
                                HorizontalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Center"
-                                Spacing="18">
+                    <WrapPanel HorizontalAlignment="Center"
+                               ItemsAlignment="Center"
+                               ItemSpacing="18">
                         <ToggleSwitch Name="DrawToggle"
                                       OnContent="Draw"
                                       OffContent="Draw"
@@ -130,7 +131,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                       OffContent="Hill Shading"
                                       IsCheckedChanged="Shading_Changed"
                                       ToolTip.Tip="Shade the map to show hills and valleys."/>
-                    </StackPanel>
+                        <ToggleSwitch Name="ElevationToggle"
+                                      OnContent="Elevation"
+                                      OffContent="Elevation"
+                                      IsChecked="True"
+                                      IsCheckedChanged="Elevation_Changed"
+                                      ToolTip.Tip="Show how high the course is along it, under the map."/>
+                    </WrapPanel>
                 </StackPanel>
             </Panel>
             <!-- Anything about the course that needs looking at. Clicks go through it to the map. -->
@@ -158,12 +165,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <HyperlinkButton Name="ShadingCredit"
                                      Classes="credit"
                                      Content="Terrain Tiles"
-                                     IsVisible="False"
                                      NavigateUri="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"/>
                 </StackPanel>
             </Border>
         </Panel>
-        <DockPanel Grid.Row="2" Margin="10,8">
+        <Grid Grid.Row="2" Name="ElevationPanel" ColumnDefinitions="150,*" Height="96" Margin="10,8,10,0">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Name="ClimbText" FontSize="14"/>
+                <TextBlock Name="ClimbNote" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,8,0"/>
+            </StackPanel>
+            <courses:ElevationChart Grid.Column="1" x:Name="Chart"/>
+        </Grid>
+        <DockPanel Grid.Row="3" Margin="10,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
                 <Button Name="HelpButton"
                         Height="35"

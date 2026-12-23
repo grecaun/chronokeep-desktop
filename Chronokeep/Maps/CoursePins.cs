@@ -399,7 +399,7 @@ namespace Chronokeep.Maps
         }
 
         // A pin that hasn't been put anywhere is where its segment's distance falls on the line.
-        private double? Along(CoursePin pin)
+        public double? Along(CoursePin pin)
         {
             double? output = null;
             if (!HasLine)

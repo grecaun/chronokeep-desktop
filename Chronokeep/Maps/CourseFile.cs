@@ -51,6 +51,9 @@ namespace Chronokeep.Maps
         /// <summary>The segments that were put on the course.</summary>
         public List<SavedPin> Pins { get; } = [];
 
+        /// <summary>How high the course is along the track, or null if that isn't known.</summary>
+        public ElevationProfile? Profile { get; set; }
+
         /// <summary>
         /// A clicked point: where it is in the track, and whether the way to it follows roads and trails.
         /// </summary>
@@ -105,10 +108,19 @@ namespace Chronokeep.Maps
         public string ToGpx()
         {
             XElement track = new(GPX + "trkseg");
-            foreach (Location location in Track)
+            double along = 0;
+            for (int i = 0; i < Track.Count; i++)
             {
-                track.Add(Point("trkpt", location));
+                along += 0 < i ? RoadNetwork.Haversine(Track[i - 1], Track[i]) : 0;
+                // Other programs get heights from here.
+                track.Add(null == Profile ? Point("trkpt", Track[i])
+                    : Point("trkpt", Track[i], new XElement(GPX + "ele", Profile.At(along).ToString("0.0", CultureInfo.InvariantCulture))));
             }
+            // The track only has points where the course turns, so hills between them are kept here.
+            XElement? heights = null == Profile ? null : new XElement(GPX + "extensions",
+                new XElement(CK + "heights",
+                    new XAttribute("spacing", Profile.Spacing),
+                    string.Join(' ', Profile.Heights.Select(x => x.ToString("0.0", CultureInfo.InvariantCulture)))));
             XElement clicks = new(GPX + "rte", new XElement(GPX + "name", "Clicked points"));
             foreach (ClickedPoint clicked in Points)
             {
@@ -142,7 +154,7 @@ namespace Chronokeep.Maps
                 new XElement(GPX + "metadata", new XElement(GPX + "name", Name)),
                 pins,
                 clicks,
-                new XElement(GPX + "trk", new XElement(GPX + "name", Name), track));
+                new XElement(GPX + "trk", new XElement(GPX + "name", Name), heights, track));
             return $"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n{gpx.ToString(SaveOptions.DisableFormatting)}";
         }
 
@@ -165,6 +177,7 @@ namespace Chronokeep.Maps
                 }
                 output.Tracks = tracks.Count;
                 output.Track.AddRange(tracks.MaxBy(Length) ?? []);
+                output.Profile = SavedHeights(gpx, Length(output.Track));
                 foreach (XElement point in gpx.Elements(GPX + "wpt"))
                 {
                     XElement? extensions = point.Element(GPX + "extensions");
@@ -225,6 +238,23 @@ namespace Chronokeep.Maps
                 if (output.Track.Count - 1 != output.Points[^1].TrackIndex)
                 {
                     output.Points.Add(new ClickedPoint(output.Track.Count - 1, false));
+                }
+            }
+            return output;
+        }
+
+        // The heights we put in a file, or null if there aren't any or they're for a different line.
+        private static ElevationProfile? SavedHeights(XElement gpx, double length)
+        {
+            ElevationProfile? output = null;
+            XElement? saved = gpx.Elements(GPX + "trk").Elements(GPX + "extensions").Elements(CK + "heights").FirstOrDefault();
+            if (null != saved && double.TryParse(saved.Attribute("spacing")?.Value, CultureInfo.InvariantCulture, out double spacing))
+            {
+                double[] heights = [.. saved.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, CultureInfo.InvariantCulture))];
+                // Places are rounded in the file, which changes how long the line is a little.
+                if (1 < heights.Length && 0 < spacing && Math.Abs((heights.Length - 1) * spacing - length) <= 1 + length * 0.001)
+                {
+                    output = new ElevationProfile(heights, spacing);
                 }
             }
             return output;

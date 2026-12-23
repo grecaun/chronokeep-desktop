@@ -32,7 +32,7 @@ namespace Chronokeep.Maps
     internal class HillShadingSource(MapData data) : TileSource
     {
         internal const int MAX_ZOOM = 15;
-        private const int PIXELS = 256;
+        private const int PIXELS = Elevation.PIXELS;
         private const double EARTH_CIRCUMFERENCE_METERS = 40075016.686;
 
         public override Uri GetUri(int zoomLevel, int column, int row)
@@ -64,19 +64,10 @@ namespace Chronokeep.Maps
 
         private static IImage? Shade(byte[] tile, int zoom, int row)
         {
-            using SKBitmap? source = SKBitmap.Decode(tile);
-            if (null == source || PIXELS != source.Width || PIXELS != source.Height)
+            float[]? heights = Elevation.Heights(tile);
+            if (null == heights)
             {
                 return null;
-            }
-            float[] heights = new float[PIXELS * PIXELS];
-            for (int y = 0; y < PIXELS; y++)
-            {
-                for (int x = 0; x < PIXELS; x++)
-                {
-                    SKColor c = source.GetPixel(x, y);
-                    heights[y * PIXELS + x] = c.Red * 256f + c.Green + c.Blue / 256f - 32768f;
-                }
             }
             double latitude = Math.Atan(Math.Sinh(Math.PI - 2 * Math.PI * (row + 0.5) / (1 << zoom)));
             double cell = EARTH_CIRCUMFERENCE_METERS * Math.Cos(latitude) / ((double)PIXELS * (1 << zoom));

@@ -50,7 +50,7 @@ public partial class CourseWindow : ChronokeepWindow
 {
     // How much space is left on each side of a course that's fitted in view, as a part of its size.
     private const double FIT_MARGIN = 0.1;
-    private static readonly IBrush LOOP_COLOR = new SolidColorBrush(Color.FromRgb(0x8a, 0x3c, 0xc4));
+    internal static readonly IBrush LOOP_COLOR = new SolidColorBrush(Color.FromRgb(0x8a, 0x3c, 0xc4));
     // How close to where a loop starts its finish has to be put. It's moved the rest of the way.
     private const double FINISH_METERS = 50;
     // How well segments can be seen while something else is being moved.
@@ -61,7 +61,9 @@ public partial class CourseWindow : ChronokeepWindow
     private const double SAME_SPOT_METERS = 15;
     // A course that finishes this close to where it starts has one pin for both.
     private const double TOGETHER_METERS = 1;
-    private static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
+    // The longest saving waits for heights. The course is saved without them after that.
+    private static readonly TimeSpan HEIGHTS_WAIT = TimeSpan.FromSeconds(10);
+    internal static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
 
     private readonly IdbInterface database;
     private readonly Distance distance;
@@ -69,6 +71,26 @@ public partial class CourseWindow : ChronokeepWindow
     // Whether the distance is how long a lap is. With a loop, that's one time through it.
     private readonly bool laps;
     private readonly MapTileLayer shading;
+    private readonly Elevation elevation;
+    // How high the course is, and the line that's for. The course can have changed since.
+    private ElevationProfile? profile = null;
+    private List<Location> profileLine = [];
+    // The line heights were last asked for, so they're only looked up once.
+    private List<Location> askedLine = [];
+    // Where on the course the elevation is being pointed at.
+    private readonly Border pointedAt = new()
+    {
+        Width = 14,
+        Height = 14,
+        Background = Brushes.White,
+        BorderBrush = COURSE_COLOR,
+        BorderThickness = new Thickness(3),
+        CornerRadius = new CornerRadius(7),
+        IsVisible = false,
+        IsHitTestVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
     private readonly List<Ellipse> markers = [];
     // One for each of the course's segments, in the same order. Those that aren't on the course are hidden.
     private readonly List<SegmentMarker> segmentMarkers = [];
@@ -102,6 +124,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// <summary>Finishes when the change being made is done. Tests wait on it.</summary>
     internal Task Working { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Finishes when the course's heights have been looked up, or couldn't be.</summary>
+    internal Task Heights { get; private set; } = Task.CompletedTask;
+
     internal CourseRoute Route => route;
 
     /// <summary>Called when the distance's own length was changed to the course's.</summary>
@@ -126,6 +151,8 @@ public partial class CourseWindow : ChronokeepWindow
         this.saveDistances = saveDistances;
         laps = Constants.Timing.EVENT_TYPE_TIME == database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance);
         route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit), laps);
+        elevation = new Elevation(data);
+        Chart.Pointed = ShowPointedAt;
         AddSegments(segments ?? [], startsAt);
         CourseTitle.Text = distance.Name;
 
@@ -240,6 +267,7 @@ public partial class CourseWindow : ChronokeepWindow
                     saved = course;
                     file.UseLocations(database.GetTimingLocations(distance.EventIdentifier));
                     route.Load(file);
+                    UseHeights(file.Profile);
                     SegmentsToggle.IsChecked = route.Pins.Pins.Exists(x => null != x.Place);
                 }
                 shown = file.Track;
@@ -396,6 +424,9 @@ public partial class CourseWindow : ChronokeepWindow
             CourseMap.Children.Remove(marker);
             CourseMap.Children.Add(marker);
         }
+        CourseMap.Children.Remove(pointedAt);
+        CourseMap.Children.Add(pointedAt);
+        FindHeights();
         ShowSegments();
         UndoButton.IsEnabled = route.CanUndo;
         ClearButton.IsEnabled = 0 < route.Points.Count;
@@ -449,6 +480,161 @@ public partial class CourseWindow : ChronokeepWindow
             }
             Mark(segmentMarkers[i], showing ? route.Pins.Spot(pins[i]) : null, text, taken);
         }
+        ShowHeights();
+    }
+
+    // The heights for the line as it is now, or null if they aren't known.
+    private ElevationProfile? CurrentHeights()
+    {
+        return SameLine(profileLine, route.Line()) ? profile : null;
+    }
+
+    private static bool SameLine(List<Location> one, List<Location> two)
+    {
+        return one.Count == two.Count && !one.Where((x, i) => x.Latitude != two[i].Latitude || x.Longitude != two[i].Longitude).Any();
+    }
+
+    // Uses heights that came with the course, if it has them.
+    private void UseHeights(ElevationProfile? heights)
+    {
+        if (null != heights)
+        {
+            profile = heights;
+            profileLine = route.Line();
+        }
+    }
+
+    // Looks up the course's heights if the line has changed.
+    private void FindHeights()
+    {
+        List<Location> line = route.Line();
+        if (0 == route.LengthMeters())
+        {
+            profile = null;
+            profileLine = [];
+            askedLine = [];
+        }
+        else if (null == CurrentHeights() && (Heights.IsCompleted || !SameLine(askedLine, line)))
+        {
+            askedLine = line;
+            Heights = LookUpHeights(line);
+        }
+    }
+
+    private async Task LookUpHeights(List<Location> line)
+    {
+        ElevationProfile? found = null;
+        try
+        {
+            found = await Task.Run(() => elevation.Along(line));
+        }
+        catch (Exception e)
+        {
+            Log.D("UI.Courses.CourseWindow", $"Unable to look up heights. {e.Message}");
+        }
+        // The course could have been changed while they were looked up, which looks them up again.
+        if (ReferenceEquals(askedLine, line))
+        {
+            profile = found;
+            profileLine = null == found ? [] : line;
+            ShowHeights(null == found);
+        }
+    }
+
+    // Shows how high the course is, and how much climbing there is. While new heights are looked up the last ones stay.
+    private void ShowHeights(bool failed = false)
+    {
+        ElevationProfile? heights = CurrentHeights();
+        if (null == heights)
+        {
+            if (failed || null == profile)
+            {
+                Chart.Show(null, [], [], _ => "");
+                ClimbText.Text = "Elevation";
+                ClimbNote.Text = failed ? "Heights couldn't be downloaded." : 0 == route.LengthMeters() ? "Shows once there's a course." : "Finding heights...";
+            }
+            return;
+        }
+        bool showing = true == SegmentsToggle.IsChecked;
+        List<ElevationProfile.Loop> loops = [];
+        List<(string, double)> marks = [];
+        foreach (CoursePin pin in route.Pins.Pins)
+        {
+            if (pin.Segment.IsLoop && route.Pins.Part(pin) is (double start, double end))
+            {
+                loops.Add(new ElevationProfile.Loop(start, end, pin.Times));
+            }
+            if (route.Pins.Along(pin) is double along)
+            {
+                marks.Add((SegmentName(pin.Segment), along));
+            }
+        }
+        double from = 0, to = heights.LengthMeters;
+        List<ElevationProfile.Loop> counted = loops;
+        // How many laps are run isn't set, so it's the climb of one, like the length.
+        if (Lap() is CoursePin { Place: not null } lap && route.Pins.Part(lap) is (double lapStart, double lapEnd))
+        {
+            from = lapStart;
+            to = lapEnd;
+            counted = [];
+        }
+        else if (laps)
+        {
+            counted = [];
+        }
+        (double up, double down) = heights.Climb(from, to, counted);
+        ClimbText.Text = $"↑ {HeightText(up)}  ↓ {HeightText(down)}";
+        ClimbNote.Text = $"Between {HeightText(heights.Heights.Min())} and {HeightText(heights.Heights.Max())}";
+        if (counted.Exists(x => 1 < x.Times))
+        {
+            ClimbNote.Text += "\nClimb is with every loop";
+        }
+        Chart.Show(heights, showing ? loops : [], showing ? marks : [], DescribeSpot);
+    }
+
+    // A height in feet, or meters if that's what the distance is in.
+    private string HeightText(double meters)
+    {
+        bool metric = distance.DistanceUnit is Constants.Distances.KILOMETERS or Constants.Distances.METERS;
+        int unit = metric ? Constants.Distances.METERS : Constants.Distances.FEET;
+        return $"{meters / Constants.Distances.Meters(unit):#,0} {Constants.Distances.Abbreviation(unit)}";
+    }
+
+    // How far into the course a spot along the line is, and how high.
+    private string DescribeSpot(double along)
+    {
+        int unit = 0 < Constants.Distances.Meters(distance.DistanceUnit) ? distance.DistanceUnit : Constants.Distances.MILES;
+        double unitMeters = Constants.Distances.Meters(unit);
+        string far = (route.Pins.DistanceAt(along) / unitMeters).ToString(1000 <= unitMeters ? "0.00" : "0");
+        return $"{far} {Constants.Distances.Abbreviation(unit)}, {HeightText(profile?.At(along) ?? 0)}";
+    }
+
+    // Shows where on the map the elevation is being pointed at.
+    private void ShowPointedAt(double? along)
+    {
+        Location? spot = null == along || null == CurrentHeights() ? null : route.Pins.LineBetween(0, along.Value).LastOrDefault();
+        pointedAt.IsVisible = null != spot;
+        if (null != spot)
+        {
+            MapPanel.SetLocation(pointedAt, spot);
+        }
+    }
+
+    // Waits for heights that are being looked up, so they're saved with the course.
+    private async Task WaitForHeights()
+    {
+        if (Heights.IsCompleted)
+        {
+            return;
+        }
+        busy = true;
+        SaveButton.IsEnabled = false;
+        string length = LengthText.Text ?? "";
+        LengthText.Text = "Finding heights...";
+        await Task.WhenAny(Heights, Task.Delay(HEIGHTS_WAIT));
+        LengthText.Text = length;
+        SaveButton.IsEnabled = true;
+        busy = false;
     }
 
     // Shows where the course starts and finishes along with the segments. They're one pin when that's the same place.
@@ -610,9 +796,11 @@ public partial class CourseWindow : ChronokeepWindow
         }
     }
 
-    internal Task AddPoint(Location place, bool snapped)
+    internal async Task AddPoint(Location place, bool snapped)
     {
-        return Change(() => route.Add(place, snapped, Shown()));
+        await Change(() => route.Add(place, snapped, Shown()));
+        // Drawing can carry on while these are looked up.
+        await Heights;
     }
 
     private void Marker_PointerPressed(object? sender, PointerPressedEventArgs e)
@@ -1102,6 +1290,7 @@ public partial class CourseWindow : ChronokeepWindow
             return;
         }
         route.Import(file);
+        UseHeights(file.Profile);
         unsaved = true;
         // Segments that came with the course are worth seeing.
         SegmentsToggle.IsChecked = true == SegmentsToggle.IsChecked || (0 < file.Pins.Count && route.Pins.Pins.Exists(x => null != x.Place));
@@ -1139,6 +1328,7 @@ public partial class CourseWindow : ChronokeepWindow
             {
                 return;
             }
+            await WaitForHeights();
             await using StreamWriter writer = new(await file.OpenWriteAsync());
             await writer.WriteAsync(Gpx());
         }
@@ -1155,6 +1345,7 @@ public partial class CourseWindow : ChronokeepWindow
     internal string Gpx()
     {
         CourseFile output = route.ToFile(distance.Name);
+        output.Profile = CurrentHeights();
         output.NameLocations(database.GetTimingLocations(distance.EventIdentifier));
         return output.ToGpx();
     }
@@ -1192,7 +1383,7 @@ public partial class CourseWindow : ChronokeepWindow
     private void Shading_Changed(object? sender, RoutedEventArgs e)
     {
         bool shaded = true == ShadingBox.IsChecked;
-        ShadingCredit.IsVisible = shaded;
+        ShowShadingCredit();
         if (shaded && !CourseMap.Children.Contains(shading))
         {
             // Over the map, and under the names and the course.
@@ -1204,6 +1395,18 @@ public partial class CourseWindow : ChronokeepWindow
         }
     }
 
+    private void Elevation_Changed(object? sender, RoutedEventArgs e)
+    {
+        ElevationPanel.IsVisible = true == ElevationToggle.IsChecked;
+        ShowShadingCredit();
+    }
+
+    // Heights and hill shading are from the same place.
+    private void ShowShadingCredit()
+    {
+        ShadingCredit.IsVisible = true == ShadingBox.IsChecked || true == ElevationToggle.IsChecked;
+    }
+
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
         if (Key.Z == e.Key && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
@@ -1213,7 +1416,7 @@ public partial class CourseWindow : ChronokeepWindow
         }
     }
 
-    private void Save_Click(object? sender, RoutedEventArgs e)
+    private async void Save_Click(object? sender, RoutedEventArgs e)
     {
         if (busy)
         {
@@ -1224,6 +1427,11 @@ public partial class CourseWindow : ChronokeepWindow
             // Segments can't be scored where they are now.
             SegmentsToggle.IsChecked = true;
             ShowCourse();
+            return;
+        }
+        await WaitForHeights();
+        if (!IsVisible)
+        {
             return;
         }
         // Copied events use this course too. They keep it if it's cleared here.

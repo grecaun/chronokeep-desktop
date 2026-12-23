@@ -296,7 +296,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <TextBlock Text="Hill Shading Address"
                                    Classes="settings"/>
                         <TextBox Name="MapShadingBox"
-                                 ToolTip.Tip="Where the course map's hill shading comes from. Leave it blank for Terrain Tiles."
+                                 ToolTip.Tip="Where the course map's hill shading and heights come from. Leave it blank for Terrain Tiles."
                                  Classes="settings"/>
                     </DockPanel>
 					<Grid>

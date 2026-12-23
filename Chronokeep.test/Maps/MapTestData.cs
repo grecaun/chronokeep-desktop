@@ -16,6 +16,8 @@ namespace Chronokeep.Test.Maps
         internal List<string> Requests { get; } = [];
         internal bool Offline { get; set; }
         internal string Version { get; set; } = "v1";
+        /// <summary>The height in meters of each spot on the elevation tiles, by how many pixels across and down the world it is. Without it there aren't any tiles.</summary>
+        internal Func<int, int, double>? Ground { get; set; }
 
         internal MapData Data(string? folder = null) => new(new HttpClient(this), DATA_URL, SHADING_URL, folder);
 
@@ -26,10 +28,28 @@ namespace Chronokeep.Test.Maps
             if (Offline) throw new HttpRequestException("No connection.");
             HttpContent? content = url == DATA_URL
                 ? new StringContent("{\"tiles\":[\"https://map.test/" + Version + "/{z}/{x}/{y}.pbf\"]}")
-                : url.EndsWith(".pbf") ? new ByteArrayContent(StreetGrid()) : null;
+                : url.EndsWith(".pbf") ? new ByteArrayContent(StreetGrid())
+                : url.EndsWith(".png") && null != Ground ? new ByteArrayContent(HeightTile(url)) : null;
             return Task.FromResult(content == null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+
+        private byte[] HeightTile(string url)
+        {
+            string[] parts = url[..^4].Split('/');
+            int left = int.Parse(parts[^2]) * 256, top = int.Parse(parts[^1]) * 256;
+            using SkiaSharp.SKBitmap tile = new(256, 256, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Opaque);
+            for (int y = 0; y < 256; y++)
+            {
+                for (int x = 0; x < 256; x++)
+                {
+                    int value = (int)Math.Round((Ground!(left + x, top + y) + 32768) * 256);
+                    tile.SetPixel(x, y, new SkiaSharp.SKColor((byte)(value >> 16), (byte)(value >> 8), (byte)value));
+                }
+            }
+            using SkiaSharp.SKData png = tile.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
         }
 
         internal static byte[] StreetGrid()

@@ -18,17 +18,29 @@ namespace Chronokeep.Test.UI
     /// <summary>The window a distance's course is drawn in.</summary>
     public class CourseWindowTests : UiTestBase
     {
-        private readonly MapTestData service = new();
+        private readonly MapTestData service = new() { Ground = (_, _) => 10 };
 
         private CourseWindow OpenCourse(Distance distance) => Show(new CourseWindow(Db, distance, service.Data()));
 
         private static void Press(Window window, string name) =>
             window.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+        // Saving waits for heights that are being looked up.
+        private static void PressSave(CourseWindow window)
+        {
+            DateTime end = DateTime.UtcNow.AddSeconds(5);
+            while (!window.Heights.IsCompleted && DateTime.UtcNow < end)
+            {
+                Pump();
+                Thread.Sleep(5);
+            }
+            Press(window, "SaveButton");
+        }
+
         // The lines here are shorter than the distance, so saving asks about its length. It's left as it is.
         private static void Save(CourseWindow window)
         {
-            Press(window, "SaveButton");
+            PressSave(window);
             Pump();
             KeepLength(window);
         }
@@ -64,7 +76,7 @@ namespace Chronokeep.Test.UI
             window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters()));
             double miles = Math.Round(window.Route.LengthMeters() * 5 / 1609.344, 2);
 
-            Press(window, "SaveButton");
+            PressSave(window);
             Pump();
             DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
             Assert.Equal(($"Use {miles:0.##} mi", "Keep 15 mi"), (question.FindControl<Button>("LeftButton")!.Content, question.FindControl<Button>("RightButton")!.Content));
@@ -78,7 +90,7 @@ namespace Chronokeep.Test.UI
             // It matches now, so it isn't asked again.
             window = Opened();
             Assert.True(window.Route.Pins.Fitted);
-            Press(window, "SaveButton");
+            PressSave(window);
             Pump();
             Assert.False(window.IsVisible);
 
@@ -86,7 +98,7 @@ namespace Chronokeep.Test.UI
             d.DistanceValue = 0;
             Db.UpdateDistance(d);
             window = Opened();
-            Press(window, "SaveButton");
+            PressSave(window);
             Pump();
             Assert.Equal("Leave Blank", Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows)).FindControl<Button>("RightButton")!.Content);
             KeepLength(window);
@@ -346,7 +358,10 @@ namespace Chronokeep.Test.UI
             ToggleSwitch shading = window.FindControl<ToggleSwitch>("ShadingBox")!;
             MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
             int layers = map.Children.Count;
-            Assert.Equal((false, false), (shading.IsChecked!.Value, credit.IsVisible));
+            // Elevation comes from the same place, so it needs the credit too.
+            Assert.Equal((false, true), (shading.IsChecked!.Value, credit.IsVisible));
+            window.FindControl<ToggleSwitch>("ElevationToggle")!.IsChecked = false;
+            Assert.False(credit.IsVisible);
 
             shading.IsChecked = true;
             Assert.Equal((layers + 1, true), (map.Children.Count, credit.IsVisible));
@@ -802,7 +817,7 @@ namespace Chronokeep.Test.UI
             Assert.DoesNotContain("every loop", Length());
             Assert.Contains("isn't as long as the distance", window.FindControl<TextBlock>("MessageText")!.Text);
 
-            Press(window, "SaveButton");
+            PressSave(window);
             Pump();
             DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
             Assert.StartsWith($"Lap is {miles:0.##} mi, but {d.Name} is set to 5 mi.", DialogText(question));
@@ -896,6 +911,138 @@ namespace Chronokeep.Test.UI
             Pump();
 
             Assert.True(AddedWindow<CourseWindow>().IsVisible);
+        }
+
+        private static ElevationChart Chart(CourseWindow window) => window.FindControl<ElevationChart>("Chart")!;
+
+        private static string Text(CourseWindow window, string name) => window.FindControl<TextBlock>(name)!.Text ?? "";
+
+        [AvaloniaFact]
+        public async Task Heights_show_while_drawing_and_are_saved_with_the_course()
+        {
+            (Event e, Distance d) = SeedEvent();
+            d.DistanceUnit = Constants.Distances.MILES;
+            // The ground goes up to the east, a meter every pixel of the tiles.
+            service.Ground = (x, _) => x % 1000;
+            CourseWindow window = OpenCourse(d);
+            Assert.Null(Chart(window).Profile);
+            Assert.Equal("Shows once there's a course.", Text(window, "ClimbNote"));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            Assert.Null(Chart(window).Profile);
+            await window.AddPoint(CourseRouteTests.At(1000, 1000), false);
+
+            ElevationProfile profile = Chart(window).Profile!;
+            Assert.Equal(window.Route.LengthMeters(), profile.LengthMeters, 3);
+            Assert.StartsWith("↑ ", Text(window, "ClimbText"));
+            Assert.Contains(" ft", Text(window, "ClimbText"));
+            Assert.StartsWith("Between ", Text(window, "ClimbNote"));
+
+            // A longer line has more heights, and undoing goes back.
+            await window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            Assert.True(profile.LengthMeters < Chart(window).Profile!.LengthMeters);
+            Press(window, "UndoButton");
+            await window.Heights;
+            Assert.Equal(profile.Heights, Chart(window).Profile!.Heights);
+
+            // Pointing at the chart shows where that is.
+            Avalonia.Point middle = Chart(window).TranslatePoint(new Avalonia.Point(Chart(window).Bounds.Width / 2, 40), window)!.Value;
+            window.MouseMove(middle);
+            Border spot = Assert.Single(window.FindControl<MapControl.Map>("CourseMap")!.Children.OfType<Border>(), x => x.Width == 14);
+            Assert.True(spot.IsVisible);
+            Assert.Equal(window.Route.LengthMeters() / 2, RoadNetwork.Haversine(window.Route.Points[0].Place, MapControl.MapPanel.GetLocation(spot)!), 5.0);
+            window.MouseMove(new Avalonia.Point(5, 5));
+            Assert.False(spot.IsVisible);
+
+            Save(window);
+            Assert.False(window.IsVisible);
+            string saved = Assert.Single(SavedDb.GetCourses(e.Identifier)).Gpx;
+            Assert.Contains("<ele>", saved);
+
+            // They come with the course, so they aren't looked up again.
+            service.Requests.Clear();
+            CourseWindow again = OpenCourse(d);
+            Assert.True(again.Heights.IsCompleted);
+            Assert.Equal(profile.Heights.Length, Chart(again).Profile!.Heights.Length);
+            Assert.DoesNotContain(service.Requests, x => x.Contains("/shading/"));
+            Assert.Equal(saved, again.Gpx());
+            // Nothing is shown once it's cleared.
+            Press(again, "ClearButton");
+            Assert.Null(Chart(again).Profile);
+        }
+
+        [AvaloniaFact]
+        public async Task A_course_is_saved_without_heights_when_they_cant_be_downloaded()
+        {
+            (Event e, Distance d) = SeedEvent();
+            service.Ground = null;
+            CourseWindow window = OpenCourse(d);
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(1000, 1000), false);
+            Assert.Equal("Heights couldn't be downloaded.", Text(window, "ClimbNote"));
+            Save(window);
+            Assert.False(window.IsVisible);
+            Assert.DoesNotContain("<ele>", Assert.Single(SavedDb.GetCourses(e.Identifier)).Gpx);
+
+            // They're found the next time it's opened.
+            service.Ground = (_, _) => 50;
+            CourseWindow again = OpenCourse(d);
+            await again.Heights;
+            Assert.All(Chart(again).Profile!.Heights, x => Assert.Equal(50, x));
+        }
+
+        [AvaloniaFact]
+        public async Task Saving_right_after_drawing_waits_for_the_heights()
+        {
+            (Event e, Distance d) = SeedEvent();
+            using ManualResetEventSlim ready = new(false);
+            service.Ground = (_, _) =>
+            {
+                ready.Wait(5000);
+                return 20;
+            };
+            CourseWindow window = OpenCourse(d);
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            Task drawn = window.AddPoint(CourseRouteTests.At(1000, 1000), false);
+            await WaitUntil(() => window.FindControl<Button>("SaveButton")!.IsEnabled && !window.Heights.IsCompleted, because: "the line to be drawn");
+            Press(window, "SaveButton");
+            Pump();
+            Assert.True(window.IsVisible);
+            Assert.Equal("Finding heights...", Text(window, "LengthText"));
+            Assert.Empty(SavedDb.GetCourses(e.Identifier));
+
+            ready.Set();
+            await drawn;
+            await WaitUntil(() => window.OwnedWindows.Count > 0 || !window.IsVisible, because: "saving to carry on");
+            KeepLength(window);
+            Assert.Contains("<ele>20.0</ele>", Assert.Single(SavedDb.GetCourses(e.Identifier)).Gpx);
+        }
+
+        [AvaloniaFact]
+        public async Task Climb_counts_every_time_through_a_loop()
+        {
+            (Event e, Distance d) = SeedEvent();
+            d.DistanceUnit = Constants.Distances.KILOMETERS;
+            Segment loop = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Pigtail", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 3,
+            };
+            service.Ground = (x, _) => x % 1000;
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [loop]));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(1000, 1000), false);
+            // It isn't back at the start, so the loop isn't on the course.
+            Assert.DoesNotContain("every loop", Text(window, "ClimbNote"));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            Assert.NotNull(window.Route.Pins.Pins[0].Place);
+
+            double once = Chart(window).Profile!.Climb(0, window.Route.LengthMeters(), []).Up;
+            Assert.True(10 < once);
+            Assert.Contains("every loop", Text(window, "ClimbNote"));
+            Assert.StartsWith($"↑ {once * 3:#,0} m ", Text(window, "ClimbText"));
+            Assert.Equal("Pigtail", Assert.Single(Chart(window).Marks).Name);
+            window.FindControl<ToggleSwitch>("SegmentsToggle")!.IsChecked = false;
+            Assert.Empty(Chart(window).Marks);
         }
     }
 }
