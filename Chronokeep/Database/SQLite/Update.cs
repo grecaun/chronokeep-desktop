@@ -65,8 +65,7 @@ namespace Chronokeep.Database.SQLite
             ");";
 
         /// <summary>
-        /// The segments table. Sub-segments of a loop count their occurrence from the start of the loop, so they can share a
-        /// location and occurrence with a normal segment or another loop's sub-segment: the type and parent keep them apart.
+        /// The segments table. <see cref="CreateSegmentsIndex"/> goes with it.
         /// </summary>
         internal static string CreateSegmentsTable(string name) =>
             $"CREATE TABLE IF NOT EXISTS {name} (" +
@@ -83,9 +82,17 @@ namespace Chronokeep.Database.SQLite
             "map_link VARCHAR NOT NULL DEFAULT ''," +
             $"segment_type INTEGER NOT NULL DEFAULT {Constants.Timing.SEGMENT_TYPE_NORMAL}," +
             $"parent_segment_id INTEGER NOT NULL DEFAULT {Constants.Timing.SEGMENT_NO_PARENT}," +
-            "loop_count INTEGER NOT NULL DEFAULT 0," +
-            "UNIQUE (event_id, distance_id, location_id, location_occurance, segment_type, parent_segment_id) ON CONFLICT IGNORE" +
+            "loop_count INTEGER NOT NULL DEFAULT 0" +
             ");";
+
+        /// <summary>
+        /// Keeps two segments from being the same crossing. Sub-segments of a loop count their occurrence from the start of the
+        /// loop, so they can share a location and occurrence with a normal segment or another loop's sub-segment: the type and
+        /// parent keep them apart. A loop's occurrence is how many times it's crossed each time through, so loops can share one.
+        /// </summary>
+        internal static readonly string CreateSegmentsIndex =
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_segment_crossing ON segments(event_id, distance_id, location_id, location_occurance, segment_type, parent_segment_id) " +
+            $"WHERE segment_type<>{Constants.Timing.SEGMENT_TYPE_LOOP};";
 
         /// <summary>
         /// Rewrites every participant birthdate as yyyy/MM/dd (<see cref="Birthdates.Format"/>).
@@ -2062,6 +2069,22 @@ namespace Chronokeep.Database.SQLite
                             "INSERT INTO distance_courses (event_id, distance_id, course_id) SELECT event_id, distance_id, course_id FROM courses;" +
                             "DROP TABLE courses_old;" +
                             $"UPDATE settings SET value='81' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 81;
+                    case 81:
+                        // Version 82: more than one loop can start and finish at the same location.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 81.");
+                        command = connection.CreateCommand();
+                        command.CommandText = CreateSegmentsTable("segments_new") +
+                            "INSERT INTO segments_new (segment_id, event_id, distance_id, location_id, location_occurance, name, " +
+                            "distance_segment, distance_cumulative, distance_unit, gps, map_link, segment_type, parent_segment_id, loop_count) " +
+                            "SELECT segment_id, event_id, distance_id, location_id, location_occurance, name, " +
+                            "distance_segment, distance_cumulative, distance_unit, gps, map_link, segment_type, parent_segment_id, loop_count FROM segments;" +
+                            "DROP TABLE segments;" +
+                            "ALTER TABLE segments_new RENAME TO segments;" +
+                            "CREATE INDEX IF NOT EXISTS idx_segment_id ON segments(segment_id);" +
+                            CreateSegmentsIndex +
+                            $"UPDATE settings SET value='82' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
                         break;
 

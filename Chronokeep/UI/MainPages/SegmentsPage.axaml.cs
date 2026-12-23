@@ -377,10 +377,27 @@ public partial class SegmentsPage : UserControl, IMainPage
             }
         }
         newSegments.RemoveAll(x => x.Occurrence < 0);
+        List<string> notAdded = [];
         if (newSegments.Count > 0)
         {
             database.AddSegments(newSegments);
             updateTimingWorker = true;
+            // One that's where another segment is isn't saved, and is given the other one's identifier. It's still new, so
+            // it can be saved once it's somewhere else.
+            HashSet<int> used = [.. saved.Keys];
+            foreach (Segment thisSegment in newSegments.Where(x => !used.Add(x.Identifier)))
+            {
+                thisSegment.Identifier = -1;
+                // Ones that haven't been filled in yet all start out in the same place.
+                if (!string.IsNullOrWhiteSpace(thisSegment.Name))
+                {
+                    notAdded.Add(thisSegment.Name);
+                }
+            }
+        }
+        if (notAdded.Count > 0)
+        {
+            DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't saved: {string.Join(", ", notAdded)}.");
         }
         if (upSegments.Count > 0)
         {

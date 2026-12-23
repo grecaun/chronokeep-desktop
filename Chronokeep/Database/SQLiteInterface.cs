@@ -35,7 +35,7 @@ namespace Chronokeep.Database
          * HIGHEST LOCK ID = 181
          * NEXT AVAILABLE   = 182
          */
-        internal const int Version = 81;
+        internal const int Version = 82;
         public const int MINIMUM_COMPATIBLE_VERSION = 63;
         // Reads give up after a few seconds. Writes wait for the lock however long it takes, since nothing
         // checks whether a write worked and giving up would lose what was being saved.

@@ -100,6 +100,26 @@ namespace Chronokeep.Test.Network
         }
 
         [AvaloniaFact]
+        public void Everything_sent_has_a_name()
+        {
+            Setup();
+            // The website refuses all of it if anything doesn't.
+            Distance blank = new(" ", theEvent.Identifier) { DistanceValue = 2, DistanceUnit = DistanceUnits.MILES };
+            blank.Identifier = Db.AddDistance(blank);
+            Db.UpdateDistance(blank);
+            Db.SaveCourse(new Course(theEvent.Identifier, blank.Identifier, "<gpx/>"));
+            int unnamed = Db.AddTimingLocation(new TimingLocation(theEvent.Identifier, ""));
+            Db.AddSegment(new Segment(theEvent.Identifier, marathon.Identifier, unnamed, 1, 9, 9, DistanceUnits.MILES, "", "", ""));
+
+            AddCoursesRequest sending = CourseUpload.ToSend(Db, theEvent, EVENT_IDS);
+
+            Assert.Equal(["Fun Run", "Marathon"], sending.Distances.Select(d => d.Name));
+            Assert.Equal(["Marathon"], sending.Courses.Select(c => c.DistanceName));
+            Assert.Contains(sending.Segments, s => s.DistanceValue == 9);
+            Assert.All(sending.Segments, s => Assert.DoesNotContain("", new[] { s.DistanceName.Trim(), s.Name.Trim(), s.Location.Trim() }));
+        }
+
+        [AvaloniaFact]
         public async Task Only_changes_go_up_with_results()
         {
             Setup();

@@ -323,6 +323,7 @@ namespace Chronokeep.Database.SQLite
                 queries.Add("CREATE INDEX idx_eventspecific_bibs ON eventspecific(eventspecific_bib);");
                 queries.Add("CREATE INDEX idx_event_id ON events(event_id);");
                 queries.Add("CREATE INDEX idx_segment_id ON segments(segment_id);");
+                queries.Add(Update.CreateSegmentsIndex);
                 queries.Add("CREATE INDEX idx_location_id ON timing_locations(location_id);");
                 queries.Add("CREATE INDEX idx_chipread_id ON chipreads(read_id);");
                 queries.Add("CREATE INDEX idx_participant_id ON participants(participant_id);");

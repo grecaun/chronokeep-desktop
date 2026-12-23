@@ -29,7 +29,7 @@ namespace Chronokeep.Database.SQLite
         {
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
-            command.CommandText = "INSERT INTO segments (event_id, distance_id, location_id, location_occurance, name, distance_segment, " +
+            command.CommandText = "INSERT OR IGNORE INTO segments (event_id, distance_id, location_id, location_occurance, name, distance_segment, " +
                 "distance_cumulative, distance_unit, gps, map_link, segment_type, parent_segment_id, loop_count) " +
                 "VALUES (@event,@distance,@location,@occurance,@name,@dseg,@dcum,@dunit,@gps,@map,@type,@parent,@loops)";
             command.Parameters.AddRange([
@@ -47,7 +47,11 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@parent",seg.ParentId),
                 new SQLiteParameter("@loops",seg.LoopCount)
             ]);
-            command.ExecuteNonQuery();
+            if (command.ExecuteNonQuery() > 0)
+            {
+                return Convert.ToInt32(connection.LastInsertRowId);
+            }
+            // A spot that's already in use returns the segment that has it.
             command.CommandText = "SELECT segment_id FROM segments " +
                 "WHERE event_id=@event " +
                 "AND distance_id=@distance " +
@@ -78,7 +82,7 @@ namespace Chronokeep.Database.SQLite
         {
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
-            command.CommandText = "UPDATE segments SET event_id=@event, distance_id=@distance, location_id=@location, " +
+            command.CommandText = "UPDATE OR IGNORE segments SET event_id=@event, distance_id=@distance, location_id=@location, " +
                 "location_occurance=@occurance, name=@name, distance_segment=@dseg, distance_cumulative=@dcum, distance_unit=@dunit, gps=@gps, map_link=@map, " +
                 "segment_type=@type, parent_segment_id=@parent, loop_count=@loops " +
                 "WHERE segment_id=@id";

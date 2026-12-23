@@ -1,4 +1,5 @@
 using Chronokeep.Database;
+using Chronokeep.Database.SQLite;
 using Chronokeep.Objects;
 using System.Data.SQLite;
 
@@ -10,7 +11,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 81;
+        private const int CurrentVersion = 82;
 
         private void Exec(string sql)
         {
@@ -41,8 +42,22 @@ namespace Chronokeep.Test.Database
         /// <summary>Sets an event up the way older versions did when its distances shared segments.</summary>
         private void Share(Event e) => Exec($"UPDATE events SET event_distance_specific_segments=0 WHERE event_id={e.Identifier};");
 
-        /// <summary>Undoes upgrade steps 79 and 80 (courses drawn on the map, then sharing them).</summary>
-        private void DowngradeTo79() => Exec("DROP TABLE courses; DROP TABLE distance_courses;");
+        /// <summary>Undoes upgrade step 81 (more than one loop at a location).</summary>
+        private void DowngradeTo81() => Exec(
+            "DROP INDEX idx_segment_crossing;" +
+            Update.CreateSegmentsTable("segments_old").Replace("loop_count INTEGER NOT NULL DEFAULT 0", "loop_count INTEGER NOT NULL DEFAULT 0," +
+                "UNIQUE (event_id, distance_id, location_id, location_occurance, segment_type, parent_segment_id) ON CONFLICT IGNORE") +
+            "INSERT INTO segments_old SELECT * FROM segments;" +
+            "DROP TABLE segments;" +
+            "ALTER TABLE segments_old RENAME TO segments;" +
+            "CREATE INDEX idx_segment_id ON segments(segment_id);");
+
+        /// <summary>Undoes upgrade steps 79 to 81 (79 and 80 are courses drawn on the map, then sharing them).</summary>
+        private void DowngradeTo79()
+        {
+            DowngradeTo81();
+            Exec("DROP TABLE courses; DROP TABLE distance_courses;");
+        }
 
         /// <summary>Undoes upgrade steps 78 and 79 (78 is loop segments, and the loop each result was in).</summary>
         private void DowngradeTo78()
@@ -181,6 +196,33 @@ namespace Chronokeep.Test.Database
             Assert.Equal(Constants.Distances.UNKNOWN, SegmentUnit("No unit"));
             Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 5"));
             Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 10"));
+        }
+
+        [Fact]
+        public void Version81_KeepsSegmentsAndLetsLoopsShareALocation()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            Segment Loop(string name) => new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 2, 0, Constants.Distances.MILES, name, "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 3,
+            };
+            int loop = Db.AddSegment(Loop("Big"));
+            int point = Db.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 1, Constants.Distances.MILES, "Point", "gps", "map") { ParentId = loop });
+            DowngradeTo81();
+            SetVersion(81);
+
+            SqLiteInterface upgraded = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Assert.Equal([(loop, "Big", 3, Constants.Timing.SEGMENT_NO_PARENT, ""), (point, "Point", 0, loop, "gps")],
+                upgraded.GetSegments(e.Identifier).Select(s => (s.Identifier, s.Name, s.LoopCount, s.ParentId, s.Gps)));
+            int small = upgraded.AddSegment(Loop("Small"));
+            Assert.NotEqual(loop, small);
+            // Anything else still can't be the same crossing.
+            Assert.Equal(point, upgraded.AddSegment(new Segment(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 1, Constants.Distances.MILES, "Again", "", "") { ParentId = loop }));
+            Assert.Equal(3, upgraded.GetSegments(e.Identifier).Count);
         }
 
         [Fact]

@@ -64,6 +64,8 @@ namespace Chronokeep.Timing.API
             };
             List<Distance> distances = [.. database.GetDistances(theEvent.Identifier).OrderBy(d => d.Name)];
             Dictionary<int, Distance> byId = [];
+            // The website refuses everything if any of it doesn't have a name.
+            distances.RemoveAll(d => string.IsNullOrWhiteSpace(d.Name));
             foreach (Distance d in distances)
             {
                 byId[d.Identifier] = d;
@@ -78,7 +80,7 @@ namespace Chronokeep.Timing.API
             Dictionary<int, string> locations = [];
             foreach (TimingLocation l in database.GetTimingLocations(theEvent.Identifier))
             {
-                locations[l.Identifier] = l.Name;
+                locations[l.Identifier] = string.IsNullOrWhiteSpace(l.Name) ? "Unnamed" : l.Name;
             }
             locations[Constants.Timing.LOCATION_ANNOUNCER] = "Announcer";
             locations[Constants.Timing.LOCATION_FINISH] = "Finish";

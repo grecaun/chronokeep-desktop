@@ -742,5 +742,70 @@ namespace Chronokeep.Test.UI
             List<DistanceSegmentHolderPart> holders = [.. Find<ItemsControl>(page, "SegmentsBox").ItemsSource!.OfType<DistanceSegmentHolderPart>()];
             Assert.Equal(2, holders.Count);
         }
+
+        [AvaloniaFact]
+        public void New_segments_are_all_kept_when_one_of_them_is_removed()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 6);
+            AllowDialogs();
+            SegmentsPage page = OpenSegments();
+            Find<TextBox>(Holder(page), "NumAdd").Text = "4";
+            Click(Find<Button>(Holder(page), "AddButton"));
+            Assert.Equal(4, SegmentRows(page).Count);
+
+            // They're all at the same place until they're filled in.
+            Click(Find<Button>(SegmentRows(page)[0], "RemoveButton"));
+            Assert.Equal(3, SegmentRows(page).Count);
+            for (int i = 0; i < 3; i++)
+            {
+                Find<TextBox>(SegmentRows(page)[i], "SegName").Text = $"S{i + 1}";
+                Find<ComboBox>(SegmentRows(page)[i], "Occurrence").SelectedIndex = i + 1;
+            }
+            page.Closing();
+
+            Assert.Equal(["S1", "S2", "S3"], Db.GetSegments(e.Identifier).Select(x => x.Name).Order());
+            Assert.Equal("", string.Join(" | ", OpenDialogs().Select(DialogText)));
+        }
+
+        [AvaloniaFact]
+        public void A_new_segment_where_another_one_is_stays_on_the_page_and_says_so()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 6);
+            AllowDialogs();
+            int first = AddSavedSegment(e, "First", 1);
+            SegmentsPage page = OpenSegments();
+            page.AddSegment(FirstDistance(e).Identifier);
+            SegmentPart added = SegmentRows(page).Single(x => x.MySegment.Identifier < 1);
+            Find<TextBox>(added, "SegName").Text = "Second";
+            Find<ComboBox>(added, "Occurrence").SelectedIndex = 1;
+            page.KeyboardCtrlS();
+
+            Assert.Contains("Second", string.Join(" | ", OpenDialogs().Select(DialogText)));
+            Assert.Equal((first, "First"), Db.GetSegments(e.Identifier).Select(x => (x.Identifier, x.Name)).Single());
+
+            Find<ComboBox>(RowNamed(page, "Second"), "Occurrence").SelectedIndex = 2;
+            page.KeyboardCtrlS();
+            Assert.Equal(["First", "Second"], Db.GetSegments(e.Identifier).Select(x => x.Name).Order());
+        }
+
+        [AvaloniaFact]
+        public void Two_loops_can_start_and_finish_at_the_same_reader()
+        {
+            Event e = SeedEvent(finishMaxOccurrences: 6);
+            AllowDialogs();
+            SegmentsPage page = OpenSegments();
+            foreach (string name in new[] { "Big", "Small" })
+            {
+                Click(Find<Button>(Holder(page), "AddLoopButton"));
+                LoopSegmentPart loop = LoopRows(page).Single(x => Find<TextBox>(x, "SegName").Text == "Loop");
+                Find<TextBox>(loop, "SegName").Text = name;
+                Find<TextBox>(loop, "LoopLength").Text = "Big" == name ? "5" : "2";
+            }
+            page.Closing();
+
+            List<Segment> saved = Db.GetSegments(e.Identifier);
+            Assert.Equal(["Big", "Small"], saved.Select(x => x.Name).Order());
+            Assert.Equal(["Big", "Small"], SavedDb.GetSegments(e.Identifier).Select(x => x.Name).Order());
+        }
     }
 }
