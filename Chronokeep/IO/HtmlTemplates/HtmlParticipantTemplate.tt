@@ -32,7 +32,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		<link rel='stylesheet' href='css/bootstrap.min.css'>
 		<link rel='stylesheet' href='css/style.min.css'>
 		<link rel='stylesheet' href='/css/course.css'>
-		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> - <#= System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown") #></title>
+		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> - <#= System.Net.WebUtility.HtmlEncode(name) #></title>
 	</head>
 	<body>
 		<div>
@@ -45,11 +45,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             </div>
             <div class="container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow">
                 <div class="p-2">
-                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown") #></div>
-                    <div class="text-center text-important text-secondary m-0"><#= person == null ? "" : person.Gender.Length < 1 || person.Gender == "Not Specified" ? person.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(person.Gender)} - {person.Age(theEvent.Date)}" #></div>
+                    <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(name) #></div>
+                    <div class="text-center text-important text-secondary m-0"><#= gender.Length < 1 || gender == "Not Specified" ? age : $"{System.Net.WebUtility.HtmlEncode(gender)} - {age}" #></div>
                 </div>
-                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.DistanceName : "") #></div>
-                <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(person != null ? person.Bib : "") #></div>
+                <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(distanceName) #></div>
+                <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(bib) #></div>
             </div>
             <div class="row container-lg lg-max-width shadow mx-auto gx-6 gy-3 pb-3 justify-content-center align-items-center">
                 <div class="col-lg-8 p-4">
@@ -118,7 +118,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <# foreach (TimeResult r in resultList) { #>
                                     <tr key="<#= $"segment-{r.LocationId}-{r.Occurrence}" #>">
                                         <td><#= System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName) #></td>
-                                        <td class="overflow-hidden-sm"><#= r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
+                                        <td class="overflow-hidden-sm"><#= r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)] #></td>
                                         <td><#= r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)] #></td>
                                     </tr>
                                 <# } #>

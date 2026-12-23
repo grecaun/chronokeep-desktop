@@ -135,6 +135,35 @@ namespace Chronokeep.Test.Network
         private static string[] Texts(Engine engine, string name) => JsonSerializer.Deserialize<string[]>(engine.Evaluate($"texts('{name}')").AsString())!;
 
         [Fact]
+        public async Task Page_lists_every_lap_with_how_long_it_took()
+        {
+            theEvent.EventType = TC.EVENT_TYPE_TIME;
+            distance.ScoringType = TC.EVENT_TYPE_TIME;
+            Db.UpdateDistance(distance);
+            AddRunner("12", 3000, (TC.LOCATION_FINISH, TC.SEGMENT_START, 0, 0, 5), (TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, 605), (TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 0, 1265));
+            List<TimeResult> laps = Db.GetSegmentTimes(theEvent.Identifier, TC.SEGMENT_FINISH);
+            laps.ForEach(x => x.LapTime = x.Occurrence == 1 ? "0:10:00.000" : "0:11:00.000");
+            Db.AddTimingResults(laps);
+
+            string page = await Text("part/12");
+
+            string table = page[page.IndexOf("Lap Times", StringComparison.Ordinal)..];
+            Assert.Matches(@"(?s)0:10:00\.0<.*0:10:05\.0<.*0:11:00\.0<.*0:21:05\.0<", table);
+            Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(table, "<tr key="));
+        }
+
+        [Fact]
+        public async Task Page_names_someone_who_hasnt_been_read()
+        {
+            AddRunner("12", 100);
+
+            string page = await Text("part/12");
+
+            Assert.Contains("Jane Runner", page);
+            Assert.DoesNotContain("Unknown", page);
+        }
+
+        [Fact]
         public async Task Page_shows_where_a_runner_might_be()
         {
             AddCourse();

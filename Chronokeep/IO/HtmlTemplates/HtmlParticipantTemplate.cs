@@ -40,7 +40,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write(" - ");
             
             #line 35 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown")));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(name)));
             
             #line default
             #line hidden
@@ -61,28 +61,28 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</div>\n                </div>\n                <div class=\"mx-auto fit-width mt-3\"><a href=\"/\" class=\"btn btn-secondary\">Back</a></div>\n            </div>\n            <div class=\"container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow\">\n                <div class=\"p-2\">\n                    <div class=\"text-center text-important display-4 m-0\">");
             
             #line 48 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(person != null ? person.PrettyParticipantName : "Unknown")));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(name)));
             
             #line default
             #line hidden
             this.Write("</div>\n                    <div class=\"text-center text-important text-secondary m-0\">");
             
             #line 49 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(person == null ? "" : person.Gender.Length < 1 || person.Gender == "Not Specified" ? person.Age(theEvent.Date) : $"{System.Net.WebUtility.HtmlEncode(person.Gender)} - {person.Age(theEvent.Date)}"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(gender.Length < 1 || gender == "Not Specified" ? age : $"{System.Net.WebUtility.HtmlEncode(gender)} - {age}"));
             
             #line default
             #line hidden
             this.Write("</div>\n                </div>\n                <div class=\"h3 m-2 mt-0 text-center text-important text-secondary mx-auto\">");
             
             #line 51 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(person != null ? person.DistanceName : "")));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(distanceName)));
             
             #line default
             #line hidden
             this.Write("</div>\n                <div class=\"bib-box h4 m-2 p-2 mx-auto\">");
             
             #line 52 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(person != null ? person.Bib : "")));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(bib)));
             
             #line default
             #line hidden
@@ -285,7 +285,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n                                        <td class=\"overflow-hidden-sm\">");
             
             #line 121 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)]));
+            this.Write(this.ToStringHelper.ToStringWithCulture(r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)]));
             
             #line default
             #line hidden

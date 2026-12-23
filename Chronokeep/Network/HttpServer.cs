@@ -717,7 +717,7 @@ namespace Chronokeep.Network
                         {
                             if (!participantCache.TryGetValue(partBib, out byte[]? partCache))
                             {
-                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? [], CourseFor(partBib) == null ? "" : partBib);
+                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? [], CourseFor(partBib) == null ? "" : partBib, participantBibDictionary.GetValueOrDefault(partBib));
                                 partCache = Encoding.Default.GetBytes(results.TransformText());
                                 participantCache[partBib] = partCache;
                             }

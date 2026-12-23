@@ -148,8 +148,12 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly List<TimeResult> resultList;
         private readonly TimeResult? finish;
         private readonly TimeResult? start;
-        // Who the page is about. Someone who hasn't finished is known from the last place they were read.
-        private readonly TimeResult? person;
+        // Who the page is about.
+        private readonly string name = "Unknown";
+        private readonly string gender = "";
+        private readonly string age = "";
+        private readonly string distanceName = "";
+        private readonly string bib = "";
         private readonly string rankingGender = "";
         // Whose course to show, or blank when their distance doesn't have one.
         private readonly string courseBib;
@@ -157,7 +161,8 @@ namespace Chronokeep.IO.HtmlTemplates
         public HtmlParticipantTemplate(
             Event theEvent,
             List<TimeResult> rList,
-            string courseBib = "")
+            string courseBib = "",
+            Participant? runner = null)
         {
             this.courseBib = courseBib;
             this.theEvent = theEvent;
@@ -179,11 +184,30 @@ namespace Chronokeep.IO.HtmlTemplates
                     start = result;
                 }
             }
-            person = finish ?? resultList.LastOrDefault();
+            // Someone who hasn't finished is known from the last place they were read, or from signing up if they haven't been.
+            TimeResult? person = finish ?? resultList.LastOrDefault();
+            if (person != null)
+            {
+                name = person.PrettyParticipantName;
+                gender = person.Gender;
+                age = person.Age(theEvent.Date).ToString();
+                distanceName = person.DistanceName;
+                bib = person.Bib;
+            }
+            else if (runner != null)
+            {
+                name = runner.Anonymous ? $"Bib {runner.Bib}" : $"{runner.FirstName} {runner.LastName}".Trim();
+                gender = runner.Gender;
+                age = runner.Age(theEvent.Date);
+                distanceName = runner.Distance;
+                bib = runner.Bib;
+            }
             if (finish != null)
             {
+                // The finish is shown above the table. In a race of laps it's the latest lap, which is listed with the others.
+                bool laps = Constants.Timing.EVENT_TYPE_DISTANCE != finish.ScoringType;
                 resultList.RemoveAll(r =>
-                    (r.Occurrence == finish.Occurrence && r.LocationId == Constants.Timing.LOCATION_FINISH)
+                    (!laps && r.Occurrence == finish.Occurrence && r.LocationId == Constants.Timing.LOCATION_FINISH)
                     || (r.SegmentId == Constants.Timing.SEGMENT_START)
                     );
                 rankingGender = finish.Gender.ToUpper();
