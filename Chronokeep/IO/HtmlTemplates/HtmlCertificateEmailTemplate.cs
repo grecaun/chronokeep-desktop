@@ -64,30 +64,23 @@ namespace Chronokeep.IO.HtmlTemplates
             
             #line default
             #line hidden
-            this.Write("</strong>.</p>\n\t\t\t\t\t\t\t\t<p>Here's a certificate to celebrate your accomplishment.</p>\n\t\t\t\t\t\t\t\t<img src=\"");
+            this.Write("</strong>.</p>\n\t\t\t\t\t\t\t\t");
             
-            #line 30 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(certificateUrl));
-            
-            #line default
-            #line hidden
-            this.Write("\" style=\"max-width:100%;border-radius:10px;\">\n\t\t\t\t\t\t\t\t");
-            
-            #line 31 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
+            #line 29 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(resultsLink));
             
             #line default
             #line hidden
             this.Write("\n\t\t\t\t\t\t\t</td>\n\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t<td class=\"footer\" style=\"border-top:1px solid #6c757d; padding: 20px; text-align: center; font-size: 14px;\">\n\t\t\t\t\t\t\t\tYou're receiving this email because this email was used to sign up for the ");
             
-            #line 36 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
+            #line 34 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(eventName)));
             
             #line default
             #line hidden
             this.Write(".");
             
-            #line 36 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
+            #line 34 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlCertificateEmailTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(unsubscribe));
             
             #line default

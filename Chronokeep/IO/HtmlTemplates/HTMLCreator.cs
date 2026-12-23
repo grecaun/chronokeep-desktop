@@ -288,7 +288,6 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly string distanceName;
         private readonly string participantName;
         private readonly string time;
-        private readonly string certificateUrl;
         private readonly string resultsLink;
         private readonly string unsubscribe;
 
@@ -307,18 +306,23 @@ namespace Chronokeep.IO.HtmlTemplates
             }
             participantName = result.First;
             time = result.ChipTimeNoMilliseconds;
-            // The website's certificate page reads exactly four path parts and URL-decodes each one,
-            // so encode them in case a name contains '/', '#', '?', '+' or '%'.
-            certificateUrl = "https://www.chronokeep.com/certificate/"
-                + $"{Uri.EscapeDataString($"{result.First} {result.Last}")}/"
-                + $"{Uri.EscapeDataString($"{eventName}{distanceName}")}/"
-                + $"{Uri.EscapeDataString(time)}/"
-                + Uri.EscapeDataString(theEvent.LongDate);
             resultsLink = "";
             string[] eventIds = theEvent.ApiEventId.Split(',');
             if (api is { WebUrl.Length: > 1 })
             {
-                resultsLink = eventIds.Length == 2 ? string.Format("<p><a href=\"{2}results/{0}/{1}\">Click here for more results.</a></p>", eventIds[0], eventIds[1], api.WebUrl) : $"<p><a href=\"{api.WebUrl}\">Click here for more results.</a></p>";
+                if (eventIds.Length == 2 && result.Bib.Length > 0)
+                {
+                    // The runner's own page on the website, which shows a certificate to everyone it has one for.
+                    bool certificate = !result.Anonymous
+                        && theEvent.ResultScoringType(result) == Constants.Timing.EVENT_TYPE_DISTANCE;
+                    resultsLink = $"<p><a href=\"{api.WebUrl}results/{eventIds[0]}/{eventIds[1]}/{Uri.EscapeDataString(result.Bib)}\">"
+                        + $"{(certificate ? "See your results and certificate" : "See your results")}</a></p>";
+                }
+                else
+                {
+                    string eventPage = eventIds.Length == 2 ? $"results/{eventIds[0]}/{eventIds[1]}" : "";
+                    resultsLink = $"<p><a href=\"{api.WebUrl}{eventPage}\">Click here for more results.</a></p>";
+                }
             }
             // People type their own email when they sign up, so it's encoded to keep it in the link and out of the page.
             // The website decodes it.

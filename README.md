@@ -37,7 +37,7 @@ Manual times can be entered for anyone without a chip.
     Each runner's certificate is at `/print/<bib>`, ready to print.
   - **Announcer:** `/announcer` lists runners as they pass the announcer location and finish. It has distance
     clocks, light and dark themes, and a full screen mode that keeps the screen awake.
-- **Output:** printable results and awards (as PDF), with custom award groups such as Masters, certificate emails through Mailgun, and exports for
+- **Output:** printable results and awards (as PDF), with custom award groups such as Masters, emails to finishers through Mailgun, and exports for
   RunSignup, UltraSignup, Boston and Abbott World Marathon Majors qualifiers. Exports are CSV by default, with
   Excel available.
 - **AI agents:** an AI agent on the same computer, such as Claude Code, can look through events for problems with

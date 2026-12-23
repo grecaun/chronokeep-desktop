@@ -14,62 +14,55 @@ namespace Chronokeep.Test.Logic
             ApiEventId = "spring-run,2026",
         };
 
-        private static TimeResult Result(string first = "Jane", string last = "Runner", string distance = "10K")
+        private static TimeResult Result(string first = "Jane", string last = "Runner", string distance = "10K", string bib = "7", bool anonymous = false)
         {
-            var r = new TimeResult(1, -1, 42, TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1510, 0, "Bib:7",
-                1500, 0, DateTime.Now, "7", TimingConstants.TIMERESULT_STATUS_NONE, "");
+            var r = new TimeResult(1, -1, 42, TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1510, 0, $"Bib:{bib}",
+                1500, 0, DateTime.Now, bib, TimingConstants.TIMERESULT_STATUS_NONE, "");
             r.SetParticipant(new Participant(first, last, "", "", "", "", "",
-                new EventSpecific(1, 1, distance, "7", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", ""));
+                new EventSpecific(1, 1, distance, bib, 0, "", "", "", anonymous, false, "", ""), "", "", "", "", "", "", "F", "", ""));
             return r;
         }
 
         private static string Field(HtmlCertificateEmailTemplate t, string name)
             => (string)typeof(HtmlCertificateEmailTemplate).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(t)!;
 
-        /// <summary>The website's certificate route is /certificate/:name/:event/:time/:date and it URL-decodes each part.</summary>
-        private static string[] CertificateSegments(HtmlCertificateEmailTemplate t)
-        {
-            Uri uri = new(Field(t, "certificateUrl"));
-            Assert.Equal("www.chronokeep.com", uri.Host);
-            string[] parts = uri.AbsolutePath.Trim('/').Split('/');
-            Assert.Equal("certificate", parts[0]);
-            return [.. parts.Skip(1).Select(Uri.UnescapeDataString)];
-        }
+        private static ApiObject ResultsSite()
+            => new(1, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://api/", "", "", "https://results.example.com/");
 
         [Fact]
-        public void CertificateLink_HasNameEventTimeAndDate()
+        public void Email_HasNoCertificateImage()
         {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, null);
-            Assert.Equal(["Jane Runner", "2026 Spring Run 10K", "0:25:00", TheEvent().LongDate], CertificateSegments(t));
-        }
-
-        [Fact]
-        public void CertificateLink_SingleDistance_LeavesDistanceOut()
-        {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", true, null);
-            Assert.Equal("2026 Spring Run", CertificateSegments(t)[1]);
+            string html = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, ResultsSite()).TransformText();
+            Assert.DoesNotContain("<img", html);
+            Assert.DoesNotContain("/certificate/", html);
+            Assert.Contains("<strong>0:25:00</strong>", html);
+            Assert.Contains("results/spring-run/2026/7\">See your results and certificate</a>", html);
         }
 
         [Theory]
-        [InlineData("Jane", "Runner", "5K Run/Walk", "Spring Run")]
-        [InlineData("Jane", "O'Neil #2", "10K", "Spring Run")]
-        [InlineData("Ann+Marie", "Runner", "10K", "Spring Run?")]
-        [InlineData("Jane", "Runner", "10K", "100% Fun Run")]
-        public void CertificateLink_SpecialCharacters_StayInTheirSegment(string first, string last, string distance, string eventName)
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, false)]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, false)]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, true)]
+        public void ResultsLink_WithoutACertificate_OnlyMentionsResults(int eventType, bool anonymous)
         {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(eventName), Result(first, last, distance), "jane@example.com", false, null);
-            var segments = CertificateSegments(t);
-            Assert.Equal(4, segments.Length);
-            Assert.Equal($"{first} {last}", segments[0]);
-            Assert.Equal($"2026 {eventName} {distance}", segments[1]);
+            Event theEvent = TheEvent();
+            theEvent.EventType = eventType;
+            var t = new HtmlCertificateEmailTemplate(theEvent, Result(anonymous: anonymous), "jane@example.com", false, ResultsSite());
+            Assert.Contains(">See your results</a>", Field(t, "resultsLink"));
         }
 
         [Fact]
-        public void ResultsLink_UsesTheResultsSiteAndEvent()
+        public void ResultsLink_BibWithSpecialCharacters_StaysInItsSegment()
         {
-            var api = new ApiObject(1, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://api/", "", "", "https://results.example.com/");
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, api);
-            Assert.Contains("href=\"https://results.example.com/results/spring-run/2026\"", Field(t, "resultsLink"));
+            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(bib: "A/7 #2"), "jane@example.com", false, ResultsSite());
+            Assert.Contains("results/spring-run/2026/A%2F7%20%232\"", Field(t, "resultsLink"));
+        }
+
+        [Fact]
+        public void ResultsLink_GoesToTheRunnersPage()
+        {
+            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, ResultsSite());
+            Assert.Contains("href=\"https://results.example.com/results/spring-run/2026/7\"", Field(t, "resultsLink"));
             Assert.Equal("jane@example.com", UnsubscribeAddress(t));
         }
 
