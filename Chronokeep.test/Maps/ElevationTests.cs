@@ -71,6 +71,21 @@ namespace Chronokeep.Test.Maps
         }
 
         [Fact]
+        public void Loops_repeat_in_the_order_theyre_run()
+        {
+            ElevationProfile profile = new([.. Enumerable.Range(0, 101).Select(i => (double)i)], 10);
+            ElevationProfile.Loop loop = new(200, 500, 3), last = new(900, 1000, 2);
+            List<ElevationProfile.Part> parts = profile.Run([last, loop]);
+            Assert.Equal([(0, 200, 0, 0), (200, 500, 200, 1), (200, 500, 500, 2), (200, 500, 800, 3), (500, 900, 1100, 0), (900, 1000, 1500, 1), (900, 1000, 1600, 2)],
+                parts.Select(x => ((int)x.From, (int)x.To, (int)x.Start, x.Time)));
+            Assert.Equal(1700, parts[^1].End);
+            Assert.Equal((200, 500, 750, 1100, 1200),
+                (ElevationProfile.RunAt(parts, 200, 0), ElevationProfile.RunAt(parts, 500, 1), ElevationProfile.RunAt(parts, 450, 2), ElevationProfile.RunAt(parts, 500, 3), ElevationProfile.RunAt(parts, 600, 0)));
+            // Without loops it's the whole line, once.
+            Assert.Equal(new ElevationProfile.Part(0, 1000, 0, null, 0), Assert.Single(profile.Run([])));
+        }
+
+        [Fact]
         public void Heights_are_kept_in_the_file()
         {
             CourseFile file = new() { Name = "Hill" };

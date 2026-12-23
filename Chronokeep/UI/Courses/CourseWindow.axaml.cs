@@ -549,7 +549,7 @@ public partial class CourseWindow : ChronokeepWindow
         {
             if (failed || null == profile)
             {
-                Chart.Show(null, [], [], _ => "");
+                Chart.Show(null, [], false, [], (_, _) => "");
                 ClimbText.Text = "Elevation";
                 ClimbNote.Text = failed ? "Heights couldn't be downloaded." : 0 == route.LengthMeters() ? "Shows once there's a course." : "Finding heights...";
             }
@@ -557,39 +557,53 @@ public partial class CourseWindow : ChronokeepWindow
         }
         bool showing = true == SegmentsToggle.IsChecked;
         List<ElevationProfile.Loop> loops = [];
+        // Which loop each one is, for the points in it.
+        Dictionary<Segment, ElevationProfile.Loop> bySegment = [];
+        Dictionary<ElevationProfile.Loop, double> lengths = [];
+        // How many laps are run isn't set, so it's one of them, like the length.
+        foreach (CoursePin pin in route.Pins.Pins.Where(x => x.Segment.IsLoop))
+        {
+            if (route.Pins.Part(pin) is (double start, double end))
+            {
+                ElevationProfile.Loop loop = new(start, end, laps ? 1 : pin.Times);
+                loops.Add(loop);
+                bySegment[pin.Segment] = loop;
+                lengths[loop] = route.Pins.Distance(pin) ?? end - start;
+            }
+        }
+        List<ElevationProfile.Part> parts = heights.Run(loops);
         List<(string, double)> marks = [];
         foreach (CoursePin pin in route.Pins.Pins)
         {
-            if (pin.Segment.IsLoop && route.Pins.Part(pin) is (double start, double end))
+            if (route.Pins.Along(pin) is not double along)
             {
-                loops.Add(new ElevationProfile.Loop(start, end, pin.Times));
+                continue;
             }
-            if (route.Pins.Along(pin) is double along)
+            Segment? around = pin.Segment.IsLoop ? pin.Segment : pin.InLoop;
+            int times = null != around && bySegment.TryGetValue(around, out ElevationProfile.Loop? inside) ? inside.Times : 0;
+            if (0 == times)
             {
-                marks.Add((SegmentName(pin.Segment), along));
+                marks.Add((SegmentName(pin.Segment), ElevationProfile.RunAt(parts, along, 0)));
+            }
+            for (int time = 1; time <= times; time++)
+            {
+                marks.Add((1 < times ? $"{SegmentName(pin.Segment)} {time}" : SegmentName(pin.Segment), ElevationProfile.RunAt(parts, along, time)));
             }
         }
         double from = 0, to = heights.LengthMeters;
-        List<ElevationProfile.Loop> counted = loops;
-        // How many laps are run isn't set, so it's the climb of one, like the length.
         if (Lap() is CoursePin { Place: not null } lap && route.Pins.Part(lap) is (double lapStart, double lapEnd))
         {
             from = lapStart;
             to = lapEnd;
-            counted = [];
         }
-        else if (laps)
-        {
-            counted = [];
-        }
-        (double up, double down) = heights.Climb(from, to, counted);
+        (double up, double down) = heights.Climb(from, to, loops);
         ClimbText.Text = $"↑ {HeightText(up)}  ↓ {HeightText(down)}";
         ClimbNote.Text = $"Between {HeightText(heights.Heights.Min())} and {HeightText(heights.Heights.Max())}";
-        if (counted.Exists(x => 1 < x.Times))
+        if (loops.Exists(x => 1 < x.Times))
         {
             ClimbNote.Text += "\nClimb is with every loop";
         }
-        Chart.Show(heights, showing ? loops : [], showing ? marks : [], DescribeSpot);
+        Chart.Show(heights, parts, showing, showing ? marks : [], (part, along) => DescribeSpot(part, along, null == part.Around ? 0 : lengths[part.Around]));
     }
 
     // A height in feet, or meters if that's what the distance is in.
@@ -600,13 +614,19 @@ public partial class CourseWindow : ChronokeepWindow
         return $"{meters / Constants.Distances.Meters(unit):#,0} {Constants.Distances.Abbreviation(unit)}";
     }
 
-    // How far into the course a spot along the line is, and how high.
-    private string DescribeSpot(double along)
+    // How far into the course a spot along the line is, and how high. Each time through a loop is further in than the last.
+    private string DescribeSpot(ElevationProfile.Part part, double along, double loopMeters)
     {
+        double far = route.Pins.DistanceAt(along);
+        if (null != part.Around)
+        {
+            double start = route.Pins.DistanceAt(part.Around.Start);
+            // The loop's end is after the last time through it, so this goes by how far into it is.
+            far = start + loopMeters * (part.Time - 1 + (along - part.From) / (part.To - part.From));
+        }
         int unit = 0 < Constants.Distances.Meters(distance.DistanceUnit) ? distance.DistanceUnit : Constants.Distances.MILES;
         double unitMeters = Constants.Distances.Meters(unit);
-        string far = (route.Pins.DistanceAt(along) / unitMeters).ToString(1000 <= unitMeters ? "0.00" : "0");
-        return $"{far} {Constants.Distances.Abbreviation(unit)}, {HeightText(profile?.At(along) ?? 0)}";
+        return $"{(far / unitMeters).ToString(1000 <= unitMeters ? "0.00" : "0")} {Constants.Distances.Abbreviation(unit)}, {HeightText(profile?.At(along) ?? 0)}";
     }
 
     // Shows where on the map the elevation is being pointed at.

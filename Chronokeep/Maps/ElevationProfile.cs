@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Chronokeep.Maps
 {
@@ -30,9 +31,24 @@ namespace Chronokeep.Maps
     {
         // How many heights on each side of one it's averaged with when adding up the climb.
         private const int SMOOTH = 2;
+        // Closer than this is the same spot on the line.
+        private const double SAME_SPOT = 0.01;
 
         /// <summary>A part of the line that's run more than once.</summary>
         public record Loop(double Start, double End, int Times);
+
+        /// <summary>
+        /// A part of the line, where it is in the order the course is run. Each time through a loop is its own part.
+        /// </summary>
+        /// <param name="From">How far along the line it starts.</param>
+        /// <param name="To">How far along the line it ends.</param>
+        /// <param name="Start">How many meters have been run when it starts.</param>
+        /// <param name="Around">The loop it's a time through, or null if it isn't in one.</param>
+        /// <param name="Time">Which time through the loop it is, from 1.</param>
+        public record Part(double From, double To, double Start, Loop? Around, int Time)
+        {
+            public double End => Start + To - From;
+        }
 
         public double LengthMeters => (Heights.Length - 1) * Spacing;
 
@@ -44,6 +60,51 @@ namespace Chronokeep.Maps
             double place = Math.Clamp(0 < Spacing ? along / Spacing : 0, 0, Heights.Length - 1);
             int before = Math.Min((int)place, Heights.Length - 2);
             return Heights[before] + (Heights[before + 1] - Heights[before]) * (place - before);
+        }
+
+        /// <summary>
+        /// Puts the line in the order it's run, with every time through each loop.
+        /// </summary>
+        public List<Part> Run(IEnumerable<Loop> loops)
+        {
+            List<Part> output = [];
+            double along = 0, run = 0;
+            foreach (Loop loop in loops.OrderBy(x => x.Start))
+            {
+                if (loop.Start < along - SAME_SPOT || loop.End <= loop.Start)
+                {
+                    continue;
+                }
+                Add(loop.Start, null, 0);
+                for (int time = 1; time <= loop.Times; time++)
+                {
+                    along = loop.Start;
+                    Add(loop.End, loop, time);
+                }
+            }
+            Add(LengthMeters, null, 0);
+            return output;
+
+            void Add(double to, Loop? loop, int time)
+            {
+                if (to > along)
+                {
+                    output.Add(new Part(along, to, run, loop, time));
+                    run += to - along;
+                    along = to;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Finds how many meters have been run at a spot along the line. Where a loop ends it's after the last time through.
+        /// </summary>
+        /// <param name="time">Which time through the loop it's in, or 0 if it isn't in one.</param>
+        public static double RunAt(IReadOnlyList<Part> parts, double along, int time)
+        {
+            Part? part = parts.LastOrDefault(x => time == x.Time && along >= x.From - SAME_SPOT && along <= x.To + SAME_SPOT)
+                ?? parts.LastOrDefault(x => along >= x.From && along <= x.To);
+            return null == part ? 0 : part.Start + Math.Clamp(along, part.From, part.To) - part.From;
         }
 
         /// <summary>

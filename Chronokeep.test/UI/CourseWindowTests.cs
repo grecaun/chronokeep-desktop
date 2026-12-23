@@ -1040,7 +1040,11 @@ namespace Chronokeep.Test.UI
             Assert.True(10 < once);
             Assert.Contains("every loop", Text(window, "ClimbNote"));
             Assert.StartsWith($"↑ {once * 3:#,0} m ", Text(window, "ClimbText"));
-            Assert.Equal("Pigtail", Assert.Single(Chart(window).Marks).Name);
+            // The chart has each time through it.
+            double lap = window.Route.LengthMeters();
+            Assert.Equal(["Pigtail 1", "Pigtail 2", "Pigtail 3"], Chart(window).Marks.Select(x => x.Name));
+            Assert.All(Chart(window).Marks.Select((x, i) => x.Run - lap * (i + 1)), x => Assert.Equal(0, x, 1.0));
+            Assert.Equal(lap * 3, Chart(window).Parts[^1].End, 1.0);
             window.FindControl<ToggleSwitch>("SegmentsToggle")!.IsChecked = false;
             Assert.Empty(Chart(window).Marks);
         }
