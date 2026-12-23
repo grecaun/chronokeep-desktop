@@ -84,6 +84,12 @@ namespace Chronokeep.Maps
         /// </summary>
         public double? Measured { get; }
 
+        /// <summary>
+        /// How long that part is as it's drawn, even when it's fitted to the official distance. Null when it isn't known, or a lap's
+        /// length was typed.
+        /// </summary>
+        public double? Drawn { get; }
+
         /// <param name="officialMeters">How long the course is supposed to be, or 0 if that isn't known.</param>
         /// <param name="without">A pin whose distance set by hand is left out.</param>
         /// <param name="laps">Whether the official distance is how long a lap is. It's the whole course when there aren't any loops.</param>
@@ -120,7 +126,12 @@ namespace Chronokeep.Maps
                 Fitted = 0 < typedMeters
                     ? SameLap(typedMeters, officialMeters)
                     : Math.Abs(drawnMeters - officialMeters) <= officialMeters * FIT_LIMIT;
+                Drawn = 0 < typedMeters || 0 >= drawnMeters ? null : drawnMeters;
                 lapMeters = Fitted && 0 >= typedMeters && lap != without ? officialMeters : null;
+            }
+            if (!laps && 0 == Unmeasured.Count && 0 < lineMeters)
+            {
+                Drawn = RunMeters;
             }
             endKnown = !laps && 0 < officialMeters && 0 == Unmeasured.Count && Math.Abs(RunMeters - officialMeters) <= officialMeters * FIT_LIMIT;
 

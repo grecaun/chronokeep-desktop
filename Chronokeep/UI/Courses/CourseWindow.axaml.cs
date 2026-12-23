@@ -50,6 +50,10 @@ public partial class CourseWindow : ChronokeepWindow
 {
     // How much space is left on each side of a course that's fitted in view, as a part of its size.
     private const double FIT_MARGIN = 0.1;
+    // Saving asks about the distance's length when the course is further from it than this many meters (a tenth of a mile), or
+    // this much of its length, whichever is less.
+    private const double LENGTH_LIMIT_METERS = 160.9344;
+    private const double LENGTH_LIMIT = 0.02;
     internal static readonly IBrush LOOP_COLOR = new SolidColorBrush(Color.FromRgb(0x8a, 0x3c, 0xc4));
     // How close to where a loop starts its finish has to be put. It's moved the rest of the way.
     private const double FINISH_METERS = 50;
@@ -133,6 +137,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// <summary>Called when the distance's own length was changed to the course's.</summary>
     internal Action? LengthSaved { get; init; }
 
+    /// <summary>Called once everything about the course has been saved, or it's been removed.</summary>
+    internal Action? CourseSaved { get; init; }
+
     /// <summary>What a segment's distance was last typed into. Tests use it.</summary>
     internal TextBox? DistanceBox { get; private set; }
 
@@ -197,9 +204,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// Opens the course editor for a distance over the window a page is in.
     /// </summary>
     internal static CourseWindow Open(Control from, IdbInterface database, Distance distance, List<Segment> segments, Action<Dictionary<Segment, double>> saveDistances,
-        IReadOnlyDictionary<Segment, Segment?> startsAt, Action lengthSaved)
+        IReadOnlyDictionary<Segment, Segment?> startsAt, Action lengthSaved, Action courseSaved)
     {
-        CourseWindow output = new(database, distance, MapData.FromSettings(database), segments, saveDistances, startsAt) { LengthSaved = lengthSaved };
+        CourseWindow output = new(database, distance, MapData.FromSettings(database), segments, saveDistances, startsAt) { LengthSaved = lengthSaved, CourseSaved = courseSaved };
         if (TopLevel.GetTopLevel(from) is Window owner)
         {
             _ = output.ShowDialog(owner);
@@ -1469,15 +1476,17 @@ public partial class CourseWindow : ChronokeepWindow
         _ = question.ShowDialog(this);
     }
 
-    // Saves the course, after asking if the distance should be as long as it is when they aren't close. When they are, the
-    // distance's length is the official one and the course is fitted to it.
+    // Saves the course, after asking if the distance should be as long as it is when they aren't close. If the length is kept it's
+    // the official one, and the course is still fitted to it unless they're nowhere near each other.
     private void AskLength()
     {
         CourseFit fit = route.Pins.Fit();
         int unit = 0 < Constants.Distances.Meters(distance.DistanceUnit) ? distance.DistanceUnit : Constants.Distances.MILES;
         double unitMeters = Constants.Distances.Meters(unit);
-        double value = Math.Round((fit.Measured ?? 0) / unitMeters, 1000 <= unitMeters ? 2 : 0);
-        if (fit.Fitted || 0 >= value)
+        double official = distance.DistanceValue * unitMeters;
+        double value = Math.Round(((fit.Fitted ? fit.Drawn : fit.Measured) ?? 0) / unitMeters, 1000 <= unitMeters ? 2 : 0);
+        bool close = fit.Fitted && (null == fit.Drawn || Math.Abs(fit.Drawn.Value - official) <= Math.Min(LENGTH_LIMIT_METERS, official * LENGTH_LIMIT));
+        if (close || 0 >= value || value.Equals(distance.DistanceValue))
         {
             Save();
             return;
@@ -1495,8 +1504,13 @@ public partial class CourseWindow : ChronokeepWindow
 
     private void SaveLength(double value, int unit)
     {
-        // Segments are saved the way they're shown now, before the distance changes.
-        Save();
+        if (route.Pins.Fitted)
+        {
+            // Segments were stretched to fit the old length.
+            route.Pins.OfficialMeters = value * Constants.Distances.Meters(unit);
+        }
+        // Otherwise segments are saved the way they're shown now, before the distance changes.
+        SaveCourse();
         distance.DistanceValue = value;
         distance.DistanceUnit = unit;
         // Only the length is changed, in case something else about the distance has been since the page opened.
@@ -1507,9 +1521,16 @@ public partial class CourseWindow : ChronokeepWindow
             database.UpdateDistance(current);
         }
         LengthSaved?.Invoke();
+        CourseSaved?.Invoke();
     }
 
     private void Save()
+    {
+        SaveCourse();
+        CourseSaved?.Invoke();
+    }
+
+    private void SaveCourse()
     {
         Log.D("UI.Courses.CourseWindow", "Saving course.");
         if (0 == route.Points.Count)

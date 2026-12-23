@@ -86,6 +86,9 @@ namespace Chronokeep.Maps
         // How far along the line each of its points is.
         private List<double> alongs = [];
 
+        /// <summary>How long the course is supposed to be, or 0 if that isn't known.</summary>
+        public double OfficialMeters { get; set; } = officialMeters;
+
         public List<CoursePin> Pins { get; private set; } = [];
 
         public double LengthMeters => 0 < alongs.Count ? alongs[^1] : 0;
@@ -99,7 +102,7 @@ namespace Chronokeep.Maps
         /// <summary>How distances work out with the pins as they are now.</summary>
         public CourseFit Fit(CoursePin? without = null)
         {
-            return new CourseFit(Pins, LengthMeters, officialMeters, without, laps);
+            return new CourseFit(Pins, LengthMeters, OfficialMeters, without, laps);
         }
 
         public CoursePin? Find(Segment? segment)
@@ -109,7 +112,7 @@ namespace Chronokeep.Maps
 
         public CoursePins Copy()
         {
-            return new CoursePins(officialMeters, laps)
+            return new CoursePins(OfficialMeters, laps)
             {
                 line = line,
                 alongs = alongs,

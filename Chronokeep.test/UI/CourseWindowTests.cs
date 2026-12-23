@@ -63,12 +63,18 @@ namespace Chronokeep.Test.UI
             d.DistanceUnit = Constants.Distances.MILES;
             Db.UpdateDistance(d);
             int told = 0;
+            List<(int Courses, double Length)> saved = [];
             Segment loop = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Loop", "", "")
             {
                 Type = Constants.Timing.SEGMENT_TYPE_LOOP,
                 LoopCount = 5,
             };
-            CourseWindow Opened() => Show(new CourseWindow(Db, d, service.Data(), [loop]) { LengthSaved = () => told++ });
+            CourseWindow Opened() => Show(new CourseWindow(Db, d, service.Data(), [loop]) 
+            {
+                LengthSaved = () => told++,
+                // The web server reads everything again when it's told, so it has to be saved by then.
+                CourseSaved = () => saved.Add((SavedDb.GetCourses(e.Identifier).Count, SavedDb.GetDistance(d.Identifier)!.DistanceValue)),
+            });
             CourseWindow window = Opened();
             await window.AddPoint(CourseRouteTests.At(0, 1000), false);
             await window.AddPoint(CourseRouteTests.At(1500, 1000), false);
@@ -86,6 +92,7 @@ namespace Chronokeep.Test.UI
             Assert.False(window.IsVisible);
             Assert.Equal((1, miles, miles), (told, d.DistanceValue, SavedDb.GetDistance(d.Identifier)!.DistanceValue));
             Assert.Single(SavedDb.GetCourses(e.Identifier));
+            Assert.Equal([(1, miles)], saved);
 
             // It matches now, so it isn't asked again.
             window = Opened();
@@ -93,6 +100,7 @@ namespace Chronokeep.Test.UI
             PressSave(window);
             Pump();
             Assert.False(window.IsVisible);
+            Assert.Equal(2, saved.Count);
 
             // Keeping it saves the course and leaves the length.
             d.DistanceValue = 0;
@@ -104,6 +112,48 @@ namespace Chronokeep.Test.UI
             KeepLength(window);
             Assert.False(window.IsVisible);
             Assert.Equal((1, 0.0), (told, SavedDb.GetDistance(d.Identifier)!.DistanceValue));
+        }
+
+        [AvaloniaTheory]
+        // The lines are 8.1 and 2.5 miles. A tenth of a mile is less than 2% of the long one, and more than it of the short one.
+        [InlineData(32000, 0.09, false)]
+        [InlineData(32000, 0.12, true)]
+        [InlineData(32000, -0.12, true)]
+        [InlineData(10000, 0.04, false)]
+        [InlineData(10000, 0.07, true)]
+        public async Task Saving_asks_about_small_differences_and_measures_segments_again(int across, double longer, bool asks)
+        {
+            (Event e, Distance d) = SeedEvent();
+            Segment half = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Half", "", "");
+            half.Identifier = Db.AddSegment(half);
+            Dictionary<Segment, double> changed = [];
+            CourseWindow Opened() => Show(new CourseWindow(Db, d, service.Data(), [half], x => changed = x));
+            CourseWindow window = Opened();
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            await window.AddPoint(CourseRouteTests.At(across, 1000), false);
+            double drawn = Math.Round(window.Route.LengthMeters() / 1609.344, 2);
+            Save(window);
+            d.DistanceValue = drawn + longer;
+            d.DistanceUnit = Constants.Distances.MILES;
+            Db.UpdateDistance(d);
+
+            window = Opened();
+            Assert.True(window.Route.Pins.Fitted);
+            window.ChangeSegment(0, (pins, pin) => pins.Put(pin, window.Route.LengthMeters() / 2));
+            PressSave(window);
+            Pump();
+            Assert.Equal(asks, window.IsVisible);
+            if (asks)
+            {
+                DialogBox question = Assert.IsType<DialogBox>(Assert.Single(window.OwnedWindows));
+                Assert.Equal($"Use {drawn:0.##} mi", question.FindControl<Button>("LeftButton")!.Content);
+                Press(question, "LeftButton");
+                Pump();
+                Assert.False(window.IsVisible);
+            }
+            double length = SavedDb.GetDistance(d.Identifier)!.DistanceValue;
+            Assert.Equal(asks ? drawn : drawn + longer, length, 0.0001);
+            Assert.Equal(length / 2, changed[half], 0.011);
         }
 
         // The pins where the course starts and finishes, which aren't segments.

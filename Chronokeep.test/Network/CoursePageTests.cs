@@ -213,6 +213,24 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task Changed_course_replaces_the_old_one_and_its_map()
+        {
+            AddCourse();
+            AddRunner("12", 100, (aid, intro, 1, 0, 50));
+            string before = await Text("course/data/12");
+            CourseFile file = CourseFile.FromGpx(Db.GetCourses(theEvent.Identifier).Single().Gpx);
+            file.Track.Add(new Location(0.02, 0.03));
+            Db.SaveCourse(new Course(theEvent.Identifier, distance.Identifier, file.ToGpx()));
+            server!.UpdateInformation();
+            using JsonDocument old = JsonDocument.Parse(before), changed = JsonDocument.Parse(await Text("course/data/12"));
+            Assert.Equal(old.RootElement.GetProperty("line").GetArrayLength() + 1, changed.RootElement.GetProperty("line").GetArrayLength());
+            Assert.NotEqual(old.RootElement.GetProperty("maps")[0].GetProperty("url").GetString(), changed.RootElement.GetProperty("maps")[0].GetProperty("url").GetString());
+            Db.RemoveCourse(distance.Identifier);
+            server.UpdateInformation();
+            Assert.Equal(HttpStatusCode.NotFound, (await Get("course/data/12")).StatusCode);
+        }
+
+        [Fact]
         public async Task Someone_who_hasnt_finished_is_named()
         {
             AddRunner("12", 100, (aid, intro, 1, 0, 50));

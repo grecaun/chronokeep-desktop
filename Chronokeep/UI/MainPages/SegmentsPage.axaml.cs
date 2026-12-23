@@ -585,7 +585,7 @@ public partial class SegmentsPage : UserControl, IMainPage
     {
         List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
         mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance),
-            () => updateTimingWorker = true));
+            () => updateTimingWorker = true, mWindow.NetworkUpdateResults));
     }
 
     /// <summary>

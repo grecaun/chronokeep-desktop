@@ -952,6 +952,11 @@
                 if (again) {
                     await refreshTimes();
                 }
+            } else if (response.status === 404) {
+                // Their distance doesn't have a course anymore.
+                page.data = null;
+                card.replaceChildren();
+                await refreshTimes();
             }
         } catch (error) {
             // What's on the page stays there until the app can be reached again.
