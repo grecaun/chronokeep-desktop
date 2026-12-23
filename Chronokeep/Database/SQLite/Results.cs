@@ -194,6 +194,7 @@ namespace Chronokeep.Database.SQLite
                 {
                     Removed = part is { EventSpecific.IsRemoved: true },
                     RemovedReason = part?.RemovedReason ?? "",
+                    PersonStatus = part?.Status ?? Constants.Timing.EVENTSPECIFIC_UNKNOWN,
                 });
             }
             reader.Close();

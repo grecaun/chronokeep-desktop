@@ -157,12 +157,17 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly string rankingGender = "";
         // Whose course to show, or blank when their distance doesn't have one.
         private readonly string courseBib;
+        // Paces to show with their times, each with what it's for and the same pace in the other unit.
+        private readonly List<(string Title, string Pace, string Other)> paces = [];
+        // The pace of each lap of a time based race.
+        private readonly Dictionary<TimeResult, string> lapPaces = new(ReferenceEqualityComparer.Instance);
 
         public HtmlParticipantTemplate(
             Event theEvent,
             List<TimeResult> rList,
             string courseBib = "",
-            Participant? runner = null)
+            Participant? runner = null,
+            Distance? distance = null)
         {
             this.courseBib = courseBib;
             this.theEvent = theEvent;
@@ -202,6 +207,7 @@ namespace Chronokeep.IO.HtmlTemplates
                 distanceName = runner.Distance;
                 bib = runner.Bib;
             }
+            FindPaces(distance);
             if (finish != null)
             {
                 // The finish is shown above the table. In a race of laps it's the latest lap, which is listed with the others.
@@ -219,6 +225,60 @@ namespace Chronokeep.IO.HtmlTemplates
                 };
             }
             Log.D("IO.HtmlTemplates.HtmlParticipantTemplate", "Template created.");
+        }
+
+        // Works out the paces to show. The website shows the same ones, so change both together.
+        private void FindPaces(Distance? distance)
+        {
+            // Hours of a backyard ultra include waiting for the next one, and someone who dropped out has no pace.
+            if (resultList.Exists(r => r.IsDnf() || r.IsDns() || Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == r.ScoringType))
+            {
+                return;
+            }
+            bool metric = distance?.DistanceUnit is Constants.Distances.KILOMETERS or Constants.Distances.METERS;
+            int unit = metric ? Constants.Distances.KILOMETERS : Constants.Distances.MILES;
+            int otherUnit = metric ? Constants.Distances.MILES : Constants.Distances.KILOMETERS;
+            void Add(string title, double seconds, double meters)
+            {
+                string pace = Constants.Timing.Pace(seconds, meters, unit);
+                if (pace.Length > 0)
+                {
+                    paces.Add((title, pace, Constants.Timing.Pace(seconds, meters, otherUnit)));
+                }
+            }
+            static double Seconds(TimeResult result) => result.ChipSeconds + (result.ChipMilliseconds / 1000.0);
+            if (finish is { Finish: true })
+            {
+                bool laps = Constants.Timing.EVENT_TYPE_TIME == finish.ScoringType;
+                Add(laps ? "Overall Pace" : "Pace", finish.ChipSeconds, finish.MetersCompleted);
+                if (laps)
+                {
+                    double seconds = 0, meters = 0;
+                    foreach (TimeResult lap in resultList.Where(r => r.Finish).OrderBy(r => r.Occurrence))
+                    {
+                        string pace = Constants.Timing.Pace(Seconds(lap) - seconds, lap.MetersCompleted - meters, unit);
+                        if (pace.Length > 0)
+                        {
+                            lapPaces[lap] = pace;
+                        }
+                        seconds = Seconds(lap);
+                        meters = lap.MetersCompleted;
+                    }
+                }
+                return;
+            }
+            // They're still running, so it's from the last place they were read that has a distance.
+            TimeResult? latest = resultList.FindLast(r => r.MetersCompleted > 0);
+            if (latest == null)
+            {
+                return;
+            }
+            TimeResult? before = resultList.FindLast(r => r.MetersCompleted > 0 && r.MetersCompleted < latest.MetersCompleted);
+            if (before != null)
+            {
+                Add("Current Pace", latest.ChipSeconds - before.ChipSeconds, latest.MetersCompleted - before.MetersCompleted);
+            }
+            Add("Overall Pace", latest.ChipSeconds, latest.MetersCompleted);
         }
     }
 

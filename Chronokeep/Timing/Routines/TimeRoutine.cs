@@ -719,7 +719,19 @@ namespace Chronokeep.Timing.Routines
             // Update database with information.
             database.AddTimingResults(newResults);
             database.SetChipReadStatuses(allChipReads);
+            // Laps already uploaded for someone who was just marked finished go up again, since that sends the website a DNF too.
+            HashSet<int> finishedPeople = [.. updateParticipants.Where(x => Constants.Timing.EVENTSPECIFIC_FINISHED == x.Status).Select(x => x.EventSpecific.Identifier)];
+            List<TimeResult> uploadAgain = finishedPeople.Count < 1 ? [] : [.. database.GetTimingResults(theEvent.Identifier)
+                .Where(x => x.IsUploaded() && !x.Done && finishedPeople.Contains(x.EventSpecificId))];
             database.UpdateParticipants(updateParticipants);
+            if (uploadAgain.Count > 0)
+            {
+                foreach (TimeResult result in uploadAgain)
+                {
+                    result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+                }
+                database.SetUploadedTimingResults(uploadAgain);
+            }
             return newResults;
         }
 

@@ -190,6 +190,8 @@ namespace Chronokeep.Timing.API
                     List<ApiResult> upRes = [];
                     // Results actually sent; the rest are deliberately not uploaded (see below).
                     List<(TimeResult Result, string Values)> sent = [];
+                    // People marked finished in a time based race, who have a DNF sent along with their laps.
+                    HashSet<int> finished = [];
                     List<TimeResult> uploaded = results.GetRange(i * Constants.Timing.API_LOOP_COUNT, Constants.Timing.API_LOOP_COUNT);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -198,8 +200,14 @@ namespace Chronokeep.Timing.API
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            bool done = tr.Done;
                             upRes.Add(sending);
-                            sent.Add((tr, JsonSerializer.Serialize(sending)));
+                            sent.Add((tr, SentValues(sending, done)));
+                            // Once is enough for each person.
+                            if (done && finished.Add(tr.EventSpecificId))
+                            {
+                                upRes.Add(ApiResult.Finished(theEvent, tr, trStart, uniquePad));
+                            }
                         }
                     }
                     if (upRes.Count == 0) continue;
@@ -219,7 +227,7 @@ namespace Chronokeep.Timing.API
                     total += response.Count;
                     Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
                     // Compare with what was sent, not the batch size: skipped results would never match.
-                    if (response.Count != sent.Count) continue;
+                    if (response.Count != upRes.Count) continue;
                     if (LinkChanged(theEvent, api, eventIds, database)) return;
                     MarkSent(theEvent, database, sent, tr => new ApiResult(theEvent, tr, waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start), uniquePad));
                 }
@@ -232,6 +240,8 @@ namespace Chronokeep.Timing.API
                     List<ApiResult> upRes = [];
                     // Results actually sent; the rest are deliberately not uploaded (see below).
                     List<(TimeResult Result, string Values)> sent = [];
+                    // People marked finished in a time based race, who have a DNF sent along with their laps.
+                    HashSet<int> finished = [];
                     List<TimeResult> uploaded = results.GetRange(loops * Constants.Timing.API_LOOP_COUNT, leftovers);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -240,8 +250,14 @@ namespace Chronokeep.Timing.API
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            bool done = tr.Done;
                             upRes.Add(sending);
-                            sent.Add((tr, JsonSerializer.Serialize(sending)));
+                            sent.Add((tr, SentValues(sending, done)));
+                            // Once is enough for each person.
+                            if (done && finished.Add(tr.EventSpecificId))
+                            {
+                                upRes.Add(ApiResult.Finished(theEvent, tr, trStart, uniquePad));
+                            }
                         }
                     }
                     try
@@ -263,7 +279,7 @@ namespace Chronokeep.Timing.API
                     {
                         total += response.Count;
                         Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
-                        if (response.Count == sent.Count && !LinkChanged(theEvent, api, eventIds, database))
+                        if (response.Count == upRes.Count && !LinkChanged(theEvent, api, eventIds, database))
                         {
                             MarkSent(theEvent, database, sent, tr => new ApiResult(theEvent, tr, waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start), uniquePad));
                         }
@@ -298,6 +314,9 @@ namespace Chronokeep.Timing.API
             }
         }
 
+        // What was sent for a result, to tell if it changed since. Being marked finished sends a DNF with it.
+        private static string SentValues(ApiResult result, bool done) => $"{JsonSerializer.Serialize(result)} {done}";
+
         /// <summary>
         /// Marks results as uploaded, except any that changed while they were being sent. Scoring carries on during an upload,
         /// so someone's place can be different by the time the website answers, and then it has to go up again.
@@ -314,7 +333,7 @@ namespace Chronokeep.Timing.API
             {
                 // Marked before checking, so a change made in between still marks it as not uploaded.
                 result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_TRUE;
-                if (JsonSerializer.Serialize(toSend(result)) != values[Rescore.Key(result)])
+                if (SentValues(toSend(result), result.Done) != values[Rescore.Key(result)])
                 {
                     result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
                 }

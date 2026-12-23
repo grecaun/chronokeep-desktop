@@ -88,6 +88,39 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void MarkedFinished_UploadsTheirLapsAgain()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            AddRunner(d, "2");
+            ReadAt(Chip("1"), 600);
+            ReadAt(Chip("2"), 610);
+            ProcessTime();
+            void SetUploaded()
+            {
+                var results = Db.GetTimingResults(TheEvent.Identifier);
+                results.ForEach(x => x.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
+                Db.SetUploadedTimingResults(results);
+            }
+            SetUploaded();
+            var before = Chronokeep.Timing.Rescore.GetUploaded(TheEvent, Db);
+
+            ManualAt("2", 900, TimingConstants.CHIPREAD_STATUS_DNF);
+            ProcessTime();
+
+            Assert.Equal("2", Assert.Single(Db.GetNonUploadedResults(TheEvent.Identifier)).Bib);
+            Assert.True(LapsFor("2").Single().Done);
+            Assert.False(LapsFor("1").Single().Done);
+            // The website has something different than before, even though the laps are the same.
+            Assert.False(Chronokeep.Timing.Rescore.KeepUploaded(TheEvent, Db, before));
+            // It only happens once.
+            SetUploaded();
+            ReadAt(Chip("1"), 1200);
+            ProcessTime();
+            Assert.Equal(["1"], Db.GetNonUploadedResults(TheEvent.Identifier).Select(x => x.Bib).Distinct());
+        }
+
+        [Fact]
         public void Placement_MostLapsWinsThenFastestTime()
         {
             var d = Setup();

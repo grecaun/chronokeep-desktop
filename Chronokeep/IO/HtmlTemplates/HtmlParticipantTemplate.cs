@@ -149,247 +149,296 @@ namespace Chronokeep.IO.HtmlTemplates
             
             #line default
             #line hidden
+            this.Write("                        ");
+            
+            #line 75 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+ foreach ((string title, string pace, string other) in paces) { 
+            
+            #line default
+            #line hidden
+            this.Write("                            <div class=\"col col-cst text-center\">\n                                <div class=\"h5 border-bottom\">");
+            
+            #line 77 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(title));
+            
+            #line default
+            #line hidden
+            this.Write("</div>\n                                <div class=\"h5\">");
+            
+            #line 78 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(pace));
+            
+            #line default
+            #line hidden
+            this.Write("</div>\n                                <div class=\"text-secondary\">");
+            
+            #line 79 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(other));
+            
+            #line default
+            #line hidden
+            this.Write("</div>\n                            </div>\n                        ");
+            
+            #line 81 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
             this.Write("                    </div>\n                    ");
             
-            #line 76 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 83 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (finish is {Finish: true,Place: > 0 }) { 
             
             #line default
             #line hidden
             this.Write("                        <div class=\"row d-flex justify-content-center align-items-center gx-4 gy-3\">\n                            <div class=\"col-sm-4 text-center\">\n                                <div class=\"h5 border-bottom\">Overall</div>\n                                <div class=\"h5\">");
             
-            #line 80 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 87 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(finish.Place));
             
             #line default
             #line hidden
             this.Write("</div>\n                            </div>\n                            ");
             
-            #line 82 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 89 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (finish.GenderPlace > 0) { 
             
             #line default
             #line hidden
             this.Write("                                <div class=\"col-sm-4 text-center\">\n                                    <div class=\"h5 border-bottom\">");
             
-            #line 84 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 91 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(rankingGender)));
             
             #line default
             #line hidden
             this.Write("</div>\n                                    <div class=\"h5\">");
             
-            #line 85 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 92 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(finish.GenderPlace));
             
             #line default
             #line hidden
             this.Write("</div>\n                                </div>\n                            ");
             
-            #line 87 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 94 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                            ");
             
-            #line 88 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 95 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (finish.Gender.Length > 0 && finish.AgeGroupName.Length > 0 && finish.AgePlace > 0) { 
             
             #line default
             #line hidden
             this.Write("                                <div class=\"col-sm-4 text-center\">\n                                    <div class=\"h5 border-bottom\">");
             
-            #line 90 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 97 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode($"{rankingGender} {finish.AgeGroupName}")));
             
             #line default
             #line hidden
             this.Write("</div>\n                                    <div class=\"h5\">");
             
-            #line 91 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 98 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(finish.AgePlace));
             
             #line default
             #line hidden
             this.Write("</div>\n                                </div>\n                            ");
             
-            #line 93 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 100 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                        </div>\n                    ");
             
-            #line 95 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 102 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                </div>\n            </div>\n            </div>\n            ");
             
-            #line 99 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 106 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (courseBib.Length > 0) { 
             
             #line default
             #line hidden
             this.Write("                <div id=\"course\" data-bib=\"");
             
-            #line 100 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 107 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(courseBib)));
             
             #line default
             #line hidden
             this.Write("\"></div>\n            ");
             
-            #line 101 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 108 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("            <div id=\"times\">\n            ");
             
-            #line 103 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 110 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (resultList.Count > 0) { 
             
             #line default
             #line hidden
             this.Write("                <div class=\"container-lg lg-max-width m-4 mx-auto shadow p-5\">\n                    <table class=\"table table-sm text-center\">\n                        ");
             
-            #line 106 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 113 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (resultList.Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { 
             
             #line default
             #line hidden
-            this.Write("                            <thead>\n                                <tr>\n                                    <th class=\"table-distance-header text-important text-center\" colSpan=\"6\">Lap Times</th>\n                                </tr>\n                                <tr>\n                                    <th></th>\n                                    <th class=\"overflow-hidden-sm\">Lap Time</th>\n                                    <th>Total Time</th>\n                                </tr>\n                            </thead>\n                            <tbody>\n                                ");
+            this.Write("                            <thead>\n                                <tr>\n                                    <th class=\"table-distance-header text-important text-center\" colSpan=\"6\">Lap Times</th>\n                                </tr>\n                                <tr>\n                                    <th></th>\n                                    <th>Lap Time</th>\n                                    ");
             
-            #line 118 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 121 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(lapPaces.Count > 0 ? "<th>Pace</th>" : ""));
+            
+            #line default
+            #line hidden
+            this.Write("\n                                    <th class=\"overflow-hidden-sm\">Total Time</th>\n                                </tr>\n                            </thead>\n                            <tbody>\n                                ");
+            
+            #line 126 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  foreach (TimeResult r in resultList) { 
             
             #line default
             #line hidden
             this.Write("                                    <tr key=\"");
             
-            #line 119 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 127 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture($"segment-{r.LocationId}-{r.Occurrence}"));
             
             #line default
             #line hidden
             this.Write("\">\n                                        <td>");
             
-            #line 120 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 128 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName)));
-            
-            #line default
-            #line hidden
-            this.Write("</td>\n                                        <td class=\"overflow-hidden-sm\">");
-            
-            #line 121 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)]));
             
             #line default
             #line hidden
             this.Write("</td>\n                                        <td>");
             
-            #line 122 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 129 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)]));
+            
+            #line default
+            #line hidden
+            this.Write("</td>\n                                        ");
+            
+            #line 130 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture(lapPaces.Count > 0 ? $"<td class=\"text-nowrap\">{lapPaces.GetValueOrDefault(r, "")}</td>" : ""));
+            
+            #line default
+            #line hidden
+            this.Write("\n                                        <td class=\"overflow-hidden-sm\">");
+            
+            #line 131 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)]));
             
             #line default
             #line hidden
             this.Write("</td>\n                                    </tr>\n                                ");
             
-            #line 124 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 133 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                            </tbody>\n                        ");
             
-            #line 126 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 135 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } else { 
             
             #line default
             #line hidden
             this.Write("                            <thead>\n                                    <tr>\n                                        <th class=\"table-distance-header text-important text-center\" colSpan=\"6\">Partial Times</th>\n                                    </tr>\n                                    <tr>\n                                        <th>Segment</th>\n                                        <th class=\"overflow-hidden-sm\">Place</th>\n                                        <th class=\"overflow-hidden-sm\">Age Pl</th>\n                                        <th class=\"overflow-hidden-sm\">Gender Pl</th>\n                                        <th>Time</th>\n                                    </tr>\n                                </thead>\n                                <tbody>\n                                ");
             
-            #line 140 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 149 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  foreach (TimeResult r in resultList) { 
             
             #line default
             #line hidden
             this.Write("                                    <tr key=\"");
             
-            #line 141 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 150 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture($"segment-{r.LocationId}-{r.Occurrence}"));
             
             #line default
             #line hidden
             this.Write("\">\n                                        <td>");
             
-            #line 142 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 151 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(r.SegmentName)));
             
             #line default
             #line hidden
             this.Write("</td>\n                                        <td class=\"overflow-hidden-sm\">");
             
-            #line 143 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 152 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(r.Place > 0 ? r.Place : ""));
             
             #line default
             #line hidden
             this.Write("</td>\n                                        <td class=\"overflow-hidden-sm\">");
             
-            #line 144 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 153 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(r.AgePlace > 0 ? r.AgePlace : ""));
             
             #line default
             #line hidden
             this.Write("</td>\n                                        <td class=\"overflow-hidden-sm\">");
             
-            #line 145 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 154 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(r.GenderPlace > 0 ? r.GenderPlace : ""));
             
             #line default
             #line hidden
             this.Write("</td>\n                                        <td>");
             
-            #line 146 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 155 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture(r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)]));
             
             #line default
             #line hidden
             this.Write("</td>\n                                    </tr>\n                                ");
             
-            #line 148 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 157 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                            </tbody>\n                        ");
             
-            #line 150 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 159 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("                    </table>\n                </div>\n            ");
             
-            #line 153 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 162 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default
             #line hidden
             this.Write("            </div>\n\t\t</div>\n\t\t<script type=\"text/javascript\" src='js/jquery.min.js'></script>\n\t\t<script type=\"text/javascript\" src='js/bootstrap.min.js'></script>\n\t\t");
             
-            #line 158 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 167 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  if (courseBib.Length > 0) { 
             
             #line default
             #line hidden
             this.Write("\t\t\t<script type=\"text/javascript\" src='/js/course.js'></script>\n\t\t");
             
-            #line 160 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
+            #line 169 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
  } 
             
             #line default

@@ -538,6 +538,10 @@
     }
 
     function estimate() {
+        // someone marked finished in a race of laps isn't out on the course, which only their distance's laps would say
+        if (page.data.done === true) {
+            return null;
+        }
         return estimatePosition(page.data.results, page.reads, page.data.segments, page.run, page.data.type, Date.now() + page.clock);
     }
 

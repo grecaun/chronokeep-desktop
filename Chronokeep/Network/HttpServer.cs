@@ -286,6 +286,20 @@ namespace Chronokeep.Network
         // The course someone is running, or null if their distance doesn't have one. Caller must hold infoLock.
         private CourseInfo? CourseFor(string bib)
         {
+            string? name = DistanceNameFor(bib);
+            // Unknown runners aren't on a course.
+            return name == null || Constants.Timing.CHIPREAD_DUMMYBIB == bib ? null : courses.GetValueOrDefault(name);
+        }
+
+        // The distance someone is shown under, or null if it isn't known. Caller must hold infoLock.
+        private Distance? DistanceFor(string bib)
+        {
+            string? name = DistanceNameFor(bib);
+            return name == null ? null : distanceDictionary.GetValueOrDefault(name);
+        }
+
+        private string? DistanceNameFor(string bib)
+        {
             string? name = null;
             if (participantResults.TryGetValue(bib, out List<TimeResult>? results) && results.Count > 0)
             {
@@ -295,8 +309,7 @@ namespace Chronokeep.Network
             {
                 name = mainDistanceNames.GetValueOrDefault(person.EventSpecific.DistanceIdentifier);
             }
-            // Unknown runners aren't on a course.
-            return name == null || Constants.Timing.CHIPREAD_DUMMYBIB == bib ? null : courses.GetValueOrDefault(name);
+            return name;
         }
 
         /// <summary>
@@ -353,6 +366,10 @@ namespace Chronokeep.Network
                         type = course.Type,
                         segments = course.Segments,
                         results,
+                        // Being marked finished in a time based race isn't a result, but they aren't running anymore.
+                        done = Event.ApiType(Constants.Timing.EVENT_TYPE_TIME) == course.Type
+                            && participantBibDictionary.TryGetValue(bib, out Participant? person)
+                            && Constants.Timing.EVENTSPECIFIC_FINISHED == person.Status,
                         maps,
                         // The device's clock can be wrong, and where someone is depends on it.
                         now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
@@ -717,7 +734,8 @@ namespace Chronokeep.Network
                         {
                             if (!participantCache.TryGetValue(partBib, out byte[]? partCache))
                             {
-                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? [], CourseFor(partBib) == null ? "" : partBib, participantBibDictionary.GetValueOrDefault(partBib));
+                                HtmlParticipantTemplate results = new(theEvent!, participantResults.GetValueOrDefault(partBib) ?? [], CourseFor(partBib) == null ? "" : partBib, participantBibDictionary.GetValueOrDefault(partBib),
+                                    DistanceFor(partBib));
                                 partCache = Encoding.Default.GetBytes(results.TransformText());
                                 participantCache[partBib] = partCache;
                             }

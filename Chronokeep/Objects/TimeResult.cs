@@ -196,11 +196,14 @@ namespace Chronokeep.Objects
         public string LocationName { get; set; } = "";
         public string SegmentName { get; set; } = "";
         private string distanceCompleted = "";
+        private double metersCompleted;
         /// <summary>
         /// How far into the race the result is, such as 3.1 Miles. Blank at the start, for DNF and DNS, and where the distance isn't known.
         /// It's worked out with the final values rather than each time it's shown.
         /// </summary>
         public string DistanceCompleted => IsDnf() || IsDns() ? "" : distanceCompleted;
+        /// <summary>The same in meters, or 0 where that's blank.</summary>
+        public double MetersCompleted => IsDnf() || IsDns() ? 0 : metersCompleted;
         public string First { get; private set; } = "";
         public string Last { get; private set; } = "";
         public string ParticipantName => $"{First} {Last}".Trim();
@@ -272,6 +275,13 @@ namespace Chronokeep.Objects
         /// How the result is scored (an EVENT_TYPE value). It's the event's type, unless the event is mixed, where it's
         /// the type of the person's distance.
         /// </summary>
+        // The status of whoever the result is for.
+        internal int PersonStatus { get; set; } = Constants.Timing.EVENTSPECIFIC_UNKNOWN;
+        /// <summary>
+        /// Whether they were marked finished in a time based race with a DNF entry. That isn't a result here, since they keep
+        /// their laps and place, but they aren't running anymore.
+        /// </summary>
+        public bool Done => Constants.Timing.EVENT_TYPE_TIME == ScoringType && Constants.Timing.EVENTSPECIFIC_FINISHED == PersonStatus;
         public int ScoringType { get; private set; } = Constants.Timing.EVENT_TYPE_DISTANCE;
 
         private static int ScoringTypeFor(Event theEvent, string distance, string linkedDistanceName, Dictionary<string, Distance> distances)
@@ -338,6 +348,7 @@ namespace Chronokeep.Objects
             ageGroupName = p.EventSpecific.AgeGroupName;
             Birthday = p.Birthdate;
             Division = p.EventSpecific.Division;
+            PersonStatus = p.Status;
         }
 
         public void SetBlankParticipant()
@@ -355,6 +366,7 @@ namespace Chronokeep.Objects
             Birthday = "";
             Division = "";
             LinkedDistanceName = "";
+            PersonStatus = Constants.Timing.EVENTSPECIFIC_UNKNOWN;
         }
 
         public void SetLinkedDistanceName(string linkedDistanceName)
@@ -515,6 +527,7 @@ namespace Chronokeep.Objects
                     covered = lap > 0 ? (before * lap) + segment.CumulativeDistance : 0;
                 }
             }
+            metersCompleted = covered > 0 ? covered * Constants.Distances.Meters(unit) : 0;
             return covered > 0 ? $"{covered:0.##} {Distances.DistanceString(unit)}".Trim() : "";
         }
 

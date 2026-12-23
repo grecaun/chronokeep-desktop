@@ -72,6 +72,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <div class="h5"><#= finish != null ? finish.Time[..(finish.Time.Length > 3 ? finish.Time.Length -2 : finish.Time.Length)] : "" #></div>
                             </div>
                         <# } #>
+                        <# foreach ((string title, string pace, string other) in paces) { #>
+                            <div class="col col-cst text-center">
+                                <div class="h5 border-bottom"><#= title #></div>
+                                <div class="h5"><#= pace #></div>
+                                <div class="text-secondary"><#= other #></div>
+                            </div>
+                        <# } #>
                     </div>
                     <# if (finish is {Finish: true,Place: > 0 }) { #>
                         <div class="row d-flex justify-content-center align-items-center gx-4 gy-3">
@@ -110,16 +117,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 </tr>
                                 <tr>
                                     <th></th>
-                                    <th class="overflow-hidden-sm">Lap Time</th>
-                                    <th>Total Time</th>
+                                    <th>Lap Time</th>
+                                    <#= lapPaces.Count > 0 ? "<th>Pace</th>" : "" #>
+                                    <th class="overflow-hidden-sm">Total Time</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <# foreach (TimeResult r in resultList) { #>
                                     <tr key="<#= $"segment-{r.LocationId}-{r.Occurrence}" #>">
                                         <td><#= System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish"? $"Lap {r.Occurrence}" : r.SegmentName) #></td>
-                                        <td class="overflow-hidden-sm"><#= r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)] #></td>
-                                        <td><#= r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)] #></td>
+                                        <td><#= r.LapTime[..(r.LapTime.Length > 3 ? r.LapTime.Length -2 : r.LapTime.Length)] #></td>
+                                        <#= lapPaces.Count > 0 ? $"<td class=\"text-nowrap\">{lapPaces.GetValueOrDefault(r, "")}</td>" : "" #>
+                                        <td class="overflow-hidden-sm"><#= r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)] #></td>
                                     </tr>
                                 <# } #>
                             </tbody>

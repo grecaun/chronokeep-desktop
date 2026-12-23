@@ -93,6 +93,36 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             }
         }
 
+        /// <summary>
+        /// Gets the DNF to upload for someone marked finished in a time based race, which tells the website they aren't
+        /// running anymore. It's never shown, so it has its own location to not replace any of their laps.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="result">Any of their results.</param>
+        /// <param name="start">When their distance started.</param>
+        /// <param name="uniquePad">What keeps people from other computers apart.</param>
+        /// <returns>The DNF.</returns>
+        public static ApiResult Finished(Event theEvent, TimeResult result, DateTime start, string uniquePad)
+        {
+            ApiResult output = new(theEvent, result, start, uniquePad)
+            {
+                Type = Constants.Timing.API_TYPE_DNF,
+                Segment = "DNF",
+                Location = "DNF",
+                Occurrence = 0,
+                Finish = false,
+                Seconds = 0,
+                Milliseconds = 0,
+                ChipSeconds = 0,
+                ChipMilliseconds = 0,
+                Ranking = 0,
+                AgeRanking = 0,
+                GenderRanking = 0,
+                DivisionRanking = 0,
+            };
+            return output;
+        }
+
         [JsonPropertyName("person_id")]
         public string PersonId { get; set; }
         [JsonPropertyName("bib")]

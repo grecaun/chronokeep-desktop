@@ -179,6 +179,26 @@ namespace Chronokeep.Constants
             return $"{(seconds % 3600) / 60:D2}:{seconds % 60:D2}";
         }
 
+        /// <summary>
+        /// How long someone took for each mile or kilometer, such as 8:20 / mi.
+        /// </summary>
+        /// <param name="seconds">How long they took.</param>
+        /// <param name="meters">How far they went.</param>
+        /// <param name="unit">The unit to show it in.</param>
+        /// <returns>The pace, or blank if it can't be worked out.</returns>
+        public static string Pace(double seconds, double meters, int unit)
+        {
+            string output = "";
+            if (seconds > 0 && meters > 0 && Distances.Meters(unit) > 0)
+            {
+                // Converting units can leave a whole number of seconds a hair short.
+                long pace = (long)((seconds / (meters / Distances.Meters(unit))) + 0.0001);
+                // Minutes keep going past an hour, since a lap can have a long rest in it.
+                output = $"{pace / 60}:{pace % 60:D2} / {Distances.Abbreviation(unit)}";
+            }
+            return output;
+        }
+
         public static string SecondsToTime(long seconds)
         {
             return $"{seconds / 3600}:{(seconds % 3600) / 60:D2}:{seconds % 60:D2}";

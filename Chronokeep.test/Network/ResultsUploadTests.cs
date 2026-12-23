@@ -170,6 +170,80 @@ namespace Chronokeep.Test.Network
             Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
         }
 
+        private void MarkFinished(string bib)
+        {
+            Participant person = Db.GetParticipants(theEvent.Identifier).Single(x => x.Bib == bib);
+            person.Status = TimingConstants.EVENTSPECIFIC_FINISHED;
+            Db.UpdateParticipants([person]);
+        }
+
+        // The DNFs sent, with whose they are.
+        private List<JsonElement> SentDnfs() => [.. ResultRequests().SelectMany(r => JsonDocument.Parse(r.Body).RootElement.GetProperty("results").EnumerateArray())
+            .Where(x => x.GetProperty("type").GetInt32() == TimingConstants.API_TYPE_DNF)];
+
+        [Fact]
+        public async Task MarkedFinishedInATimeRace_SendsADnfWithTheirLaps()
+        {
+            Setup(e => e.EventType = TimingConstants.EVENT_TYPE_TIME);
+            Finishers(Distance("12 Hour"), 2);
+            Participant person = Db.GetParticipants(theEvent.Identifier).Single(x => x.Bib == "1");
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, person.EventSpecific.Identifier,
+                TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 2, 3000, 0, TimeResult.BibToIdentifier("1"), 3000, 0, DateTime.Now, "1", TimingConstants.TIMERESULT_STATUS_NONE, ""));
+            MarkFinished("1");
+
+            await Upload();
+
+            JsonElement dnf = Assert.Single(SentDnfs());
+            Assert.Equal("1", dnf.GetProperty("bib").GetString());
+            Assert.Equal("time", dnf.GetProperty("distance_type").GetString());
+            Assert.False(dnf.GetProperty("finish").GetBoolean());
+            // It doesn't replace a lap, which the website tells apart by location and occurrence.
+            Assert.Equal(("DNF", 0), (dnf.GetProperty("location").GetString(), dnf.GetProperty("occurence").GetInt32()));
+            Assert.Equal(4, SentBibs().Count);
+            Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
+        }
+
+        [Fact]
+        public async Task FinisherOfADistanceRace_HasNoDnfSent()
+        {
+            Setup();
+            Finishers(Distance("5K"), 1);
+            MarkFinished("1");
+
+            await Upload();
+
+            Assert.Empty(SentDnfs());
+        }
+
+        [Fact]
+        public async Task MarkedFinishedWhileUploading_SendsTheDnfNextTime()
+        {
+            Setup(e => e.EventType = TimingConstants.EVENT_TYPE_TIME);
+            Finishers(Distance("12 Hour"), 2);
+            WhileUploading(() => MarkFinished("1"));
+
+            await Upload();
+            Assert.Empty(SentDnfs());
+            await Upload();
+
+            Assert.Equal("1", Assert.Single(SentDnfs()).GetProperty("bib").GetString());
+            Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
+        }
+
+        [Fact]
+        public void NoLongerMarkedFinished_LeavesSomethingToTakeDown()
+        {
+            Setup(e => e.EventType = TimingConstants.EVENT_TYPE_TIME);
+            Finishers(Distance("12 Hour"), 1);
+            List<TimeResult> before = Db.GetTimingResults(theEvent.Identifier);
+            Chronokeep.Timing.Rescore.RememberSent(theEvent.Identifier, before);
+            int laps = Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier)!.Count;
+            MarkFinished("1");
+            Chronokeep.Timing.Rescore.RememberSent(theEvent.Identifier, Db.GetTimingResults(theEvent.Identifier));
+
+            Assert.Equal((1, 2), (laps, Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier)!.Count));
+        }
+
         [Fact]
         public async Task NothingLeft_SendsNothing()
         {

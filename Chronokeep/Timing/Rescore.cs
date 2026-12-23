@@ -234,7 +234,7 @@ namespace Chronokeep.Timing
         internal static (int, int, int, string) Key(TimeResult result) => (result.EventSpecificId, result.LocationId, result.Occurrence, result.UnknownId);
 
         private static string Values(TimeResult result) =>
-            $"{result.SegmentId} {result.Time} {result.ChipTime} {result.LapTime} {result.Place} {result.GenderPlace} {result.AgePlace} {result.DivisionPlace} {result.IsDnf()} {result.IsDns()}";
+            $"{result.SegmentId} {result.Time} {result.ChipTime} {result.LapTime} {result.Place} {result.GenderPlace} {result.AgePlace} {result.DivisionPlace} {result.IsDnf()} {result.IsDns()} {result.Done}";
 
         /// <summary>
         /// Gets what has been uploaded, to compare with after scoring the event again.
@@ -273,6 +273,17 @@ namespace Chronokeep.Timing
         private static string Identity(TimeResult result) =>
             $"{result.EventSpecificId}\u001f{result.UnknownId}\u001f{result.DistanceName}\u001f{result.LocationName}\u001f{result.SegmentName}\u001f{result.Occurrence}";
 
+        // The same for everything uploaded with a result, since someone marked finished has a DNF go up with theirs.
+        private static IEnumerable<string> Identities(TimeResult result)
+        {
+            List<string> output = [Identity(result)];
+            if (result.Done)
+            {
+                output.Add($"{result.EventSpecificId}\u001f{result.DistanceName}\u001fDNF");
+            }
+            return output;
+        }
+
         /// <summary>
         /// Keeps track of the uploaded results that are about to be reset or removed, to find out after scoring again whether
         /// any of them are gone.
@@ -284,7 +295,7 @@ namespace Chronokeep.Timing
         /// </summary>
         public static void RememberSent(int eventId, IEnumerable<TimeResult> results)
         {
-            List<string> uploaded = [.. results.Select(Identity)];
+            List<string> uploaded = [.. results.SelectMany(Identities)];
             if (uploaded.Count < 1) return;
             lock (UploadedLock)
             {
@@ -331,7 +342,7 @@ namespace Chronokeep.Timing
         public static void CheckRemembered(Event theEvent, IdbInterface database, HashSet<string> remembered)
         {
             // People removed from the event aren't uploaded.
-            HashSet<string> still = [.. database.GetTimingResults(theEvent.Identifier).Where(x => !x.Removed).Select(Identity)];
+            HashSet<string> still = [.. database.GetTimingResults(theEvent.Identifier).Where(x => !x.Removed).SelectMany(Identities)];
             if (remembered.IsSubsetOf(still)) return;
             Log.D("Timing.Rescore", "Something uploaded is no longer a result.");
             lock (UploadedLock)

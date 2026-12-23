@@ -150,6 +150,13 @@ namespace Chronokeep.Test.Network
             string table = page[page.IndexOf("Lap Times", StringComparison.Ordinal)..];
             Assert.Matches(@"(?s)0:10:00\.0<.*0:10:05\.0<.*0:11:00\.0<.*0:21:05\.0<", table);
             Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(table, "<tr key="));
+            // Laps are 5 km.
+            Assert.Matches(@"(?s)<th>Pace</th>.*<td class=""text-nowrap"">2:01 / km</td>.*<td class=""text-nowrap"">2:12 / km</td>", table);
+            Assert.Matches(@"(?s)Overall Pace</div>.*>2:06 / km</div>.*>3:23 / mi</div>", page);
+            distance.DistanceValue = 0;
+            Db.UpdateDistance(distance);
+            server!.UpdateInformation();
+            Assert.DoesNotContain("Pace", await Text("part/12"));
         }
 
         [Fact]
@@ -186,6 +193,43 @@ namespace Chronokeep.Test.Network
             AddCourse();
             AddRunner("12", 1000, (TC.LOCATION_START, TC.SEGMENT_START, 0, 0, 0), (aid, intro, 1, 0, 300), (aid, loop, 2, 1, 600));
             Assert.Contains("They should be at the next timing point any time now.", (await LoadPage()).Evaluate("found.course.textContent").AsString());
+        }
+
+        [Fact]
+        public async Task Page_shows_a_finishers_pace()
+        {
+            AddRunner("12", 1600, (aid, intro, 1, 0, 300), (TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, 1500));
+            string page = await Text("part/12");
+            Assert.Matches(@"(?s)>Pace</div>.*>5:00 / km</div>.*>8:02 / mi</div>", page);
+            Assert.DoesNotContain("Overall Pace", page);
+        }
+
+        [Fact]
+        public async Task Page_shows_current_and_overall_pace_until_they_finish()
+        {
+            AddRunner("12", 750, (TC.LOCATION_START, TC.SEGMENT_START, 0, 0, 0), (aid, intro, 1, 0, 300), (aid, loop, 2, 1, 660));
+            string page = await Text("part/12");
+            Assert.Matches(@"(?s)Current Pace</div>.*>6:00 / km</div>.*Overall Pace</div>.*>5:30 / km</div>", page);
+        }
+
+        [Fact]
+        public async Task Page_doesnt_guess_where_someone_marked_finished_is()
+        {
+            theEvent.EventType = TC.EVENT_TYPE_TIME;
+            distance.ScoringType = TC.EVENT_TYPE_TIME;
+            Db.UpdateDistance(distance);
+            AddCourse();
+            AddRunner("12", 2000, (TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, 1500));
+            Assert.Single(Texts(await LoadPage(), "course-runner"));
+
+            Participant person = Db.GetParticipants(theEvent.Identifier).Single();
+            person.Status = TC.EVENTSPECIFIC_FINISHED;
+            Db.UpdateParticipants([person]);
+            server!.UpdateInformation();
+
+            Engine engine = await LoadPage();
+            Assert.Empty(Texts(engine, "course-runner"));
+            Assert.DoesNotContain("is about", engine.Evaluate("found.course.textContent").AsString());
         }
 
         [Fact]
