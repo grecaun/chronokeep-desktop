@@ -115,6 +115,26 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
+        public void A_bib_belongs_to_whoever_wasnt_removed()
+        {
+            var e = AddCurrentEvent();
+            var d = AddStoreDistance(e.Identifier);
+            var removed = AddStoreParticipant(e.Identifier, d, "42", first: "Gone");
+            removed.EventSpecific.Removed = Constants.Registration.Removed("refunded");
+            Store.UpdateParticipant(removed);
+            Store.AddBibChipAssociation(e.Identifier, [new BibChipAssociation { EventId = e.Identifier, Bib = "42", Chip = "C42" }]);
+
+            // They're still found when nobody else has the bib.
+            Assert.Equal("Gone", Store.GetParticipantBib(e.Identifier, "42")!.FirstName);
+            Assert.Equal("Gone", Store.GetParticipantChip(e.Identifier, "C42")!.FirstName);
+
+            AddStoreParticipant(e.Identifier, d, "42", first: "Here");
+
+            Assert.Equal("Here", Store.GetParticipantBib(e.Identifier, "42")!.FirstName);
+            Assert.Equal("Here", Store.GetParticipantChip(e.Identifier, "C42")!.FirstName);
+        }
+
+        [Fact]
         public void UpdateParticipant_UpdatesCacheAndDatabase()
         {
             var e = AddCurrentEvent();

@@ -79,13 +79,15 @@ namespace Chronokeep.Timing
         {
             lock (TimingLock)
             {
-                return [.. timingSystemDict.Values];
+                // A reader with two connections is in there twice.
+                return [.. timingSystemDict.Values.Distinct()];
             }
         }
 
         public void ConnectTimingSystem(TimingSystem system)
         {
             Log.D("Timing.TimingController", "-- UPDATE -- Creating interface for communication with timing system.");
+            ForgetSockets(system);
             system.CreateTimingSystemInterface(database, mainWindow);
             // Connecting can take a few seconds, so don't hold the lock for it.
             List<Socket>? sockets = system.Connect();
@@ -148,7 +150,15 @@ namespace Chronokeep.Timing
                     timingSystemDict.Remove(sock);
                 }
             }
-            system.Disconnect();
+            try
+            {
+                system.Disconnect();
+            }
+            catch (Exception e)
+            {
+                // The reader may already be gone, which is still disconnected.
+                Log.E("Timing.TimingController", $"Error disconnecting from {system.IpAddress}. {e.Message}");
+            }
             system.Status = SYSTEM_STATUS.DISCONNECTED;
         }
 
@@ -184,6 +194,36 @@ namespace Chronokeep.Timing
                 if (!timingSystemDict.Remove(sock, out TimingSystem? system)) return null;
                 timingSystemSockets.Remove(sock);
                 return system;
+            }
+        }
+
+        /// <summary>
+        /// Lets go of any connections a timing system still has. A reader with two can lose one and keep the other,
+        /// which would say the reader disconnected again after it's been reconnected.
+        /// </summary>
+        private void ForgetSockets(TimingSystem system)
+        {
+            List<Socket> old = [];
+            lock (TimingLock)
+            {
+                old.AddRange(timingSystemDict.Where(x => ReferenceEquals(x.Value, system)).Select(x => x.Key));
+                foreach (Socket sock in old)
+                {
+                    decoders.Remove(sock);
+                    timingSystemDict.Remove(sock);
+                    timingSystemSockets.Remove(sock);
+                }
+            }
+            foreach (Socket sock in old)
+            {
+                try
+                {
+                    sock.Disconnect(false);
+                }
+                catch (Exception e)
+                {
+                    Log.D("Timing.TimingController", $"Error closing an old connection. {e.Message}");
+                }
             }
         }
 

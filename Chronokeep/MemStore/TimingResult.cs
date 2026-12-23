@@ -93,6 +93,8 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
+                    // Scoring can still be saving the last event's results just after a different one is opened.
+                    if (theEvent == null || tr.EventIdentifier != theEvent.Identifier) return;
                     FillResult(tr);
                     timingResults[(tr.EventSpecificId, tr.LocationId, tr.Occurrence, tr.UnknownId)] = tr;
                 }
@@ -117,7 +119,8 @@ namespace Chronokeep.MemStore
                 memStoreLock.Enter();
                 try
                 {
-                    foreach (TimeResult tr in results)
+                    // Scoring can still be saving the last event's results just after a different one is opened.
+                    foreach (TimeResult tr in results.Where(tr => theEvent != null && tr.EventIdentifier == theEvent.Identifier))
                     {
                         FillResult(tr);
                         timingResults[(tr.EventSpecificId, tr.LocationId, tr.Occurrence, tr.UnknownId)] = tr;

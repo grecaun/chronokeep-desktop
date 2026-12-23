@@ -11,12 +11,13 @@ namespace Chronokeep.Test.Timing
     /// </summary>
     internal sealed class FakeUltra : IDisposable
     {
-        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+        private readonly TcpListener listener;
         private readonly Task<TcpClient> accept;
         private TcpClient? client;
 
-        public FakeUltra()
+        public FakeUltra(int port = 0)
         {
+            listener = new(IPAddress.Loopback, port);
             listener.Start();
             accept = listener.AcceptTcpClientAsync();
         }
@@ -60,6 +61,9 @@ namespace Chronokeep.Test.Timing
                 return "";
             }
         }
+
+        /// <summary>Lets another reader use the port, keeping the connection open.</summary>
+        public void StopListening() => listener.Stop();
 
         /// <summary>The reader drops the connection.</summary>
         public void Close() => Client.Close();
@@ -268,6 +272,70 @@ namespace Chronokeep.Test.Timing
             Assert.True(WaitFor(() => SavedReads().Count == 1));
             Assert.True(TimingController.IsRunning());
             Assert.Single(controller.GetConnectedSystems());
+        }
+
+        // An Ipico has two connections, always on the same ports.
+        private (FakeUltra Control, FakeUltra Stream) NewIpico()
+        {
+            FakeUltra control = new(Constants.Readers.IPICO_CONTROL_PORT);
+            readers.Add(control);
+            FakeUltra stream = new(Constants.Readers.IPICO_DEFAULT_PORT);
+            readers.Add(stream);
+            return (control, stream);
+        }
+
+        private TimingSystem ConnectIpico()
+        {
+            var sys = new TimingSystem(0, "127.0.0.1", Constants.Readers.IPICO_DEFAULT_PORT, Location, Constants.Readers.SYSTEM_IPICO);
+            controller.ConnectTimingSystem(sys);
+            Assert.Equal(SYSTEM_STATUS.CONNECTED, sys.Status);
+            return sys;
+        }
+
+        [Fact]
+        public void A_reader_with_two_connections_is_listed_once()
+        {
+            NewIpico();
+            var sys = ConnectIpico();
+
+            Assert.Same(sys, Assert.Single(controller.GetConnectedSystems()));
+        }
+
+        [Fact]
+        public void The_connection_left_from_before_a_reconnect_doesnt_report_a_disconnect()
+        {
+            var (control, stream) = NewIpico();
+            var sys = ConnectIpico();
+            StartRun();
+
+            stream.Close();
+            Assert.True(WaitFor(() => CallCount("TimingSystemDisconnected") == 1));
+            _ = control.Received(100);
+            readers.Remove(stream);
+            stream.Dispose();
+            control.StopListening();
+            NewIpico();
+            controller.ConnectTimingSystem(sys);
+            Assert.Equal(SYSTEM_STATUS.CONNECTED, sys.Status);
+            controller.Start();
+
+            control.Close();
+
+            Assert.False(WaitFor(() => CallCount("TimingSystemDisconnected") > 1, 4000));
+            Assert.Same(sys, Assert.Single(controller.GetConnectedSystems()));
+        }
+
+        [Fact]
+        public void Disconnecting_a_reader_thats_already_gone_leaves_it_disconnected()
+        {
+            var reader = NewReader();
+            var sys = Connect(reader);
+            foreach (Socket sock in sys.Sockets!) sock.Close();
+
+            controller.DisconnectTimingSystem(sys);
+
+            Assert.Equal(SYSTEM_STATUS.DISCONNECTED, sys.Status);
+            Assert.Empty(controller.GetConnectedSystems());
         }
 
         [Fact]

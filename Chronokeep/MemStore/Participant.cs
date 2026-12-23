@@ -252,7 +252,8 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
-                        foreach (Participant person in participants.Values.Where(person => person.Bib.Equals(bib, StringComparison.OrdinalIgnoreCase)))
+                        // Someone removed only has the bib if nobody else was given it.
+                        foreach (Participant person in participants.Values.Where(person => person.Bib.Equals(bib, StringComparison.OrdinalIgnoreCase)).OrderBy(person => person.EventSpecific.IsRemoved))
                         {
                             output = person;
                             break;
@@ -285,7 +286,8 @@ namespace Chronokeep.MemStore
                     {
                         if (chipToBibAssociations.TryGetValue(chip, out BibChipAssociation? assoc))
                         {
-                            foreach (Participant person in participants.Values.Where(person => person.Bib.Equals(assoc.Bib, StringComparison.OrdinalIgnoreCase)))
+                            // Someone removed only has the bib if nobody else was given it.
+                            foreach (Participant person in participants.Values.Where(person => person.Bib.Equals(assoc.Bib, StringComparison.OrdinalIgnoreCase)).OrderBy(person => person.EventSpecific.IsRemoved))
                             {
                                 output = person;
                                 break;

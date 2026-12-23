@@ -131,6 +131,29 @@ namespace Chronokeep.Test.MemStore
             Assert.Equal(1L, Count("time_results", $"event_id={theEvent.Identifier}"));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Results_saved_after_another_event_is_opened_stay_out_of_it(bool several)
+        {
+            Arrange();
+            var late = NewResult(Constants.Timing.SEGMENT_FINISH, 1, 1800);
+            int first = theEvent.Identifier;
+            var second = AddCurrentEvent("Another Race");
+
+            if (several)
+            {
+                Store.AddTimingResults([late]);
+            }
+            else
+            {
+                Store.AddTimingResult(late);
+            }
+
+            Assert.Empty(Store.GetTimingResults(second.Identifier));
+            Assert.Single(Db.GetTimingResults(first));
+        }
+
         [Fact]
         public void AddTimingResult_SameKey_ReplacesCachedResult()
         {
