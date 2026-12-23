@@ -385,6 +385,31 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void An_apartment_that_changes_is_saved()
+        {
+            RsuParticipant ann = Person("1");
+            ann.Street = "1221 Cedar Ave, Apt 4";
+            Download(ann);
+
+            ann.Street = "1221 Cedar Ave, Apt 5";
+            RsuDownloadSummary summary = Download(ann);
+
+            Assert.Equal((1, "Apt 5"), (summary.Updated, One("1").Street2));
+        }
+
+        [Fact]
+        public void An_apartment_that_stays_the_same_isnt_a_change()
+        {
+            RsuParticipant ann = Person("1");
+            ann.Street = "1221 Cedar Ave, Apt 4";
+            Download(ann);
+
+            RsuDownloadSummary summary = Download(ann);
+
+            Assert.Equal((0, 1), (summary.Updated, summary.Unchanged));
+        }
+
+        [Fact]
         public void Someone_entered_before_the_link_is_matched_by_name_and_birthdate()
         {
             AddParticipant(theEvent.Identifier, fiveK, "7", first: "Ann", last: "Lee", birthday: "1990/01/02");

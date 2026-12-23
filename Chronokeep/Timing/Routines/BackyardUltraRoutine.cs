@@ -734,10 +734,10 @@ namespace Chronokeep.Timing.Routines
                                     {
                                         occurrence = bLastRead.Occurrence + 1;
                                         minSeconds = bLastRead.Read.TimeSeconds + ignoreWithin;
-                                        minMilliseconds = bLastRead.Read.Milliseconds;
+                                        minMilliseconds = bLastRead.Read.TimeMilliseconds;
                                     }
                                     // Check if we're within the ignore period
-                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.Milliseconds <= minMilliseconds))
+                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds <= minMilliseconds))
                                     {
                                         // and set it to ignore it
                                         read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
@@ -1046,10 +1046,10 @@ namespace Chronokeep.Timing.Routines
                                     {
                                         occurrence = oChipLast.Occurrence + 1;
                                         minSeconds = oChipLast.Read.TimeSeconds + ignoreWithin;
-                                        minMilliseconds = oChipLast.Read.Milliseconds;
+                                        minMilliseconds = oChipLast.Read.TimeMilliseconds;
                                     }
                                     // Check if we're within the ignore period
-                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.Milliseconds <= minMilliseconds))
+                                    if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds <= minMilliseconds))
                                     {
                                         // and set it to ignore it
                                         read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;

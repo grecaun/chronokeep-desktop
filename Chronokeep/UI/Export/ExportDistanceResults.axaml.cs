@@ -25,6 +25,7 @@ using Chronokeep.Interfaces.IO;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -187,8 +188,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Boston.csv",
+                FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
+                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Boston.xlsx",
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -314,8 +315,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} AbbotWMM.csv",
+                FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
+                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} AbbotWMM.xlsx",
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -377,106 +378,6 @@ public partial class ExportDistanceResults : ChronokeepWindow
             if (Constants.Timing.SEGMENT_FINISH != result.SegmentId ||
                 !participantDictionary.TryGetValue(result.Bib, out Participant? oPart) ||
                 (result.DistanceName != distance) || result.Time.Length <= 4) continue;
-            string country = oPart.Country;
-            if (country.Length != 3)
-            {
-                if (country.Equals("ca", StringComparison.OrdinalIgnoreCase) || country.Equals("canada", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "CAN";
-                }
-                else if (country.Equals("ae", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "ARE";
-                }
-                else if (country.Equals("au", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "AUS";
-                }
-                else if (country.Equals("br", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "BRA";
-                }
-                else if (country.Equals("United States of America", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "USA";
-                }
-                else if (country.Equals("cr", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "CRI";
-                }
-                else if (country.Equals("cw", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "CUW";
-                }
-                else if (country.Equals("ch", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "CHE";
-                }
-                else if (country.Equals("de", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "DEU";
-                }
-                else if (country.Equals("do", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "DOM";
-                }
-                else if (country.Equals("es", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "ESP";
-                }
-                else if (country.Equals("gb", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "GBR";
-                }
-                else if (country.Equals("hn", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "HND";
-                }
-                else if (country.Equals("ie", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "IRL";
-                }
-                else if (country.Equals("jp", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "JPN";
-                }
-                else if (country.Equals("lv", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "LVA";
-                }
-                else if (country.Equals("mx", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "MEX";
-                }
-                else if (country.Equals("nl", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "NLD";
-                }
-                else if (country.Equals("nz", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "NZL";
-                }
-                else if (country.Equals("ru", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "RUS";
-                }
-                else if (country.Equals("tw", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "TWN";
-                }
-                else if (country.Equals("um", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "UMI";
-                }
-                else if (country.Equals("za", StringComparison.OrdinalIgnoreCase))
-                {
-                    country = "ZAF";
-                }
-                else
-                {
-                    country = "";
-                }
-            }
             data.Add(
             [
                 "",
@@ -486,9 +387,9 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 "",
                 result.Bib,
                 Birthdates.ToMonthDayYear(oPart.Birthdate),
-                country,
+                Countries.ThreeLetterCode(oPart.Country),
                 GenderCode(result.Gender),
-                result.ChipTime[..(result.ChipTime.Length > 4 ? result.ChipTime.Length -4 : 0)],
+                result.ChipTimeNoMilliseconds,
                 result.PlaceStr,
                 result.GenderPlaceStr
             ]);
@@ -524,8 +425,8 @@ public partial class ExportDistanceResults : ChronokeepWindow
             }
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} Boston.csv",
+                FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
+                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} Boston.xlsx",
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -539,63 +440,89 @@ public partial class ExportDistanceResults : ChronokeepWindow
         }
     }
 
+    /// <summary>A time as HH:MM:SS, rounded up to the next second when it isn't a whole one, the way Boston asks for them.</summary>
+    internal static string RoundedUpTime(long seconds, int milliseconds)
+    {
+        long total = milliseconds > 0 ? seconds + 1 : seconds;
+        return $"{total / 3600:D2}:{total % 3600 / 60:D2}:{total % 60:D2}";
+    }
+
+    /// <summary>The two letter code of a Canadian province. States are saved with theirs already.</summary>
+    internal static string ProvinceCode(string state)
+    {
+        return state.Trim().ToLowerInvariant() switch
+        {
+            "alberta" => "AB",
+            "british columbia" => "BC",
+            "manitoba" => "MB",
+            "new brunswick" => "NB",
+            "newfoundland" or "newfoundland and labrador" => "NL",
+            "northwest territories" => "NT",
+            "nova scotia" => "NS",
+            "nunavut" => "NU",
+            "ontario" => "ON",
+            "prince edward island" => "PE",
+            "quebec" or "qu\u00e9bec" => "QC",
+            "saskatchewan" => "SK",
+            "yukon" => "YT",
+            _ => state,
+        };
+    }
+
+    // Blank when there isn't a time, like for someone who didn't finish.
+    private static string BostonChipTime(TimeResult result)
+    {
+        return result.ChipTime.Length > 4 ? RoundedUpTime(result.ChipSeconds, result.ChipMilliseconds) : "";
+    }
+
+    // A row with only its first column filled in.
+    private static string[] TopRow(string value, int length)
+    {
+        string[] output = new string[length];
+        Array.Fill(output, "");
+        output[0] = value;
+        return output;
+    }
+
+    // The fields, their order and the rounding are the ones the B.A.A. lists when it asks races for their results.
     internal void SaveBostonInternal(string distance, string fileName, string extension)
     {
-        Distance? dist = database.GetDistances(theEvent!.Identifier).FirstOrDefault(d => d.Name == distance);
-        List<string> headers =
-        [
-            theEvent.Name,         // event name
-                "", "", "", "", "", "", "", "", ""
-        ];
-        List<Segment> segments = database.GetSegments(theEvent.Identifier);
-        segments.RemoveAll(x => dist == null || x.DistanceId != dist.Identifier);
-        segments.Sort((a, b) => a.CumulativeDistance.CompareTo(b.CumulativeDistance));
-        for (int i = 0; i < segments.Count; i++)
+        List<Distance> distances = database.GetDistances(theEvent!.Identifier);
+        Distance? dist = distances.FirstOrDefault(d => d.Name == distance);
+        // Each time through a loop has its own column.
+        List<Segment> segments = [];
+        if (dist != null && CourseLayout.Course(theEvent, database.GetSegments(theEvent.Identifier), distances).TryGetValue(dist.Identifier, out List<Segment>? course))
         {
-            headers.Add("");
+            segments.AddRange(course);
         }
-        List<object[]> data = [];
-        List<string> tmp =
+        List<string> columns =
         [
-            EventDates.ToMonthDayYear(theEvent.Date), // event date, as MM/dd/yyyy like the birthdates
-            "", "", "", "", "", "", "", "", ""
-        ];
-        for (int i = 0; i < segments.Count; i++)
-        {
-            tmp.Add("");
-        }
-        data.Add([.. tmp]);
-        tmp =
-        [
-            "INSERT EVENT CERTIFICATION HERE",         // event certification number
-            "", "", "", "", "", "", "", "", ""
-        ];
-        for (int i = 0; i < segments.Count; i++)
-        {
-            tmp.Add("");
-        }
-        data.Add([.. tmp]);
-        // actual header
-        tmp =
-        [
-            "Last Name",
             "First Name",
+            "Last Name",
+            "Age",
+            "Date of Birth",
+            "Gender",
             "City",
             "State/Province",
-            "Gender",
-            "Date of Birth",
-            "Age",
-            "Clock Time",
-            "Chip/Net Time",
+            "Net/Chip Time",
+            "Gun Time",
             "Wheelchair"
         ];
-        // Get segments for header.
         foreach (Segment seg in segments)
         {
             Log.D("UI.Export.ExportDistanceResults", $"Segment:  {seg.Name}");
-            tmp.Add($"{seg.CumulativeDistance} {Distances.DistanceString(seg.DistanceUnit)}");
+            columns.Add($"{seg.CumulativeDistance} {Distances.DistanceString(seg.DistanceUnit)}");
         }
-        data.Add([.. tmp]);
+        // Information about the event goes above the results, and every row has to be the same length.
+        string[] headers = TopRow(theEvent.Name, columns.Count);
+        List<object[]> data =
+        [
+            TopRow(EventDates.ToMonthDayYear(theEvent.Date), columns.Count), // as MM/dd/yyyy like the birthdates
+            TopRow("INSERT EVENT CERTIFICATION HERE", columns.Count),
+            TopRow("INSERT START LINE ELEVATION HERE", columns.Count),
+            TopRow("INSERT FINISH LINE ELEVATION HERE", columns.Count),
+            [.. columns]
+        ];
         List<Participant> participants = database.GetParticipants(theEvent.Identifier);
         Dictionary<string, Participant> participantDictionary = [];
         // Someone removed may still hold a bib given to someone else, so the person in the race is put in last.
@@ -603,11 +530,11 @@ public partial class ExportDistanceResults : ChronokeepWindow
         {
             participantDictionary[person.Bib] = person;
         }
-        Dictionary<(string, int), TimeResult> segmentResults = [];
+        Dictionary<(string, int, int), TimeResult> segmentResults = [];
         List<TimeResult> results = GetResults();
         foreach (TimeResult result in results)
         {
-            segmentResults[(result.Bib, result.SegmentId)] = result;
+            segmentResults[(result.Bib, result.SegmentId, result.Loop)] = result;
         }
         foreach (TimeResult result in results)
         {
@@ -616,20 +543,21 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 (result.DistanceName != distance) || result.Time.Length <= 4) continue;
             List<string> values =
             [
-                result.Last,
                 result.First,
-                tPart.City,
-                tPart.State,
-                GenderCode(result.Gender),
-                Birthdates.ToMonthDayYear(tPart.Birthdate),
+                result.Last,
                 result.Age(theEvent.Date).ToString(),
-                result.Time[..(result.Time.Length > 4 ? result.Time.Length - 4 : 0)],
-                result.ChipTime[..(result.ChipTime.Length > 4 ? result.ChipTime.Length -4 : 0)],
+                Birthdates.ToMonthDayYear(tPart.Birthdate),
+                GenderCode(result.Gender),
+                tPart.City,
+                ProvinceCode(tPart.State),
+                BostonChipTime(result),
+                RoundedUpTime(result.Seconds, result.Milliseconds),
                 ""
             ];
-            values.AddRange(segments.Select(seg => segmentResults.TryGetValue((result.Bib, seg.Identifier), out TimeResult? res)
-                ? res.ChipTime[..(res.ChipTime.Length > 4 ? res.ChipTime.Length - 4 : 0)]
-                : ""));
+            foreach (Segment seg in segments)
+            {
+                values.Add(segmentResults.TryGetValue((result.Bib, seg.Identifier, seg.LoopNumber), out TimeResult? res) ? BostonChipTime(res) : "");
+            }
             data.Add([.. values]);
         }
         IDataExporter exporter;
@@ -642,7 +570,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
         {
             exporter = new CsvExporter();
         }
-        exporter.SetData([.. headers], data);
+        exporter.SetData(headers, data);
         exporter.ExportData(fileName);
     }
 

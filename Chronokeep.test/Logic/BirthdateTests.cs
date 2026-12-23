@@ -100,13 +100,38 @@ namespace Chronokeep.Test.Logic
         public void Uploaded_birthdates_use_a_layout_chronokeep_results_accepts()
         {
             // Chronokeep Results (results/types/participant.go) only accepts Go layouts 1/2/2006 and
-            // 2006/1/2, and its own tests reject 2000-01-02. Year/month/day with slashes satisfies 2006/1/2.
+            // 2006/1/2, and the registration app, which downloads them from there, only reads the first.
             Participant runner = NewParticipant("June 16, 1990");
             ApiPerson upload = new(runner, "ID-");
 
-            Assert.Equal("1990/06/16", upload.Birthdate);
-            Assert.True(DateTime.TryParseExact(upload.Birthdate, "yyyy/M/d", CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
+            Assert.Equal("6/16/1990", upload.Birthdate);
+            Assert.True(DateTime.TryParseExact(upload.Birthdate, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
             Assert.DoesNotContain("-", upload.Birthdate);
+        }
+
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("en-GB")]
+        [InlineData("de-DE")]
+        public void Shared_birthdates_have_the_month_first_however_the_computer_writes_dates(string name)
+        {
+            CultureInfo before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(name);
+                ApiPerson person = new() { Birthdate = "3/4/1990" };
+                person.Trim();
+
+                Assert.Equal("1990/03/04", person.Birthdate);
+                Assert.Equal("1990/03/04", Birthdates.FromShared("03/04/1990"));
+                Assert.Equal("1990/03/04", Birthdates.FromShared("1990/03/04"));
+                Assert.Equal("3/4/1990", Birthdates.ToShared("1990/03/04"));
+                Assert.Equal("", Birthdates.ToShared(""));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
         }
 
         [Fact]

@@ -171,6 +171,8 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["5", "", "2"], columns[..3]);
             Assert.StartsWith("1:30:00", columns[3]);
             Assert.StartsWith("0:00:00", columns[4]);
+            // Each loop's own time, rather than nothing.
+            Assert.Equal(["0:30:00.000", "1:00:00.000"], Assert.Single(Export("Lap 1", "Lap 2")).Split(','));
         }
 
         [AvaloniaTheory]

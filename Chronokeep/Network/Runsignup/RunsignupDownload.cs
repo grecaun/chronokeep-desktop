@@ -426,7 +426,7 @@ namespace Chronokeep.Network.Runsignup
         }
 
         private static string Signature(Participant p) => string.Join("\u001f",
-            p.FirstName, p.LastName, p.Birthdate, p.Gender, p.Email, p.Phone, p.Street, p.City, p.State, p.Zip, p.Country,
+            p.FirstName, p.LastName, p.Birthdate, p.Gender, p.Email, p.Phone, p.Street, p.Street2, p.City, p.State, p.Zip, p.Country,
             p.EventSpecific.Bib, p.EventSpecific.DistanceIdentifier, p.EventSpecific.Apparel, p.EventSpecific.Comments,
             p.EventSpecific.Anonymous, p.EventSpecific.ExternalId, p.EventSpecific.Removed, p.EventSpecific.CheckedIn);
     }

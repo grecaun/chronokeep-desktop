@@ -18,9 +18,9 @@ namespace Chronokeep.Test.Network
     {
         private readonly Event theEvent;
         private readonly Distance fiveK;
-        private readonly FakeMainWindow fakeWindow;
-        private readonly RegistrationWorker worker;
-        private readonly Thread thread;
+        private FakeMainWindow fakeWindow = null!;
+        private RegistrationWorker worker = null!;
+        private Thread thread = null!;
         private readonly int port;
         private readonly List<TcpClient> clients = [];
 
@@ -36,17 +36,26 @@ namespace Chronokeep.Test.Network
             free.Start();
             port = ((IPEndPoint)free.LocalEndpoint).Port;
             free.Stop();
+            StartServer();
+        }
 
+        private void StartServer()
+        {
             worker = new RegistrationWorker(Db, FakeMainWindow.Create(out fakeWindow), IPAddress.Loopback, port);
             thread = new Thread(worker.Run) { IsBackground = true };
             thread.Start();
             Assert.True(WaitFor(worker.IsRunning));
         }
 
-        public override void Dispose()
+        private void StopServer()
         {
             worker.Stop();
             thread.Join(8000);
+        }
+
+        public override void Dispose()
+        {
+            StopServer();
             foreach (TcpClient c in clients) c.Dispose();
             base.Dispose();
         }
@@ -201,6 +210,41 @@ namespace Chronokeep.Test.Network
             app.Send(Message("71"));
             Assert.True(WaitFor(() => Saved().Bib == "71"));
             Assert.Equal(version + 1, Saved().Version);
+        }
+
+        [Fact]
+        public void Birthdates_are_sent_the_way_the_app_reads_them()
+        {
+            // The app reads M/d/yyyy, and closes when someone with anything else is opened.
+            AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_get\"}");
+
+            JsonElement sent = Assert.Single(app.Read("registration_participants").GetProperty("participants").EnumerateArray());
+            Assert.Equal("1/2/1990", sent.GetProperty("birthdate").GetString());
+        }
+
+        [Theory]
+        [InlineData("participant_update")]
+        [InlineData("participant_add_update")]
+        public void A_change_from_the_app_keeps_the_words_the_event_uses(string command)
+        {
+            theEvent.UseMaleFemale = true;
+            Db.UpdateEvent(theEvent);
+            // The event is read when the server starts.
+            StopServer();
+            StartServer();
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/03/04", "Not Specified");
+            string person = $$"""{"id":"{{p.EventSpecific.Identifier}}","bib":"70","first":"Jane","last":"Runner","birthdate":"3/4/1990","gender":"Woman","distance":"5K","mobile":"","sms":false,"apparel":""}""";
+
+            Connect().Send(command == "participant_update"
+                ? $$"""{"command":"{{command}}","participant":{{person}}}"""
+                : $$"""{"command":"{{command}}","participants":[{{person}}]}""");
+
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier)[0].Bib == "70"));
+            Participant saved = Db.GetParticipants(theEvent.Identifier)[0];
+            Assert.Equal(("Female", "1990/03/04"), (saved.Gender, saved.Birthdate));
         }
 
         [Fact]

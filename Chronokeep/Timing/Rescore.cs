@@ -98,7 +98,12 @@ namespace Chronokeep.Timing
                         }
                         break;
                     case Constants.Timing.CHIPREAD_STATUS_DNF:
-                        dnfs[person] = read;
+                        // Someone can be entered more than once. Scoring uses the last one, or the first when it's a time based distance.
+                        bool first = Constants.Timing.EVENT_TYPE_TIME == ScoringFilter.TypeOf(theEvent, dictionary, read);
+                        if (!dnfs.TryGetValue(person, out ChipRead? known) || (first ? read.Time < known.Time : read.Time > known.Time))
+                        {
+                            dnfs[person] = read;
+                        }
                         break;
                     case Constants.Timing.CHIPREAD_STATUS_DNS:
                         if (dictionary.DnsBibs.Contains(read.Bib) || dictionary.DnsChips.Contains(read.ChipNumber))

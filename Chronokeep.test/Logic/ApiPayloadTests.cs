@@ -132,7 +132,7 @@ namespace Chronokeep.Test.Logic
             Assert.Equal("XYZ42", person.Identifier);
             Assert.Equal("101", person.Bib);
             Assert.Equal("Jane", person.First);
-            Assert.Equal("1990/06/16", person.Birthdate);
+            Assert.Equal("6/16/1990", person.Birthdate);
             Assert.Equal("Woman", person.Gender);
             Assert.Equal("30-39", person.AgeGroup);
             Assert.Equal("5K", person.Distance);
@@ -153,7 +153,7 @@ namespace Chronokeep.Test.Logic
         [Fact]
         public void ApiPerson_UnknownBirthday_UsesPlaceholder()
         {
-            Assert.Equal("1901/01/01", new ApiPerson(Runner(birthday: ""), "XYZ").Birthdate);
+            Assert.Equal("1/1/1901", new ApiPerson(Runner(birthday: ""), "XYZ").Birthdate);
         }
 
         [Fact]

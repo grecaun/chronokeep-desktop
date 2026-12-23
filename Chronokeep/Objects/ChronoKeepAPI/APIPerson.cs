@@ -31,7 +31,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             Bib = person.Bib;
             First = person.Anonymous ? "" : person.FirstName;
             Last = person.Anonymous ? "" : person.LastName;
-            Birthdate = person.Birthdate.Length < 1 ? "1901/01/01" : person.Birthdate;
+            Birthdate = person.Birthdate.Length < 1 ? "1/1/1901" : Helpers.Birthdates.ToShared(person.Birthdate);
             Gender = person.Gender;
             AgeGroup = person.EventSpecific.AgeGroupName;
             Distance = person.EventSpecific.DistanceName;
@@ -78,7 +78,7 @@ namespace Chronokeep.Objects.ChronoKeepAPI
             Bib = Bib.Trim();
             First = First.Trim();
             Last = Last.Trim();
-            Birthdate = Helpers.Birthdates.Normalize(Birthdate);
+            Birthdate = Helpers.Birthdates.FromShared(Birthdate);
             Gender = Gender.Trim();
             AgeGroup = AgeGroup.Trim();
             Distance = Distance.Trim();

@@ -271,6 +271,7 @@ namespace Chronokeep.Network.Registration
                                                 try
                                                 {
                                                     ModifyParticipant addReq = JsonSerializer.Deserialize<ModifyParticipant>(message)!;
+                                                    Format(addReq.Participant, theEvent);
                                                     if (distanceDictionary.TryGetValue(addReq.Participant.Distance, out Distance? oDist))
                                                     {
                                                         Objects.Participant newPart = new(
@@ -332,6 +333,7 @@ namespace Chronokeep.Network.Registration
                                                 try
                                                 {
                                                     ModifyParticipant addReq = JsonSerializer.Deserialize<ModifyParticipant>(message)!;
+                                                    Format(addReq.Participant, theEvent);
                                                     if (!int.TryParse(addReq.Participant.Id, out int eventSpecId))
                                                     {
                                                         eventSpecId = -1;
@@ -386,6 +388,7 @@ namespace Chronokeep.Network.Registration
                                                     }
                                                     foreach (Participant part in addReq.Participants)
                                                     {
+                                                        Format(part, theEvent);
                                                         Log.D("Network.Registration.RegistrationWorker", $"Participant ID: {part.Id}");
                                                         if (!distanceDictionary.TryGetValue(part.Distance, out Distance? distance)) continue;
                                                         if (part.Id.Length < 1)
@@ -554,7 +557,7 @@ namespace Chronokeep.Network.Registration
                 FirstName = participant.FirstName,
                 LastName = participant.LastName,
                 Gender = participant.Gender,
-                Birthdate = participant.Birthdate,
+                Birthdate = Birthdates.ToShared(participant.Birthdate),
                 Distance = participant.Distance,
                 Mobile = participant.Mobile,
                 SmsEnabled = participant.EventSpecific.SmsEnabled,
@@ -643,6 +646,14 @@ namespace Chronokeep.Network.Registration
             {
                 Thread.Sleep(10);
             }
+        }
+
+        // Writes what an app sent the way it's kept here, so it can be compared with and saved over what's here. The app only
+        // has Man and Woman, whichever words the event uses.
+        private static void Format(Participant sent, Event theEvent)
+        {
+            sent.Birthdate = Birthdates.FromShared(sent.Birthdate);
+            sent.Gender = Objects.Participant.FormatGender(sent.Gender, theEvent.UseMaleFemale);
         }
 
         /// <summary>

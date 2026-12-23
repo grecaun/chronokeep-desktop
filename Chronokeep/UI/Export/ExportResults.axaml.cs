@@ -208,6 +208,29 @@ public partial class ExportResults : ChronokeepWindow
     }
 
     /// <summary>
+    /// How long a lap took. Loops of a backyard ultra don't have lap times, so theirs is what the loop added to the time
+    /// they've spent running.
+    /// </summary>
+    /// <param name="theEvent">The event.</param>
+    /// <param name="result">The finish of the lap.</param>
+    /// <param name="previous">The finish of the lap they completed before it, or null if it's their first.</param>
+    /// <returns>The time of the lap.</returns>
+    private static string LapTime(Event theEvent, TimeResult result, TimeResult? previous)
+    {
+        string output = result.LapTime;
+        if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType)
+        {
+            long milliseconds = (result.ChipSeconds * 1000) + result.ChipMilliseconds;
+            if (previous != null)
+            {
+                milliseconds -= (previous.ChipSeconds * 1000) + previous.ChipMilliseconds;
+            }
+            output = Constants.Timing.ToTime(milliseconds / 1000, (int)(milliseconds % 1000));
+        }
+        return output;
+    }
+
+    /// <summary>
     /// Writes the chosen columns for every participant who wasn't removed from registration, and
     /// for every bib with results that isn't a participant, to <paramref name="path"/>: Excel for .xls/.xlsx, CSV otherwise.
     /// </summary>
@@ -456,6 +479,7 @@ public partial class ExportResults : ChronokeepWindow
             else // Time Based
             {
                 int finalLap = -1;
+                TimeResult? previousLap = null;
                 if (headerIndex.TryGetValue("Start", out int startIx) && lapResultDictionary.TryGetValue((partKey, 0), out TimeResult? startRes))
                 {
                     line[startIx] = startRes.Time;
@@ -468,8 +492,9 @@ public partial class ExportResults : ChronokeepWindow
                     finalLap = i;
                     if (headerIndex.TryGetValue(key, out int occIx))
                     {
-                        line[occIx] = occRes.LapTime;
+                        line[occIx] = LapTime(theEvent, occRes, previousLap);
                     }
+                    previousLap = occRes;
                 }
                 if (lapResultDictionary.TryGetValue((partKey, finalLap), out TimeResult? finalLapRes))
                 {
@@ -590,6 +615,7 @@ public partial class ExportResults : ChronokeepWindow
             else // Time Based
             {
                 int finalLap = -1;
+                TimeResult? previousLap = null;
                 if (headerIndex.TryGetValue("Start", out int startIx) && lapResultDictionary.TryGetValue((bibKey, 0), out TimeResult? startRes))
                 {
                     line[startIx] = startRes.Time;
@@ -602,8 +628,9 @@ public partial class ExportResults : ChronokeepWindow
                     finalLap = i;
                     if (headerIndex.TryGetValue(key, out int lapTimeIx))
                     {
-                        line[lapTimeIx] = lapRes.LapTime;
+                        line[lapTimeIx] = LapTime(theEvent, lapRes, previousLap);
                     }
+                    previousLap = lapRes;
                 }
                 if (lapResultDictionary.TryGetValue((bibKey, finalLap), out TimeResult? finRes))
                 {

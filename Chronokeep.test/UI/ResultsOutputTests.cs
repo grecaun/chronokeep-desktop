@@ -557,6 +557,39 @@ namespace Chronokeep.Test.UI
             AssertGendersAreMfx(csv, 0, "gender");
         }
 
+        [AvaloniaTheory]
+        [InlineData("USA", "USA")]
+        [InlineData("United States", "USA")]
+        [InlineData("Canada", "CAN")]
+        [InlineData("FR", "FRA")]
+        [InlineData("ch", "CHE")]
+        [InlineData("GER", "GER")]
+        [InlineData("jpn", "JPN")]
+        [InlineData("Mexico", "MEX")]
+        [InlineData("Deutschland", "DEU")]
+        [InlineData("Great Britain", "GBR")]
+        [InlineData("U.K.", "GBR")]
+        [InlineData("U.S.A.", "USA")]
+        [InlineData("New Zealand", "NZL")]
+        [InlineData("um", "UMI")]
+        [InlineData("cw", "CUW")]
+        [InlineData("ZZ", "")]
+        [InlineData("Narnia", "")]
+        [InlineData("", "")]
+        public void Abbott_export_has_three_letter_nationalities(string country, string expected)
+        {
+            Event theEvent = SeedResults();
+            Participant fran = Db.GetParticipants(theEvent.Identifier).Single(p => p.Bib == "1");
+            typeof(Participant).GetProperty("Country")!.SetValue(fran, country);
+            fran.FormatData(false);
+            Db.UpdateParticipant(fran);
+            string path = OutputPath("abbott-country.csv");
+
+            OpenExport(OutputType.Abbott).SaveAbbotInternal("5K", path, ".csv");
+
+            Assert.Equal(expected, Row(ReadCsv(path), 0, r => r["start_num"] == "1")["nationality"]);
+        }
+
         [AvaloniaFact]
         public void Boston_export_writes_month_day_year_birthdates_and_genders()
         {
@@ -566,13 +599,104 @@ namespace Chronokeep.Test.UI
             OpenExport(OutputType.Boston).SaveBostonInternal("5K", path, ".csv");
 
             List<string[]> csv = ReadCsv(path);
-            int header = csv.FindIndex(r => r.Length > 0 && r[0] == "Last Name");
+            int header = csv.FindIndex(r => r.Length > 0 && r[0] == "First Name");
             Dictionary<string, string> fran = Row(csv, header, r => r["First Name"] == "Fran");
             Assert.Equal(("01/02/1990", "F"), (fran["Date of Birth"], fran["Gender"]));
             Assert.Equal(EventDates.ToMonthDayYear(Db.GetCurrentEvent()!.Date), csv[1][0]);
             Assert.Matches(@"^\d{2}/\d{2}/\d{4}$", csv[1][0]);
             Assert.Equal("X", Row(csv, header, r => r["First Name"] == "Nico")["Gender"]);
             AssertGendersAreMfx(csv, header, "Gender");
+        }
+
+        [AvaloniaFact]
+        public void Boston_export_has_the_fields_boston_asks_for_in_their_order()
+        {
+            SeedResults();
+            string path = OutputPath("boston-fields.csv");
+
+            OpenExport(OutputType.Boston).SaveBostonInternal("5K", path, ".csv");
+
+            List<string[]> csv = ReadCsv(path);
+            Event theEvent = Db.GetCurrentEvent()!;
+            Assert.Equal(
+                [theEvent.Name, EventDates.ToMonthDayYear(theEvent.Date), "INSERT EVENT CERTIFICATION HERE", "INSERT START LINE ELEVATION HERE", "INSERT FINISH LINE ELEVATION HERE", "First Name"],
+                csv.Take(6).Select(r => r[0]));
+            Assert.Equal(["First Name", "Last Name", "Age", "Date of Birth", "Gender", "City", "State/Province", "Net/Chip Time", "Gun Time", "Wheelchair"], csv[5].Take(10));
+            Assert.All(csv, row => Assert.Equal(csv[5].Length, row.Length));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(12599, 0, "03:29:59")]
+        [InlineData(12599, 1, "03:30:00")]
+        [InlineData(35999, 900, "10:00:00")]
+        public void Boston_times_are_rounded_up(long seconds, int milliseconds, string expected)
+        {
+            Assert.Equal(expected, ExportDistanceResults.RoundedUpTime(seconds, milliseconds));
+        }
+
+        [AvaloniaTheory]
+        [InlineData("Ontario", "ON")]
+        [InlineData("British Columbia", "BC")]
+        [InlineData("WA", "WA")]
+        [InlineData("Jalisco", "Jalisco")]
+        public void Boston_export_has_two_letter_provinces(string state, string expected)
+        {
+            Assert.Equal(expected, ExportDistanceResults.ProvinceCode(state));
+        }
+
+        [AvaloniaFact]
+        public void Boston_export_has_a_column_for_every_time_through_a_loop()
+        {
+            Event theEvent = SeedResults();
+            Distance distance = Db.GetDistances(theEvent.Identifier).Single(d => d.Name == "5K");
+            Db.AddTimingLocation(new TimingLocation(-1, theEvent.Identifier, "Hill", 3, 0));
+            int hill = Db.GetTimingLocations(theEvent.Identifier).Single(l => l.Name == "Hill").Identifier;
+            Segment loop = new(theEvent.Identifier, distance.Identifier, Constants.Timing.LOCATION_FINISH, 1, 1, 1, Constants.Distances.MILES, "Pigtail", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            loop.Identifier = Db.AddSegment(loop);
+            Db.AddSegment(new Segment(theEvent.Identifier, distance.Identifier, hill, 1, 0.5, 0.5, Constants.Distances.MILES, "Hill", "", "") { ParentId = loop.Identifier });
+            string path = OutputPath("boston-loop.csv");
+
+            OpenExport(OutputType.Boston).SaveBostonInternal("5K", path, ".csv");
+
+            string[] header = ReadCsv(path).Find(r => r.Length > 0 && r[0] == "First Name")!;
+            List<Segment> course = Chronokeep.Timing.CourseLayout.Course(theEvent, Db.GetSegments(theEvent.Identifier), Db.GetDistances(theEvent.Identifier))[distance.Identifier];
+            Assert.Equal(2, course.Count(s => s.Name == "Hill"));
+            Assert.Equal(course.Count, header.Length - 10);
+        }
+
+        [AvaloniaFact]
+        public void Abbott_and_Boston_times_have_no_milliseconds()
+        {
+            SeedResults();
+            string abbott = OutputPath("abbott-times.csv");
+            string boston = OutputPath("boston-times.csv");
+
+            OpenExport(OutputType.Abbott).SaveAbbotInternal("5K", abbott, ".csv");
+            OpenExport(OutputType.Boston).SaveBostonInternal("5K", boston, ".csv");
+
+            List<string[]> csv = ReadCsv(abbott);
+            int time = Array.IndexOf(csv[0], "finish_time");
+            Assert.True(csv.Count > 1);
+            Assert.All(csv.Skip(1), row => Assert.Matches(@"^\d+:\d{2}:\d{2}$", row[time]));
+            Assert.All(ReadCsv(boston).SkipWhile(r => r[0] != "First Name").Skip(1), row => Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", row[7]));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(OutputType.Boston, Constants.Timing.EVENT_TYPE_TIME)]
+        [InlineData(OutputType.Boston, Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)]
+        [InlineData(OutputType.Abbott, Constants.Timing.EVENT_TYPE_TIME)]
+        [InlineData(OutputType.Abbott, Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)]
+        public void Boston_and_Abbott_only_export_distance_events(OutputType output, int eventType)
+        {
+            Event theEvent = SeedResults();
+            theEvent.EventType = eventType;
+            Db.UpdateEvent(theEvent);
+
+            Assert.True(OpenExport(output).SetupError());
         }
     }
 }

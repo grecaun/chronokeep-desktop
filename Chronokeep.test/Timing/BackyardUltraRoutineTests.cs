@@ -563,5 +563,28 @@ namespace Chronokeep.Test.Timing
 
             Assert.All(FinishesFor("1"), f => Assert.Equal(1, f.DivisionPlace));
         }
+
+        [Fact]
+        public void Reads_in_the_same_second_are_told_apart_by_the_time_they_are_scored_with()
+        {
+            var d = Setup();
+            AddRunner(d, "1");
+            Db.AddTimingLocation(new TimingLocation(-1, TheEvent.Identifier, "Aid", 10, 1));
+            int aid = Db.GetTimingLocations(TheEvent.Identifier).Single(l => l.Name == "Aid").Identifier;
+            ReadAt(Chip("1"), 5);
+            // The reader was half a second off, which was fixed by shifting its reads.
+            foreach (double time in new[] { 599.6, 601.2 })
+            {
+                ChipRead read = ReadAt(Chip("1"), time, aid);
+                DateTime shifted = Gun.AddMilliseconds(Math.Round((time + 0.5) * 1000));
+                read.TimeSeconds = TimingConstants.RfidDateToEpoch(shifted);
+                read.TimeMilliseconds = shifted.Millisecond;
+                Db.UpdateChipRead(read);
+            }
+
+            ProcessBackyard();
+
+            Assert.Equal(["0:10:00.100", "0:10:01.700"], Results().Where(r => r.LocationId == aid).OrderBy(r => r.Occurrence).Select(r => r.Time));
+        }
     }
 }

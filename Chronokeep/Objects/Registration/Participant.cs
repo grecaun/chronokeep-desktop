@@ -31,9 +31,9 @@ namespace Chronokeep.Objects.Registration
         [JsonPropertyName("last")]
         public string LastName { get; init; } = "";
         [JsonPropertyName("birthdate")]
-        public string Birthdate { get; init; } = "";
+        public string Birthdate { get; set; } = "";
         [JsonPropertyName("gender")]
-        public string Gender { get; init; } = "";
+        public string Gender { get; set; } = "";
         [JsonPropertyName("distance")]
         public string Distance { get; init; } = "";
         [JsonPropertyName("mobile")]

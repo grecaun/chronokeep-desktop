@@ -32,6 +32,8 @@ namespace Chronokeep.Helpers
     internal static partial class Birthdates
     {
         public const string Format = "yyyy/MM/dd";
+        // Reads days and months with or without a 0 in front.
+        private const string SharedFormat = "M/d/yyyy";
 
         // Year-first forms are unambiguous, so they are tried before the computer's own date order.
         private static readonly string[] YearFirstFormats =
@@ -95,6 +97,22 @@ namespace Chronokeep.Helpers
         /// </summary>
         public static string ToMonthDayYear(string? stored) =>
             TryParse(stored, out DateTime date) ? date.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture) : "";
+
+        /// <summary>
+        /// A stored birthdate as M/d/yyyy for Chronokeep Results and the registration app. It's the only way of writing one
+        /// that the registration app reads. Empty when the birthdate isn't a date.
+        /// </summary>
+        public static string ToShared(string? stored) =>
+            TryParse(stored, out DateTime date) ? date.ToString(SharedFormat, CultureInfo.InvariantCulture) : "";
+
+        /// <summary>
+        /// Reads a birthdate from Chronokeep Results or the registration app into the stored format. They always write the
+        /// month first, however this computer writes dates.
+        /// </summary>
+        public static string FromShared(string? value) =>
+            DateTime.TryParseExact(value?.Trim(), SharedFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
+                ? date.ToString(Format, CultureInfo.InvariantCulture)
+                : Normalize(value);
 
         /// <summary>A placeholder birthdate on January 1st of the given year, in the stored format.</summary>
         public static string JanuaryFirst(int year) => new DateTime(year, 1, 1).ToString(Format, CultureInfo.InvariantCulture);

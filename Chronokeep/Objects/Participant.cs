@@ -454,38 +454,45 @@ namespace Chronokeep.Objects
                     _ => EcPhone
                 };
             }
-            if (!string.IsNullOrEmpty(Gender))
-            {
-                Gender = CapitalizeFirstAll(Gender.Trim());
-                if (Gender.Equals("M", StringComparison.OrdinalIgnoreCase)
-                    || Gender.Equals("Male", StringComparison.OrdinalIgnoreCase)
-                    || Gender.Equals("Man", StringComparison.OrdinalIgnoreCase))
-                {
-                    Gender = UseMaleFemale ? "Male" : "Man";
-                }
-                else if (Gender.Equals("F", StringComparison.OrdinalIgnoreCase)
-                    || Gender.Equals("Female", StringComparison.OrdinalIgnoreCase)
-                    || Gender.Equals("W", StringComparison.OrdinalIgnoreCase)
-                    || Gender.Equals("Woman", StringComparison.OrdinalIgnoreCase))
-                {
-                    Gender = UseMaleFemale ? "Female" : "Woman";
-                }
-                else if (Gender.Equals("NB", StringComparison.OrdinalIgnoreCase) ||
-                    Gender.Equals("Non-Binary", StringComparison.OrdinalIgnoreCase) ||
-                    Gender.Equals("non binary", StringComparison.OrdinalIgnoreCase) ||
-                    Gender.Equals("nonbinary", StringComparison.OrdinalIgnoreCase) ||
-                    Gender.Equals("X", StringComparison.OrdinalIgnoreCase))
-                {
-                    Gender = "Non-Binary";
-                }
-            }
-            else
-            {
-                Gender = "Not Specified";
-            }
+            Gender = FormatGender(Gender, UseMaleFemale);
             birthdate = Helpers.Birthdates.TryParse(birthdate, out DateTime birthDateTime)
                 ? birthDateTime.ToString(Helpers.Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)
                 : Helpers.Birthdates.JanuaryFirst(DateTime.Now.Year - 130);
+        }
+
+        /// <summary>
+        /// The way a gender is saved: Man, Woman (or Male, Female when the event uses those) or Non-Binary however it was
+        /// written, Not Specified when there isn't one, and anything else as it is with its words capitalized.
+        /// </summary>
+        internal static string FormatGender(string gender, bool useMaleFemale)
+        {
+            string output = "Not Specified";
+            if (!string.IsNullOrEmpty(gender))
+            {
+                output = CapitalizeFirstAll(gender.Trim());
+                if (output.Equals("M", StringComparison.OrdinalIgnoreCase)
+                    || output.Equals("Male", StringComparison.OrdinalIgnoreCase)
+                    || output.Equals("Man", StringComparison.OrdinalIgnoreCase))
+                {
+                    output = useMaleFemale ? "Male" : "Man";
+                }
+                else if (output.Equals("F", StringComparison.OrdinalIgnoreCase)
+                    || output.Equals("Female", StringComparison.OrdinalIgnoreCase)
+                    || output.Equals("W", StringComparison.OrdinalIgnoreCase)
+                    || output.Equals("Woman", StringComparison.OrdinalIgnoreCase))
+                {
+                    output = useMaleFemale ? "Female" : "Woman";
+                }
+                else if (output.Equals("NB", StringComparison.OrdinalIgnoreCase) ||
+                    output.Equals("Non-Binary", StringComparison.OrdinalIgnoreCase) ||
+                    output.Equals("non binary", StringComparison.OrdinalIgnoreCase) ||
+                    output.Equals("nonbinary", StringComparison.OrdinalIgnoreCase) ||
+                    output.Equals("X", StringComparison.OrdinalIgnoreCase))
+                {
+                    output = "Non-Binary";
+                }
+            }
+            return output;
         }
 
         /// <summary>

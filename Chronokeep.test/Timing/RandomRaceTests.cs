@@ -50,6 +50,28 @@ namespace Chronokeep.Test.Timing
             base.Dispose();
         }
 
+        [Theory]
+        [InlineData(TC.EVENT_TYPE_DISTANCE)]
+        [InlineData(TC.EVENT_TYPE_TIME)]
+        [InlineData(TC.EVENT_TYPE_BACKYARD_ULTRA)]
+        public void Someone_entered_as_a_dnf_twice_is_not_scored_again_every_time(int type)
+        {
+            // The memory store gives reads back in the order they were entered.
+            store = MemStoreTestBase.CreateStore(Db);
+            SetupEvent(type, e => e.FinishMaxOccurrences = 10);
+            Distance d = AddDistance(TheEvent.Identifier, "Race");
+            AddRunner(d, "1");
+            ReadAt(Chip("1"), 5);
+            ReadAt(Chip("1"), 1200);
+            ManualAt("1", 1800, TC.CHIPREAD_STATUS_DNF);
+            ManualAt("1", 600, TC.CHIPREAD_STATUS_DNF);
+
+            Score();
+            Score();
+
+            Assert.False(Chronokeep.Timing.Rescore.Needed(TheEvent, ScoringDb, BuildDictionary()));
+        }
+
         private List<string> Snapshot(IdbInterface database) =>
         [
             .. database.GetTimingResults(TheEvent.Identifier).Select(r => $"{r.UnknownId} loc {r.LocationId} seg {r.SegmentId} occ {r.Occurrence}: {r.Time} chip {r.ChipTime} lap {r.LapTime} " +
