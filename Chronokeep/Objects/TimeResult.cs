@@ -550,6 +550,13 @@ namespace Chronokeep.Objects
             return numYears < 0 ? -1 : numYears;
         }
 
+        /// <summary>Their age on the day of the event, or blank when it isn't known.</summary>
+        public string AgeStr(string eventDate)
+        {
+            int age = Age(eventDate);
+            return age < 0 ? "" : age.ToString();
+        }
+
         public bool IsUploaded()
         {
             return uploaded != Constants.Timing.TIMERESULT_UPLOADED_FALSE;
@@ -611,11 +618,7 @@ namespace Chronokeep.Objects
             {
                 return one.systemTime.CompareTo(two.systemTime);
             }
-            if (int.TryParse(one.Bib, out int bibOne) && int.TryParse(two.Bib, out int bibTwo))
-            {
-                return bibOne.CompareTo(bibTwo);
-            }
-            return string.Compare(one.Bib, two.Bib, StringComparison.Ordinal);
+            return Bibs.Compare(one.Bib, two.Bib);
         }
 
         public static int CompareByDistance(TimeResult one, TimeResult two)

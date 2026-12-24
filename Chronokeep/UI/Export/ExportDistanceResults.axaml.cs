@@ -347,6 +347,13 @@ public partial class ExportDistanceResults : ChronokeepWindow
         return gender.Equals("Non-Binary", StringComparison.OrdinalIgnoreCase) ? "X" : "";
     }
 
+    // A number, so Excel has it as one, unless their age isn't known.
+    private object AgeOrBlank(TimeResult result)
+    {
+        int age = result.Age(theEvent!.Date);
+        return age < 0 ? "" : age;
+    }
+
     internal void SaveAbbotInternal(string distance, string fileName, string extension)
     {
         string[] headers =
@@ -545,7 +552,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             [
                 result.First,
                 result.Last,
-                result.Age(theEvent.Date).ToString(),
+                result.AgeStr(theEvent.Date),
                 Birthdates.ToMonthDayYear(tPart.Birthdate),
                 GenderCode(result.Gender),
                 tPart.City,
@@ -906,7 +913,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
                 result.First,
                 result.Last,
                 GenderCode(result.Gender),
-                result.Age(theEvent.Date),
+                AgeOrBlank(result),
                 Birthdates.ToMonthDayYear(yPart.Birthdate),
                 result.Bib,
                 yPart.City,
@@ -959,7 +966,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
                         result.First,
                         result.Last,
                         GenderCode(result.Gender),
-                        result.Age(theEvent.Date),
+                        AgeOrBlank(result),
                         result.Bib,
                         zPart.City,
                         zPart.State,

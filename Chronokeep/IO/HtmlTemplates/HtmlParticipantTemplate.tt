@@ -46,7 +46,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <div class="container-sm sm-max-width m-5 mt-0 p-4 mx-auto shadow">
                 <div class="p-2">
                     <div class="text-center text-important display-4 m-0"><#= System.Net.WebUtility.HtmlEncode(name) #></div>
-                    <div class="text-center text-important text-secondary m-0"><#= gender.Length < 1 || gender == "Not Specified" ? age : $"{System.Net.WebUtility.HtmlEncode(gender)} - {age}" #></div>
+                    <div class="text-center text-important text-secondary m-0"><#= System.Net.WebUtility.HtmlEncode(GenderAndAge) #></div>
                 </div>
                 <div class="h3 m-2 mt-0 text-center text-important text-secondary mx-auto"><#= System.Net.WebUtility.HtmlEncode(distanceName) #></div>
                 <div class="bib-box h4 m-2 p-2 mx-auto"><#= System.Net.WebUtility.HtmlEncode(bib) #></div>

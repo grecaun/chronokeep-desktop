@@ -698,11 +698,7 @@ namespace Chronokeep.Objects
         public static int CompareByBib(Participant? one, Participant? two)
         {
             if (two == null || one == null) return 1;
-            if (int.TryParse(one.Bib, out int bibOne) && int.TryParse(two.Bib, out int bibTwo))
-            {
-                return bibOne.CompareTo(bibTwo);
-            }
-            return string.Compare(one.Bib, two.Bib, StringComparison.Ordinal);
+            return Bibs.Compare(one.Bib, two.Bib);
         }
 
         public static int CompareByName(Participant? one, Participant? two)

@@ -1013,7 +1013,10 @@ namespace Chronokeep.Test.UI
             CourseWindow again = OpenCourse(d);
             Assert.True(again.Heights.IsCompleted);
             Assert.Equal(profile.Heights.Length, Chart(again).Profile!.Heights.Length);
-            Assert.DoesNotContain(service.Requests, x => x.Contains("/shading/"));
+            string[] asked;
+            // The map is still getting its tiles.
+            lock (service.Requests) asked = [.. service.Requests];
+            Assert.DoesNotContain(asked, x => x.Contains("/shading/"));
             Assert.Equal(saved, again.Gpx());
             // Nothing is shown once it's cleared.
             Press(again, "ClearButton");

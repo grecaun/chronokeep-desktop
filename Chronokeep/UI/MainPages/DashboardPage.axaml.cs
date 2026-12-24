@@ -72,6 +72,10 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         LeftPanel.IsVisible = true;
         RightPanel.IsVisible = true;
+        // The fields go back to what's saved, so they aren't being edited anymore, and changing the type below isn't
+        // someone picking a different one.
+        loaded = false;
+        DisableEditableFields();
         EventNameTextBox.Text = theEvent.Name;
         EventYearCodeTextBox.Text = theEvent.YearCode;
         EventDatePicker.SelectedDate = EventDates.Parse(theEvent.Date);
@@ -1115,7 +1119,6 @@ public partial class DashboardPage : UserControl, IMainPage
     private void CancelButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.DashboardPage", "Cancel clicked.");
-        DisableEditableFields();
         UpdateView();
         EditButton.Content = Constants.DashboardLabels.EDIT;
         CancelButton.IsVisible = false;

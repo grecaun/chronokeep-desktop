@@ -91,8 +91,19 @@ public partial class EditYearPage : UserControl
                     Content = "Chip",
                     Tag = "Chip"
                 });
+                RankBox.Items.Add(new ComboBoxItem
+                {
+                    Content = "Mixed",
+                    Tag = "Mixed"
+                });
             }
-            RankBox.SelectedIndex = response.EventYear.RankingType.Equals("chip", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            RankBox.SelectedIndex = response.EventYear.RankingType.ToLowerInvariant() switch
+            {
+                "chip" => 1,
+                // A backyard ultra only has the first two.
+                "mixed" when RankBox.Items.Count > 2 => 2,
+                _ => 0
+            };
             LiveBox.IsChecked = response.EventYear.Live;
             DaysAllowedText.Text = response.EventYear.DaysAllowed.ToString();
             DaysAllowedSlider.Value = response.EventYear.DaysAllowed;
@@ -124,7 +135,12 @@ public partial class EditYearPage : UserControl
                 DateTime = DateBox.SelectedDate?.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
                 Live = LiveBox.IsChecked == true,
                 DaysAllowed = Convert.ToInt32(DaysAllowedSlider.Value),
-                RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!).Equals("Chip", StringComparison.OrdinalIgnoreCase) ? "chip" : "gun",
+                RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!) switch
+                {
+                    "Chip" => "chip",
+                    "Mixed" => "mixed",
+                    _ => "gun"
+                },
             });
             window.Close();
         }

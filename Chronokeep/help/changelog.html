@@ -356,6 +356,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>In time based events, a runner's page on the web server shows how long each lap took, rather than the total time, and includes their latest lap.</li>
                             <li>Fixed everyone's gender being relabeled when changes to an event weren't saved because another event has the same name and date.</li>
                             <li>Fixed the results website keeping an old place when someone's place changed while results were uploading.</li>
+                            <li>Fixed the clock on the Timing page keeping a wave's old start time after it was changed, until the page was opened again.</li>
+                            <li>Fixed Save Log saying a file was saved when there weren't any reads. It now says there's nothing to save.</li>
+                            <li>DNS mode turns off when another event is opened, so people read in that event aren't marked DNS.</li>
+                            <li>People without a birthdate no longer have an age of -1 on the web server's pages or in the Boston, RunSignup and UltraSignup exports. It's left blank.</li>
+                            <li>Fixed lists sorted by bib being out of order when some bibs have letters. Numbers are now first, then bibs with letters.</li>
+                            <li>Distances added by downloading participants show in the Participants page's distance filter right away.</li>
+                            <li>Fixed the common age groups and common start/finish settings on the Dashboard still being changeable after canceling a change to the event's type.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

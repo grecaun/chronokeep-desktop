@@ -68,7 +68,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</div>\n                    <div class=\"text-center text-important text-secondary m-0\">");
             
             #line 49 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(gender.Length < 1 || gender == "Not Specified" ? age : $"{System.Net.WebUtility.HtmlEncode(gender)} - {age}"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(System.Net.WebUtility.HtmlEncode(GenderAndAge)));
             
             #line default
             #line hidden

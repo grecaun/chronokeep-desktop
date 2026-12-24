@@ -165,7 +165,12 @@ public partial class ApiPage3 : UserControl
                         DateTime = DateBox.SelectedDate?.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
                         Live = LiveBox.IsChecked == true,
                         DaysAllowed = Convert.ToInt32(DaysAllowedSlider.Value),
-                        RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!).Equals("Chip", StringComparison.OrdinalIgnoreCase) ? "chip" : "gun",
+                        RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!) switch
+                        {
+                            "Chip" => "chip",
+                            "Mixed" => "mixed",
+                            _ => "gun"
+                        },
                     });
                     year = addResponse.EventYear.Year;
                 }

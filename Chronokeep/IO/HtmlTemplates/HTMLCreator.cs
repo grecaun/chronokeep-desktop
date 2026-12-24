@@ -155,6 +155,10 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly string distanceName = "";
         private readonly string bib = "";
         private readonly string rankingGender = "";
+
+        // Their gender and age, leaving out whichever isn't known.
+        private string GenderAndAge => string.Join(" - ", new[] { gender == "Not Specified" ? "" : gender, age }.Where(x => x.Length > 0));
+
         // Whose course to show, or blank when their distance doesn't have one.
         private readonly string courseBib;
         // Paces to show with their times, each with what it's for and the same pace in the other unit.
@@ -195,7 +199,7 @@ namespace Chronokeep.IO.HtmlTemplates
             {
                 name = person.PrettyParticipantName;
                 gender = person.Gender;
-                age = person.Age(theEvent.Date).ToString();
+                age = person.AgeStr(theEvent.Date);
                 distanceName = person.DistanceName;
                 bib = person.Bib;
             }

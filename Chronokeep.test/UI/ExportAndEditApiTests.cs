@@ -251,7 +251,7 @@ namespace Chronokeep.Test.UI
             Assert.Equal("2026", Find<TextBox>(page, "YearBox").Text);
             Assert.False(Find<TextBox>(page, "YearBox").IsEnabled);
             Assert.Equal(new DateTime(2026, 6, 15).Date, Find<CalendarDatePicker>(page, "DateBox").SelectedDate!.Value.Date);
-            Assert.Equal(["Clock", "Chip"], Find<ComboBox>(page, "RankBox").Items.OfType<ComboBoxItem>().Select(i => (string)i.Content!));
+            Assert.Equal(["Clock", "Chip", "Mixed"], Find<ComboBox>(page, "RankBox").Items.OfType<ComboBoxItem>().Select(i => (string)i.Content!));
             Assert.Equal("1", Find<TextBlock>(page, "DaysAllowedText").Text);
         }
 

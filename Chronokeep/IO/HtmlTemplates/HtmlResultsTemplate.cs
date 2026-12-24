@@ -275,7 +275,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line 82 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Age(theEvent.Date)));
+            this.Write(this.ToStringHelper.ToStringWithCulture(r.AgeStr(theEvent.Date)));
             
             #line default
             #line hidden
@@ -422,7 +422,7 @@ namespace Chronokeep.IO.HtmlTemplates
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line 124 "/home/jasentin/Workspace/desktop/Chronokeep/IO/HtmlTemplates/HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture(r.Age(theEvent.Date)));
+            this.Write(this.ToStringHelper.ToStringWithCulture(r.AgeStr(theEvent.Date)));
             
             #line default
             #line hidden

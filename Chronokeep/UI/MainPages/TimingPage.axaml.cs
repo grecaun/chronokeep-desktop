@@ -103,7 +103,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private readonly Dictionary<int, (long seconds, int milliseconds)> waveTimes = [];
     private readonly HashSet<int> waves = [];
     private int selectedWave = -1;
-    private readonly List<TimeRelativeWave> relativeToWaveList = [];
+    private List<TimeRelativeWave> relativeToWaveList = [];
 
     [GeneratedRegex(@"[^\p{L}\p{M}\p{N}\-.]")]
     private static partial Regex FileSaveRegex();
@@ -179,25 +179,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
 
         // Check for multiple wave times, show an elapsed relative to box if so
-        waves.Clear();
-        waveTimes.Clear();
-        relativeToWaveList.Add(new TimeRelativeWave
-        {
-            Name = "Start Time",
-            Wave = -1
-        });
-        foreach (Distance div in database.GetDistances(theEvent!.Identifier))
-        {
-            relativeToWaveList.Add(new TimeRelativeWave
-            {
-                Name = $"{div.Name} (Wave {div.Wave})",
-                Wave = div.Wave
-            });
-            waveTimes[div.Wave] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
-            waves.Add(div.Wave);
-        }
-        ElapsedRelativeToBox.ItemsSource = relativeToWaveList;
-        ElapsedRelativeToBox.SelectedIndex = 0;
+        UpdateWaves();
 
         // Check if we've already started the event.  Show a clock if we have.
         if (theEvent is { StartSeconds: >= 0 })
@@ -443,6 +425,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         {
             UpdateStartTime();
         }
+        // The Wave Times window changes these while this page is open.
+        UpdateWaves();
 
         // Update locations in the list of readers (and reader status)
         total = ReadersBox.Items.Count; known = 0;
@@ -560,6 +544,46 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
         UpdateSubView();
         RecalculateButton.Content = alreadyRecalculating ? "Working..." : "Recalculate";
+    }
+
+    /// <summary>
+    /// Gets when each wave starts, for the clock, and fills in the box that picks which wave the clock is for.
+    /// </summary>
+    private void UpdateWaves()
+    {
+        waves.Clear();
+        waveTimes.Clear();
+        List<TimeRelativeWave> choices =
+        [
+            new TimeRelativeWave
+            {
+                Name = "Start Time",
+                Wave = -1
+            }
+        ];
+        foreach (Distance div in database.GetDistances(theEvent!.Identifier))
+        {
+            choices.Add(new TimeRelativeWave
+            {
+                Name = $"{div.Name} (Wave {div.Wave})",
+                Wave = div.Wave
+            });
+            waveTimes[div.Wave] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
+            waves.Add(div.Wave);
+        }
+        // Only fill the box when the choices are different, or it would close while someone is picking from it.
+        if (!choices.Select(x => (x.Name, x.Wave)).SequenceEqual(relativeToWaveList.Select(x => (x.Name, x.Wave))))
+        {
+            string selected = (ElapsedRelativeToBox.SelectedItem as TimeRelativeWave)?.Name ?? "";
+            relativeToWaveList = choices;
+            ElapsedRelativeToBox.ItemsSource = relativeToWaveList;
+            // Keep the wave that was picked. It goes back to the start time if that wave is gone.
+            ElapsedRelativeToBox.SelectedIndex = Math.Max(0, choices.FindIndex(x => x.Name == selected));
+        }
+        if (timerStarted)
+        {
+            ElapsedRelativeToBox.IsVisible = waves.Count > 1;
+        }
     }
 
     public void UpdateSubView()
@@ -1133,6 +1157,12 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         try
         {
             Log.D("UI.MainPages.TimingPage", "Save Log clicked.");
+            List<ChipRead> chipReads = database.GetChipReads(theEvent!.Identifier);
+            if (chipReads.Count < 1)
+            {
+                DialogBox.AsyncShow("There aren't any reads to save.");
+                return;
+            }
             TopLevel? topLevel = TopLevel.GetTopLevel(this);
             if (topLevel == null) return;
             IStorageFolder? startingFolder;
@@ -1171,7 +1201,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
                 "read_bib",
                 "type"
             ];
-            List<ChipRead> chipReads = database.GetChipReads(theEvent!.Identifier);
             foreach (ChipRead read in chipReads)
             {
                 if (!locationReadDict.TryGetValue(read.LocationName, out List<ChipRead>? locChipReads))

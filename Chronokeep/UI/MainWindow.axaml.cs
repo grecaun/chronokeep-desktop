@@ -82,6 +82,8 @@ namespace Chronokeep.UI
 
         // Setting to allow the user to enter a mode where we can record DNS chips.
         private bool didNotStartMode;
+        // The event that was open the last time the status was updated.
+        private int statusEventId = -1;
         private readonly Lock dnsLock = new();
 
         // Set up a timer for updating the view
@@ -777,6 +779,13 @@ namespace Chronokeep.UI
         public void UpdateStatus()
         {
             Event? theEvent = database!.GetCurrentEvent();
+            // DNS mode is for the event it was started in. Left on, it would mark everyone read in the next one as DNS.
+            int eventId = theEvent?.Identifier ?? -1;
+            if (statusEventId != eventId)
+            {
+                StopDidNotStartMode();
+                statusEventId = eventId;
+            }
             Alarm.ClearAlarms();
             if (theEvent == null || theEvent.Identifier == -1)
             {

@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using System;
 
 namespace Chronokeep.Objects
@@ -31,11 +32,7 @@ namespace Chronokeep.Objects
             if (other == null) return 1;
             else if (EventId == other.EventId)
             {
-                if (int.TryParse(Bib, out int bibOne) && int.TryParse(other.Bib, out int bibTwo))
-                {
-                    return bibOne.CompareTo(bibTwo);
-                }
-                return string.Compare(Bib, other.Bib, StringComparison.Ordinal);
+                return Bibs.Compare(Bib, other.Bib);
             }
             return EventId.CompareTo(other.EventId);
         }

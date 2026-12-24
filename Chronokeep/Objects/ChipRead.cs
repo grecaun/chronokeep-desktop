@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using System;
 
 namespace Chronokeep.Objects
@@ -448,11 +449,7 @@ namespace Chronokeep.Objects
             }
             string stringBibOne = one.ReadBib == Constants.Timing.CHIPREAD_DUMMYBIB ? one.ChipBib : one.ReadBib;
             string stringBibTwo = two.ReadBib == Constants.Timing.CHIPREAD_DUMMYBIB ? two.ChipBib : two.ReadBib;
-            if (int.TryParse(stringBibOne, out int intBibOne) && int.TryParse(stringBibTwo, out int intBibTwo))
-            {
-                return intBibOne.CompareTo(intBibTwo);
-            }
-            return string.Compare(stringBibOne, stringBibTwo, StringComparison.Ordinal);
+            return Bibs.Compare(stringBibOne, stringBibTwo);
         }
 
         public bool IsNotMatch(string value)

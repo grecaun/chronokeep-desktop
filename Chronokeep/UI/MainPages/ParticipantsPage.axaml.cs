@@ -54,6 +54,9 @@ public partial class ParticipantsPage : UserControl, IMainPage
     private readonly HashSet<int> conflictEntries = [];
 
     private readonly bool loaded;
+    private bool updatingDistances;
+    // Which update of the list is the newest, so a slower one that was started before it doesn't replace it.
+    private int updateCount;
 
     private readonly ListColumns participantColumns;
     private readonly ListColumns statsColumns;
@@ -102,7 +105,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         theEvent = database.GetCurrentEvent();
         SortBox.SelectedIndex = 0;
         loaded = true;
-        UpdateDistancesBox();
+        UpdateView();
     }
 
     public async void UpdateView()
@@ -114,17 +117,25 @@ public partial class ParticipantsPage : UserControl, IMainPage
             {
                 return;
             }
+            // Downloads and imports can add distances.
+            UpdateDistancesBox();
+            int thisUpdate = ++updateCount;
             int distanceId = DistanceBox.SelectedItem != null ? Convert.ToInt32(((ComboBoxItem)DistanceBox.SelectedItem).Tag) : -1;
             Log.D("PartPage", $"Distance ID is {distanceId}");
             List<Participant> newList = [];
             List<Participant> allParts = [];
             await Task.Run(() =>
             {
-                allParticipants = database.GetParticipants(theEvent.Identifier);
+                allParts = database.GetParticipants(theEvent.Identifier);
                 newList.AddRange(distanceId == -1
-                    ? allParticipants
+                    ? allParts
                     : database.GetParticipants(theEvent.Identifier, distanceId));
             });
+            if (thisUpdate != updateCount)
+            {
+                return;
+            }
+            allParticipants = allParts;
             UpdateBibStats();
             RunsignupPanel.IsVisible = theEvent.IsRegistrationLinked;
             if (SortBox.SelectedItem != null)
@@ -239,27 +250,32 @@ public partial class ParticipantsPage : UserControl, IMainPage
     private void UpdateDistancesBox()
     {
         Log.D("UI.MainPages.ParticipantsPage", "Updating distances box.");
-        DistanceBox.Items.Clear();
-        DistanceBox.Items.Add(new ComboBoxItem()
+        List<(string Name, string Id)> choices = [("All", "-1")];
+        if (theEvent != null && theEvent.Identifier >= 0)
         {
-            Content = "All",
-            Tag = "-1"
-        });
-        if (theEvent == null || theEvent.Identifier < 0)
+            List<Distance> distances = database.GetDistances(theEvent.Identifier);
+            distances.Sort();
+            choices.AddRange(distances.Select(d => (d.Name, d.Identifier.ToString())));
+        }
+        // Only fill the box when the distances are different, or it would close while someone is picking from it.
+        if (choices.SequenceEqual(DistanceBox.Items.OfType<ComboBoxItem>().Select(x => ((string)x.Content!, (string)x.Tag!))))
         {
             return;
         }
-        List<Distance> distances = database.GetDistances(theEvent.Identifier);
-        distances.Sort();
-        foreach (Distance d in distances)
+        string selected = (DistanceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "-1";
+        updatingDistances = true;
+        DistanceBox.Items.Clear();
+        foreach ((string name, string id) in choices)
         {
             DistanceBox.Items.Add(new ComboBoxItem()
             {
-                Content = d.Name,
-                Tag = d.Identifier.ToString()
+                Content = name,
+                Tag = id
             });
         }
-        DistanceBox.SelectedIndex = 0;
+        // Keep the distance that was picked. It goes back to all of them if that distance is gone.
+        DistanceBox.SelectedIndex = Math.Max(0, choices.FindIndex(x => x.Id == selected));
+        updatingDistances = false;
     }
 
     private static void UpdateDatabase() { }
@@ -729,6 +745,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
 
     private void DistanceBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (updatingDistances) return;
         Log.D("UI.MainPages.ParticipantsPage", "New Distance selected.");
         UpdateView();
     }
@@ -986,7 +1003,6 @@ public partial class ParticipantsPage : UserControl, IMainPage
             downloadingRunsignup = false;
             RunsignupDownload.Content = "Download";
         }
-        UpdateDistancesBox();
         UpdateView();
     }
 
