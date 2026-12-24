@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:util="using:Chronokeep.UI.Util"
+             xmlns:parts="using:Chronokeep.UI.Parts"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Chronokeep.UI.MainPages.Timing.TimingResultsPage">
     <UserControl.Styles>
@@ -55,7 +55,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                 Grid.Row="1"
                 Margin="0,0,0,0"/>
-            <util:ColumnHeader Name="HeaderPanel" Grid.Row="0"/>
+            <parts:ColumnHeader Name="HeaderPanel" Grid.Row="0"/>
         </Grid>
     </ScrollViewer>
 </UserControl>

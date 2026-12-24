@@ -1,7 +1,7 @@
 using System.Globalization;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 
 namespace Chronokeep.Test.Logic
 {

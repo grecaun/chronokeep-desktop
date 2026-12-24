@@ -1,5 +1,5 @@
 using Chronokeep.Network.API;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Network.Runsignup;
 using Chronokeep.Objects;
 using Chronokeep.Objects.Runsignup;

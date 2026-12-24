@@ -3,7 +3,7 @@ using Chronokeep.Interfaces.Timing;
 using Chronokeep.Objects;
 using Chronokeep.Test.Database;
 using Chronokeep.Test.Timing;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 
 namespace Chronokeep.Test.Logic
 {
@@ -125,8 +125,8 @@ namespace Chronokeep.Test.Logic
         [Fact]
         public void Website_events_without_a_year_can_be_sorted()
         {
-            List<Chronokeep.Objects.ChronoKeepAPI.ApiEvent> events = [.. Enumerable.Range(0, 60).Select(i =>
-                new Chronokeep.Objects.ChronoKeepAPI.ApiEvent { Name = $"{i}", RecentTime = i % 3 == 0 ? $"20{10 + i % 10}-06-15T08:00:00Z" : null })];
+            List<Chronokeep.Objects.ChronokeepAPI.ApiEvent> events = [.. Enumerable.Range(0, 60).Select(i =>
+                new Chronokeep.Objects.ChronokeepAPI.ApiEvent { Name = $"{i}", RecentTime = i % 3 == 0 ? $"20{10 + i % 10}-06-15T08:00:00Z" : null })];
 
             events.Sort((a, b) => b.CompareTo(a));
 

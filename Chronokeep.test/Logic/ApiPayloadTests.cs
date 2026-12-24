@@ -1,5 +1,5 @@
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using System.Text.Json;
 using TimingConstants = Chronokeep.Constants.Timing;
 

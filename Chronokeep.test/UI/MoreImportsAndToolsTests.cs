@@ -185,7 +185,7 @@ namespace Chronokeep.Test.UI
             string folder = Path.Combine(Path.GetTempPath(), "logs");
 
             Assert.Equal(Path.Combine(folder, "startfinish-2026 Race Log.csv"),
-                TimingPage.LocationLogPath(Path.Combine(folder, "2026 Race Log.csv"), "Start/Finish", []));
+                LogExporter.LocationPath(Path.Combine(folder, "2026 Race Log.csv"), "Start/Finish", []));
         }
 
         [AvaloniaFact]

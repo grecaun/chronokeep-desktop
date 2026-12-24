@@ -16,16 +16,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using System.Text.Json.Serialization;
-
-namespace Chronokeep.Objects.ChronoKeepAPI
+namespace Chronokeep.Timing
 {
-    public class BibChip
+    internal class TimeRelativeWave
     {
-        [JsonPropertyName("bib")]
-        public string Bib { get; set; } = "";
-        [JsonPropertyName("chip")]
-        public string Chip { get; set; } = "";
+        public string Name { get; set; } = "";
+        public int Wave { get; init; }
     }
 }
 

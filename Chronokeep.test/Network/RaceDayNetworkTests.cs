@@ -1,12 +1,12 @@
 using Chronokeep.Network;
 using Chronokeep.Network.Registration;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Test.MemStore;
 using Chronokeep.Test.Timing;
 using Chronokeep.Timing;
 using Chronokeep.Timing.API;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;

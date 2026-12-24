@@ -1,7 +1,7 @@
 using Chronokeep.Network.API;
 using Chronokeep.Network.Remote;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;

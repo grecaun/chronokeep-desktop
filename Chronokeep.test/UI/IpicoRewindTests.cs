@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Timing.Windows;
 using Chronokeep.UI.Util;
 using System.Net;

@@ -20,10 +20,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:util="using:Chronokeep.UI.Util"
+             xmlns:parts="using:Chronokeep.UI.Parts"
         xmlns:globalization="using:System.Globalization"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:local="using:Chronokeep.UI.MainPages"
+             xmlns:timing="using:Chronokeep.Timing"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="550"
@@ -94,7 +94,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     >
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Name}" TextAlignment="Center" x:DataType="local:TimeRelativeWave"/>
+                            <TextBlock Text="{Binding Name}" TextAlignment="Center" x:DataType="timing:TimeRelativeWave"/>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
@@ -290,7 +290,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                         />
                                 </DockPanel>
                             </Expander.Header>
-                            <util:ColumnList Name="StatsListView"
+                            <parts:ColumnList Name="StatsListView"
                                              FontSize="12"
                                              Margin="0"
                                              DoubleTapped="StatsListView_MouseDoubleClick"/>

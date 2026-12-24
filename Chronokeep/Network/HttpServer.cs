@@ -21,7 +21,7 @@ using Chronokeep.Helpers;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Maps;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Timing.API;
 using Chronokeep.Timing.Announcer;
 using System;

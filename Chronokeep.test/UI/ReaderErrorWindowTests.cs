@@ -4,7 +4,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Objects.ChronokeepPortal;
 using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Test.UI.Infrastructure;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Timing.Notifications;
 using Chronokeep.UI.Util;
 using System.Net.Sockets;

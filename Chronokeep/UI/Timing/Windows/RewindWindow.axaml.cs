@@ -21,7 +21,7 @@ using Avalonia.Interactivity;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Util;
 using System;
 using System.Globalization;

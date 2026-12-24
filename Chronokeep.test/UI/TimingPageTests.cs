@@ -5,7 +5,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 
 namespace Chronokeep.Test.UI
 {

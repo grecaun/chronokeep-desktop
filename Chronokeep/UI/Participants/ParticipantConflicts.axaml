@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:util="using:Chronokeep.UI.Util"
+             xmlns:parts="using:Chronokeep.UI.Parts"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:objects="using:Chronokeep.Objects"
@@ -58,7 +58,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             </DockPanel>
         </Border>
 		<Grid Margin="5" Grid.Row="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-            <util:ColumnList Margin="0" Name="ParticipantsList" SelectionMode="Multiple"/>
+            <parts:ColumnList Margin="0" Name="ParticipantsList" SelectionMode="Multiple"/>
 		</Grid>
     </Grid>
 </Window>

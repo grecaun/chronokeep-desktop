@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:util="using:Chronokeep.UI.Util"
+             xmlns:parts="using:Chronokeep.UI.Parts"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -39,27 +39,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <StackPanel>
                 <TextBlock Name="DistanceName" Text="Distance Name" HorizontalAlignment="Center" FontSize="18" Margin="0,10,0,10"/>
                 <Expander Name="ActivePanel" Header="Active" Margin="0,0,0,5" IsExpanded="True" HorizontalAlignment="Stretch">
-                    <util:ColumnList
+                    <parts:ColumnList
                         Name="ActiveListView"
                         DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="DnfPanel" Header="Did Not Finish" Margin="0,0,0,5" IsExpanded="True" HorizontalAlignment="Stretch">
-                    <util:ColumnList
+                    <parts:ColumnList
                         Name="DnfListView"
                         DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="DnsPanel" Header="Did Not Start" Margin="0,0,0,5" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <util:ColumnList
+                    <parts:ColumnList
                         Name="DnsListView"
                         DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="UnknownPanel" Header="Unknown" Margin="0,0,0,5" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <util:ColumnList
+                    <parts:ColumnList
                         Name="UnknownListView"
                         DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>
                 <Expander Name="FinishedPanel" Header="Finished" Margin="0,0,0,0" IsExpanded="False" HorizontalAlignment="Stretch">
-                    <util:ColumnList
+                    <parts:ColumnList
                         Name="FinishedListView"
                         DoubleTapped="ListView_MouseDoubleClick"/>
                 </Expander>

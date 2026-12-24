@@ -24,7 +24,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Timing.API;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;

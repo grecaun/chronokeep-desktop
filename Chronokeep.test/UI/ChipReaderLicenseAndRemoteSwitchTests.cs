@@ -1,11 +1,13 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Objects;
 using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.UhfRfidReader;
+using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Net;
 using static Chronokeep.Constants.ApiConstants;
@@ -349,7 +351,7 @@ namespace Chronokeep.Test.UI
                     DateTime.Now, "42", Constants.Timing.TIMERESULT_STATUS_NONE, ""),
             ]);
 
-            string html = TimingPage.ResultsHtml(Db, e);
+            string html = ResultsPage.Html(Db, e);
 
             Assert.Contains("Spring Fling", html);
             Assert.Contains("Lovelace", html);

@@ -1,5 +1,5 @@
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Objects.ChronokeepRemote;
 
 namespace Chronokeep.Test.MemStore

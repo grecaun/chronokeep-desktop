@@ -12,7 +12,7 @@ using Chronokeep.Test.MemStore;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI

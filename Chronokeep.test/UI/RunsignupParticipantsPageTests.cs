@@ -7,7 +7,7 @@ using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Participants;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using System.Net;
 using RegistrationState = Chronokeep.Constants.Registration;
 

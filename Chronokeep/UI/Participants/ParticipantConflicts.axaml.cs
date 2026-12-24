@@ -20,7 +20,7 @@ using Avalonia.Controls;
 using Chronokeep.Database;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using System.Collections.Generic;
 
 namespace Chronokeep.UI.Participants;

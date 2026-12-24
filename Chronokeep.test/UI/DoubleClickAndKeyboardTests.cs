@@ -13,7 +13,6 @@ using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
 using Chronokeep.UI.UhfRfidReader;
-using Chronokeep.UI.Util;
 using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI

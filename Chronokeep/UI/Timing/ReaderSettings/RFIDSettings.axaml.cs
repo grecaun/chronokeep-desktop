@@ -20,7 +20,7 @@ using Avalonia;
 using Avalonia.Interactivity;
 using Chronokeep.Helpers;
 using Chronokeep.Objects.RFID;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;

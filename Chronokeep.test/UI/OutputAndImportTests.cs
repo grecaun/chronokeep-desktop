@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.IO;
+using Chronokeep.IO.HtmlTemplates;
+using Chronokeep.Network;
 using Chronokeep.Objects;
 using Chronokeep.UI.ChipAssignment;
 using Chronokeep.UI.Export;
@@ -215,7 +217,7 @@ namespace Chronokeep.Test.UI
             AddResult(gone, 1, 700);
             AddResult(eve, 1, 800);
 
-            string html = TimingPage.ResultsHtml(Db, Ev);
+            string html = ResultsPage.Html(Db, Ev);
 
             Assert.DoesNotContain("Gone", html);
             Assert.Equal(1, html.Split("Ann").Length - 1);
@@ -241,7 +243,7 @@ namespace Chronokeep.Test.UI
             AddResult(gone, 1, 700);
             AddResult(null, 1, 700, unknown: "Chip:U");
 
-            TimeResult only = Assert.Single(TimingPage.GetEmailResults(Db.GetFinishTimes(Ev.Identifier)));
+            TimeResult only = Assert.Single(ResultEmails.GetResults(Db.GetFinishTimes(Ev.Identifier)));
 
             Assert.Equal(("1", 2), (only.Bib, only.Occurrence));
         }
@@ -251,7 +253,7 @@ namespace Chronokeep.Test.UI
         [InlineData(2, 0, "Emails sent.")]
         [InlineData(2, 1, "2 sent, 1 unable")]
         public void The_message_after_emailing_says_what_happened(int sent, int failed, string expected) =>
-            Assert.Contains(expected, TimingPage.EmailsMessage(sent, failed));
+            Assert.Contains(expected, ResultEmails.Message(sent, failed));
 
         [AvaloniaTheory]
         [InlineData(false, "Emails not sent. Check the Mailgun settings")]
@@ -267,8 +269,8 @@ namespace Chronokeep.Test.UI
                 Db.SetAppSetting(Constants.Settings.MAILGUN_API_KEY, "key");
                 Db.SetAppSetting(Constants.Settings.MAILGUN_API_URL, "example.invalid");
             }
-            Func<ApiObject?, Task<bool>> real = TimingPage.UpdateBannedEmails;
-            TimingPage.UpdateBannedEmails = _ => Task.FromResult(false);
+            Func<ApiObject?, Task<bool>> real = ResultEmails.UpdateBannedEmails;
+            ResultEmails.UpdateBannedEmails = _ => Task.FromResult(false);
             try
             {
                 TimingPage page = new(MainWindow, Db);
@@ -279,7 +281,7 @@ namespace Chronokeep.Test.UI
             }
             finally
             {
-                TimingPage.UpdateBannedEmails = real;
+                ResultEmails.UpdateBannedEmails = real;
             }
         }
     }

@@ -20,7 +20,7 @@ using Chronokeep.Helpers;
 using System;
 using System.Text.Json.Serialization;
 
-namespace Chronokeep.Objects.ChronoKeepAPI
+namespace Chronokeep.Objects.ChronokeepAPI
 {
     public class ApiResult
     {

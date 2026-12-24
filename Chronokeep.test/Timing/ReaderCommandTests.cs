@@ -1,6 +1,6 @@
 using Chronokeep.Interfaces.Timing;
 using Chronokeep.Objects.ChronokeepPortal;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;

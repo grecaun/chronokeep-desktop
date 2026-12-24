@@ -21,7 +21,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Objects.Notifications;
 using System.Collections.Generic;
 using System.Linq;

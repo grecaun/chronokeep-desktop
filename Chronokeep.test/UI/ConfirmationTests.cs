@@ -5,7 +5,7 @@ using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.API.Parts;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.MainPages;

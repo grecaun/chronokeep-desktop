@@ -5,7 +5,7 @@ using Chronokeep.Objects;
 using Chronokeep.Objects.RFID;
 using Chronokeep.Test.Timing;
 using Chronokeep.Test.UI.Infrastructure;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Timing.ReaderSettings;
 using Chronokeep.UI.Timing.Windows;
 using System.Globalization;

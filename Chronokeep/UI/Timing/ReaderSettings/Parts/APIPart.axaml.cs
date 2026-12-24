@@ -20,7 +20,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Chronokeep.Helpers;
 using Chronokeep.Objects.ChronokeepPortal;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 
 namespace Chronokeep.UI.Timing.ReaderSettings.Parts;
 

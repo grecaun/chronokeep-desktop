@@ -22,7 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Participants;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;

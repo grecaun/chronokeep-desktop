@@ -12,7 +12,6 @@ using Chronokeep.UI.MainPages.Dashboard;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
-using Chronokeep.UI.Util;
 using System.Globalization;
 using TC = Chronokeep.Constants.Timing;
 

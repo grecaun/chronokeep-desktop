@@ -18,20 +18,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Text.Json.Serialization;
 
-namespace Chronokeep.Objects.ChronoKeepAPI
+namespace Chronokeep.Objects.ChronokeepAPI
 {
-    public class ApiEventYear
+    public class ApiSmsSubscription
     {
-        [JsonPropertyName("year")]
-        public string Year { get; set; } = "";
-        [JsonPropertyName("date_time")]
-        public string DateTime { get; set; } = "";
-        [JsonPropertyName("live")]
-        public bool Live { get; set; }
-        [JsonPropertyName("days_allowed")]
-        public int DaysAllowed { get; set; } = 1;
-        [JsonPropertyName("ranking_type")]
-        public string RankingType { get; set; } = "gun";
+        [JsonPropertyName("bib")]
+        public string Bib { get; init; } = "";
+        [JsonPropertyName("first")]
+        public string First { get; init; } = "";
+        [JsonPropertyName("last")]
+        public string Last { get; init; } = "";
+        [JsonPropertyName("phone")]
+        public string Phone { get; init; } = "";
     }
 }
 

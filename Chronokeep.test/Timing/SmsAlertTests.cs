@@ -1,5 +1,5 @@
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Test.Database;
 using Chronokeep.Timing;
 using static Chronokeep.Objects.TimeResult;

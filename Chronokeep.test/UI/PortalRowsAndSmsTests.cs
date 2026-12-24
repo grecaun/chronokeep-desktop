@@ -3,7 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Timing.Notifications;
 using Chronokeep.UI.Timing.ReaderSettings;

@@ -5,7 +5,6 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
-using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {

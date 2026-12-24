@@ -31,7 +31,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-namespace Chronokeep.UI.Util;
+namespace Chronokeep.UI.Parts;
 
 /// <summary>
 /// A column of a list, which can be hidden and resized.
@@ -216,7 +216,7 @@ internal sealed class ListColumns
         }
         catch (Exception ex)
         {
-            Log.E("UI.Util.ListColumns", $"Unable to read the saved columns, using the usual ones. {ex.Message}");
+            Log.E("UI.Parts.ListColumns", $"Unable to read the saved columns, using the usual ones. {ex.Message}");
         }
         if (changes == null) return;
         foreach (ListColumn column in All)
@@ -277,7 +277,7 @@ internal sealed class ListColumns
                 }
                 catch (Exception ex)
                 {
-                    Log.E("UI.Util.ListColumns", $"Unable to save the columns. {ex.Message}");
+                    Log.E("UI.Parts.ListColumns", $"Unable to save the columns. {ex.Message}");
                 }
                 lock (pending)
                 {

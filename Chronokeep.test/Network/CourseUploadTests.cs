@@ -1,6 +1,6 @@
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.Timing.API;
 using Chronokeep.UI.MainPages;

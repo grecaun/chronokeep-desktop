@@ -33,7 +33,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace Chronokeep.Timing.Interfaces
+namespace Chronokeep.Timing.Readers
 {
     public partial class RfidUltraInterface(IdbInterface database, int locationId, IMainWindow window) : ITimingSystemInterface
     {
@@ -74,7 +74,7 @@ namespace Chronokeep.Timing.Interfaces
         {
             List<Socket> output = [];
             sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Attempting to connect to {ipAddress}:{port}");
+            Log.D("Timing.Readers.RFIDUltraInterface", $"Attempting to connect to {ipAddress}:{port}");
             try
             {
                 IAsyncResult result = sock.BeginConnect(ipAddress, port, null, null);
@@ -92,10 +92,10 @@ namespace Chronokeep.Timing.Interfaces
             }
             catch
             {
-                Log.D("Timing.Interfaces.RFIDUltraInterface", "Unable to connect.");
+                Log.D("Timing.Readers.RFIDUltraInterface", "Unable to connect.");
                 return null;
             }
-            Log.D("Timing.Interfaces.RFIDUltraInterface", "connected. Returning socket.");
+            Log.D("Timing.Readers.RFIDUltraInterface", "connected. Returning socket.");
             StartStatusChecks();
             return output;
         }
@@ -126,7 +126,7 @@ namespace Chronokeep.Timing.Interfaces
             catch (Exception e)
             {
                 // The connection is gone; the timing loop deals with that, so just stop asking.
-                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Unable to ask the reader's status, stopping status checks. {e.Message}");
+                Log.D("Timing.Readers.RFIDUltraInterface", $"Unable to ask the reader's status, stopping status checks. {e.Message}");
                 StopStatusChecks();
             }
         }
@@ -222,7 +222,7 @@ namespace Chronokeep.Timing.Interfaces
                     // If "U[...]" Setting information
                     else if (SettingInfo().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a setting information message. {message}");
+                        Log.D("Timing.Readers.RFIDUltraInterface", $"It's a setting information message. {message}");
                         settingsHolder ??= new RfidSettingsHolder();
                         char settingId = message[1];
                         string subMsg = message[2..^1];
@@ -230,14 +230,14 @@ namespace Chronokeep.Timing.Interfaces
                         switch (settingId)
                         {
                             case RfidUltraCodes.ULTRA_ID:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Ultra ID: {subMsg}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Ultra ID: {subMsg}");
                                 if (int.TryParse(subMsg, out tmp))
                                 {
                                     settingsHolder.UltraId = tmp;
                                 }
                                 break;
                             case RfidUltraCodes.CHIP_OUT_TYPE:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Chip out type: {message[2]}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Chip out type: {message[2]}");
                                 settingsHolder.ChipType = message[2] switch
                                 {
                                     '0' => RfidSettingsHolder.ChipTypeEnum.DEC,
@@ -246,7 +246,7 @@ namespace Chronokeep.Timing.Interfaces
                                 };
                                 break;
                             case RfidUltraCodes.GATING_MODE:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Mode: {message[2]}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Gating Mode: {message[2]}");
                                 settingsHolder.GatingMode = message[2] switch
                                 {
                                     '0' => RfidSettingsHolder.GatingModeEnum.PER_READER,
@@ -256,14 +256,14 @@ namespace Chronokeep.Timing.Interfaces
                                 };
                                 break;
                             case RfidUltraCodes.GATING_INTERVAL:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Gating Interval: {subMsg}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Gating Interval: {subMsg}");
                                 if (int.TryParse(subMsg, out tmp))
                                 {
                                     settingsHolder.GatingInterval = tmp;
                                 }
                                 break;
                             case RfidUltraCodes.WHEN_BEEP:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"When beep: {message[2]}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"When beep: {message[2]}");
                                 settingsHolder.Beep = message[2] switch
                                 {
                                     '0' => RfidSettingsHolder.BeepEnum.ALWAYS,
@@ -272,7 +272,7 @@ namespace Chronokeep.Timing.Interfaces
                                 };
                                 break;
                             case RfidUltraCodes.BEEPER_VOLUME:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Beeper volume: {message[2]}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Beeper volume: {message[2]}");
                                 settingsHolder.BeepVolume = message[2] switch
                                 {
                                     '0' => RfidSettingsHolder.BeepVolumeEnum.OFF,
@@ -282,7 +282,7 @@ namespace Chronokeep.Timing.Interfaces
                                 };
                                 break;
                             case RfidUltraCodes.AUTO_SET_GPS:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Auto set gps: {message[2]}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Auto set gps: {message[2]}");
                                 settingsHolder.SetFromGps = message[2] switch
                                 {
                                     '0' => RfidSettingsHolder.GpsEnum.DONT_SET,
@@ -291,7 +291,7 @@ namespace Chronokeep.Timing.Interfaces
                                 };
                                 break;
                             case RfidUltraCodes.TIME_ZONE:
-                                Log.D("Timing.Interfaces.RFIDUltraInterface", $"Timezone: {subMsg}");
+                                Log.D("Timing.Readers.RFIDUltraInterface", $"Timezone: {subMsg}");
                                 if (int.TryParse(subMsg, out tmp))
                                 {
                                     settingsHolder.TimeZone = tmp;
@@ -303,12 +303,12 @@ namespace Chronokeep.Timing.Interfaces
                     // If "u[...]" setting changed
                     else if (SettingConfirmation().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.RFIDUltraInterface", $"It's a settings confirmation message. {message}{BitConverter.ToString([.. message.Select(c => (byte)c)])}");
+                        Log.D("Timing.Readers.RFIDUltraInterface", $"It's a settings confirmation message. {message}{BitConverter.ToString([.. message.Select(c => (byte)c)])}");
                         // The Ultra answers each setting change with u[setting][0x02] when it was saved.
                         if (message.Length > 2 && message[1] != '\n' && message[2] != (char)0x02)
                         {
                             string notSaved = $"The reader didn't save the {SettingName(message[1])} setting.";
-                            Log.E("Timing.Interfaces.RFIDUltraInterface", notSaved);
+                            Log.E("Timing.Readers.RFIDUltraInterface", notSaved);
                             if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                             {
                                 errorList = [];
@@ -322,7 +322,7 @@ namespace Chronokeep.Timing.Interfaces
                     // If "HH:MM:SS DD-MM-YYYY" then it's a time message
                     else if (Time().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a time message.");
+                        Log.D("Timing.Readers.RFIDUltraInterface", "It's a time message.");
                         Match match = Time().Match(message);
                         if (!output.TryGetValue(MessageType.TIME, out List<string>? timeList))
                         {
@@ -337,7 +337,7 @@ namespace Chronokeep.Timing.Interfaces
                     // If "S=[...]" then status
                     else if (Status().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.RFIDUltraInterface", "It's a status message.");
+                        Log.D("Timing.Readers.RFIDUltraInterface", "It's a status message.");
                         settingsHolder ??= new RfidSettingsHolder();
                         Match match = Status().Match(message);
                         if (!output.TryGetValue(MessageType.STATUS, out List<string>? statusList))
@@ -374,7 +374,7 @@ namespace Chronokeep.Timing.Interfaces
                 }
                 catch (Exception e)
                 {
-                    Log.E("Timing.Interfaces.RFIDUltraInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
+                    Log.E("Timing.Readers.RFIDUltraInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
                 }
                 m = Msg().Match(buffer.ToString());
             }
@@ -876,7 +876,7 @@ namespace Chronokeep.Timing.Interfaces
 
         private void SendMessage(string msg)
         {
-            Log.D("Timing.Interfaces.RFIDUltraInterface", $"Sending message '{msg}'");
+            Log.D("Timing.Readers.RFIDUltraInterface", $"Sending message '{msg}'");
             // Latin1 sends every character from 0 to 255 as that same byte. Settings end with 0xFF
             // and IP addresses are sent as raw bytes, which ASCII would turn into '?'.
             byte[] bytes = Encoding.Latin1.GetBytes($"{msg}\n");

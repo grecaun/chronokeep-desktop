@@ -7,7 +7,7 @@ using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Participants;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using static Chronokeep.Constants.ApiConstants;
 
 namespace Chronokeep.Test.UI

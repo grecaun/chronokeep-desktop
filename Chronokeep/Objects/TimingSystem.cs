@@ -20,7 +20,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.Timing;
 using Chronokeep.Interfaces.UI;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using System;
 using System.Collections.Generic;
 using System.Net.Sockets;

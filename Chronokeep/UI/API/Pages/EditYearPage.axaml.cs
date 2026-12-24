@@ -22,7 +22,7 @@ using Avalonia.Controls;
 using Chronokeep.Helpers;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.Util;
 

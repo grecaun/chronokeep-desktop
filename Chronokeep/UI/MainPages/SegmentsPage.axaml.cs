@@ -27,7 +27,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Maps;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Timing;
 using Chronokeep.Timing.API;
 using Chronokeep.UI.Courses;

@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:util="using:Chronokeep.UI.Util"
+             xmlns:parts="using:Chronokeep.UI.Parts"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:objects="using:Chronokeep.Objects"
@@ -46,7 +46,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     </UserControl.Styles>
     <Grid ColumnDefinitions="*,230">
         <Grid Grid.Column="1" RowDefinitions="5*,55,auto,2*,55">
-            <util:ColumnList
+            <parts:ColumnList
                 Grid.Row="0"
                 Name="BibChipList"
                 SelectionMode="Multiple"/>
@@ -69,7 +69,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     />
             </Grid>
             <TextBlock Grid.Row="2" Text="Ignored Chips" HorizontalAlignment="Center" Margin="14,0,14,10" />
-            <util:ColumnList
+            <parts:ColumnList
                 Grid.Row="3"
                 Name="IgnoredChipList"
                 SelectionMode="Multiple"/>

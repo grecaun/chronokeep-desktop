@@ -27,7 +27,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace Chronokeep.UI.Util;
+namespace Chronokeep.UI.Parts;
 
 /// <summary>
 /// A list with headings over its columns, like the timing page's results, for anywhere a table of items is shown.
@@ -131,7 +131,7 @@ public sealed class ColumnList : UserControl
         }
         catch (Exception ex)
         {
-            Log.E("UI.Util.ColumnList", $"Unable to copy the selected rows. {ex.Message}");
+            Log.E("UI.Parts.ColumnList", $"Unable to copy the selected rows. {ex.Message}");
         }
     }
 

@@ -22,7 +22,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Chronokeep.Helpers;
 using Chronokeep.Objects.ChronokeepPortal;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Util;
 using System.Text.RegularExpressions;
 

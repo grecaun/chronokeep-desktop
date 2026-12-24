@@ -20,7 +20,7 @@ using System;
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-namespace Chronokeep.Objects.ChronoKeepAPI
+namespace Chronokeep.Objects.ChronokeepAPI
 {
     public class ApiEvent
     {

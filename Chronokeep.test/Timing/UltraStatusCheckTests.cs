@@ -1,4 +1,4 @@
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;

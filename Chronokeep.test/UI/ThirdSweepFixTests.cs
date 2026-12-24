@@ -212,7 +212,7 @@ namespace Chronokeep.Test.UI
         {
             HashSet<string> used = [];
             string[] names = [.. new[] { "Mile 1.5", "Mile 15", "mile 15", "Старт", "山頂", "???", "!!!" }
-                .Select(x => Path.GetFileName(TimingPage.LocationLogPath("/x/log.csv", x, used)))];
+                .Select(x => Path.GetFileName(LogExporter.LocationPath("/x/log.csv", x, used)))];
 
             Assert.Equal(["mile1.5-log.csv", "mile15-log.csv", "mile15-2-log.csv", "старт-log.csv", "山頂-log.csv", "location-log.csv", "location-2-log.csv"], names);
         }

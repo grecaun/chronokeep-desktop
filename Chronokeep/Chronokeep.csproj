@@ -269,4 +269,12 @@
   <Target Name="BuildMacApp" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(CI)' != 'true' And Exists('$(OutDir)$(AssemblyName)')">
     <Exec Command="bash packaging/macos/build-app.sh &quot;%24(cat Chronokeep/version.txt)&quot; &quot;$([System.IO.Path]::GetFullPath('$(OutDir)', '$(ProjectDir)'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(OutDir)', '$(ProjectDir)'))Chronokeep.app&quot;" WorkingDirectory="$(ProjectDir).." ContinueOnError="true" />
   </Target>
+  <!-- Makes the .cs file for each template from its .tt file: dotnet build Chronokeep -t:GenerateTemplates -->
+  <Target Name="GenerateTemplates">
+    <ItemGroup>
+      <TemplateFile Include="IO\HtmlTemplates\*.tt" />
+    </ItemGroup>
+    <Exec Command="dotnet tool restore" />
+    <Exec Command="dotnet t4 -c Chronokeep.IO.HtmlTemplates.%(TemplateFile.Filename) -o &quot;%(TemplateFile.RelativeDir)%(TemplateFile.Filename).cs&quot; &quot;%(TemplateFile.Identity)&quot;" />
+  </Target>
 </Project>

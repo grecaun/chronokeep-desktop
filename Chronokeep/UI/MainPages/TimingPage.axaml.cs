@@ -31,7 +31,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Network.API;
-using Chronokeep.Network.Remote;
+using Chronokeep.Network;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
 using Chronokeep.Objects.ChronokeepRemote;
@@ -52,10 +52,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Net.NetworkInformation;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using static Chronokeep.Helpers.Globals;
@@ -100,13 +97,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private string remoteStatusReaders = "";
     private bool fetchingRemoteStatus;
 
-    private readonly Dictionary<int, (long seconds, int milliseconds)> waveTimes = [];
-    private readonly HashSet<int> waves = [];
+    private readonly WaveClock waveClock = new();
     private int selectedWave = -1;
-    private List<TimeRelativeWave> relativeToWaveList = [];
-
-    [GeneratedRegex(@"[^\p{L}\p{M}\p{N}\-.]")]
-    private static partial Regex FileSaveRegex();
 
     private readonly bool loaded;
     private bool settingReaders;
@@ -551,38 +543,17 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     /// </summary>
     private void UpdateWaves()
     {
-        waves.Clear();
-        waveTimes.Clear();
-        List<TimeRelativeWave> choices =
-        [
-            new TimeRelativeWave
-            {
-                Name = "Start Time",
-                Wave = -1
-            }
-        ];
-        foreach (Distance div in database.GetDistances(theEvent!.Identifier))
-        {
-            choices.Add(new TimeRelativeWave
-            {
-                Name = $"{div.Name} (Wave {div.Wave})",
-                Wave = div.Wave
-            });
-            waveTimes[div.Wave] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
-            waves.Add(div.Wave);
-        }
         // Only fill the box when the choices are different, or it would close while someone is picking from it.
-        if (!choices.Select(x => (x.Name, x.Wave)).SequenceEqual(relativeToWaveList.Select(x => (x.Name, x.Wave))))
+        if (waveClock.Update(database.GetDistances(theEvent!.Identifier)))
         {
             string selected = (ElapsedRelativeToBox.SelectedItem as TimeRelativeWave)?.Name ?? "";
-            relativeToWaveList = choices;
-            ElapsedRelativeToBox.ItemsSource = relativeToWaveList;
+            ElapsedRelativeToBox.ItemsSource = waveClock.Choices;
             // Keep the wave that was picked. It goes back to the start time if that wave is gone.
-            ElapsedRelativeToBox.SelectedIndex = Math.Max(0, choices.FindIndex(x => x.Name == selected));
+            ElapsedRelativeToBox.SelectedIndex = Math.Max(0, waveClock.Choices.FindIndex(x => x.Name == selected));
         }
         if (timerStarted)
         {
-            ElapsedRelativeToBox.IsVisible = waves.Count > 1;
+            ElapsedRelativeToBox.IsVisible = waveClock.HasWaves;
         }
     }
 
@@ -625,13 +596,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
 
     private void Timer_Tick(object? sender, EventArgs e)
     {
-        long unixElapsed = (RaceClock.Now.Ticks / TimeSpan.TicksPerMillisecond) - (startTime.Ticks / TimeSpan.TicksPerMillisecond);
-        if (waveTimes.TryGetValue(selectedWave, out (long seconds, int milliseconds) value))
-        {
-            unixElapsed -= value.seconds * 1000;
-            unixElapsed -= value.milliseconds;
-        }
-        ElapsedTime.Text = Constants.Timing.SecondsToTime(Math.Abs(unixElapsed / 1000));
+        ElapsedTime.Text = Constants.Timing.SecondsToTime(waveClock.Elapsed(RaceClock.Now, startTime, selectedWave));
     }
 
     /// <summary>
@@ -686,14 +651,15 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         fetchingRemoteStatus = true;
         try
         {
-            List<RemoteReaderStatus> rows = await FetchRemoteStatus(readers);
+            List<(string Name, ReaderStatus Status)> statuses = await RemoteHeartbeats.GetStatuses(readers, database.GetAllApi());
             // The remote download may have stopped while fetching.
             if (!RemoteStatusExpander.IsVisible)
             {
                 return;
             }
             RemoteStatusList.Children.Clear();
-            RemoteStatusList.Children.AddRange(rows);
+            DateTimeOffset now = DateTimeOffset.Now;
+            RemoteStatusList.Children.AddRange(statuses.Select(x => new RemoteReaderStatus(x.Name, x.Status, now)));
             remoteStatusReaders = readerKey;
         }
         catch (Exception ex)
@@ -713,43 +679,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         {
             row.UpdateSeen(now);
         }
-    }
-
-    /// <summary>Gets the latest heartbeats from each remote API with readers set up, one request per API.</summary>
-    private async Task<List<RemoteReaderStatus>> FetchRemoteStatus(List<RemoteReader> readers)
-    {
-        Dictionary<int, ApiObject> apis = database.GetAllApi().ToDictionary(a => a.Identifier);
-        List<RemoteReaderStatus> rows = [];
-        DateTimeOffset now = DateTimeOffset.Now;
-        foreach (IGrouping<int, RemoteReader> group in readers.GroupBy(r => r.ApiiDentifier))
-        {
-            if (!apis.TryGetValue(group.Key, out ApiObject? api))
-            {
-                continue;
-            }
-            Dictionary<string, ReaderHeartbeat>? beats = null;
-            try
-            {
-                GetHeartbeatsResponse response = await RemoteHandlers.GetHeartbeats(api);
-                beats = [];
-                foreach (ReaderHeartbeat beat in response.Heartbeats ?? [])
-                {
-                    beats[beat.ReaderName] = beat;
-                }
-            }
-            catch (ApiException ex)
-            {
-                Log.D("UI.MainPages.TimingPage", $"Unable to get heartbeats from {api.Nickname}: {ex.Message}");
-            }
-            foreach (RemoteReader reader in group)
-            {
-                ReaderStatus status = beats == null
-                    ? HeartbeatStatus.Unreachable(api.Nickname)
-                    : HeartbeatStatus.Describe(reader.Name, beats.GetValueOrDefault(reader.Name));
-                rows.Add(new RemoteReaderStatus(reader.Name, status, now));
-            }
-        }
-        return [.. rows.OrderBy(r => r.ReaderName, StringComparer.OrdinalIgnoreCase)];
     }
 
     public void NotifyTimingWorker()
@@ -794,7 +723,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsEnabled = true;
-        ElapsedRelativeToBox.IsVisible = waves.Count > 1;
+        ElapsedRelativeToBox.IsVisible = waveClock.HasWaves;
         StartTime.Text = startTimeValue;
         startTime = EventDates.Parse(theEvent!.Date).Add(timeOfDay.TimeOfDay);
         Log.D("UI.MainPages.TimingPage", $"Start time is {startTime:yyyy-MM-dd HH:mm:ss.fff}");
@@ -1049,7 +978,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         StartTime.Text = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsEnabled = true;
-        ElapsedRelativeToBox.IsVisible = waves.Count > 1;
+        ElapsedRelativeToBox.IsVisible = waveClock.HasWaves;
         // The clocks need to start as fast as possible, so they're all started at once, and the start is saved
         // without waiting on them. One that can't be reached takes a while to give up.
         List<Task> starting = [.. database.GetClocks().Where(clock => clock.Enabled).Select(StartClock)];
@@ -1181,59 +1110,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
-            Dictionary<string, List<ChipRead>> locationReadDict = [];
-            string[] headers =
-            [
-                "status",
-                "chip_number",
-                "seconds",
-                "milliseconds",
-                "time_seconds",
-                "time_milliseconds",
-                "antenna",
-                "reader",
-                "box",
-                "log_index",
-                "rssi",
-                "is_rewind",
-                "reader_time",
-                "start_time",
-                "read_bib",
-                "type"
-            ];
-            foreach (ChipRead read in chipReads)
-            {
-                if (!locationReadDict.TryGetValue(read.LocationName, out List<ChipRead>? locChipReads))
-                {
-                    locChipReads = [];
-                    locationReadDict[read.LocationName] = locChipReads;
-                }
-
-                locChipReads.Add(read);
-            }
-            if (locationReadDict.Keys.Count == 1)
-            {
-                List<object[]> data = [];
-                data.AddRange(chipReads.Select(read => (object[])[read.Status, read.ChipNumber, read.Seconds, read.Milliseconds, read.TimeSeconds, read.TimeMilliseconds, read.Antenna, read.Reader, read.Box, read.LogId, read.Rssi, read.IsRewind, read.ReaderTime, read.StartTime, read.ReadBib, read.Type]));
-                CsvExporter exporter = new();
-                exporter.SetData(headers, data);
-                exporter.ExportData(file.TryGetLocalPath()!);
-            }
-            // Multiple locations, save each individually.
-            else
-            {
-                HashSet<string> used = [];
-                foreach (string key in locationReadDict.Keys)
-                {
-                    List<object[]> data = [];
-                    data.AddRange(locationReadDict[key].Select(read => (object[])[read.Status, read.ChipNumber, read.Seconds, read.Milliseconds, read.TimeSeconds, read.TimeMilliseconds, read.Antenna, read.Reader, read.Box, read.LogId, read.Rssi, read.IsRewind, read.ReaderTime, read.StartTime, read.ReadBib, read.Type]));
-                    CsvExporter exporter = new();
-                    exporter.SetData(headers, data);
-                    string outFileName = LocationLogPath(file.TryGetLocalPath()!, key, used);
-                    Log.D("UI.MainPages.TimingPage", $"Saving file to: {outFileName}");
-                    exporter.ExportData(outFileName);
-                }
-            }
+            LogExporter.Save(chipReads, file.TryGetLocalPath()!);
             DialogBox.AsyncShow("File saved.");
         }
         catch (Exception)
@@ -1241,26 +1118,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             Log.D("UI.MainPages.TimingPage", "Error saving log.");
             DialogBox.AsyncShow("Unable to save the log.");
         }
-    }
-
-    /// <summary>
-    /// Where a location's chip reads are saved when a log has more than one location.
-    /// </summary>
-    /// <param name="chosenPath">The file picked in the save window.</param>
-    /// <param name="locationName">The location the reads are from.</param>
-    /// <param name="used">The names already given to this log's other locations. The one returned is added.</param>
-    /// <returns>A file in the same folder with the location's name added to the front of the file's name.</returns>
-    internal static string LocationLogPath(string chosenPath, string locationName, HashSet<string> used)
-    {
-        // A name can't start with a period, which would hide the file.
-        string name = FileSaveRegex().Replace(locationName.ToLowerInvariant(), "").TrimStart('.');
-        if (name.Length < 1) name = "location";
-        string location = name;
-        for (int i = 2; !used.Add(location); i++)
-        {
-            location = $"{name}-{i}";
-        }
-        return Path.Combine(Path.GetDirectoryName(chosenPath) ?? "", $"{location}-{Path.GetFileName(chosenPath)}");
     }
 
     private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -1524,38 +1381,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
     }
 
-    /// <summary>Downloads the list of people who don't want emails. Tests replace it.</summary>
-    internal static Func<ApiObject?, Task<bool>> UpdateBannedEmails { get; set; } = GlobalVars.UpdateBannedEmails;
-
-    /// <summary>
-    /// Finds the result to email each person, the last one they finished. People who did not finish, did not
-    /// start, or were removed from the event are left out.
-    /// </summary>
-    /// <param name="finishTimes">Every finish result in the event.</param>
-    /// <returns>One result for each person.</returns>
-    internal static List<TimeResult> GetEmailResults(List<TimeResult> finishTimes)
-    {
-        List<TimeResult> output = [.. finishTimes
-            .Where(x => Constants.Timing.TIMERESULT_DUMMYPERSON != x.EventSpecificId && !x.IsDnf() && !x.IsDns() && !x.Removed)
-            .GroupBy(x => x.EventSpecificId)
-            .Select(x => x.MaxBy(y => y.Occurrence)!)];
-        return output;
-    }
-
-    internal static string EmailsMessage(int sent, int failed)
-    {
-        string output = "There are no new emails to send.";
-        if (failed > 0)
-        {
-            output = $"{sent} sent, {failed} unable to be sent.";
-        }
-        else if (sent > 0)
-        {
-            output = "Emails sent.";
-        }
-        return output;
-    }
-
     private async void SendEmailsButton_Click(object? sender, RoutedEventArgs e)
     {
         try
@@ -1566,84 +1391,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
                 return;
             }
             SendEmailsButton.Content = "Sending...";
-            string message = await Task.Run(async () =>
-            {
-                int sent = 0;
-                int failed = 0;
-                HashSet<int> sentIDs = [];
-                List<int> idents = database.GetEmailAlerts(theEvent!.Identifier);
-                foreach (int esId in idents)
-                {
-                    sentIDs.Add(esId);
-                }
-                List<TimeResult> finishTimes = GetEmailResults(database.GetFinishTimes(theEvent.Identifier));
-                ApiObject api = database.GetApi(theEvent.ApiId)!;
-                Dictionary<string, Participant> participantDictionary = [];
-                foreach (Participant p in database.GetParticipants(theEvent.Identifier))
-                {
-                    participantDictionary[p.Identifier.ToString()] = p;
-                }
-
-                int distances = database.GetDistances(theEvent.Identifier).Count(d => Constants.Timing.DISTANCE_NO_LINKED_ID == d.LinkedDistance);
-                MailgunCredentials credentials = MailgunCredentials.GetCredentials(database);
-                if (!credentials.Valid())
-                {
-                    return "Emails not sent. Check the Mailgun settings.";
-                }
-                // Without the list we could send to people who have asked us not to.
-                if (!await UpdateBannedEmails(GlobalVars.BlockedListApi(api, database.GetAllApi())) && GlobalVars.BannedEmails.Count < 1)
-                {
-                    return "Emails not sent. Unable to get the list of people who have unsubscribed.";
-                }
-                // One client for every email, so they share a connection, closed when it's disposed at the end.
-                using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(30) };
-                string base64String = Convert.ToBase64String(Encoding.ASCII.GetBytes(
-                    $"{credentials.Username}:{credentials.ApiKey}"));
-                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(@"Basic", base64String);
-                foreach (TimeResult result in finishTimes)
-                {
-                    Participant? part = participantDictionary.GetValueOrDefault(result.ParticipantId);
-                    if (part == null || result.EventSpecificId == Constants.Timing.EVENTSPECIFIC_UNKNOWN) continue;
-                    if (part.Email.Length <= 0 || GlobalVars.BannedEmails.Contains(part.Email) ||
-                        sentIDs.Contains(result.EventSpecificId)) continue;
-                    using MultipartFormDataContent postData = new()
-                    {
-                        { new StringContent(credentials.From()), "from" },
-                        { new StringContent(part.Email), "to" },
-                        { new StringContent($"{theEvent.Year} {theEvent.Name}"), "subject" },
-                        { new StringContent(new HtmlCertificateEmailTemplate(
-                            theEvent,
-                            result,
-                            part.Email,
-                            distances == 1,
-                            api
-                        ).TransformText()), "html" }
-                    };
-                    try
-                    {
-                        // Wait for each email, and only count it as sent once Mailgun takes it, so one that
-                        // fails is sent again next time.
-                        using HttpResponseMessage response = await client.PostAsync($"https://api.mailgun.net/v3/{credentials.Domain}/messages", postData);
-                        if (!response.IsSuccessStatusCode)
-                        {
-                            Log.E("UI.MainPages.TimingPage", $"Error sending email: {(int)response.StatusCode} {response.ReasonPhrase}");
-                            failed++;
-                            continue;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.E("UI.MainPages.TimingPage", $"Error sending email: {ex.Message}");
-                        failed++;
-                        continue;
-                    }
-                    database.AddEmailAlert(theEvent.Identifier, result.EventSpecificId);
-                    sentIDs.Add(result.EventSpecificId);
-                    sent++;
-                }
-                Log.D("UI.MainPages.TimingPage", "Async operation to send emails finished.");
-                return EmailsMessage(sent, failed);
-            });
+            string message = await Task.Run(() => ResultEmails.Send(database, theEvent!));
             Log.D("UI.MainPages.TimingPage", "Changing button back and sending dialog box.");
             DialogBox.AsyncShow(message);
             SendEmailsButton.Content = "Send Emails";
@@ -1770,7 +1518,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             });
             if (file is null) return;
             string htmlPath = file.TryGetLocalPath()!;
-            await File.WriteAllTextAsync(htmlPath, ResultsHtml(database, theEvent!));
+            await File.WriteAllTextAsync(htmlPath, ResultsPage.Html(database, theEvent!));
             // Let every user on the computer open or replace the file.
             ProgramFolders.ShareFile(htmlPath);
             DialogBox.AsyncShow("File saved.");
@@ -1780,26 +1528,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             Log.D("UI.MainPages.TimingPage", "Error creating HTML.");
             DialogBox.AsyncShow("Unable to save the file.");
         }
-    }
-
-    /// <summary>The event's finish results as a standalone web page, as Create HTML saves it.</summary>
-    internal static string ResultsHtml(IdbInterface database, Event theEvent) =>
-        new HtmlResultsTemplate(theEvent, GetPageResults(theEvent, database.GetFinishTimes(theEvent.Identifier))).TransformText();
-
-    // People removed from the event aren't shown, and events with laps only show the last one of each person.
-    private static List<TimeResult> GetPageResults(Event theEvent, List<TimeResult> finishTimes)
-    {
-        List<TimeResult> output = [.. finishTimes.Where(x => !x.Removed)];
-        if (Constants.Timing.EVENT_TYPE_DISTANCE != theEvent.EventType)
-        {
-            // In a mixed event only the people in distances with laps are cut down to their last one.
-            output = [.. output.Where(x => Constants.Timing.EVENT_TYPE_DISTANCE == x.ScoringType),
-                .. output
-                .Where(x => Constants.Timing.EVENT_TYPE_DISTANCE != x.ScoringType)
-                .GroupBy(x => (x.EventSpecificId, x.UnknownId))
-                .Select(x => x.MaxBy(y => y.Occurrence)!)];
-        }
-        return output;
     }
 
     private void Export_Click(object? sender, RoutedEventArgs e)

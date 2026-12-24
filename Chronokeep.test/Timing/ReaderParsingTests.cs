@@ -3,7 +3,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepPortal;
 using Chronokeep.Test.Database;
-using Chronokeep.Timing.Interfaces;
+using Chronokeep.Timing.Readers;
 using System.Net.Sockets;
 using TimingConstants = Chronokeep.Constants.Timing;
 

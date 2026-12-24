@@ -16,12 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace Chronokeep.UI.MainPages
+using System.Text.Json.Serialization;
+
+namespace Chronokeep.Objects.ChronokeepAPI
 {
-    internal class TimeRelativeWave
+    /// <summary>The route of a distance, as a GPX file.</summary>
+    public class ApiCourse
     {
-        public string Name { get; set; } = "";
-        public int Wave { get; init; }
+        [JsonPropertyName("distance_name")]
+        public string DistanceName { get; init; } = "";
+        [JsonPropertyName("gpx")]
+        public string Gpx { get; init; } = "";
     }
 }
-

@@ -18,14 +18,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Text.Json.Serialization;
 
-namespace Chronokeep.Objects.ChronoKeepAPI
+namespace Chronokeep.Objects.ChronokeepAPI
 {
-    /// <summary>The route of a distance, as a GPX file.</summary>
-    public class ApiCourse
+    public class ApiEventYear
     {
-        [JsonPropertyName("distance_name")]
-        public string DistanceName { get; init; } = "";
-        [JsonPropertyName("gpx")]
-        public string Gpx { get; init; } = "";
+        [JsonPropertyName("year")]
+        public string Year { get; set; } = "";
+        [JsonPropertyName("date_time")]
+        public string DateTime { get; set; } = "";
+        [JsonPropertyName("live")]
+        public bool Live { get; set; }
+        [JsonPropertyName("days_allowed")]
+        public int DaysAllowed { get; set; } = 1;
+        [JsonPropertyName("ranking_type")]
+        public string RankingType { get; set; } = "gun";
     }
 }
+

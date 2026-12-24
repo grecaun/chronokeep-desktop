@@ -6,7 +6,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.Network;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
-using Chronokeep.UI.Util;
+using Chronokeep.UI.Parts;
 using static Chronokeep.Constants.ApiConstants;
 
 namespace Chronokeep.Test.UI

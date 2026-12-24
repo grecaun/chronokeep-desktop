@@ -36,7 +36,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Chronokeep.Objects.ChronokeepRemote;
 
-namespace Chronokeep.Timing.Interfaces
+namespace Chronokeep.Timing.Readers
 {
     public partial class ChronokeepInterface(IdbInterface database, int locationId, IMainWindow window) : ITimingSystemInterface
     {
@@ -61,7 +61,7 @@ namespace Chronokeep.Timing.Interfaces
             sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
             {
-                Log.D("Timing.Interfaces.ChronokeepInterface", "Attempting to get port from server.");
+                Log.D("Timing.Readers.ChronokeepInterface", "Attempting to get port from server.");
                 using UdpClient client = new(AddressFamily.InterNetwork);
                 byte[] msg = Encoding.Default.GetBytes(Constants.Network.CHRONOKEEP_ZCONF_CONNECT_MSG);
                 IPEndPoint endPoint = new(IPAddress.Parse(ipAddress), Constants.Network.CHRONOKEEP_ZCONF_PORT);
@@ -72,11 +72,11 @@ namespace Chronokeep.Timing.Interfaces
                 Match match = ZeroConf().Match(response);
                 if (match.Success)
                 {
-                    Log.D("Timing.Interfaces.ChronokeepInterface", $"Successfully received message from reader. Name is {match.Groups["PORTAL_NAME"].Value}. Id is {match.Groups["PORTAL_ID"].Value}. Port is {match.Groups["PORTAL_PORT"].Value}");
+                    Log.D("Timing.Readers.ChronokeepInterface", $"Successfully received message from reader. Name is {match.Groups["PORTAL_NAME"].Value}. Id is {match.Groups["PORTAL_ID"].Value}. Port is {match.Groups["PORTAL_PORT"].Value}");
                     readerName = match.Groups["PORTAL_NAME"].Value;
                     if (!int.TryParse(match.Groups["PORTAL_PORT"].Value, out int port))
                     {
-                        Log.E("Timing.Interfaces.ChronokeepInterface", "Error parsing port.");
+                        Log.E("Timing.Readers.ChronokeepInterface", "Error parsing port.");
                         sock.Close();
                         return null;
                     }
@@ -97,18 +97,18 @@ namespace Chronokeep.Timing.Interfaces
                 }
                 else
                 {
-                    Log.E("Timing.Interfaces.ChronokeepInterface", $"Unable to parse message from server. Unknown value. '{response}'");
+                    Log.E("Timing.Readers.ChronokeepInterface", $"Unable to parse message from server. Unknown value. '{response}'");
                     sock.Close();
                     return null;
                 }
             }
             catch
             {
-                Log.E("Timing.Interfaces.ChronokeepInterface", "Error connecting to reader.");
+                Log.E("Timing.Readers.ChronokeepInterface", "Error connecting to reader.");
                 sock.Close();
                 return null;
             }
-            Log.D("Timing.Interfaces.ChronokeepInterface", "Connected. Returning socket.");
+            Log.D("Timing.Readers.ChronokeepInterface", "Connected. Returning socket.");
             return output;
         }
 
@@ -116,7 +116,7 @@ namespace Chronokeep.Timing.Interfaces
 
         public void GetTime()
         {
-            Log.D("Timing.Interfaces.ChronokeepInterface", "Requesting time.");
+            Log.D("Timing.Readers.ChronokeepInterface", "Requesting time.");
             SendMessage(JsonSerializer.Serialize(new TimeGetRequest()));
         }
 
@@ -141,11 +141,11 @@ namespace Chronokeep.Timing.Interfaces
                     switch (res.Command)
                     {
                         case Response.KEEPALIVE:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent keepalive message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent keepalive message.");
                             SendMessage(JsonSerializer.Serialize(new KeepaliveAckRequest()));
                             break;
                         case Response.READERS:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent readers message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent readers message.");
                             try
                             {
                                 ReadersResponse readRes = JsonSerializer.Deserialize<ReadersResponse>(message)!;
@@ -182,7 +182,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing readers. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing readers. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -193,7 +193,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.READER_ANTENNAS:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent reader antennas message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent reader antennas message.");
                             try
                             {
                                 ReaderAntennasResponse antRes = JsonSerializer.Deserialize<ReaderAntennasResponse>(message)!;
@@ -209,7 +209,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing reader antennas. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing reader antennas. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -220,7 +220,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.ERROR:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent error message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent error message.");
                             try
                             {
                                 ErrorResponse err = JsonSerializer.Deserialize<ErrorResponse>(message)!;
@@ -229,7 +229,7 @@ namespace Chronokeep.Timing.Interfaces
                                     errorList = [];
                                     output[MessageType.ERROR] = errorList;
                                 }
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error sent to us is of type '{err.Value.Type}' and has message '{err.Value.Message}'.");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error sent to us is of type '{err.Value.Type}' and has message '{err.Value.Message}'.");
                                 window?.ShowNotificationDialog(readerName, readerIp, new RemoteNotification
                                 {
                                     Type = err.Value.Type,
@@ -240,7 +240,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Unable to process chip read. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Unable to process chip read. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -250,7 +250,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.SETTINGS:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent settings message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent settings message.");
                             try
                             {
                                 SettingsResponse settingsList = JsonSerializer.Deserialize<SettingsResponse>(message)!;
@@ -325,7 +325,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing settings. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing settings. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -335,7 +335,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.API_LIST:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent api list message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent api list message.");
                             try
                             {
                                 ApiListResponse apiList = JsonSerializer.Deserialize<ApiListResponse>(message)!;
@@ -354,7 +354,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing api list. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing api list. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -364,7 +364,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.SETTINGS_ALL:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent all settings message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent all settings message.");
                             try
                             {
                                 SettingsAllResponse allSettings = JsonSerializer.Deserialize<SettingsAllResponse>(message)!;
@@ -467,7 +467,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing all settings. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing all settings. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -477,7 +477,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.READS:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent reads message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent reads message.");
                             try
                             {
                                 ReadsResponse reads = JsonSerializer.Deserialize<ReadsResponse>(message)!;
@@ -513,7 +513,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Unable to process chip read. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Unable to process chip read. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -523,11 +523,11 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.SUCCESS:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent success message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent success message.");
                             output[MessageType.SUCCESS] = [];
                             break;
                         case Response.TIME:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent time message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent time message.");
                             try
                             {
                                 TimeResponse t = JsonSerializer.Deserialize<TimeResponse>(message)!;
@@ -543,7 +543,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Unable to process time message. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Unable to process time message. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -553,7 +553,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.READ_AUTO_UPLOAD:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent read auto upload message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent read auto upload message.");
                             try
                             {
                                 ReadAutoUploadResponse autoUploadResponse = JsonSerializer.Deserialize<ReadAutoUploadResponse>(message)!;
@@ -564,7 +564,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error auto upload message. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error auto upload message. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -574,7 +574,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         case Response.CONNECTION_SUCCESSFUL:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent connection successful message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent connection successful message.");
                             ConnectionSuccessfulResponse connectionResponse = JsonSerializer.Deserialize<ConnectionSuccessfulResponse>(message)!;
                             int readingCount = connectionResponse.Readers.Count(reader => reader.Reading);
                             if (!output.TryGetValue(MessageType.STATUS, out List<string>? statusList))
@@ -597,11 +597,11 @@ namespace Chronokeep.Timing.Interfaces
                             output[MessageType.CONNECTED] = [];
                             break;
                         case Response.DISCONNECT:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent disconnect message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent disconnect message.");
                             output[MessageType.DISCONNECT] = [];
                             break;
                         case Response.NOTIFICATION:
-                            Log.D("Timing.Interfaces.ChronokeepInterface", "Reader sent notification message.");
+                            Log.D("Timing.Readers.ChronokeepInterface", "Reader sent notification message.");
                             try
                             {
                                 NotificationResponse notRes = JsonSerializer.Deserialize<NotificationResponse>(message)!;
@@ -614,7 +614,7 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             catch (Exception e)
                             {
-                                Log.E("Timing.Interfaces.ChronokeepInterface", $"Error processing reader antennas. {e.Message}");
+                                Log.E("Timing.Readers.ChronokeepInterface", $"Error processing reader antennas. {e.Message}");
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
                                     errorList = [];
@@ -624,14 +624,14 @@ namespace Chronokeep.Timing.Interfaces
                             }
                             break;
                         default:
-                            Log.E("Timing.Interfaces.ChronokeepInterface", $"Unknown message received: {res.Command}");
+                            Log.E("Timing.Readers.ChronokeepInterface", $"Unknown message received: {res.Command}");
                             output[MessageType.UNKNOWN] = [];
                             break;
                     }
                 }
                 catch (Exception e)
                 {
-                    Log.E("Timing.Interfaces.ChronokeepInterface", $"Error deserializing json. {e.Message}");
+                    Log.E("Timing.Readers.ChronokeepInterface", $"Error deserializing json. {e.Message}");
                 }
                 m = Msg().Match(buffer.ToString());
             }
@@ -897,7 +897,7 @@ namespace Chronokeep.Timing.Interfaces
 
         private void SendMessage(string msg)
         {
-            Log.D("Timing.Interfaces.ChronokeepInterface", $"Sending message '{msg}'");
+            Log.D("Timing.Readers.ChronokeepInterface", $"Sending message '{msg}'");
             sock!.Send(Encoding.Default.GetBytes($"{msg}\n"));
         }
 

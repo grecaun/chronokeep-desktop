@@ -7,6 +7,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Export;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
+using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI

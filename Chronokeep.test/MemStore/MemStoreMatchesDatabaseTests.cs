@@ -3,7 +3,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Network.API;
 using Chronokeep.Network.Runsignup;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronoKeepAPI;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Objects.Runsignup;
 using Chronokeep.UI.MainPages;
 using System.Data.SQLite;

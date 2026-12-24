@@ -28,7 +28,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Chronokeep.Timing.Interfaces
+namespace Chronokeep.Timing.Readers
 {
     internal partial class IpicoInterface(IdbInterface database, int locationId, string type, IMainWindow window) : ITimingSystemInterface
     {
@@ -67,7 +67,7 @@ namespace Chronokeep.Timing.Interfaces
             {
                 try
                 {
-                    Log.D("Timing.Interfaces.IpicoInterface", $"Attempting to connect to {ipAddress}:{Constants.Readers.IPICO_CONTROL_PORT}");
+                    Log.D("Timing.Readers.IpicoInterface", $"Attempting to connect to {ipAddress}:{Constants.Readers.IPICO_CONTROL_PORT}");
                     IAsyncResult result = controlSocket.BeginConnect(ipAddress, Constants.Readers.IPICO_CONTROL_PORT, null, null);
                     result.AsyncWaitHandle.WaitOne(Constants.Readers.TIMEOUT, true);
                     if (controlSocket.Connected)
@@ -83,18 +83,18 @@ namespace Chronokeep.Timing.Interfaces
                 }
                 catch
                 {
-                    Log.D("Timing.Interfaces.IpicoInterface", "Unable to connect to control socket...");
+                    Log.D("Timing.Readers.IpicoInterface", "Unable to connect to control socket...");
                     controlSocket = null;
                 }
             }
             else
             {
-                Log.D("Timing.Interfaces.IpicoInterface", "IPICO Lite Reader found.");
+                Log.D("Timing.Readers.IpicoInterface", "IPICO Lite Reader found.");
                 controlSocket = null;
             }
             try
             {
-                Log.D("Timing.Interfaces.IpicoInterface", $"Attempting to connect to {ipAddress}:{Constants.Readers.IPICO_CONTROL_PORT}");
+                Log.D("Timing.Readers.IpicoInterface", $"Attempting to connect to {ipAddress}:{Constants.Readers.IPICO_CONTROL_PORT}");
                 IAsyncResult result = streamSocket.BeginConnect(ipAddress, Constants.Readers.IPICO_DEFAULT_PORT, null, null);
                 result.AsyncWaitHandle.WaitOne(Constants.Readers.TIMEOUT, true);
                 if (streamSocket.Connected)
@@ -110,7 +110,7 @@ namespace Chronokeep.Timing.Interfaces
             }
             catch
             {
-                Log.D("Timing.Interfaces.IpicoInterface", "Unable to connect to stream socket...");
+                Log.D("Timing.Readers.IpicoInterface", "Unable to connect to stream socket...");
                 streamSocket = null;
             }
             if ((controlSocket == null && type != Constants.Readers.SYSTEM_IPICO_LITE) || streamSocket == null)
@@ -122,7 +122,7 @@ namespace Chronokeep.Timing.Interfaces
 
         public Dictionary<MessageType, List<string>> ParseMessages(string inMessage, Socket? sock)
         {
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- parsing message.");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- parsing message.");
             Dictionary<MessageType, List<string>> output = [];
             if (sock == null)
             {
@@ -141,7 +141,7 @@ namespace Chronokeep.Timing.Interfaces
             }
 
             buff.Append(inMessage);
-            Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- new message is '{inMessage}' with a length of {inMessage.Length}");
+            Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- new message is '{inMessage}' with a length of {inMessage.Length}");
             Match m = Msg().Match(buff.ToString());
             HashSet<string> ignoredChips = [];
             foreach (BibChipAssociation ignore in database.GetBibChips(-1))
@@ -149,18 +149,18 @@ namespace Chronokeep.Timing.Interfaces
                 ignoredChips.Add(ignore.Chip);
             }
             List<ChipRead> chipReads = [];
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- matching all lines for messages");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- matching all lines for messages");
             int count = 1;
             while (m.Success)
             {
-                Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- message {count}");
+                Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- message {count}");
                 count++;
                 buff.Remove(m.Index, m.Length);
                 string message = m.Value;
                 // A line that can't be read doesn't take the ones around it, or the connection, down with it.
                 try
                 {
-                    Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- message is : {message}");
+                    Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- message is : {message}");
                     // a chipread is as follows: (note that milliseconds don't appear to be an actual millisecond but a hundredth of a second)
                     // aa[ReaderId{2}][TagID{12}(Starts with 058)][ICount?{2}][QCount{2}][Date{yyMMdd}][Time{HHmmss}][Milliseconds{2}(Hex)][Checksum{2}][FS|LS]
                     if (ChipRead().IsMatch(message))
@@ -169,7 +169,7 @@ namespace Chronokeep.Timing.Interfaces
                         string chip = message.Substring(4, 12).Trim();
                         if (!ignoredChips.Contains(chip))
                         {
-                            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- chipread found");
+                            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- chipread found");
                             DateTime time = DateTime.ParseExact(message.Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
                             int.TryParse(message.AsSpan(32, 2), NumberStyles.HexNumber, null, out int milliseconds);
                             milliseconds *= 10;
@@ -194,14 +194,14 @@ namespace Chronokeep.Timing.Interfaces
                     // date.Wed Nov 12 15:30:30 CST 2008
                     else if (Time().IsMatch(message))
                     {
-                        Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- It's a time message.");
+                        Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- It's a time message.");
                         string month = message.Substring(9, 3);
                         string day = message.Substring(13, 2).Trim();
                         int dayVal = int.Parse(day);
                         string time = message.Substring(16, 8);
                         string year = message.Substring(29, 4);
                         string dateStr = $"{dayVal:D2} {month} {year}  {time}";
-                        Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- date string is {dateStr}");
+                        Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- date string is {dateStr}");
                         output[MessageType.TIME] =
                         [
                             dateStr
@@ -210,11 +210,11 @@ namespace Chronokeep.Timing.Interfaces
                 }
                 catch (Exception e)
                 {
-                    Log.E("Timing.Interfaces.IpicoInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
+                    Log.E("Timing.Readers.IpicoInterface", $"Unable to read the message '{message.Trim()}'. {e.Message}");
                 }
                 m = Msg().Match(buff.ToString());
             }
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- messages parsed successfully adding chipreads");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- messages parsed successfully adding chipreads");
             if (chipReads.Count > 0)
             {
                 database.AddChipReads(chipReads);
@@ -245,7 +245,7 @@ namespace Chronokeep.Timing.Interfaces
 
         public void GetRewind()
         {
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- connecting to rewind socket");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- connecting to rewind socket");
             rewindSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
             {
@@ -261,11 +261,11 @@ namespace Chronokeep.Timing.Interfaces
             catch
             {
                 rewindSocket.Close();
-                Log.D("Timing.Interfaces.IpicoInterface", "Upable to connect to rewind socket...");
+                Log.D("Timing.Readers.IpicoInterface", "Upable to connect to rewind socket...");
                 rewindSocket = null;
                 return;
             }
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- looking for messages");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- looking for messages");
             byte[] recvd = new byte[4112];
             bool gotReads = false;
             try
@@ -275,14 +275,14 @@ namespace Chronokeep.Timing.Interfaces
                 while (numRecvd > 0)
                 {
                     string msg = Encoding.UTF8.GetString(recvd, 0, numRecvd);
-                    Log.D("Timing.Interfaces.IpicoInterface", $"IpicoInterface -- Rewind -- message :{msg}");
+                    Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- Rewind -- message :{msg}");
                     gotReads |= ParseMessages(msg, rewindSocket).ContainsKey(MessageType.CHIPREAD);
                     numRecvd = rewindSocket.Receive(recvd);
                 }
             }
             catch
             {
-                Log.E("Timing.Interfaces.IpicoInterface", "Something went wrong with the rewind.");
+                Log.E("Timing.Readers.IpicoInterface", "Something went wrong with the rewind.");
             }
             finally
             {
@@ -302,7 +302,7 @@ namespace Chronokeep.Timing.Interfaces
                     window.NotifyTimingWorker();
                 }
             }
-            Log.D("Timing.Interfaces.IpicoInterface", "IpicoInterface -- finished rewind");
+            Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- finished rewind");
         }
 
         public void Rewind(DateTime start, DateTime end, int reader = 1)
@@ -340,7 +340,7 @@ namespace Chronokeep.Timing.Interfaces
 
         private void SendMessage(string msg)
         {
-            Log.D("Timing.Interfaces.IpicoInterface", $"Sending message '{msg}'");
+            Log.D("Timing.Readers.IpicoInterface", $"Sending message '{msg}'");
             controlSocket?.Send(Encoding.ASCII.GetBytes($"{msg}\n"));
         }
 
