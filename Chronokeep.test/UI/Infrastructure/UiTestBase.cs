@@ -81,6 +81,8 @@ namespace Chronokeep.Test.UI.Infrastructure
         protected T Show<T>(T window) where T : Window
         {
             openWindows.Add(window);
+            // Tooltips are drawn inside the window here, so one that comes up when the computer is slow takes the next click.
+            ToolTip.SetServiceEnabled(window, false);
             window.Show();
             Pump();
             return window;

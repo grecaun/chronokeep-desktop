@@ -57,6 +57,7 @@ namespace Chronokeep.Network.Registration
         private readonly List<Socket> readList = [];
         // Each client has its own queue and thread for sending, so one that stops listening doesn't hold up the rest.
         private readonly Dictionary<Socket, BlockingCollection<string>> sendQueues = [];
+        private readonly Dictionary<Socket, Thread> senders = [];
         // Clients that couldn't be sent to, closed by the main loop.
         private readonly ConcurrentQueue<Socket> failedClients = [];
         private const int SendTimeout = 5000;
@@ -580,6 +581,7 @@ namespace Chronokeep.Network.Registration
             decoderDictionary[sock] = Encoding.UTF8.GetDecoder();
             sendQueues[sock] = queue;
             Thread sender = new(() => SendQueued(sock, queue)) { IsBackground = true, Name = "Registration sender" };
+            senders[sock] = sender;
             sender.Start();
         }
 
@@ -588,6 +590,7 @@ namespace Chronokeep.Network.Registration
             clients.Remove(sock);
             bufferDictionary.Remove(sock);
             decoderDictionary.Remove(sock);
+            senders.Remove(sock);
             if (sendQueues.Remove(sock, out BlockingCollection<string>? queue))
             {
                 queue.CompleteAdding();
@@ -642,9 +645,10 @@ namespace Chronokeep.Network.Registration
         {
             if (!sendQueues.TryGetValue(sock, out BlockingCollection<string>? queue)) return;
             queue.CompleteAdding();
-            for (int i = 0; i < 50 && !queue.IsCompleted; i++)
+            // An empty queue isn't enough, since the last message is taken out of it before it's sent.
+            if (senders.TryGetValue(sock, out Thread? sender))
             {
-                Thread.Sleep(10);
+                sender.Join(500);
             }
         }
 

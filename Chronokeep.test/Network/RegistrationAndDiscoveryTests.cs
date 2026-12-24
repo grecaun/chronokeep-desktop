@@ -524,6 +524,39 @@ namespace Chronokeep.Test.Network
             Assert.True(thread.Join(8000));
             Assert.False(worker.IsRunning());
         }
+
+        [Fact]
+        public async Task Stopping_WaitsForTheLastMessageToBeSent()
+        {
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            using TcpClient app = new();
+            app.Connect((IPEndPoint)listener.LocalEndpoint);
+            using Socket sock = listener.AcceptSocket();
+            // Too big to go out until the app reads some of it.
+            string message = new('x', 8_000_000);
+            // One that isn't running, so nothing else is using its lists.
+            RegistrationWorker idle = new(Db, FakeMainWindow.Create(out _), IPAddress.Loopback, port);
+            Private(idle, "AddClient", sock);
+            Private(idle, "SendMessage", sock, message);
+            // It's been taken out of the queue once some of it arrives.
+            Assert.True(WaitFor(() => app.Available > 0));
+
+            Task<string> received = Task.Run(async () =>
+            {
+                await Task.Delay(50);
+                using StreamReader reader = new(app.GetStream(), Encoding.UTF8);
+                return await reader.ReadToEndAsync();
+            }, TestContext.Current.CancellationToken);
+            Private(idle, "FinishSending", sock);
+            sock.Close();
+
+            Assert.Equal(message.Length + 1, (await received).Length);
+        }
+
+        private static void Private(RegistrationWorker worker, string method, params object[] arguments)
+            => typeof(RegistrationWorker).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(worker, arguments);
     }
 
     /// <summary>Discovery replies, listening on 127.0.0.1 instead of the multicast group.</summary>

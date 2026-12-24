@@ -303,6 +303,8 @@ namespace Chronokeep.Test.Timing
             StartWorker();
             TimingWorker.Notify();
             Assert.True(WaitFor(() => LapsFor("1").Count == 1 && LapsFor("1")[0].Place == 1), "The first lap wasn't scored.");
+            // Results with new places are marked to be uploaded after they're saved, which would undo marking them below.
+            Assert.True(WaitFor(() => CallCount("NetworkUpdateResults") > 0), "The first pass never finished.");
             List<TimeResult> all = Results();
             all.ForEach(r => r.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
             Db.SetUploadedTimingResults(all);

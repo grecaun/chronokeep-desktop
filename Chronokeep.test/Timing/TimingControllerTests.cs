@@ -18,7 +18,20 @@ namespace Chronokeep.Test.Timing
         public FakeUltra(int port = 0)
         {
             listener = new(IPAddress.Loopback, port);
-            listener.Start();
+            // Tests running at the same time in another copy of the program use the same port when it has to be a certain one.
+            DateTime giveUp = DateTime.UtcNow.AddSeconds(30);
+            while (true)
+            {
+                try
+                {
+                    listener.Start();
+                    break;
+                }
+                catch (SocketException e) when (port != 0 && e.SocketErrorCode == SocketError.AddressAlreadyInUse && DateTime.UtcNow < giveUp)
+                {
+                    Thread.Sleep(50);
+                }
+            }
             accept = listener.AcceptTcpClientAsync();
         }
 
