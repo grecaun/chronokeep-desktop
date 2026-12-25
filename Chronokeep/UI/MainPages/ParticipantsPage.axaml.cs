@@ -344,7 +344,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 ScoreAgain(downloadEvent, rescore);
                 // The registration app needs any new distances and people.
                 mWindow.UpdateRegistrationDistances();
-                ApiStatus.Text = $"{newPersons.Count} participants downloaded";
+                ApiStatus.Text = DownloadedText(newPersons.Count);
                 ApiStatus.IsVisible = true;
             }
             catch (ApiException ex)
@@ -968,6 +968,8 @@ public partial class ParticipantsPage : UserControl, IMainPage
         mWindow.NotifyTimingWorker();
     }
 
+    private static string DownloadedText(int count) => $"{count} {(1 == count ? "participant" : "participants")} downloaded";
+
     private bool downloadingRunsignup;
 
     /// <summary>
@@ -991,7 +993,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
                     if (downloadingRunsignup) RunsignupDownload.Content = step;
                 }));
             ScoreAgain(downloadEvent, await Task.Run(() => Rescore.PeopleChanged(downloadEvent, database, before)));
-            RunsignupStatus.Text = $"{summary.Downloaded} participants downloaded";
+            RunsignupStatus.Text = DownloadedText(summary.Downloaded);
             ToolTip.SetTip(RunsignupStatus, summary.Describe());
             RunsignupStatus.IsVisible = true;
         }

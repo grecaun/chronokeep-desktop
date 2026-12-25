@@ -29,6 +29,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Maps;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using MapControl;
 using System;
@@ -74,6 +75,7 @@ public partial class CourseWindow : ChronokeepWindow
     private readonly CourseRoute route;
     // Whether the distance is how long a lap is. With a loop, that's one time through it.
     private readonly bool laps;
+    private readonly int scoringType;
     private readonly MapTileLayer shading;
     private readonly Elevation elevation;
     private readonly CoursePictures pictures;
@@ -157,7 +159,8 @@ public partial class CourseWindow : ChronokeepWindow
         this.database = database;
         this.distance = distance;
         this.saveDistances = saveDistances;
-        laps = Constants.Timing.EVENT_TYPE_TIME == database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance);
+        scoringType = database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance) ?? Constants.Timing.EVENT_TYPE_DISTANCE;
+        laps = Constants.Timing.EVENT_TYPE_TIME == scoringType;
         route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit), laps);
         elevation = new Elevation(data);
         pictures = new CoursePictures(data);
@@ -581,6 +584,7 @@ public partial class CourseWindow : ChronokeepWindow
             }
         }
         List<ElevationProfile.Part> parts = heights.Run(loops);
+        Dictionary<int, int> loopEnds = LoopEnds();
         List<(string, double)> marks = [];
         foreach (CoursePin pin in route.Pins.Pins)
         {
@@ -596,7 +600,9 @@ public partial class CourseWindow : ChronokeepWindow
             }
             for (int time = 1; time <= times; time++)
             {
-                marks.Add((1 < times ? $"{SegmentName(pin.Segment)} {time}" : SegmentName(pin.Segment), ElevationProfile.RunAt(parts, along, time)));
+                string name = SegmentName(pin.Segment);
+                marks.Add((1 < times ? CourseLayout.NameOf(name, pin.Segment, time, loopEnds.GetValueOrDefault(pin.Segment.Identifier), distance, scoringType) : name,
+                    ElevationProfile.RunAt(parts, along, time)));
             }
         }
         double from = 0, to = heights.LengthMeters;
@@ -613,6 +619,18 @@ public partial class CourseWindow : ChronokeepWindow
             ClimbNote.Text += "\nClimb is with every loop";
         }
         Chart.Show(heights, parts, showing, showing ? marks : [], (part, along) => DescribeSpot(part, along, null == part.Around ? 0 : lengths[part.Around]));
+    }
+
+    // The crossing each loop finishes on the last time through, by the loop's identifier.
+    private Dictionary<int, int> LoopEnds()
+    {
+        Dictionary<int, int> output = [];
+        if (database.GetEvent(distance.EventIdentifier) is not Event theEvent) return output;
+        foreach (Segment segment in CourseLayout.Course(theEvent, route.Pins.Pins.Select(x => x.Segment), [distance]).Values.SelectMany(x => x).Where(x => x.IsLoop))
+        {
+            output[segment.Identifier] = segment.LoopEnd;
+        }
+        return output;
     }
 
     // A height in feet, or meters if that's what the distance is in.

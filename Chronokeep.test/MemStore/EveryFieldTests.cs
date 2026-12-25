@@ -100,11 +100,11 @@ namespace Chronokeep.Test.MemStore
             aid.Identifier = Store.AddTimingLocation(aid);
             Segment s = new(e.Identifier, d.Identifier, aid.Identifier, 1, 1, 1, 1, "A", "", "");
             if (update) s.Identifier = Store.AddSegment(s);
-            SetEverything(s, "Identifier", "EventId", "DistanceId", "LocationId", "Type", "ParentId", "LoopNumber", "SortDistance");
+            SetEverything(s, "Identifier", "EventId", "DistanceId", "LocationId", "Type", "ParentId", "LoopNumber", "LoopEnd", "SortDistance");
             s.DistanceId = other.Identifier;
             s.Type = Constants.Timing.SEGMENT_TYPE_LOOP;
             if (update) Store.UpdateSegment(s); else s.Identifier = Store.AddSegment(s);
-            AssertSaved(s, x => x.GetSegments(e.Identifier).Find(y => y.Identifier == s.Identifier), "SortDistance", "LoopNumber");
+            AssertSaved(s, x => x.GetSegments(e.Identifier).Find(y => y.Identifier == s.Identifier), "SortDistance", "LoopNumber", "LoopEnd");
         }
 
         [Theory]

@@ -95,6 +95,8 @@ namespace Chronokeep.Objects
         public bool IsSubSegment => ParentId != Constants.Timing.SEGMENT_NO_PARENT;
         /// <summary>Which time through its loop a segment made for scoring stands for. 0 when it isn't in a loop.</summary>
         public int LoopNumber { get; set; }
+        /// <summary>The crossing its loop finishes on the last time through, for a segment made for scoring. 0 when it isn't in a loop.</summary>
+        public int LoopEnd { get; set; }
 
         /// <summary>How many meters are in one of the segment's unit. A segment without a unit is in miles.</summary>
         public double UnitMeters => Constants.Distances.Meters(DistanceUnit) is > 0 and var meters ? meters : Constants.Distances.Meters(Constants.Distances.MILES);

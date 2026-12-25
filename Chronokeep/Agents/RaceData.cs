@@ -176,7 +176,7 @@ namespace Chronokeep.Agents
             output = [.. CourseLayout.Course(Event, Segments.Where(s => s.DistanceId == main.Identifier), Distances.Values)
                 .GetValueOrDefault(main.Identifier, [])
                 .Where(s => s.LocationId != Constants.Timing.LOCATION_FINISH || s.Occurrence < main.FinishOccurrence)
-                .Select(s => new Point(s.LoopNumber > 0 ? $"{s.Name} {s.LoopNumber}" : s.Name, s.LocationId, s.Occurrence, s.Identifier, s.LoopNumber, ToMeters(s.CumulativeDistance, s.DistanceUnit)))
+                .Select(s => new Point(CourseLayout.NameOf(s.Name, s, s.LoopNumber, s.LoopEnd, main, ScoringOf(main)), s.LocationId, s.Occurrence, s.Identifier, s.LoopNumber, ToMeters(s.CumulativeDistance, s.DistanceUnit)))
                 .OrderBy(p => p.Meters ?? 0)];
             output.Add(new("Finish", Constants.Timing.LOCATION_FINISH, main.FinishOccurrence, Constants.Timing.SEGMENT_FINISH, 0, LengthOf(main)));
             courses[main.Identifier] = output;

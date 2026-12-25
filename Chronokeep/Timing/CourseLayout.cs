@@ -496,10 +496,10 @@ namespace Chronokeep.Timing
                         {
                             continue;
                         }
-                        output.Add(Copy(sub, run.Before[location] + ((time - 1) * run.Each[location]) + position, time,
+                        output.Add(Copy(sub, run, run.Before[location] + ((time - 1) * run.Each[location]) + position, time,
                             loop.SegmentDistance > 0 ? start + sub.CumulativeDistance : 0, loop.DistanceUnit));
                     }
-                    output.Add(Copy(loop, run.Last(loop.LocationId) - ((run.Times - time) * run.Each[loop.LocationId]), time,
+                    output.Add(Copy(loop, run, run.Last(loop.LocationId) - ((run.Times - time) * run.Each[loop.LocationId]), time,
                         loop.SegmentDistance > 0 ? start + loop.SegmentDistance : 0, loop.DistanceUnit));
                 }
             }
@@ -524,11 +524,34 @@ namespace Chronokeep.Timing
         public static int StartReader(Event theEvent, Distance? distance) =>
             theEvent.CommonStartFinish ? Constants.Timing.LOCATION_FINISH : distance?.StartLocation ?? Constants.Timing.LOCATION_START;
 
-        private static Segment Copy(Segment seg, int crossing, int time, double cumulative, int unit)
+        /// <summary>
+        /// A segment's name with the time through its loop it's from, like "Aid 2". Results and everything that lists a course's
+        /// points use this, so their names match. When a loop is run twice and ends at the distance's finish, the second time is
+        /// the finish, so the first time is just the loop's name.
+        /// </summary>
+        /// <param name="name">What the segment is called without a number.</param>
+        /// <param name="time">Which time through the loop it is. 0 when it isn't in one.</param>
+        /// <param name="loopEnd">The crossing the loop finishes on the last time through.</param>
+        /// <param name="distance">The distance the segments are from.</param>
+        /// <param name="scoringType">How the distance is scored.</param>
+        public static string NameOf(string name, Segment segment, int time, int loopEnd, Distance? distance, int scoringType)
+        {
+            if (time < 1) return name;
+            bool onlyOnce = segment is { IsLoop: true, LoopCount: 2, LocationId: Constants.Timing.LOCATION_FINISH }
+                && 1 == time
+                && Constants.Timing.EVENT_TYPE_DISTANCE == scoringType
+                && distance?.FinishOccurrence == loopEnd;
+            // Without a number, one of these couldn't be told apart from the finish.
+            bool needsNumber = string.IsNullOrWhiteSpace(name) || name.Trim().Equals("Finish", StringComparison.OrdinalIgnoreCase);
+            return onlyOnce && !needsNumber ? name.Trim() : $"{name.Trim()} {time}";
+        }
+
+        private static Segment Copy(Segment seg, LoopRun run, int crossing, int time, double cumulative, int unit)
         {
             Segment copy = seg.Clone();
             copy.Occurrence = crossing;
             copy.LoopNumber = time;
+            copy.LoopEnd = run.Last(run.Loop.LocationId);
             copy.CumulativeDistance = cumulative;
             if (cumulative > 0)
             {

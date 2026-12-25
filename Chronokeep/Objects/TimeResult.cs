@@ -474,7 +474,10 @@ namespace Chronokeep.Objects
                     // Points inside a loop are named for the time through the loop they're from.
                     if (Loop > 0 && Constants.Timing.SEGMENT_FINISH != SegmentId && Constants.Timing.SEGMENT_START != SegmentId)
                     {
-                        name = $"{name.Trim()} {Loop}";
+                        name = segments.TryGetValue(SegmentId, out Segment? looped)
+                            ? CourseLayout.NameOf(name, looped, Loop, Occurrence + ((looped.LoopCount - Loop) * looped.Occurrence),
+                                distances.GetValueOrDefault(LinkedDistanceName.Length > 0 ? LinkedDistanceName : RealDistanceName), ScoringType)
+                            : $"{name.Trim()} {Loop}";
                     }
                     break;
                 }

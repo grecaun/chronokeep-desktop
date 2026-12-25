@@ -205,6 +205,7 @@ namespace Chronokeep.Test.UI
 
             await page.DownloadFromRunsignup();
 
+            Assert.Equal("1 participant downloaded", Find<TextBlock>(page, "RunsignupStatus").Text);
             Assert.Equal([false], onUiThread);
             Assert.Single(Db.GetParticipants(theEvent.Identifier));
         }

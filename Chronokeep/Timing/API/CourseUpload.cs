@@ -92,13 +92,17 @@ namespace Chronokeep.Timing.API
                 {
                     if (!locations.TryGetValue(seg.LocationId, out string? location)) continue;
                     if (!byId.TryGetValue(seg.DistanceId, out Distance? distance)) continue;
+                    int scoringType = theEvent.ScoringType(distance);
+                    // The last time through a loop that ends at the distance's finish is the finish, which is added below.
+                    if (Constants.Timing.EVENT_TYPE_DISTANCE == scoringType && seg is { IsLoop: true, LocationId: Constants.Timing.LOCATION_FINISH }
+                        && seg.LoopNumber == seg.LoopCount && seg.LoopEnd == distance.FinishOccurrence) continue;
                     // The website needs a name.
                     string name = seg.Name.Trim().Length > 0 ? seg.Name : location;
                     output.Segments.Add(new ApiSegment
                     {
                         Location = location,
                         DistanceName = distance.Name.Trim(),
-                        Name = seg.LoopNumber > 0 ? $"{name} {seg.LoopNumber}" : name,
+                        Name = CourseLayout.NameOf(name, seg, seg.LoopNumber, seg.LoopEnd, distance, scoringType),
                         DistanceValue = seg.CumulativeDistance,
                         DistanceUnit = DistanceUnits.GetValueOrDefault(seg.DistanceUnit, "mi"),
                         Gps = seg.Gps,

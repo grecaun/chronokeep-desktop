@@ -1119,5 +1119,24 @@ namespace Chronokeep.Test.UI
             window.FindControl<ToggleSwitch>("SegmentsToggle")!.IsChecked = false;
             Assert.Empty(Chart(window).Marks);
         }
+
+        [AvaloniaFact]
+        public async Task The_chart_names_a_loop_run_twice_to_the_finish_like_results_do()
+        {
+            (Event e, Distance d) = SeedEvent();
+            d.FinishOccurrence = 2;
+            Segment loop = new(e.Identifier, d.Identifier, Constants.Timing.LOCATION_FINISH, 1, 0, 0, Constants.Distances.MILES, "Half", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            CourseWindow window = Show(new CourseWindow(Db, d, service.Data(), [loop]));
+            foreach (int x in new[] { 0, 1000, 0 })
+            {
+                await window.AddPoint(CourseRouteTests.At(x, 1000), false);
+            }
+
+            Assert.Equal(["Half", "Half 2"], Chart(window).Marks.Select(x => x.Name));
+        }
     }
 }
