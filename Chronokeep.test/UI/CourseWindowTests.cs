@@ -276,6 +276,32 @@ namespace Chronokeep.Test.UI
             Assert.True(File.Exists(opened.LocalPath));
         }
 
+        [AvaloniaTheory]
+        [InlineData("HelpButton")]
+        [InlineData("ImportButton")]
+        [InlineData("ExportButton")]
+        [InlineData("UndoButton")]
+        [InlineData("ClearButton")]
+        [InlineData("NewCourseButton")]
+        public void Tooltips_at_the_bottom_dont_cover_their_buttons(string name)
+        {
+            CourseWindow window = OpenCourse(SeedEvent().Distance);
+            Button button = window.FindControl<Button>(name)!;
+            button.IsVisible = true;
+            window.UpdateLayout();
+            window.MouseMove(button.TranslatePoint(new Avalonia.Point(17, 17), window)!.Value);
+
+            ToolTip.SetIsOpen(button, true);
+            Pump();
+
+            // Tooltips are drawn inside the window here, so the window's bottom edge is like the bottom of the screen.
+            ToolTip tip = Assert.Single(window.GetVisualDescendants().OfType<ToolTip>());
+            Avalonia.Rect shown = new(tip.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value, tip.Bounds.Size);
+            Avalonia.Rect covered = new(button.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value, button.Bounds.Size);
+            Assert.True(shown.Width > 0 && shown.Height > 0);
+            Assert.False(shown.Intersects(covered), $"The tooltip at {shown} covers the button at {covered}.");
+        }
+
         [AvaloniaFact]
         public async Task Importing_fills_an_empty_course_and_asks_before_replacing_one()
         {
