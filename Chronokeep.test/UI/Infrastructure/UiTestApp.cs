@@ -26,6 +26,7 @@ namespace Chronokeep.Test.UI.Infrastructure
         public override void Initialize()
         {
             RequestedThemeVariant = ThemeVariant.Light;
+            Chronokeep.UI.Util.Tooltips.SetUp();
             Styles.Add(new Fluent2Theme { DensityStyle = DensityStyle.Compact });
             Styles.Add(new StyleInclude(BaseUri) { Source = new Uri("avares://Chronokeep/Styles.axaml") });
             Resources.MergedDictionaries.Add(new ResourceInclude(BaseUri)

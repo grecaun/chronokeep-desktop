@@ -50,11 +50,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
-        <!-- Below the pointer, a tooltip covers its button at the bottom of the screen and takes the click. -->
-        <Style Selector="StackPanel.bottomButtons > Button">
-            <Setter Property="ToolTip.Placement" Value="Top"/>
-            <Setter Property="ToolTip.VerticalOffset" Value="-5"/>
-        </Style>
         <Style Selector="HyperlinkButton.credit">
             <Setter Property="Padding" Value="3,0"/>
             <Setter Property="MinHeight" Value="0"/>
@@ -182,7 +177,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <courses:ElevationChart Grid.Column="1" x:Name="Chart"/>
         </Grid>
         <DockPanel Grid.Row="3" Margin="10,8">
-            <StackPanel Classes="bottomButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
                 <Button Name="HelpButton"
                         Height="35"
                         Width="35"
