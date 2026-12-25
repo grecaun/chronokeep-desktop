@@ -74,6 +74,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			<Setter Property="Minimum" Value="5"/>
 			<Setter Property="Maximum" Value="60"/>
         </Style>
+        <!-- Below the pointer, a tooltip covers what's under it and takes the click, so these show beside their controls. -->
+        <Style Selector="StackPanel.options > :is(Control)">
+            <Setter Property="ToolTip.Placement" Value="Left"/>
+            <Setter Property="ToolTip.VerticalOffset" Value="0"/>
+        </Style>
+        <Style Selector="TextBox.settings">
+            <Setter Property="ToolTip.Placement" Value="Right"/>
+            <Setter Property="ToolTip.VerticalOffset" Value="0"/>
+        </Style>
         <Style Selector="StackPanel.toggle">
 			<Setter Property="Margin" Value="10,0,10,5"/>
 			<Setter Property="HorizontalAlignment" Value="Left"/>
@@ -349,7 +358,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </DockPanel>
                 </StackPanel>
             </ScrollViewer>
-            <StackPanel Grid.Column="1">
+            <StackPanel Grid.Column="1" Classes="options">
                 <StackPanel Orientation="Horizontal"
                             Classes="toggle">
                     <ToggleSwitch Name="UpdatePage"/>

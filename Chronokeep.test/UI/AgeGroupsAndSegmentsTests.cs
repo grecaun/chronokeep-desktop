@@ -200,6 +200,30 @@ namespace Chronokeep.Test.UI
         private static List<LoopSegmentPart> LoopRows(SegmentsPage page) =>
             [.. (Find<ItemsControl>(page, "SegmentsBox").ItemsSource ?? Array.Empty<object>()).OfType<LoopSegmentPart>()];
 
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Tooltips_dont_cover_the_distances_buttons(bool atBottom)
+        {
+            SeedEvent();
+            SegmentsPage page = OpenSegments();
+            Button[] buttons = [.. new[] { "AddButton", "AddLoopButton", "ClearButton", "CourseButton" }.Select(x => Find<Button>(Holder(page), x))];
+            if (atBottom)
+            {
+                // Moves the page down until the buttons are just above the window's bottom edge.
+                double down = TopLevel.GetTopLevel(page)!.ClientSize.Height - AreaOf(buttons[0]).Bottom - 5;
+                page.Margin = new Thickness(0, down, 0, -down);
+                Pump();
+            }
+
+            foreach (Button button in buttons)
+            {
+                Rect shown = AreaOfTip(button);
+                Assert.All(buttons, x => Assert.False(shown.Intersects(AreaOf(x)),
+                    $"The tooltip for {button.Name} at {shown} covers {x.Name} at {AreaOf(x)}."));
+            }
+        }
+
         [AvaloniaFact]
         public void A_loop_and_a_point_in_it_are_saved_together()
         {

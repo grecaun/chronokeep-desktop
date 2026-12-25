@@ -73,7 +73,16 @@ namespace Chronokeep
                 Globals.ErrorLogPath = Path.Combine(logDirPath, $"{DateTime.Now:yyyyMMdd}_error_log.txt");
             }
             AvaloniaXamlLoader.Load(this);
+            WaitForEveryTooltip();
         }
+
+        /// <summary>
+        /// Has every tooltip wait before it shows. Otherwise one shows right away when the mouse comes straight from a
+        /// control whose tooltip was open.
+        /// </summary>
+        /// <returns>Stops this for tooltips added later when disposed.</returns>
+        internal static IDisposable WaitForEveryTooltip() =>
+            ToolTip.TipProperty.Changed.AddClassHandler<Control>((control, _) => ToolTip.SetBetweenShowDelay(control, -1));
 
         public override void OnFrameworkInitializationCompleted()
         {

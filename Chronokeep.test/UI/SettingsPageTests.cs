@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
@@ -312,6 +314,44 @@ namespace Chronokeep.Test.UI
             Assert.EndsWith("agents.html", Assert.Single(OpenedPages).AbsolutePath);
             Click(Find<Button>(window, "DoneButton"));
             Assert.False(window.IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void Tooltips_dont_cover_what_can_be_clicked()
+        {
+            Db.SetAppSetting(AI_AGENTS, SETTING_TRUE);
+            SettingsPage page = Open();
+            Control[] options = [(Control)Find<ToggleSwitch>(page, "AiAgents").Parent!, Find<Button>(page, "AgentSetup"),
+                Find<Button>(page, "SaveToFile"), Find<Button>(page, "LoadFromFile")];
+            Control[] addresses = [Find<TextBox>(page, "MapDataBox"), Find<TextBox>(page, "MapShadingBox")];
+
+            foreach (Control[] group in new[] { options, addresses })
+            {
+                foreach (Control control in group)
+                {
+                    Rect shown = AreaOfTip(control);
+                    Assert.All(group, x => Assert.False(shown.Intersects(AreaOf(x)),
+                        $"The tooltip for {control.Name ?? "AiAgents"} at {shown} covers {x.Name} at {AreaOf(x)}."));
+                }
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task Tooltips_wait_when_the_mouse_comes_from_another_one()
+        {
+            using IDisposable waiting = App.WaitForEveryTooltip();
+            SettingsPage page = Open();
+            TopLevel window = TopLevel.GetTopLevel(page)!;
+            ToolTip.SetServiceEnabled(window, true);
+            Button first = Find<Button>(page, "SaveToFile"), next = Find<Button>(page, "LoadFromFile");
+
+            window.MouseMove(AreaOf(first).Center);
+            Assert.False(ToolTip.GetIsOpen(first));
+            await WaitUntil(() => ToolTip.GetIsOpen(first), because: "the first tooltip");
+
+            window.MouseMove(AreaOf(next).Center);
+            Assert.False(ToolTip.GetIsOpen(next));
+            await WaitUntil(() => ToolTip.GetIsOpen(next), because: "the next tooltip");
         }
     }
 }

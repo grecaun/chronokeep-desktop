@@ -143,6 +143,28 @@ namespace Chronokeep.Test.UI.Infrastructure
             Pump();
         }
 
+        /// <summary>Where a control is in its window.</summary>
+        protected static Rect AreaOf(Control control) =>
+            new(control.TranslatePoint(default, TopLevel.GetTopLevel(control)!)!.Value, control.Bounds.Size);
+
+        /// <summary>
+        /// Opens a control's tooltip with the mouse on the middle of it, and gives where the tooltip shows. Tooltips are drawn
+        /// inside the window here, so the window's edges are like the edges of the screen.
+        /// </summary>
+        protected static Rect AreaOfTip(Control control)
+        {
+            TopLevel top = TopLevel.GetTopLevel(control)!;
+            top.MouseMove(AreaOf(control).Center);
+            ToolTip.SetIsOpen(control, true);
+            Pump();
+            Rect output = AreaOf(Assert.Single(top.GetVisualDescendants().OfType<ToolTip>()));
+            ToolTip.SetIsOpen(control, false);
+            Pump();
+            Assert.True(output.Width > 0 && output.Height > 0);
+            Assert.True(new Rect(top.ClientSize).Contains(output), $"The tooltip for {control.Name} at {output} goes off the {top.ClientSize} window.");
+            return output;
+        }
+
         /// <summary>Double-clicks the middle of a control with the headless mouse, as a user would.</summary>
         protected static void DoubleClick(Control target)
         {

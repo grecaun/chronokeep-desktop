@@ -289,17 +289,9 @@ namespace Chronokeep.Test.UI
             Button button = window.FindControl<Button>(name)!;
             button.IsVisible = true;
             window.UpdateLayout();
-            window.MouseMove(button.TranslatePoint(new Avalonia.Point(17, 17), window)!.Value);
 
-            ToolTip.SetIsOpen(button, true);
-            Pump();
-
-            // Tooltips are drawn inside the window here, so the window's bottom edge is like the bottom of the screen.
-            ToolTip tip = Assert.Single(window.GetVisualDescendants().OfType<ToolTip>());
-            Avalonia.Rect shown = new(tip.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value, tip.Bounds.Size);
-            Avalonia.Rect covered = new(button.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value, button.Bounds.Size);
-            Assert.True(shown.Width > 0 && shown.Height > 0);
-            Assert.False(shown.Intersects(covered), $"The tooltip at {shown} covers the button at {covered}.");
+            Rect shown = AreaOfTip(button);
+            Assert.False(shown.Intersects(AreaOf(button)), $"The tooltip at {shown} covers the button at {AreaOf(button)}.");
         }
 
         [AvaloniaFact]
