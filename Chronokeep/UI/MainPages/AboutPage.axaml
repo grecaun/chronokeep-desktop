@@ -92,189 +92,190 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorDark1}"/>
         </Style>
     </UserControl.Styles>
-    <StackPanel Margin="10,10,10,10">
-        <TextBlock
-            Margin="0,0,0,14"
-            FontSize="24"
-            FontWeight="Medium"
-            Text="About"
-            />
-        <TextBlock
-            Margin="0,0,0,5"
-            Text="Chronokeep"
-            />
-        <TextBlock
-            Margin="0,0,0,5"
-            Name="VersionLabel"
-            />
-		<TextBlock
-            Margin="0,0,0,5"
-            Text="Created by James Sentinella"
-            />
-		<TextBlock
-            Margin="0,0,0,15"
-            Text="This software is licensed under the AGPLv3 and is provided as is with no warranty as to its features, functionality, performance, or integrity."
-            />
-		<Button
-            Name="License"
-            Content="License"
-            Padding="20,10"
-            VerticalAlignment="Top"
-            Margin="0,5,0,5"
-            Width="160"
-            Click="License_Click"
-            Classes="up"
-            />
-		<Button
-            Name="Notices"
-            Content="Third-Party Notices"
-            Padding="10,10"
-            VerticalAlignment="Top"
-            Margin="0,5,0,5"
-            Width="160"
-            Click="Notices_Click"
-            Classes="up"
-            />
-		<Button
-            Name="Update"
-            Content="Check for Updates"
-            Padding="20,10"
-            VerticalAlignment="Top"
-            Margin="0,5,0,5"
-            Width="160"
-            Click="Update_Click"
-            Classes="up"
-            />
-        <Button
-            Name="Changelog"
-            Content="What's New"
-            Padding="20,10"
-            VerticalAlignment="Top"
-            Margin="0,5,0,5"
-            Width="160"
-            Click="Changelog_Click"
-            Classes="up"
-            />
-        <TextBlock
-            Margin="0,20,0,8"
-            FontSize="16"
-            FontWeight="Medium"
-            Text="Links"
-            />
-        <!-- NavigateUri="https://github.com/grecaun/chronokeep-windows" -->
-        <HyperlinkButton Name="ProjectGithubBtn" Classes="link" NavigateUri="https://github.com/grecaun/chronokeep-windows">
-            <StackPanel Orientation="Horizontal">
-                <PathIcon Data="{StaticResource link_regular}" />
-                <TextBlock Classes="link">Project website on Github</TextBlock>
-            </StackPanel>
-        </HyperlinkButton>
-        <!-- NavigateUri="https://github.com/grecaun/chronokeep-windows/releases/latest" -->
-        <HyperlinkButton Name="LatestReleaseBtn" Classes="link" NavigateUri="https://github.com/grecaun/chronokeep-windows/releases/latest">
-            <StackPanel Orientation="Horizontal">
-                <PathIcon Data="{StaticResource link_regular}" />
-                <TextBlock Classes="link">Latest release on Github</TextBlock>
-            </StackPanel>
-        </HyperlinkButton>
-        <TextBlock
-            Margin="0,24,0,8"
-            FontSize="16"
-            FontWeight="Medium"
-            Text="3rd Party Libraries"
-            />
-        <Grid ColumnDefinitions="150,150,150,150,150">
-            <StackPanel Grid.Column="0" Margin="0,0,32,0">
-                <!-- NavigateUri="https://system.data.sqlite.org/" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://system.data.sqlite.org/">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">SQLite</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-                <!-- NavigateUri="https://github.com/empira/PDFsharp" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/empira/PDFsharp">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">PDFsharp</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-                <!-- NavigateUri="https://github.com/sungaila/PDFtoImage" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/sungaila/PDFtoImage">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">PDFtoImage</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Margin="0,0,32,0">
-                <!-- NavigateUri="https://avaloniaui.net/" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://avaloniaui.net/">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">Avalonia UI</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-                <!-- NavigateUri="https://github.com/naudio/NAudio" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/naudio/NAudio">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">NAudio</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-                <!-- NavigateUri="https://closedxml.github.io/ClosedXML/" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://closedxml.github.io/ClosedXML/">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">ClosedXML</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-            </StackPanel>
-            <StackPanel Grid.Column="3">
-                <!-- NavigateUri="https://github.com/Jinjinov/Hardware.Info" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/Jinjinov/Hardware.Info">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">Hardware.Info</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-                <!-- NavigateUri="https://sentry.io" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://sentry.io">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">Sentry</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
-            </StackPanel>
-            <StackPanel Grid.Column="4">
-            </StackPanel>
-        </Grid>
-        <TextBlock
-            Margin="0,24,0,8"
-            FontSize="16"
-            FontWeight="Medium"
-            Text="Application Folders"
-            />
-        <StackPanel Orientation="Horizontal">
-			<Button Click="OpenDataFolder_Click" Classes="link" Margin="0,0,5,0">
-				<StackPanel Orientation="Horizontal">
-					<PathIcon Data="{StaticResource folder_regular}" />
-					<TextBlock Classes="link">Data</TextBlock>
-				</StackPanel>
-			</Button>
-			<Button Click="OpenLogsFolder_Click" Classes="link" Margin="0,0,5,0">
-				<StackPanel Orientation="Horizontal">
-					<PathIcon Data="{StaticResource folder_regular}" />
-					<TextBlock Classes="link">Logs</TextBlock>
-				</StackPanel>
-			</Button>
-            <HyperlinkButton Name="HelpDocsButton" Classes="link" Margin="5,0,0,0">
+    <ScrollViewer Name="PageScroll">
+        <StackPanel Margin="10,10,10,10">
+            <TextBlock
+                Margin="0,0,0,14"
+                FontSize="24"
+                FontWeight="Medium"
+                Text="About"
+                />
+            <TextBlock
+                Margin="0,0,0,5"
+                Text="Chronokeep"
+                />
+            <TextBlock
+                Margin="0,0,0,5"
+                Name="VersionLabel"
+                />
+			<TextBlock
+                Margin="0,0,0,5"
+                Text="Created by James Sentinella"
+                />
+			<TextBlock
+                Margin="0,0,0,15"
+                TextWrapping="Wrap"
+                Text="This software is licensed under the AGPLv3 and is provided as is with no warranty as to its features, functionality, performance, or integrity."
+                />
+			<Button
+                Name="License"
+                Content="License"
+                Padding="20,10"
+                VerticalAlignment="Top"
+                Margin="0,5,0,5"
+                Width="160"
+                Click="License_Click"
+                Classes="up"
+                />
+			<Button
+                Name="Notices"
+                Content="Third-Party Notices"
+                Padding="10,10"
+                VerticalAlignment="Top"
+                Margin="0,5,0,5"
+                Width="160"
+                Click="Notices_Click"
+                Classes="up"
+                />
+			<Button
+                Name="Update"
+                Content="Check for Updates"
+                Padding="20,10"
+                VerticalAlignment="Top"
+                Margin="0,5,0,5"
+                Width="160"
+                Click="Update_Click"
+                Classes="up"
+                />
+            <Button
+                Name="Changelog"
+                Content="What's New"
+                Padding="20,10"
+                VerticalAlignment="Top"
+                Margin="0,5,0,5"
+                Width="160"
+                Click="Changelog_Click"
+                Classes="up"
+                />
+            <TextBlock
+                Margin="0,20,0,8"
+                FontSize="16"
+                FontWeight="Medium"
+                Text="Links"
+                />
+            <!-- NavigateUri="https://github.com/grecaun/chronokeep-windows" -->
+            <HyperlinkButton Name="ProjectGithubBtn" Classes="link" NavigateUri="https://github.com/grecaun/chronokeep-windows">
                 <StackPanel Orientation="Horizontal">
-                    <PathIcon Data="{StaticResource folder_regular}" />
-                    <TextBlock Classes="link">Help Docs</TextBlock>
+                    <PathIcon Data="{StaticResource link_regular}" />
+                    <TextBlock Classes="link">Project website on Github</TextBlock>
                 </StackPanel>
             </HyperlinkButton>
+            <!-- NavigateUri="https://github.com/grecaun/chronokeep-windows/releases/latest" -->
+            <HyperlinkButton Name="LatestReleaseBtn" Classes="link" NavigateUri="https://github.com/grecaun/chronokeep-windows/releases/latest">
+                <StackPanel Orientation="Horizontal">
+                    <PathIcon Data="{StaticResource link_regular}" />
+                    <TextBlock Classes="link">Latest release on Github</TextBlock>
+                </StackPanel>
+            </HyperlinkButton>
+            <TextBlock
+                Margin="0,24,0,8"
+                FontSize="16"
+                FontWeight="Medium"
+                Text="3rd Party Libraries"
+                />
+            <WrapPanel Name="LibraryLinks" ItemWidth="150">
+                <StackPanel>
+                    <!-- NavigateUri="https://system.data.sqlite.org/" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://system.data.sqlite.org/">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">SQLite</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                    <!-- NavigateUri="https://github.com/empira/PDFsharp" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://github.com/empira/PDFsharp">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">PDFsharp</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                    <!-- NavigateUri="https://github.com/sungaila/PDFtoImage" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://github.com/sungaila/PDFtoImage">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">PDFtoImage</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                </StackPanel>
+                <StackPanel>
+                    <!-- NavigateUri="https://avaloniaui.net/" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://avaloniaui.net/">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">Avalonia UI</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                </StackPanel>
+                <StackPanel>
+                    <!-- NavigateUri="https://github.com/naudio/NAudio" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://github.com/naudio/NAudio">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">NAudio</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                    <!-- NavigateUri="https://closedxml.github.io/ClosedXML/" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://closedxml.github.io/ClosedXML/">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">ClosedXML</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                </StackPanel>
+                <StackPanel>
+                    <!-- NavigateUri="https://github.com/Jinjinov/Hardware.Info" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://github.com/Jinjinov/Hardware.Info">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">Hardware.Info</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                    <!-- NavigateUri="https://sentry.io" -->
+                    <HyperlinkButton Classes="link" NavigateUri="https://sentry.io">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource link_regular}" />
+                            <TextBlock Classes="link">Sentry</TextBlock>
+                        </StackPanel>
+                    </HyperlinkButton>
+                </StackPanel>
+            </WrapPanel>
+            <TextBlock
+                Margin="0,24,0,8"
+                FontSize="16"
+                FontWeight="Medium"
+                Text="Application Folders"
+                />
+            <StackPanel Orientation="Horizontal">
+				<Button Click="OpenDataFolder_Click" Classes="link" Margin="0,0,5,0">
+					<StackPanel Orientation="Horizontal">
+						<PathIcon Data="{StaticResource folder_regular}" />
+						<TextBlock Classes="link">Data</TextBlock>
+					</StackPanel>
+				</Button>
+				<Button Click="OpenLogsFolder_Click" Classes="link" Margin="0,0,5,0">
+					<StackPanel Orientation="Horizontal">
+						<PathIcon Data="{StaticResource folder_regular}" />
+						<TextBlock Classes="link">Logs</TextBlock>
+					</StackPanel>
+				</Button>
+                <HyperlinkButton Name="HelpDocsButton" Classes="link" Margin="5,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <PathIcon Data="{StaticResource folder_regular}" />
+                        <TextBlock Classes="link">Help Docs</TextBlock>
+                    </StackPanel>
+                </HyperlinkButton>
+            </StackPanel>
         </StackPanel>
-    </StackPanel>
+    </ScrollViewer>
 </UserControl>
 

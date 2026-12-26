@@ -34,7 +34,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <Style Selector="Button.dash">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Margin" Value="15,10,15,10"/>
+            <Setter Property="Margin" Value="8,10"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="Height" Value="40"/>
         </Style>
         <Style Selector="TextBlock.Label">
@@ -71,8 +72,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Width" Value="40"/>
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="65,*" ColumnDefinitions="*,550,200,*">
-        <Grid Grid.ColumnSpan="4" ColumnDefinitions="1*,1*,1*,1*,1*">
+    <Grid RowDefinitions="65,*">
+        <Grid ColumnDefinitions="1*,1*,1*,1*,1*">
             <Button
                 Grid.Column="0"
                 Name="NewEvent"
@@ -109,142 +110,142 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 Classes="dash"
                 />
         </Grid>
-        <ScrollViewer Grid.Column="1"
-                      Grid.Row="1"
-                      Name="LeftPanel"
-                      Margin="10,15,10,0"
-                      HorizontalScrollBarVisibility="Auto"
-                      >
-            <StackPanel>
-                <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                    <TextBlock Text="Event Name" Classes="Label"/>
-                    <TextBox Name="EventNameTextBox" IsEnabled="False" />
-                </DockPanel>
-                <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                    <TextBlock Text="Year Code" Classes="Label"/>
-                    <TextBox Name="EventYearCodeTextBox" IsEnabled="False" />
-                </DockPanel>
-                <DockPanel LastChildFill="True" Margin="0,0,0,7">
-                    <TextBlock Text="Date" Classes="Label"/>
-                    <CalendarDatePicker Name="EventDatePicker" IsEnabled="False" />
-                </DockPanel>
-                <StackPanel Orientation="Horizontal" Classes="toggle">
-                    <ToggleSwitch Name="CommonAgeCheckBox" IsEnabled="False"/>
-                    <Label>Common Age Groups for Distances</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Classes="toggle">
-                    <ToggleSwitch Name="CommonStartCheckBox" IsEnabled="False"/>
-                    <Label>Common Start/Finish Location</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Classes="toggle">
-                    <ToggleSwitch Name="PlacementsCheckBox" IsEnabled="False"/>
-                    <Label>Display Participant Placements</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Classes="toggle">
-                    <ToggleSwitch Name="UploadSpecificDistanceResults" IsEnabled="False"/>
-                    <Label>Upload Results for Select Distances?</Label>
-                </StackPanel>
-                <DockPanel Margin="10,10,10,5">
-                    <TextBlock Text="Event Type" Classes="Label"/>
-                    <ComboBox Name="TypeBox"
-                              SelectionChanged="TypeBox_SelectionChanged"
-                              IsEnabled="False"
-                              Margin="10,0,0,0"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch">
-                    </ComboBox>
-                </DockPanel>
-				<DockPanel Margin="10,0,10,5">
-					<TextBlock Text="Ranking Type" Classes="Label"/>
-					<ComboBox Name="RankBox"
-                              IsEnabled="False"
-                              Margin="10,0,0,0"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch">
-					</ComboBox>
-				</DockPanel>
-                <DockPanel Margin="10,0,10,5">
-                    <TextBlock Text="Gender Type" Classes="Label"/>
-                    <ComboBox Name="GenderBox"
-                              IsEnabled="False"
-                              Margin="10,0,0,0"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch">
-                        <ComboBoxItem Content="Man / Woman"/>
-                        <ComboBoxItem Content="Male / Female"/>
-                    </ComboBox>
-                </DockPanel>
-                <StackPanel
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Center"
-                    >
-                    <Button
-                        Name="EditButton"
-                        Content="Edit"
-                        Click="EditButton_Click"
-                        Classes="dash"
-                        Margin="10,5,10,5"
-                        Width="150"
+        <Grid Grid.Row="1" MaxWidth="750" ColumnDefinitions="*,200">
+            <ScrollViewer Grid.Column="0"
+                          Name="LeftPanel"
+                          Margin="10,15,10,0"
+                          HorizontalScrollBarVisibility="Auto"
+                          >
+                <StackPanel>
+                    <DockPanel LastChildFill="True" Margin="0,0,0,5">
+                        <TextBlock Text="Event Name" Classes="Label"/>
+                        <TextBox Name="EventNameTextBox" IsEnabled="False" />
+                    </DockPanel>
+                    <DockPanel LastChildFill="True" Margin="0,0,0,5">
+                        <TextBlock Text="Year Code" Classes="Label"/>
+                        <TextBox Name="EventYearCodeTextBox" IsEnabled="False" />
+                    </DockPanel>
+                    <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                        <TextBlock Text="Date" Classes="Label"/>
+                        <CalendarDatePicker Name="EventDatePicker" IsEnabled="False" />
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Classes="toggle">
+                        <ToggleSwitch Name="CommonAgeCheckBox" IsEnabled="False"/>
+                        <Label>Common Age Groups for Distances</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Classes="toggle">
+                        <ToggleSwitch Name="CommonStartCheckBox" IsEnabled="False"/>
+                        <Label>Common Start/Finish Location</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Classes="toggle">
+                        <ToggleSwitch Name="PlacementsCheckBox" IsEnabled="False"/>
+                        <Label>Display Participant Placements</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Classes="toggle">
+                        <ToggleSwitch Name="UploadSpecificDistanceResults" IsEnabled="False"/>
+                        <Label>Upload Results for Select Distances?</Label>
+                    </StackPanel>
+                    <DockPanel Margin="10,10,10,5">
+                        <TextBlock Text="Event Type" Classes="Label"/>
+                        <ComboBox Name="TypeBox"
+                                  SelectionChanged="TypeBox_SelectionChanged"
+                                  IsEnabled="False"
+                                  Margin="10,0,0,0"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch">
+                        </ComboBox>
+                    </DockPanel>
+					<DockPanel Margin="10,0,10,5">
+						<TextBlock Text="Ranking Type" Classes="Label"/>
+						<ComboBox Name="RankBox"
+                                  IsEnabled="False"
+                                  Margin="10,0,0,0"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch">
+						</ComboBox>
+					</DockPanel>
+                    <DockPanel Margin="10,0,10,5">
+                        <TextBlock Text="Gender Type" Classes="Label"/>
+                        <ComboBox Name="GenderBox"
+                                  IsEnabled="False"
+                                  Margin="10,0,0,0"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch">
+                            <ComboBoxItem Content="Man / Woman"/>
+                            <ComboBoxItem Content="Male / Female"/>
+                        </ComboBox>
+                    </DockPanel>
+                    <StackPanel
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        >
+                        <Button
+                            Name="EditButton"
+                            Content="Edit"
+                            Click="EditButton_Click"
+                            Classes="dash"
+                            Margin="10,5,10,5"
+                            Width="150"
+                            />
+                        <Button
+                            Name="CancelButton"
+                            Content="Cancel"
+                            Click="CancelButton_Click"
+                            Classes="dash"
+                            Margin="10,5,10,5"
+                            IsVisible="False"
+                            Width="150"
                         />
-                    <Button
-                        Name="CancelButton"
-                        Content="Cancel"
-                        Click="CancelButton_Click"
-                        Classes="dash"
-                        Margin="10,5,10,5"
-                        IsVisible="False"
-                        Width="150"
-                    />
+                    </StackPanel>
                 </StackPanel>
+            </ScrollViewer>
+            <StackPanel
+                Grid.Column="1"
+                Name="RightPanel"
+                Margin="10,15,15,0"
+                >
+                <Button
+                    Name="ApiPageButton"
+                    Content="Manage API"
+                    Click="ApiPageButton_Click"
+                    Classes="dash"
+                    Margin="0,0,0,5"
+                    HorizontalAlignment="Stretch"
+                    />
+                <Button
+                    Name="ApiLinkButton"
+                    Content="Link to API Event"
+                    Click="ApiLinkButton_Click"
+                    Classes="dash"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Stretch"
+                    />
+                <Button
+                    Name="RunsignupLinkButton"
+                    Content="Link to Runsignup"
+                    Click="RunsignupLinkButton_Click"
+                    Classes="dash"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Stretch"
+                    />
+                <Button
+                    Name="TagTesterButton"
+                    Content="Chip Tester"
+                    Click="TagTesterButton_Click"
+                    Classes="dash"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Stretch"
+                    />
+				<Button
+                    Name="RegistrationButton"
+                    Content="Start Registration"
+                    Click="RegistrationButton_Click"
+                    Classes="dash"
+                    Margin="0,5,0,5"
+                    HorizontalAlignment="Stretch"
+                    />
             </StackPanel>
-        </ScrollViewer>
-        <StackPanel
-            Grid.Column="2"
-            Grid.Row="1"
-            Name="RightPanel"
-            Margin="10,15,15,0"
-            >
-            <Button
-                Name="ApiPageButton"
-                Content="Manage API"
-                Click="ApiPageButton_Click"
-                Classes="dash"
-                Margin="0,0,0,5"
-                HorizontalAlignment="Stretch"
-                />
-            <Button
-                Name="ApiLinkButton"
-                Content="Link to API Event"
-                Click="ApiLinkButton_Click"
-                Classes="dash"
-                Margin="0,5,0,5"
-                HorizontalAlignment="Stretch"
-                />
-            <Button
-                Name="RunsignupLinkButton"
-                Content="Link to Runsignup"
-                Click="RunsignupLinkButton_Click"
-                Classes="dash"
-                Margin="0,5,0,5"
-                HorizontalAlignment="Stretch"
-                />
-            <Button
-                Name="TagTesterButton"
-                Content="Chip Tester"
-                Click="TagTesterButton_Click"
-                Classes="dash"
-                Margin="0,5,0,5"
-                HorizontalAlignment="Stretch"
-                />
-			<Button
-                Name="RegistrationButton"
-                Content="Start Registration"
-                Click="RegistrationButton_Click"
-                Classes="dash"
-                Margin="0,5,0,5"
-                HorizontalAlignment="Stretch"
-                />
-        </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>
 

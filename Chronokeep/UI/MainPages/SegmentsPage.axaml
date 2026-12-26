@@ -33,12 +33,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             Grid.Row="0"
             Name="SegmentsBox"
             AutoScrollToSelectedItem="False"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
             KeyboardNavigation.TabNavigation="Continue"
         >
         </ListBox>
-        <DockPanel Grid.Row="1"
-                   HorizontalAlignment="Center"
-                   Margin="0">
+        <WrapPanel Grid.Row="1"
+                   ItemsAlignment="Center">
             <DockPanel Name="ApiPanel"
                        IsVisible="False"
                        HorizontalAlignment="Center">
@@ -59,7 +59,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     Content="Reset"
                     Click="Reset_Click"
                     Classes="mainpage"/>
-        </DockPanel>
+        </WrapPanel>
     </Grid>
 </UserControl>
 

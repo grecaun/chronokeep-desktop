@@ -74,6 +74,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			<Setter Property="Minimum" Value="5"/>
 			<Setter Property="Maximum" Value="60"/>
         </Style>
+        <Style Selector="StackPanel#SwitchesPanel">
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
         <Style Selector="StackPanel.toggle">
 			<Setter Property="Margin" Value="10,0,10,5"/>
 			<Setter Property="HorizontalAlignment" Value="Left"/>
@@ -104,8 +107,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
 			<Setter Property="HorizontalAlignment" Value="Stretch"/>
         </Style>
+        <!-- Not wide enough for both columns, so the switches go under the settings. -->
+        <ContainerQuery Name="settings" Query="max-width:750">
+            <Style Selector="StackPanel#SettingsPanel">
+                <Setter Property="Grid.ColumnSpan" Value="2"/>
+            </Style>
+            <Style Selector="StackPanel#SwitchesPanel">
+                <Setter Property="Grid.Row" Value="1"/>
+                <Setter Property="Grid.Column" Value="0"/>
+                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                <Setter Property="Margin" Value="0,10,0,0"/>
+            </Style>
+        </ContainerQuery>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*" Container.Name="settings" Container.Sizing="Width">
         <Grid Grid.Row="0" ColumnDefinitions="1*,1*,1*">
             <Button
                 Grid.Column="0"
@@ -129,10 +144,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 Classes="setting"
                 />
         </Grid>
-        <Grid Grid.Row="1" Margin="10" ColumnDefinitions="4*,300">
-            <ScrollViewer VerticalScrollBarVisibility="Visible"
-                          Padding="5,0,5,5">
-                <StackPanel>
+        <ScrollViewer Grid.Row="1"
+                      Margin="10"
+                      VerticalScrollBarVisibility="Visible"
+                      Padding="5,0,5,5">
+            <Grid ColumnDefinitions="*,300" RowDefinitions="Auto,Auto">
+                <StackPanel Name="SettingsPanel">
                     <DockPanel>
                         <TextBlock Text="Company Name"
                                    Classes="settings"/>
@@ -300,55 +317,55 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                  Classes="settings"/>
                     </DockPanel>
                 </StackPanel>
-            </ScrollViewer>
-            <StackPanel Grid.Column="1">
-                <StackPanel Orientation="Horizontal"
-                            Classes="toggle">
-                    <ToggleSwitch Name="UpdatePage"/>
-                    <Label VerticalAlignment="Center">Auto-Save Changes</Label>
+                <StackPanel Name="SwitchesPanel">
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle">
+                        <ToggleSwitch Name="UpdatePage"/>
+                        <Label VerticalAlignment="Center">Auto-Save Changes</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle">
+                        <ToggleSwitch Name="ExitNoPrompt"/>
+                        <Label VerticalAlignment="Center">Do Not Prompt Before Exit</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle">
+                        <ToggleSwitch Name="CheckUpdates"/>
+                        <Label VerticalAlignment="Center">Check for Updates</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle">
+                        <ToggleSwitch Name="AutoChangelog"/>
+                        <Label VerticalAlignment="Center">Show What's New After Update</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle"
+                                ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They can't change anything, and they never see contact details, birthdates, or passwords.">
+                        <ToggleSwitch Name="AiAgents"/>
+                        <Label VerticalAlignment="Center">Let AI Agents Check Results</Label>
+                    </StackPanel>
+                    <Button Name="AgentSetup"
+                            Content="Connect an AI Agent"
+                            ToolTip.Tip="Shows how to connect Claude Code and other agents to Chronokeep."
+                            Click="AgentSetup_Click"
+                            IsVisible="{Binding #AiAgents.IsChecked}"
+                            Classes="setting_two"
+                            Margin="10,0,10,5"/>
+                    <Button Name="SaveToFile"
+                            Content="Save Settings to a File"
+                            ToolTip.Tip="Saves these settings and your API connections to a file with a password, to keep as a backup or load on another computer."
+                            Click="SaveToFile_Click"
+                            Classes="setting_two"
+                            Margin="10,10,10,5"/>
+                    <Button Name="LoadFromFile"
+                            Content="Load Settings from a File"
+                            ToolTip.Tip="Replaces these settings with the ones in a file, and adds its API connections."
+                            Click="LoadFromFile_Click"
+                            Classes="setting_two"
+                            Margin="10,0,10,5"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal"
-                            Classes="toggle">
-                    <ToggleSwitch Name="ExitNoPrompt"/>
-                    <Label VerticalAlignment="Center">Do Not Prompt Before Exit</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal"
-                            Classes="toggle">
-                    <ToggleSwitch Name="CheckUpdates"/>
-                    <Label VerticalAlignment="Center">Check for Updates</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal"
-                            Classes="toggle">
-                    <ToggleSwitch Name="AutoChangelog"/>
-                    <Label VerticalAlignment="Center">Show What's New After Update</Label>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal"
-                            Classes="toggle"
-                            ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They can't change anything, and they never see contact details, birthdates, or passwords.">
-                    <ToggleSwitch Name="AiAgents"/>
-                    <Label VerticalAlignment="Center">Let AI Agents Check Results</Label>
-                </StackPanel>
-                <Button Name="AgentSetup"
-                        Content="Connect an AI Agent"
-                        ToolTip.Tip="Shows how to connect Claude Code and other agents to Chronokeep."
-                        Click="AgentSetup_Click"
-                        IsVisible="{Binding #AiAgents.IsChecked}"
-                        Classes="setting_two"
-                        Margin="10,0,10,5"/>
-                <Button Name="SaveToFile"
-                        Content="Save Settings to a File"
-                        ToolTip.Tip="Saves these settings and your API connections to a file with a password, to keep as a backup or load on another computer."
-                        Click="SaveToFile_Click"
-                        Classes="setting_two"
-                        Margin="10,10,10,5"/>
-                <Button Name="LoadFromFile"
-                        Content="Load Settings from a File"
-                        ToolTip.Tip="Replaces these settings with the ones in a file, and adds its API connections."
-                        Click="LoadFromFile_Click"
-                        Classes="setting_two"
-                        Margin="10,0,10,5"/>
-            </StackPanel>
-        </Grid>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>
 

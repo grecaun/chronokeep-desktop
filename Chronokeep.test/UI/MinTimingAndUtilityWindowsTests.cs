@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Chronokeep.Helpers;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Objects;
@@ -117,7 +119,7 @@ namespace Chronokeep.Test.UI
         }
     }
 
-    /// <summary>The About page: version, help link, and the changelog it opens.</summary>
+    /// <summary>The About page: version, help link, the changelog it opens, and fitting in a small window.</summary>
     public class AboutPageTests : UiTestBase
     {
         private AboutPage Open()
@@ -176,6 +178,44 @@ namespace Chronokeep.Test.UI
         {
             Assert.Equal(offered, global::Chronokeep.UI.MainWindow.IsNewVersion(running, saved));
         }
+
+        /// <summary>
+        /// The About page in about the space it gets when the main window is as small as it goes.
+        /// </summary>
+        private AboutPage SmallPage()
+        {
+            AboutPage page = new(MainWindow, Db);
+            Show(new Window { Width = 640, Height = 500, Content = page });
+            return page;
+        }
+
+        [AvaloniaFact]
+        public void The_bottom_of_the_page_can_be_scrolled_to()
+        {
+            AboutPage page = SmallPage();
+            Button help = Find<Button>(page, "HelpDocsButton");
+            Assert.True(BottomOf(help, page) > page.Bounds.Height);
+
+            Find<ScrollViewer>(page, "PageScroll").ScrollToEnd();
+            Pump();
+
+            Assert.True(BottomOf(help, page) <= page.Bounds.Height);
+        }
+
+        [AvaloniaFact]
+        public void Nothing_goes_off_the_right_side()
+        {
+            AboutPage page = SmallPage();
+
+            Control[] items = [.. page.GetVisualDescendants().OfType<Control>().Where(x => x is TextBlock or Button && x.IsEffectivelyVisible)];
+            Assert.NotEmpty(items);
+            // Text without wrapping is cut to the space it's given, so check what it asked for.
+            Assert.All(items.OfType<TextBlock>(), x => Assert.True(x.TextLayout.Width <= x.Bounds.Width + 1, $"\"{x.Text}\" is cut off."));
+            Assert.All(items, x => Assert.True(x.TranslatePoint(new Point(x.Bounds.Width, 0), page)!.Value.X <= page.Bounds.Width, $"{x} goes off the side."));
+        }
+
+        private static double BottomOf(Control control, Control page) =>
+            control.TranslatePoint(new Point(0, control.Bounds.Height), page)!.Value.Y;
     }
 
     /// <summary>The safe mode timing page: reader rows over the raw reads list.</summary>

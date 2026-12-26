@@ -36,10 +36,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             Grid.Row="0"
         >
         </ListBox>
-        <StackPanel Orientation="Horizontal"
-                    Grid.Row="1"
-                    Margin="0"
-                    HorizontalAlignment="Center">
+        <WrapPanel Grid.Row="1"
+                   ItemsAlignment="Center">
             <StackPanel Name="ApiPanel"
                         Orientation="Horizontal"
                         IsVisible="False"
@@ -65,7 +63,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     Content="Reset"
                     Click="Revert_Click"
                     Classes="mainpage"/>
-        </StackPanel>
+        </WrapPanel>
     </Grid>
 </UserControl>
 
