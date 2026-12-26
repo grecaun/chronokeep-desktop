@@ -346,7 +346,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 83 "HtmlParticipantTemplate.tt"
- if (finish is {Finish: true,Place: > 0 }) { 
+ if (theEvent.DisplayPlacements && finish is {Finish: true,Place: > 0 }) { 
             
             #line default
             #line hidden
@@ -711,7 +711,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 152 "HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.Place > 0 ? r.Place : "" ));
+            this.Write(this.ToStringHelper.ToStringWithCulture( theEvent.DisplayPlacements && r.Place > 0 ? r.Place : "" ));
             
             #line default
             #line hidden
@@ -723,7 +723,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 153 "HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.AgePlace > 0 ? r.AgePlace : "" ));
+            this.Write(this.ToStringHelper.ToStringWithCulture( theEvent.DisplayPlacements && r.AgePlace > 0 ? r.AgePlace : "" ));
             
             #line default
             #line hidden
@@ -735,7 +735,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 154 "HtmlParticipantTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.GenderPlace > 0 ? r.GenderPlace : "" ));
+            this.Write(this.ToStringHelper.ToStringWithCulture( theEvent.DisplayPlacements && r.GenderPlace > 0 ? r.GenderPlace : "" ));
             
             #line default
             #line hidden

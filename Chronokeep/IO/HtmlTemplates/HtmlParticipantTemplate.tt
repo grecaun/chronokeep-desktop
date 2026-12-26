@@ -80,7 +80,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             </div>
                         <# } #>
                     </div>
-                    <# if (finish is {Finish: true,Place: > 0 }) { #>
+                    <# if (theEvent.DisplayPlacements && finish is {Finish: true,Place: > 0 }) { #>
                         <div class="row d-flex justify-content-center align-items-center gx-4 gy-3">
                             <div class="col-sm-4 text-center">
                                 <div class="h5 border-bottom">Overall</div>
@@ -149,9 +149,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <# foreach (TimeResult r in resultList) { #>
                                     <tr key="<#= $"segment-{r.LocationId}-{r.Occurrence}" #>">
                                         <td><#= System.Net.WebUtility.HtmlEncode(r.SegmentName) #></td>
-                                        <td class="overflow-hidden-sm"><#= r.Place > 0 ? r.Place : "" #></td>
-                                        <td class="overflow-hidden-sm"><#= r.AgePlace > 0 ? r.AgePlace : "" #></td>
-                                        <td class="overflow-hidden-sm"><#= r.GenderPlace > 0 ? r.GenderPlace : "" #></td>
+                                        <td class="overflow-hidden-sm"><#= theEvent.DisplayPlacements && r.Place > 0 ? r.Place : "" #></td>
+                                        <td class="overflow-hidden-sm"><#= theEvent.DisplayPlacements && r.AgePlace > 0 ? r.AgePlace : "" #></td>
+                                        <td class="overflow-hidden-sm"><#= theEvent.DisplayPlacements && r.GenderPlace > 0 ? r.GenderPlace : "" #></td>
                                         <td><#= r.ChipTime[..(r.ChipTime.Length > 3 ? r.ChipTime.Length -2 : r.ChipTime.Length)] #></td>
                                     </tr>
                                 <# } #>

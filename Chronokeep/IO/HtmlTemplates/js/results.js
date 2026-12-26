@@ -103,7 +103,7 @@
             return true;
         }
         const name = `${result.first.toLocaleLowerCase()} ${result.last.toLocaleLowerCase()}`;
-        return name.indexOf(search) >= 0 || (result.bib !== undefined && result.bib === search);
+        return name.indexOf(search) >= 0 || (result.bib !== undefined && result.bib.toLocaleLowerCase() === search);
     }
 
     function displayName(result) {
@@ -138,8 +138,18 @@
         return { gender: output, hidePlaces };
     }
 
+    /** Whether places are shown. When they aren't, they're only used to put people in order. */
+    function showPlaces() {
+        return page.data.event === null || page.data.event.show_places;
+    }
+
     function isDnfOrDns(result) {
         return result.type === 3 || result.type >= 30;
+    }
+
+    /** Whether a result is from a race of laps, where every lap is a finish and doesn't mean someone's done. */
+    function isLapRace(result) {
+        return result.distance_type === 'time' || result.distance_type === 'backyardultra';
     }
 
     const LOCAL_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
@@ -162,7 +172,7 @@
         let recentRead = false;
         for (const result of results) {
             seen.add(result.person_id);
-            if (result.finish || isDnfOrDns(result)) {
+            if ((result.finish && !isLapRace(result)) || isDnfOrDns(result)) {
                 done.add(result.person_id);
             }
             if (!isDnfOrDns(result)) {
@@ -235,8 +245,20 @@
 
     // ---- Sorting ------------------------------------------------------------------------------------------------
 
-    function ageGroupStart(group, fallback) {
-        return Number(group.split('-')[0]) || fallback;
+    /** Puts age groups youngest first, with "Under" groups before and "Over" groups after the rest. */
+    function compareAgeGroups(g1, g2) {
+        // Groups with their own names go last, by name.
+        const order = group => {
+            if (group.startsWith('Under')) {
+                return -1;
+            }
+            if (group.startsWith('Over')) {
+                return 1000;
+            }
+            const start = parseInt(group, 10);
+            return Number.isNaN(start) ? 2000 : start;
+        };
+        return order(g1) - order(g2) || g1.localeCompare(g2);
     }
 
     /** Sorting by gender or age group first, as the sort menu asks. Returns 0 to fall through to the table's own order. */
@@ -247,7 +269,7 @@
             }
         }
         if (sortBy === 2 && a.age_group !== b.age_group) {
-            return ageGroupStart(a.age_group, 0) - ageGroupStart(b.age_group, 1);
+            return compareAgeGroups(a.age_group, b.age_group);
         }
         return 0;
     }
@@ -672,7 +694,7 @@
             let rank = `${result.ranking}`;
             let ageRank = result.age_ranking < 1 ? '' : `${result.age_ranking}`;
             let genderRank = result.gender_ranking < 1 ? '' : `${result.gender_ranking}`;
-            if (result.ranking < 1 || result.occurence === 0 || result.type === 3 || result.type === 30 || result.type === 31) {
+            if (!showPlaces() || result.ranking < 1 || result.occurence === 0 || result.type === 3 || result.type === 30 || result.type === 31) {
                 rank = ageRank = genderRank = '';
             }
             // Drop, early start, unofficial, virtual and late times are marked after the place.
@@ -731,6 +753,9 @@
             let rank = result.ranking < 1 ? '' : `${result.ranking}`;
             let ageRank = result.age_ranking < 1 ? '' : `${result.age_ranking}`;
             let genderRank = result.gender_ranking < 1 ? '' : `${result.gender_ranking}`;
+            if (!showPlaces()) {
+                rank = ageRank = genderRank = '';
+            }
             const { gender, hidePlaces } = shortGender(result.gender);
             if (hidePlaces) {
                 ageRank = genderRank = '';
@@ -789,7 +814,7 @@
             let rank = `${result.ranking}`;
             let ageRank = result.age_ranking < 1 ? '' : `${result.age_ranking}`;
             let genderRank = result.gender_ranking < 1 ? '' : `${result.gender_ranking}`;
-            if (result.ranking < 1) {
+            if (!showPlaces() || result.ranking < 1) {
                 rank = ageRank = genderRank = '';
             }
             const { gender, hidePlaces } = shortGender(result.gender);
@@ -828,7 +853,7 @@
 
     // ---- The page -----------------------------------------------------------------------------------------------
 
-    /** The age groups in the results, youngest first with "Under" groups before and "Over" groups after the rest. */
+    /** The age groups in the results, in order. */
     function sortedAgeGroups() {
         const groups = new Set();
         for (const result of allResults()) {
@@ -837,18 +862,7 @@
                 groups.add(result.age_group);
             }
         }
-        // Groups with their own names go last, by name.
-        const order = group => {
-            if (group.startsWith('Under')) {
-                return -1;
-            }
-            if (group.startsWith('Over')) {
-                return 1000;
-            }
-            const start = parseInt(group, 10);
-            return Number.isNaN(start) ? 2000 : start;
-        };
-        return Array.from(groups).sort((g1, g2) => order(g1) - order(g2) || g1.localeCompare(g2));
+        return Array.from(groups).sort(compareAgeGroups);
     }
 
     /** The sort menu: ranking, gender, age group, then one entry for each age group to show only it. */
@@ -987,7 +1001,7 @@
             const where = result.segment || result.location;
             return {
                 name: result.anonymous ? `Bib ${result.bib}` : `${result.first} ${result.last}`.trim() || `Bib ${result.bib}`,
-                detail: result.finish ? `Finished ${result.distance}`.trim() : [where, result.distance].filter(part => part).join(' · '),
+                detail: result.finish && !isLapRace(result) ? `Finished ${result.distance}`.trim() : [where, result.distance].filter(part => part).join(' · '),
                 time: formatTime(chip ? result.chip_seconds : result.seconds, chip ? result.chip_milliseconds : result.milliseconds, result, false, true),
                 at,
                 link: `part/${encodeURIComponent(result.bib)}`,

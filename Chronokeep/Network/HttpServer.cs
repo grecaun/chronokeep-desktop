@@ -163,12 +163,6 @@ namespace Chronokeep.Network
             // People removed from the event aren't shown.
             foreach (TimeResult r in database!.GetTimingResults(theEvent.Identifier).Where(r => !r.Removed))
             {
-                // With Display Placements off no page shows a place: results or participants.
-                // These are the server's own copies, so the places are still saved for awards and printouts.
-                if (!theEvent.DisplayPlacements)
-                {
-                    r.ClearPlaces();
-                }
                 if (!finishDictionary.TryGetValue(r.Bib, out TimeResult? finRes) || finRes.SystemTime.CompareTo(r.SystemTime) < 0)
                 {
                     finishDictionary[r.Bib] = r;
@@ -656,7 +650,13 @@ namespace Chronokeep.Network
                                 results[result.DistanceName] = distanceResults;
                             }
                             DateTime start = resultsStartTimes.GetValueOrDefault(result.RealDistanceName, resultsStartTimes.GetValueOrDefault(result.DistanceName));
-                            distanceResults.Add(new ApiResult(ev, result, start, ""));
+                            // The page needs everyone's places to put them in order, even when it doesn't show them.
+                            distanceResults.Add(new ApiResult(ev, result, start, "")
+                            {
+                                Ranking = result.Place,
+                                AgeRanking = result.AgePlace,
+                                GenderRanking = result.GenderPlace,
+                            });
                         }
                         foreach (Distance d in distanceDictionary.Values.Where(d => d.Certification.Length > 0))
                         {
@@ -672,6 +672,7 @@ namespace Chronokeep.Network
                             date = ev.LongDate,
                             type = Event.ApiType(ev.EventType),
                             ranking = RankingType.Chip == ev.RankedBy ? "chip" : RankingType.Mixed == ev.RankedBy ? "mixed" : "gun",
+                            show_places = ev.DisplayPlacements,
                         },
                         certifications,
                         // How each distance is scored, so a mixed event shows each one the right way.

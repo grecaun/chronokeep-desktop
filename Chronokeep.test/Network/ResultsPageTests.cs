@@ -17,7 +17,7 @@ namespace Chronokeep.Test.Network
         private const string Browser = """
             class Element {
                 constructor(tag) {
-                    this.tag = tag; this.children = []; this.dataset = {}; this.style = {}; this.className = ''; this.text = ''; this.value = ''; this.selectedIndex = -1;
+                    this.tag = tag; this.children = []; this.dataset = {}; this.style = {}; this.className = ''; this.text = ''; this.value = ''; this.selectedIndex = -1; this.listeners = {};
                     this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
                 }
                 get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
@@ -26,7 +26,7 @@ namespace Chronokeep.Test.Network
                 appendChild(child) { this.children.push(child); return child; }
                 replaceChildren(...children) { this.children = children; }
                 setAttribute() {}
-                addEventListener() {}
+                addEventListener(name, listener) { this.listeners[name] = listener; }
                 querySelectorAll() { return []; }
                 getBoundingClientRect() { return { top: 0, bottom: 0 }; }
                 all(tag) { return this.children.flatMap(child => [...(child.tag === tag ? [child] : []), ...child.all(tag)]); }
@@ -42,7 +42,7 @@ namespace Chronokeep.Test.Network
             };
             const window = { addEventListener() {}, scrollBy() {} };
             const setTimeout = () => 0, setInterval = () => 0, clearTimeout = () => {}, clearInterval = () => {};
-            const fetch = async () => ({ ok: true, json: async () => JSON.parse(sent) });
+            const fetch = async () => ({ ok: true, json: async () => change(JSON.parse(sent)) });
             const rows = () => document.getElementById('results-parent').all('tr').map(row => row.all('td').map(cell => cell.textContent)).filter(row => row.length > 0);
             """;
 
@@ -80,7 +80,7 @@ namespace Chronokeep.Test.Network
         }
 
         /// <summary>Loads the page from the web server, the way a browser does.</summary>
-        private async Task<Engine> LoadPage()
+        private async Task<Engine> LoadPage(string change = "const change = data => data;")
         {
             using TcpListener listener = new(IPAddress.Loopback, 0);
             listener.Start();
@@ -93,6 +93,7 @@ namespace Chronokeep.Test.Network
                 Engine engine = new();
                 engine.SetValue("sent", await client.GetStringAsync($"http://localhost:{port}/results/data", TestContext.Current.CancellationToken));
                 engine.Execute(Browser);
+                engine.Execute(change);
                 engine.Execute(await client.GetStringAsync($"http://localhost:{port}/js/results.js", TestContext.Current.CancellationToken));
                 engine.Advanced.ProcessTasks();
                 return engine;
@@ -239,6 +240,147 @@ namespace Chronokeep.Test.Network
             string[] row = RowFor(Rows(await LoadPage()), "1");
 
             Assert.Equal(["", "", ""], [row[1], row[4], row[6]]);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Finishers_are_in_order_whether_or_not_places_are_displayed(bool display)
+        {
+            ChangeEvent(e => e.DisplayPlacements = display);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1700, place: 3);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1);
+            Result("3", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1600, place: 2);
+
+            Assert.Equal(["2", "3", "1"], Rows(await LoadPage()).Select(x => x[0]));
+        }
+
+        [Fact]
+        public async Task Laps_are_in_order_when_places_arent_displayed()
+        {
+            ChangeEvent(e => { e.EventType = TC.EVENT_TYPE_TIME; e.DisplayPlacements = false; });
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 2);
+            // Read at the aid station more times than anyone has done laps.
+            Result("1", aid, halfWay, 4, 2200);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1400, place: 1);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 2, 2800, place: 1);
+
+            Assert.Equal(["2", "1"], Rows(await LoadPage()).Select(x => x[0]));
+        }
+
+        /// <summary>The live badge and the latest results, once they've been opened.</summary>
+        private async Task<string> Live()
+        {
+            Engine engine = await LoadPage("""
+                const change = data => { Object.values(data.results).flat().forEach(x => { x.local_time = new Date(Date.now() - 60000).toISOString(); }); return data; };
+                """);
+            engine.Execute("const badge = document.getElementById('live-status').all('button')[0]; if (badge) { badge.listeners.click(); }");
+            return engine.Evaluate("document.getElementById('live-status').textContent").AsString();
+        }
+
+        [Theory]
+        [InlineData(TC.EVENT_TYPE_TIME)]
+        [InlineData(TC.EVENT_TYPE_BACKYARD_ULTRA)]
+        public async Task A_race_of_laps_is_live_after_everyone_has_done_one(int type)
+        {
+            ChangeEvent(e => e.EventType = type);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1);
+
+            Assert.Contains("Live", await Live());
+        }
+
+        [Fact]
+        public async Task A_lap_isnt_called_a_finish_in_the_latest_results()
+        {
+            ChangeEvent(e => e.EventType = TC.EVENT_TYPE_TIME);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1);
+            // Someone still on their first lap, so the race is live.
+            Result("2", aid, halfWay, 1, 700);
+
+            string live = await Live();
+
+            Assert.Contains("Latest results", live);
+            Assert.DoesNotContain("Finished", live);
+        }
+
+        [Theory]
+        [InlineData(TC.EVENT_TYPE_DISTANCE)]
+        [InlineData(TC.EVENT_TYPE_TIME)]
+        [InlineData(TC.EVENT_TYPE_BACKYARD_ULTRA)]
+        public async Task Places_only_order_people_when_they_arent_displayed(int type)
+        {
+            ChangeEvent(e => { e.EventType = type; e.DisplayPlacements = false; });
+            // Not in the order of their times, the way it can be when the top three are ranked by clock time and the rest by chip time.
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 2, genderPlace: 2, agePlace: 2);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1600, place: 1, genderPlace: 1, agePlace: 1);
+
+            string[][] rows = Rows(await LoadPage());
+
+            Assert.Equal(["2", "1"], rows.Select(x => x[0]));
+            Assert.All(rows, x => Assert.Equal(["", "", ""], [x[1], x[4], x[6]]));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task A_runners_page_only_has_places_when_theyre_displayed(bool display)
+        {
+            ChangeEvent(e => e.DisplayPlacements = display);
+            Result("1", TC.LOCATION_START, TC.SEGMENT_START, 0, 6);
+            Result("1", aid, halfWay, 1, 700, place: 71, genderPlace: 72, agePlace: 73);
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 81, genderPlace: 82, agePlace: 83);
+
+            string runner = await Get("part/1");
+
+            Assert.Contains("25:00", runner);
+            Assert.All(["Overall</div>", ">71<", ">72<", ">73<", ">81<", ">82<"], x => Assert.Equal(display, runner.Contains(x)));
+        }
+
+        /// <summary>Gets an address from the web server.</summary>
+        private async Task<string> Get(string address)
+        {
+            using TcpListener listener = new(IPAddress.Loopback, 0);
+            listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            HttpServer server = new(Db, port, "localhost");
+            try
+            {
+                using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(5) };
+                return await client.GetStringAsync($"http://localhost:{port}/{address}", TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
+
+        [Fact]
+        public async Task A_bib_with_letters_can_be_searched_for()
+        {
+            AddResults("A12", "finish");
+            AddResults("7", "finish");
+            Engine engine = await LoadPage();
+
+            engine.Execute("document.getElementById('searchBox').listeners.input({ target: { value: 'A12' } });");
+
+            Assert.Equal(["A12"], Rows(engine).Select(x => x[0]));
+        }
+
+        [Fact]
+        public async Task Age_groups_are_sorted_youngest_first()
+        {
+            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1);
+            Result("2", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1600, place: 2);
+            Result("3", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1700, place: 3);
+            Engine engine = await LoadPage("""
+                const groups = { 1: 'Over 70', 2: '20-29', 3: 'Under 18' };
+                const change = data => { Object.values(data.results).flat().forEach(x => { x.age_group = groups[x.bib]; x.gender = 'Man'; }); return data; };
+                """);
+
+            engine.Execute("document.getElementById('sort').listeners.change({ target: { selectedIndex: 2 } });");
+
+            Assert.Equal(["3", "2", "1"], Rows(engine).Select(x => x[0]));
         }
 
         [Fact]
