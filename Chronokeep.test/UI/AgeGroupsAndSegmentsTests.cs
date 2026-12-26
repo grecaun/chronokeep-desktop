@@ -848,5 +848,21 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["Big", "Small"], saved.Select(x => x.Name).Order());
             Assert.Equal(["Big", "Small"], SavedDb.GetSegments(e.Identifier).Select(x => x.Name).Order());
         }
+
+        [AvaloniaFact]
+        public void Undo_key_discards_unsaved_segment_edits()
+        {
+            Event e = SeedEvent();
+            AddSavedSegment(e, "Halfway");
+            SegmentsPage page = OpenSegments();
+            Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName").Text = "Typed but undone";
+            Pump();
+            // Adding a segment keeps what's been typed, so it isn't only in the row anymore.
+            page.AddSegment(FirstDistance(e).Identifier);
+
+            page.KeyboardCtrlZ();
+
+            Assert.Equal("Halfway", Find<TextBox>(Assert.Single(SegmentRows(page)), "SegName").Text);
+        }
     }
 }

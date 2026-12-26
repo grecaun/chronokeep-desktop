@@ -338,5 +338,40 @@ namespace Chronokeep.Test.UI
             Assert.True(window.IsVisible);
             Assert.Empty(Db.GetChipReads(e.Identifier));
         }
+
+        [AvaloniaTheory]
+        [InlineData("123 Main St")]
+        [InlineData("\"123 Main St, Apt 4\"")]
+        public async Task Importing_a_file_again_after_giving_out_bibs_adds_nobody_twice(string street)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AddDistance(e.Identifier, "5K");
+            string path = WriteCsv("people.csv", "First,Last,Street,Zip,Birthday,Distance", $"Jane,Runner,{street},97477,1990-01-02,5K");
+            await FinishImport(OpenParticipantImport(path));
+            Participant jane = Assert.Single(Db.GetParticipants(e.Identifier));
+            jane.EventSpecific.Bib = "77";
+            Db.UpdateParticipant(jane);
+
+            await FinishImport(OpenParticipantImport(path));
+
+            Assert.Equal("77", Assert.Single(Db.GetParticipants(e.Identifier)).Bib);
+        }
+
+        [AvaloniaFact]
+        public async Task Importing_someone_whose_saved_street_has_the_apartment_in_it_doesnt_add_them_again()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Distance fiveK = AddDistance(e.Identifier, "5K");
+            // The participant window saves the street the way it's typed.
+            Db.AddParticipant(new Participant("Jane", "Runner", "123 Main St, Apt 4", "", "", "97477", "1990/01/02",
+                new EventSpecific(e.Identifier, fiveK.Identifier, fiveK.Name, "77", 0, "", "", "", false, "", ""),
+                "", "", "", "", "", "", "F", "", ""));
+            Assert.Equal("123 Main St, Apt 4", Assert.Single(Db.GetParticipants(e.Identifier)).Street);
+            string path = WriteCsv("people.csv", "First,Last,Street,Zip,Birthday,Distance", "Jane,Runner,\"123 Main St, Apt 4\",97477,1990-01-02,5K");
+
+            await FinishImport(OpenParticipantImport(path));
+
+            Assert.Equal("77", Assert.Single(Db.GetParticipants(e.Identifier)).Bib);
+        }
     }
 }

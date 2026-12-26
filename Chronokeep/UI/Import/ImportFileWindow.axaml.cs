@@ -361,10 +361,21 @@ public partial class ImportFileWindow : ChronokeepWindow
                 // Check import participants for multiples.
                 existingParticipants = database.GetParticipants(theEvent.Identifier);
                 HashSet<Participant> duplicates = [];
+                // Details are tidied up when they're saved, such as an apartment going on its own line, so both sides are
+                // compared that way.
+                foreach (Participant p in importParticipants)
+                {
+                    p.FormatData(theEvent.UseMaleFemale);
+                }
+                List<(Participant Saved, Participant Tidied)> existing = [.. existingParticipants.Select(x => (x, x.Clone()))];
+                foreach ((_, Participant tidied) in existing)
+                {
+                    tidied.FormatData(theEvent.UseMaleFemale);
+                }
                 for (int inner = 0; inner < importParticipants.Count; inner++)
                 {
                     // Check against everyone currently in the database.
-                    foreach (Participant part in existingParticipants.Where(part => importParticipants[inner].Is(part)))
+                    foreach ((Participant part, _) in existing.Where(x => importParticipants[inner].Is(x.Tidied)))
                     {
                         // check if its someone who's already in the database thus we don't need to add to multiples so
                         // we can remove them from the import
@@ -402,11 +413,6 @@ public partial class ImportFileWindow : ChronokeepWindow
                     }
                     database.UpdateParticipants(updatedParticipants);
                     Log.D("ImportFileWindow", "Adding new participants.");
-                    foreach (Participant p in importParticipants)
-                    {
-                        p.Trim();
-                        p.FormatData(theEvent.UseMaleFemale);
-                    }
                     database.AddParticipants(importParticipants);
                 });
                 Log.D("ImportFileWindow", "All done with the import.");

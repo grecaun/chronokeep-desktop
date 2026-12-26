@@ -498,17 +498,17 @@ public partial class SettingsPage : UserControl, IMainPage
         }
     }
 
-    private void PlayBtn_Click(object? sender, RoutedEventArgs e)
+    private async void PlayBtn_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.SettingsPage", "Play alarm sound clicked.");
         try
         {
-            AudioPlaybackEngine.PlaySound(AlarmSoundBox.SelectedIndex);
+            await AudioPlaybackEngine.PlaySound(AlarmSoundBox.SelectedIndex);
         }
-        catch (ArgumentException) { }
         catch (Exception ex)
         {
-            DialogBox.AsyncShow($"Error trying to play sound. {ex.Message}{ex.GetType()}");
+            Log.E("UI.MainPages.SettingsPage", $"Error playing the alarm sound. {ex.Message}");
+            DialogBox.AsyncShow($"Error trying to play sound. {ex.Message}");
         }
     }
 

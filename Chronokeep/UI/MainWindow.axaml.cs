@@ -1198,13 +1198,31 @@ namespace Chronokeep.UI
                     {
                         sound -= 1; // Sound in the 1-11 range is off by 1.
                     }
-                    AudioPlaybackEngine.PlaySound(sound);
+                    // Not waited for, so scoring carries on while it plays.
+                    _ = PlayAlarm(sound, bib.Length > 0 ? $"bib {bib}" : $"chip {chip}");
                 }
                 if (currentPage is TimingPage page)
                 {
                     page.UpdateAlarms();
                 }
             });
+        }
+
+        /// <summary>
+        /// Plays an alarm's sound. The alarm has already turned itself off, so if the sound can't be played the user is shown
+        /// who it was for.
+        /// </summary>
+        private static async Task PlayAlarm(int sound, string who)
+        {
+            try
+            {
+                await AudioPlaybackEngine.PlaySound(sound);
+            }
+            catch (Exception e)
+            {
+                Log.E("UI.MainWindow", $"Error playing an alarm sound. {e.Message}");
+                DialogBox.AsyncShow($"The alarm for {who} went off, but its sound couldn't be played.");
+            }
         }
 
         public void ShowNotificationDialog(string readerName, string address, RemoteNotification notification, bool alwaysPopUp = false)

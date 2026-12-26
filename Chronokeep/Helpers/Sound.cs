@@ -20,8 +20,11 @@ using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Chronokeep.Helpers
 {
@@ -57,8 +60,21 @@ namespace Chronokeep.Helpers
             instance.AddMixerInput(new AutoDisposeFileReader(input));
         }
 
-        public static void PlaySound(int index)
+        // The programs that can play a sound file where NAudio can't, in the order they're tried.
+        private static string[] Players => OperatingSystem.IsMacOS() ? ["afplay"] : ["paplay", "aplay"];
+
+        /// <summary>
+        /// Plays an alarm sound. NAudio only plays sounds on Windows, so a program that comes with the computer plays them
+        /// everywhere else.
+        /// </summary>
+        /// <returns>A task that's done when the sound has started on Windows, and when it has finished everywhere else.</returns>
+        public static async Task PlaySound(int index)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                await PlayWith(Players, SoundFile(index));
+                return;
+            }
             if (index != currentIndex)
             {
                 LoadCachedSound(index);
@@ -67,9 +83,41 @@ namespace Chronokeep.Helpers
             instance.AddMixerInput(new CachedSoundSampleProvider(alert));
         }
 
+        /// <summary>Plays a sound file with the first of the programs that can.</summary>
+        /// <exception cref="InvalidOperationException">None of them could play it.</exception>
+        internal static async Task PlayWith(IEnumerable<string> players, string soundFile)
+        {
+            List<string> problems = [];
+            foreach (string player in players)
+            {
+                try
+                {
+                    using Process process = new();
+                    process.StartInfo.FileName = player;
+                    process.StartInfo.UseShellExecute = false;
+                    process.StartInfo.ArgumentList.Add(soundFile);
+                    process.Start();
+                    await process.WaitForExitAsync();
+                    if (0 == process.ExitCode) return;
+                    problems.Add($"{player} couldn't play it");
+                }
+                catch (Win32Exception)
+                {
+                    problems.Add($"{player} isn't installed");
+                }
+            }
+            throw new InvalidOperationException($"Unable to play the sound: {string.Join(", ", problems)}.");
+        }
+
         private static void LoadCachedSound(int index)
         {
             currentIndex = index;
+            alert = new CachedSound(SoundFile(index));
+        }
+
+        /// <summary>The file for a sound in the alarm sound list. Anything that isn't in it is the first one.</summary>
+        private static string SoundFile(int index)
+        {
             string soundFile = SoundPath("alert-1.wav");
             switch (index)
             {
@@ -104,11 +152,16 @@ namespace Chronokeep.Helpers
                     soundFile = SoundPath("michael-alert-runner-here.wav");
                     break;
             }
-            alert = new CachedSound(soundFile);
+            return soundFile;
         }
 
         private void AddMixerInput(ISampleProvider input)
         {
+            // The mixer only takes sounds with its own sample rate.
+            if (input.WaveFormat.SampleRate != mixer.WaveFormat.SampleRate)
+            {
+                input = new WdlResamplingSampleProvider(input, mixer.WaveFormat.SampleRate);
+            }
             if (input.WaveFormat.Channels == mixer.WaveFormat.Channels)
             {
                 mixer.AddMixerInput(input);

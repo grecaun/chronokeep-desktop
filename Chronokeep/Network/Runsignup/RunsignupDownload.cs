@@ -63,6 +63,7 @@ namespace Chronokeep.Network.Runsignup
         public int UnmatchedPurchases { get; set; }
         public List<string> UnmappedEvents { get; } = [];
         public string StoreError { get; set; } = "";
+        public string CheckinError { get; set; } = "";
 
         public string Describe()
         {
@@ -78,6 +79,7 @@ namespace Chronokeep.Network.Runsignup
             if (UnmappedEvents.Count > 0) lines.Add($"Not mapped yet: {string.Join(", ", UnmappedEvents)}. Edit the Runsignup link to map them.");
             if (UnmatchedPurchases > 0) lines.Add($"{UnmatchedPurchases} store purchases couldn't be matched to a registration.");
             if (StoreError.Length > 0) lines.Add($"Store purchases weren't downloaded: {StoreError}");
+            if (CheckinError.Length > 0) lines.Add($"Check-ins weren't downloaded: {CheckinError}");
             return string.Join("\n", lines);
         }
     }
@@ -182,7 +184,7 @@ namespace Chronokeep.Network.Runsignup
         /// <summary>Merges a download into the event and saves it.</summary>
         public static RsuDownloadSummary Apply(IdbInterface database, Event theEvent, RsuDownloadData data)
         {
-            RsuDownloadSummary summary = new() { StoreError = data.StoreError };
+            RsuDownloadSummary summary = new() { StoreError = data.StoreError, CheckinError = data.CheckinError };
             Dictionary<int, Distance> distancesById = database.GetDistances(theEvent.Identifier).ToDictionary(d => d.Identifier);
             List<RegistrationDistance> map = database.GetRegistrationDistances(theEvent.Identifier);
             Dictionary<string, Distance> distanceFor = [];

@@ -229,5 +229,58 @@ namespace Chronokeep.Test.UI
             Assert.False(window.IsVisible);
             Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
         }
+
+        [AvaloniaFact]
+        public void Changing_only_the_age_changes_the_age()
+        {
+            (Event e, Distance fiveK, _) = Seed();
+            int eventYear = DateTime.Parse(e.Date).Year;
+            ModifyParticipantWindow window = Open(SeedPerson(e, fiveK, $"{eventYear - 30}/01/01"));
+            Assert.Equal("30", Find<TextBox>(window, "AgeBox").Text);
+            Find<TextBox>(window, "AgeBox").Text = "40";
+
+            Click(Find<Button>(window, "Add"));
+
+            Assert.Equal(40, Assert.Single(Db.GetParticipants(e.Identifier)).GetAge(e.Date));
+        }
+
+        [AvaloniaFact]
+        public void Changing_the_birthday_and_the_age_keeps_the_birthday()
+        {
+            (Event e, Distance fiveK, _) = Seed();
+            ModifyParticipantWindow window = Open(SeedPerson(e, fiveK));
+            Find<CalendarDatePicker>(window, "BirthdayBox").SelectedDate = new DateTime(1985, 3, 4);
+            Find<TextBox>(window, "AgeBox").Text = "20";
+
+            Click(Find<Button>(window, "Add"));
+
+            Assert.Equal("1985/03/04", Assert.Single(Db.GetParticipants(e.Identifier)).Birthdate);
+        }
+
+        [AvaloniaFact]
+        public void Changing_something_else_keeps_the_birthday()
+        {
+            (Event e, Distance fiveK, _) = Seed();
+            ModifyParticipantWindow window = Open(SeedPerson(e, fiveK));
+            Find<TextBox>(window, "CommentsBox").Text = "Late";
+
+            Click(Find<Button>(window, "Add"));
+
+            Assert.Equal("1990/01/02", Assert.Single(Db.GetParticipants(e.Identifier)).Birthdate);
+        }
+
+        [AvaloniaFact]
+        public async Task An_age_nobody_could_be_isnt_saved()
+        {
+            AllowDialogs();
+            (Event e, Distance fiveK, _) = Seed();
+            ModifyParticipantWindow window = Open(SeedPerson(e, fiveK));
+            Find<TextBox>(window, "AgeBox").Text = "4000";
+
+            Click(Find<Button>(window, "Add"));
+
+            Answer(await WaitForDialog("Please enter an age from 1 to 120"), false);
+            Assert.Equal("1990/01/02", Assert.Single(Db.GetParticipants(e.Identifier)).Birthdate);
+        }
     }
 }

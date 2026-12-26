@@ -114,8 +114,24 @@ public partial class ChipReaderWindow : ChronokeepWindow
             read.ReadNumber = readNo++;
             chipInfo.Add(read);
             if (personWindow == null) return;
-            string chip = database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!.Value.Equals(Constants.Settings.CHIP_TYPE_DEC) ? read.DecNumber.ToString() : read.HexNumber;
-            Participant person = database.GetParticipantChip(eventId, chip)!;
+            string chip = read.DecNumber.ToString();
+            Participant? person;
+            if (database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!.Value.Equals(Constants.Settings.CHIP_TYPE_DEC))
+            {
+                person = database.GetParticipantChip(eventId, chip);
+            }
+            else
+            {
+                // Chips typed in are saved without the zeros at the start, but ones from a file can have the whole number.
+                chip = read.DecNumber.ToString("X");
+                person = database.GetParticipantChip(eventId, chip);
+                string wholeChip = read.HexNumber.Replace("-", "");
+                if (person == null && database.GetParticipantChip(eventId, wholeChip) is { } found)
+                {
+                    chip = wholeChip;
+                    person = found;
+                }
+            }
             personWindow.UpdateInfo(person, chip);
         });
     }

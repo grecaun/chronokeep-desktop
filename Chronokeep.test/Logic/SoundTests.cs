@@ -1,5 +1,6 @@
 using Chronokeep.Helpers;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -117,6 +118,46 @@ namespace Chronokeep.Test.Logic
                 Environment.CurrentDirectory = old;
             }
             Assert.True(CurrentAlert().AudioData.Length > 0);
+        }
+
+        [Theory]
+        [MemberData(nameof(AlarmSounds))]
+        public void EveryAlarmSound_CanBeMixed(int index)
+        {
+            RuntimeHelpers.RunClassConstructor(typeof(AudioPlaybackEngine).TypeHandle);
+            LoadCachedSound.Invoke(null, [index]);
+            // The same mixer PlaySound makes, without opening an audio device.
+            object engine = RuntimeHelpers.GetUninitializedObject(typeof(AudioPlaybackEngine));
+            GC.SuppressFinalize(engine);
+            MixingSampleProvider mixer = new(WaveFormat.CreateIeeeFloatWaveFormat(44100, 1));
+            typeof(AudioPlaybackEngine).GetField("mixer", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(engine, mixer);
+
+            typeof(AudioPlaybackEngine).GetMethod("AddMixerInput", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(engine, [new CachedSoundSampleProvider(CurrentAlert())]);
+
+            Assert.Single(mixer.MixerInputs);
+        }
+
+        [Fact]
+        public async Task PlayWith_SaysWhenNothingCanPlayTheSound()
+        {
+            InvalidOperationException e = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => AudioPlaybackEngine.PlayWith(["chronokeep-no-such-player"], Wav(1000)));
+
+            Assert.Contains("chronokeep-no-such-player isn't installed", e.Message);
+        }
+
+        [Fact]
+        public async Task PlayWith_TriesTheNextPlayerWhenOneCant()
+        {
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows doesn't have these programs, and doesn't use them to play sounds.");
+
+            // false always fails and true always works, so nothing is heard.
+            await AudioPlaybackEngine.PlayWith(["chronokeep-no-such-player", "false", "true"], Wav(1000));
+            InvalidOperationException e = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => AudioPlaybackEngine.PlayWith(["false"], Wav(1000)));
+
+            Assert.Contains("false couldn't play it", e.Message);
         }
     }
 }

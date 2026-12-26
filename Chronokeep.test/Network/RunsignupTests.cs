@@ -335,6 +335,14 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void Check_ins_that_couldnt_be_downloaded_are_reported()
+        {
+            RsuDownloadSummary summary = Download(new RsuDownloadData { Participants = [Person("1")], CheckinError = "Not allowed." });
+
+            Assert.Contains("Not allowed.", summary.Describe());
+        }
+
+        [Fact]
         public void Skipped_events_are_left_out_and_new_events_are_reported()
         {
             RsuDownloadSummary summary = Download(new RsuDownloadData

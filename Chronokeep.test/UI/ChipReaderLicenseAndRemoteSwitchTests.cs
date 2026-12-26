@@ -169,6 +169,30 @@ namespace Chronokeep.Test.UI
 
             Assert.True(AddedWindow<ChipReaderWindow>().IsVisible);
         }
+
+        [AvaloniaTheory]
+        [InlineData("3E9")]
+        [InlineData("0000000000000000000003E9")]
+        public async Task Hex_events_find_the_person_for_a_chip_read_by_the_reader(string chip)
+        {
+            Db.SetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE, Constants.Settings.CHIP_TYPE_HEX);
+            Db.AddBibChipAssociation(theEvent.Identifier, [new BibChipAssociation { EventId = theEvent.Identifier, Bib = "42", Chip = chip }]);
+            ChipReaderWindow window = Open();
+            Click(Find<Button>(window, "BeautyBtn"));
+            ChipPersonWindow info = window.PersonWindow!;
+            // What the reader sends for chip 1001 (3E9): a header, the twelve bytes of the chip, and a checksum.
+            byte[] message = [0xE0, 0x10, 0x82, 0x01, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x03, 0xE9, 0];
+            message[17] = RfidSerial.CheckSum(message, 17);
+            RfidInfo read = new(message);
+            Assert.Equal((RfidError.NO_ERROR, 1001L), (read.ErrorCode, read.DecNumber));
+
+            window.AddRfidItem(read);
+            await WaitUntil(() => Find<TextBlock>(info, "Unknown").IsVisible || !string.IsNullOrEmpty(Find<TextBlock>(info, "PersonName").Text), because: "the read to show");
+
+            Assert.Equal("Ada Lovelace", Find<TextBlock>(info, "PersonName").Text);
+            Assert.Equal($"Chip: {chip}", Find<TextBlock>(info, "Chip").Text);
+            info.Close();
+        }
     }
 
     /// <summary>The license and third-party notices windows opened from the About page.</summary>

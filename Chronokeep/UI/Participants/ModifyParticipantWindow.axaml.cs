@@ -32,6 +32,9 @@ namespace Chronokeep.UI.Participants;
 
 public partial class ModifyParticipantWindow : ChronokeepWindow
 {
+    // Anyone older doesn't get an age.
+    private const int MAX_AGE = 120;
+
     private readonly IMainWindow? window;
     private readonly IdbInterface database;
     private readonly TimingPage? tPage;
@@ -347,9 +350,16 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             age = 0;
         }
         string birthdate = BirthdayBox.SelectedDate?.ToString(Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        // An age that was changed on its own replaces the birthdate, since the two wouldn't match.
+        bool onlyAgeChanged = person != null && birthdate == person.Birthdate && age != person.GetAge(theEvent.Date);
         // Check if we've been given an age or the birthdate value is empty or set to today.
-        if (age != 0 && (birthdate.Length < 1 || birthdate == DateTime.Now.ToString(Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)))
+        if (age != 0 && (onlyAgeChanged || birthdate.Length < 1 || birthdate == DateTime.Now.ToString(Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)))
         {
+            if (age is < 0 or > MAX_AGE)
+            {
+                DialogBox.AsyncShow($"Please enter an age from 1 to {MAX_AGE}.");
+                return null;
+            }
             int year = EventDates.TryParse(theEvent.Date, out DateTime eventDate) ? eventDate.Year : 0;
             year = year < 1969 ? DateTime.Now.Year : year;
             birthdate = Birthdates.JanuaryFirst(year - age);

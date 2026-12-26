@@ -478,6 +478,7 @@ public partial class SegmentsPage : UserControl, IMainPage
 
     public void KeyboardCtrlZ()
     {
+        UpdateSegments();
         UpdateView();
     }
 

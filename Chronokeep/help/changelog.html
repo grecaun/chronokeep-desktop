@@ -220,6 +220,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Changed the default dummy bib/chip from a value of '-1' to an empty string to ensure a person isn't accidentally assigned to an unknown chip read.</li>
                             <li>Fixed an issue where looking up a timing location or segment by its details would cause a database error.</li>
                             <li>Fixed an issue where editing a participant cleared their checked in status, what they owe and their other notes, and marked them as changed even when nothing was edited.</li>
+                            <li>Fixed an issue where changing a participant's age without changing their birthday did nothing. Their birthday is now set to January 1st of the year that matches.</li>
                             <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants.</li>
                             <li>Fixed an issue where a secondary program would never overwrite participant information from the API with newer information, and a download could stop if a participant matched by their information.</li>
                             <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished. The list of a distance's participants that opens from the stats updates by itself while it's open.</li>
@@ -235,6 +236,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where removing a distance could remove the wrong linked distances.</li>
                             <li>Fixed an issue where giving a distance, location, or event a name already in use, or moving a segment onto another segment's location and occurrence, looked saved but was lost after a restart. Chronokeep now says the change wasn't saved.</li>
                             <li>Fixed an issue where removing a location left its segments behind, and changing a segment's location offered the occurrences of the location it had before.</li>
+                            <li>Fixed an issue where Ctrl+Z on the Segments page didn't undo everything Reset does, such as segments that were just added.</li>
                             <li>Fixed an issue where removing an unknown runner's result in a backyard ultra, or marking it uploaded, did the same to every unknown runner's result at that spot, even in other events.</li>
                             <li>Fixed an issue where locations couldn't be reset, and the new event window didn't open if two events had the same name and year code.</li>
                             <li>Fixed an issue where the Change button stayed disabled after a search with no matches, and deleting an event from the change event window didn't ask first.</li>
@@ -291,7 +293,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a reader removed in safe mode came back the next time.</li>
                             <li>Fixed an issue where the update check could fail without saying anything, and backing up the database twice in a day from the update window failed.</li>
                             <li>Fixed an issue where the Registration button showed Stop Registration even when registration failed to start.</li>
-                            <li>Fixed an issue where the tag tester numbered reads on from the last tag tester window.</li>
+                            <li>Fixed an issue where the tag tester numbered reads on from the last tag tester window, and its info window never found anyone when the chip type was hex.</li>
                             <li>Fixed an issue where a new event copied from an old one didn't keep the setting to upload only some distances, and Copy From on the Distances page didn't copy the time limit and lost changes that hadn't been saved.</li>
                             <li>Fixed an issue where importing an event changed the file picked, could keep it locked so it couldn't be moved or deleted, and showed nothing when the file couldn't be imported. An event with the same name and date as one that's already in Chronokeep is no longer added to it. Chronokeep says it already exists instead.</li>
                             <li>Fixed an issue where Save Event could delete every event by saving over the file Chronokeep keeps them in, kept the saved file locked so it couldn't be moved or deleted, left a half written file and showed nothing when saving failed, and did nothing when no event was open. Save Event is now disabled until an event is open.</li>
