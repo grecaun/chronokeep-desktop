@@ -135,6 +135,70 @@ namespace Chronokeep.Test.UI
             return Items<DistancePart>(page, "DistancesBox")[0];
         }
 
+        [AvaloniaFact]
+        public void Distances_sharing_a_wave_with_different_starts_show_a_warning()
+        {
+            Seed();
+            AddDistance(Ev.Identifier, "10K");
+            OpenDistances(out DistancesPage page);
+            DistancePart[] parts = Items<DistancePart>(page, "DistancesBox");
+            TextBlock warning = Find<TextBlock>(page, "WaveWarning");
+            Assert.False(warning.IsVisible);
+
+            Find<TextBox>(parts[1], "StartOffset").Text = "00:30:00.000";
+            Pump();
+            Assert.True(warning.IsVisible);
+            Assert.Contains("wave 1 ", warning.Text);
+
+            Find<TextBox>(parts[1], "Wave").Text = "2";
+            Pump();
+            Assert.False(warning.IsVisible);
+
+            // The same time before the start and after it are different starts.
+            Find<TextBox>(parts[0], "StartOffset").Text = "00:30:00.000";
+            Find<TextBox>(parts[1], "Wave").Text = "1";
+            Pump();
+            Assert.False(warning.IsVisible);
+            Click(Find<Button>(parts[1], "WavePlus"));
+            Assert.True(warning.IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void A_finish_occurrence_above_the_maximum_is_kept_and_warned_about()
+        {
+            Seed();
+            Dist.FinishOccurrence = 3;
+            Db.UpdateDistance(Dist);
+            Ev.FinishMaxOccurrences = 2;
+            Db.UpdateEvent(Ev);
+            AddScoredRead();
+
+            DistancePart part = OpenDistances(out DistancesPage page);
+            TextBlock warning = Find<TextBlock>(page, "FinishWarning");
+            Assert.True(warning.IsVisible);
+            Assert.Contains($"{Dist.Name} (occurrence 3)", warning.Text);
+            page.Closing();
+            Assert.Equal(3, SavedDb.GetDistances(Ev.Identifier)[0].FinishOccurrence);
+            Assert.False(Recalculated());
+
+            Find<ComboBox>(part, "FinishOccurrence").SelectedIndex = 1;
+            Assert.False(warning.IsVisible);
+            page.Closing();
+            Assert.Equal(2, SavedDb.GetDistances(Ev.Identifier)[0].FinishOccurrence);
+        }
+
+        [AvaloniaFact]
+        public void The_finish_occurrence_warning_is_only_for_distances_that_use_one()
+        {
+            Seed(e => e.EventType = TC.EVENT_TYPE_TIME);
+            Dist.FinishOccurrence = 5;
+            Db.UpdateDistance(Dist);
+
+            OpenDistances(out DistancesPage page);
+
+            Assert.False(Find<TextBlock>(page, "FinishWarning").IsVisible);
+        }
+
         [AvaloniaTheory]
         [InlineData("StartOffset", "00:05:00.000")]
         [InlineData("DistanceBox", "6.2")]

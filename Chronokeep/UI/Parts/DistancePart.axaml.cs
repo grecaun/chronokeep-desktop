@@ -27,6 +27,7 @@ using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Chronokeep.UI.Parts;
@@ -144,7 +145,13 @@ public partial class DistancePart : UserControl
         // Both are filled in, since a distance in a mixed event can be changed between distance and time based.
         {
             ComboBoxItem? selected = null;
-            for (int i = 1; i <= maxOccurrences; i++)
+            List<int> occurrences = [.. Enumerable.Range(1, Math.Max(0, maxOccurrences))];
+            // One past the maximum is kept as it is, and the page warns about it.
+            if (theDistance.FinishOccurrence > maxOccurrences)
+            {
+                occurrences.Add(theDistance.FinishOccurrence);
+            }
+            foreach (int i in occurrences)
             {
                 ComboBoxItem current = new()
                 {
@@ -297,11 +304,31 @@ public partial class DistancePart : UserControl
             RemoveButton.IsEnabled = false;
             RemoveButton.IsVisible = false;
         }
+        Wave.TextChanged += (_, _) => page.ShowWaveWarning();
+        StartOffset.TextChanged += (_, _) => page.ShowWaveWarning();
+        FinishOccurrence.SelectionChanged += (_, _) => page.ShowFinishWarning();
         if (parent == null) return;
         MainPanel.Margin = new Thickness(50, 0);
         MainPanel.MaxWidth = 500;
         SepPanel.Margin = new Thickness(-50, 5, -50, 0);
     }
+
+    /// <summary>The wave typed right now, or null when there isn't one.</summary>
+    internal int? WaveShown => int.TryParse(Wave.Text, out int wave) ? wave : null;
+
+    /// <summary>The start typed right now, to compare with another distance's.</summary>
+    internal string StartShown
+    {
+        get
+        {
+            string start = (StartOffset.Text ?? "").Replace('_', '0');
+            // Zero is the same start with either sign.
+            return plusWave || !start.Any(x => x is >= '1' and <= '9') ? start : $"-{start}";
+        }
+    }
+
+    /// <summary>The crossing picked as the finish, or null when this distance doesn't use one.</summary>
+    internal int? FinishShown => OccurrencePanel.IsVisible && FinishOccurrence.SelectedItem is ComboBoxItem { Tag: string tag } ? int.Parse(tag) : null;
 
     public Distance GetDistance()
     {
@@ -327,6 +354,7 @@ public partial class DistancePart : UserControl
         if (ScoringBox.SelectedItem is ComboBoxItem { Tag: int scoringType } && ScoringPanel.IsVisible)
         {
             ShowScoringType(scoringType);
+            page.ShowFinishWarning();
         }
     }
 
@@ -451,6 +479,7 @@ public partial class DistancePart : UserControl
         plusWave = !plusWave;
         PlusIcon.IsVisible = plusWave;
         MinusIcon.IsVisible = !plusWave;
+        page.ShowWaveWarning();
     }
 
     private void DotValidation(object? sender, TextInputEventArgs e)

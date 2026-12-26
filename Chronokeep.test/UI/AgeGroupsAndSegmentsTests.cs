@@ -78,6 +78,23 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void A_group_that_ends_before_it_starts_is_not_saved()
+        {
+            Event e = SeedEvent();
+            AgeGroupsPage page = OpenAgeGroups();
+            Click(Find<Button>(page, "Add"));
+            SetRow(AgeRows(page)[0], 29, 20);
+
+            Click(Find<Button>(page, "Save"));
+
+            Assert.Empty(Db.GetAgeGroups(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID));
+            // It's still there to be fixed.
+            SetRow(Assert.Single(AgeRows(page)), 20, 29);
+            Click(Find<Button>(page, "Save"));
+            Assert.Equal([(0, 19), (20, 29)], Ranges(Db.GetAgeGroups(e.Identifier, Constants.Timing.COMMON_AGEGROUPS_DISTANCEID)));
+        }
+
+        [AvaloniaFact]
         public void Overlapping_groups_are_not_saved()
         {
             Event e = SeedEvent();

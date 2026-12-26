@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using System.Linq;
 
 namespace Chronokeep.Helpers
 {
@@ -33,6 +34,13 @@ namespace Chronokeep.Helpers
             charArray[0] = char.ToUpper(charArray[0]);
             return new string(charArray);
         }
+
+        /// <summary>
+        /// Replaces the characters that can't be in a file name with underscores. They're the ones Windows doesn't allow, on
+        /// every computer, since files are often moved to another one.
+        /// </summary>
+        public static string SafeFileName(string name) =>
+            string.Concat(name.Select(x => char.IsControl(x) || "/\\:*?\"<>|".Contains(x) ? '_' : x));
 
         /// <summary>The look for a theme setting. System follows the computer, also when it changes while the program's open.</summary>
         public static ThemeVariant Theme(string setting) => setting switch

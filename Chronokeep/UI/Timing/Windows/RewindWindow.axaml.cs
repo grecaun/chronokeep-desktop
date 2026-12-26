@@ -101,6 +101,11 @@ public partial class RewindWindow : ChronokeepWindow
             DialogBox.AsyncShow("The end time isn't a valid time of day.");
             return;
         }
+        if (to < from)
+        {
+            DialogBox.AsyncShow("The end can't be before the start.");
+            return;
+        }
         if (system.Type is Readers.SYSTEM_IPICO or Readers.SYSTEM_IPICO_LITE)
         {
             // Read the choice here: controls can't be read from the background task.

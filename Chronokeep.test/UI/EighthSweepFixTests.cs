@@ -67,7 +67,7 @@ namespace Chronokeep.Test.UI
             Host(page);
             ComboBox waves = Find<ComboBox>(page, "ElapsedRelativeToBox");
             long fromStart = ShownSeconds(page);
-            waves.SelectedIndex = waves.Items.Cast<TimeRelativeWave>().ToList().FindIndex(w => w.Wave == 2);
+            waves.SelectedIndex = waves.Items.Cast<TimeRelativeWave>().ToList().FindIndex(w => w.DistanceId == second.Identifier);
             Assert.InRange(fromStart - ShownSeconds(page), 598, 600);
 
             second.StartOffsetSeconds = 7200;
@@ -75,7 +75,7 @@ namespace Chronokeep.Test.UI
             page.UpdateView();
 
             // The wave that was picked still is.
-            Assert.Equal(2, ((TimeRelativeWave)waves.SelectedItem!).Wave);
+            Assert.Equal(second.Identifier, ((TimeRelativeWave)waves.SelectedItem!).DistanceId);
             Assert.InRange(fromStart - ShownSeconds(page), 7195, 7200);
         }
 
@@ -84,6 +84,7 @@ namespace Chronokeep.Test.UI
         {
             (Event e, Distance second) = SeedWaves();
             second.Wave = 1;
+            second.StartOffsetSeconds = 0;
             Db.UpdateDistance(second);
             TimingPage page = new(MainWindow, Db);
             Host(page);

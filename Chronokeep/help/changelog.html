@@ -188,6 +188,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Settings and API connections can be saved to a file from the Settings page and loaded from it, as a backup or to set up another computer. The file is encrypted with a password.</li>
                             <li>The System theme works on Mac and Linux too, and changes along with the computer while Chronokeep is open.</li>
                             <li>Buttons and boxes that are disabled are easier to read.</li>
+                            <li>The Distances page says when distances in the same wave have different starts, and when a distance's finish occurrence is above the finish's Max Occurrences.</li>
                             <li>Selected rows in tables use the computer's accent color.</li>
                             <li>The Chronokeep logo shows as soon as Chronokeep is started, with a gap going around its stopwatch while it loads, and stays up while the database is opened. If the database can't be opened, a message says why.</li>
                             <li>While reads are being downloaded from Chronokeep Remote, Remote Status under Stats on the Timing page shows how each remote reader is doing, including its temperature, battery percentage (or voltage from older Portal versions), connected readers, upload errors and when it was last heard from. Problems are shown in orange or red.</li>
@@ -221,7 +222,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where editing a participant cleared their checked in status, what they owe and their other notes, and marked them as changed even when nothing was edited.</li>
                             <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants.</li>
                             <li>Fixed an issue where a secondary program would never overwrite participant information from the API with newer information, and a download could stop if a participant matched by their information.</li>
-                            <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished.</li>
+                            <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished. The list of a distance's participants that opens from the stats updates by itself while it's open.</li>
+                            <li>Fixed an issue where lowering the finish's Max Occurrences could change a distance to finish on the first crossing the next time the Distances page was saved.</li>
+                            <li>Fixed an issue where a deleted participant could come back until the program was restarted.</li>
+                            <li>Fixed an issue where the web server kept showing old results after every read was deleted or ignored on the Raw Data page.</li>
+                            <li>Fixed an issue where exporting every distance failed if a distance had a slash in its name. Characters that can't be in a file name are replaced with underscores.</li>
+                            <li>Fixed an issue where an age group could be saved with an end age below its start age, and a reader could be rewound, or its remote reads deleted, with an end before the start.</li>
                             <li>Fixed an issue where searching or sorting on the participants page showed every distance even when one was selected.</li>
                             <li>Fixed an issue where the same person without a bib could show up twice until Chronokeep was restarted.</li>
                             <li>Fixed an issue where two-digit birth years such as 45 were read as 2045, and a birthdate after the event gave a negative age.</li>
@@ -251,7 +257,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed several issues with manual entries: entries could be added without a bib, had to match the case of the bib, were ignored inside the start window or before the start, replaced each other, weren't scored right away, had the wrong net time in backyard ultras and late starts, or were a second early before the race started.</li>
                             <li>Fixed an issue where the start time was set to midnight when cleared, wasn't saved by pressing Enter, waited on clocks that couldn't be reached, or closed the program when it wasn't a real time, such as 99:99:99.</li>
                             <li>Fixed an issue where wave starts set as a time of day saved or showed the wrong time.</li>
-                            <li>Fixed the issues with the 'base the running clock on this distance/wave' combobox.</li>
+                            <li>Fixed the issues with the 'base the running clock on this distance/wave' combobox, including distances in the same wave with different starts using each other's.</li>
                             <li>Fixed an issue where the net time of reads before the start didn't show they were before the start.</li>
                             <li>Fixed an issue where an alarm removed on the alarms page kept going off, alarms could be duplicated, and alarm sounds wouldn't play if the program was started from a different folder.</li>
                             <li>Fixed an issue where a DNS result stopped all results from uploading, and results were uploaded again every cycle or not uploaded again when only some places changed.</li>

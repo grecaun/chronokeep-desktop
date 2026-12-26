@@ -232,6 +232,23 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task A_range_that_ends_before_it_starts_isnt_rewound_or_deleted()
+        {
+            AddRemoteApi(server);
+            server.Responder = request => (HttpStatusCode.OK, request.Path == "readers" ? """{"readers":[{"name":"Finish A"}]}""" : "{}");
+            RemoteReadersWindow window = await Open();
+            ReaderListItem a = Reader(window, "Finish A");
+            Find<MaskedTextBox>(a, "StartTimeBox").Text = "13:00:00";
+            Find<MaskedTextBox>(a, "EndTimeBox").Text = "08:00:00";
+
+            Click(Find<Button>(a, "RewindButton"));
+            await a.DeleteRemoteReads();
+            await Settle();
+
+            Assert.DoesNotContain(ServerRequests.Of(server), r => r.Path.StartsWith("reads"));
+        }
+
+        [AvaloniaFact]
         public async Task Rewind_error_downloads_nothing()
         {
             AddRemoteApi(server);

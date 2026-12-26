@@ -21,7 +21,8 @@ namespace Chronokeep.Timing
     internal class TimeRelativeWave
     {
         public string Name { get; set; } = "";
-        public int Wave { get; init; }
+        /// <summary>The distance to count from, or -1 for the race's start.</summary>
+        public int DistanceId { get; init; }
     }
 }
 

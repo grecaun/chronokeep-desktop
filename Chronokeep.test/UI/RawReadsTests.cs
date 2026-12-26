@@ -70,6 +70,37 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Deleting_every_read_clears_the_local_results_page()
+        {
+            Event e = SeedReads();
+            AllowDialogs();
+            TimingRawReadsPage page = OpenRawReads(out _);
+
+            Select(page, _ => true);
+            Click(Find<Button>(page, "DeleteButton"));
+            Assert.Equal(0, MainWindow.NetworkClearResultsCalls);
+            Answer(await WaitForDialog("delete these records"), true);
+
+            Assert.Empty(Db.GetChipReads(e.Identifier));
+            Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("IgnoreButton")]
+        [InlineData("ChangeDnf")]
+        [InlineData("ChangeDns")]
+        public void Changing_reads_clears_the_local_results_page(string button)
+        {
+            SeedReads();
+            TimingRawReadsPage page = OpenRawReads(out _);
+
+            Select(page, _ => true);
+            Click(Find<Button>(page, button));
+
+            Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
+        }
+
+        [AvaloniaFact]
         public void Ignore_toggles_a_read_on_and_off()
         {
             Event e = SeedReads();

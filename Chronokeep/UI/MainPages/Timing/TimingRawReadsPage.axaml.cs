@@ -384,6 +384,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
                 readsToDelete.AddRange(UpdateListView.SelectedItems.Cast<ChipRead>());
                 database.DeleteChipReads(readsToDelete);
                 database.ResetTimingResultsEvent(theEvent!.Identifier);
+                mWindow.NetworkClearResults();
                 ShowChangedReads();
                 parent.NotifyTimingWorker();
             });
@@ -435,6 +436,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
+        mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();
     }
@@ -455,6 +457,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
+        mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();
     }
@@ -475,6 +478,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         }
         database.SetChipReadStatuses(newChipReads);
         database.ResetTimingResultsEvent(theEvent!.Identifier);
+        mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();
     }

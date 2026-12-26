@@ -23,31 +23,33 @@ using System.Linq;
 namespace Chronokeep.Timing
 {
     /// <summary>
-    /// Works out how long ago the race, or one of its waves, started.
+    /// Works out how long ago the race, or one of its distances, started.
     /// </summary>
     internal class WaveClock
     {
-        private readonly Dictionary<int, (long seconds, int milliseconds)> waveTimes = [];
+        private readonly Dictionary<int, (long seconds, int milliseconds)> starts = [];
+        private int waves;
 
-        /// <summary>What the clock can count from: the race's start, then each distance's wave.</summary>
+        /// <summary>What the clock can count from: the race's start, then each distance's.</summary>
         public List<TimeRelativeWave> Choices { get; private set; } = [];
 
-        /// <summary>If there's more than one wave to pick from.</summary>
-        public bool HasWaves => waveTimes.Count > 1;
+        /// <summary>If there's more than one wave or start to pick from.</summary>
+        public bool HasWaves => waves > 1 || starts.Values.Distinct().Count() > 1;
 
         /// <summary>
-        /// Gets when each wave starts from the event's distances.
+        /// Gets when each distance starts.
         /// </summary>
         /// <returns>If the choices are different from before.</returns>
         public bool Update(List<Distance> distances)
         {
-            waveTimes.Clear();
+            starts.Clear();
+            waves = distances.Select(x => x.Wave).Distinct().Count();
             List<TimeRelativeWave> choices =
             [
                 new TimeRelativeWave
                 {
                     Name = "Start Time",
-                    Wave = -1
+                    DistanceId = -1
                 }
             ];
             foreach (Distance div in distances)
@@ -55,11 +57,11 @@ namespace Chronokeep.Timing
                 choices.Add(new TimeRelativeWave
                 {
                     Name = $"{div.Name} (Wave {div.Wave})",
-                    Wave = div.Wave
+                    DistanceId = div.Identifier
                 });
-                waveTimes[div.Wave] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
+                starts[div.Identifier] = (div.StartOffsetSeconds, div.StartOffsetMilliseconds);
             }
-            bool output = !choices.Select(x => (x.Name, x.Wave)).SequenceEqual(Choices.Select(x => (x.Name, x.Wave)));
+            bool output = !choices.Select(x => (x.Name, x.DistanceId)).SequenceEqual(Choices.Select(x => (x.Name, x.DistanceId)));
             if (output)
             {
                 Choices = choices;
@@ -72,11 +74,11 @@ namespace Chronokeep.Timing
         /// </summary>
         /// <param name="now">The time to count to.</param>
         /// <param name="start">When the race started.</param>
-        /// <param name="wave">The wave to count from, or -1 for the race's start.</param>
-        public long Elapsed(DateTime now, DateTime start, int wave)
+        /// <param name="distanceId">The distance to count from, or -1 for the race's start.</param>
+        public long Elapsed(DateTime now, DateTime start, int distanceId)
         {
             long output = (now.Ticks / TimeSpan.TicksPerMillisecond) - (start.Ticks / TimeSpan.TicksPerMillisecond);
-            if (waveTimes.TryGetValue(wave, out (long seconds, int milliseconds) value))
+            if (starts.TryGetValue(distanceId, out (long seconds, int milliseconds) value))
             {
                 output -= value.seconds * 1000;
                 output -= value.milliseconds;

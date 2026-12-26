@@ -61,6 +61,56 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Distance_stats_update_while_open_and_keep_who_is_selected()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Distance fiveK = AddDistance(e.Identifier, "5K");
+            Participant first = Runner(e, fiveK, "1", "First", Constants.Timing.EVENTSPECIFIC_STARTED);
+            Runner(e, fiveK, "2", "Second", Constants.Timing.EVENTSPECIFIC_STARTED);
+            TimingPage timing = OpenTiming();
+            DistanceStatsPage page = ShowSubPage(timing, new DistanceStatsPage(timing, MainWindow, Db, fiveK.Identifier, "5K"));
+            ColumnList active = Find<ColumnList>(page, "ActiveListView");
+            active.SelectedItem = active.ItemsSource!.Cast<StatsParticipant>().Single(p => p.Bib == "2");
+
+            first.Status = Constants.Timing.EVENTSPECIFIC_FINISHED;
+            Db.UpdateParticipant(first);
+            page.CancelableUpdateView(CancellationToken.None);
+
+            Assert.Equal("First", Assert.Single(Find<ColumnList>(page, "FinishedListView").ItemsSource!.Cast<Participant>()).FirstName);
+            Assert.Equal("2", Assert.Single(active.ItemsSource!.Cast<StatsParticipant>()).Bib);
+            Assert.Equal("2", Assert.IsType<StatsParticipant>(active.SelectedItem).Bib);
+        }
+
+        [AvaloniaFact]
+        public void A_distance_with_a_slash_in_its_name_can_be_exported()
+        {
+            string folder = Directory.CreateTempSubdirectory("chronokeep-test-").FullName;
+            try
+            {
+                Event e = AddEvent(makeCurrent: true);
+                AddDistance(e.Identifier, "5K/10K");
+                AddDistance(e.Identifier, "Half");
+
+                string file = ExportDistanceResults.DistanceFilePath(folder, "Race", "5K/10K", ".csv");
+                OpenExport(OutputType.RunSignup).SaveRunSignupInternal("5K/10K", file);
+
+                Assert.Equal(Path.Combine(folder, "Race 5K_10K.csv"), Assert.Single(Directory.GetFiles(folder)));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [AvaloniaTheory]
+        [InlineData("Half Marathon.csv", "Half Marathon.csv")]
+        [InlineData("a/b\\c:d*e?f\"g<h>i|j.csv", "a_b_c_d_e_f_g_h_i_j.csv")]
+        public void File_names_only_have_characters_every_computer_allows(string name, string expected)
+        {
+            Assert.Equal(expected, Utils.SafeFileName(name));
+        }
+
+        [AvaloniaFact]
         public void Condensed_distance_stats_include_linked_distances()
         {
             Event e = AddEvent(makeCurrent: true);

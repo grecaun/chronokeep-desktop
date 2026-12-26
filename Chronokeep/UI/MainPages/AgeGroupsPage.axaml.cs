@@ -243,6 +243,11 @@ public partial class AgeGroupsPage : UserControl, IMainPage
                 ageGroups.Add(group.GetAgeGroup());
             }
         }
+        if (ageGroups.Any(x => x.EndAge < x.StartAge))
+        {
+            DialogBox.AsyncShow("An age group can't end before it starts. Unable to save.");
+            return;
+        }
         ageGroups.Sort();
         // Only the oldest group is the last one; one that was last before may not be anymore.
         foreach (AgeGroup group in ageGroups)

@@ -94,6 +94,16 @@ namespace Chronokeep.MemStore
             }
         }
 
+        // Someone deleted while a change to them was waiting to be saved stays deleted, the same as in the database.
+        // Caller must hold memStoreLock.
+        private static void UpdateCachedParticipant(Participant person)
+        {
+            if (participants.ContainsKey(person.EventSpecific.Identifier))
+            {
+                CacheParticipant(person);
+            }
+        }
+
         // Removes people's entries along with their results. Caller must hold memStoreLock.
         private static void RemoveCachedEntry(int eventSpecificId)
         {
@@ -555,7 +565,7 @@ namespace Chronokeep.MemStore
                     // This is one of the few functions that has a database call within the ReadWriteLock
                     // This is because we need to update the age group id before putting it in the database
                     database.UpdateParticipant(person);
-                    CacheParticipant(person);
+                    UpdateCachedParticipant(person);
                     UpdateReadBibs();
                     RefreshResults([person.EventSpecific.Identifier]);
                 }
@@ -588,7 +598,7 @@ namespace Chronokeep.MemStore
                     database.UpdateParticipants(parts);
                     foreach (Participant person in parts)
                     {
-                        CacheParticipant(person);
+                        UpdateCachedParticipant(person);
                     }
                     UpdateReadBibs();
                     RefreshResults([.. parts.Select(x => x.EventSpecific.Identifier)]);

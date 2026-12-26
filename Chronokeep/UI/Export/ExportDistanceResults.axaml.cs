@@ -189,7 +189,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Boston.xlsx",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Boston.xlsx"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -201,7 +201,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             {
                 SaveBostonInternal(
                     distance.Name,
-                    Path.Combine(filePath, $"{fileName} {distance.Name}{extension}"),
+                    DistanceFilePath(filePath, fileName, distance.Name, extension),
                     extension
                 );
             }
@@ -232,7 +232,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} UltraSignup.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} UltraSignup.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -244,7 +244,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             {
                 SaveUltraSignupInternal(
                     distance.Name,
-                    Path.Combine(filePath, $"{fileName} {distance.Name}{extension}")
+                    DistanceFilePath(filePath, fileName, distance.Name, extension)
                 );
             }
             DialogBox.AsyncShow($"Files saved.{UltraSignupWarning([.. distanceDictionary.Values.Select(d => d.Name)])}");
@@ -274,7 +274,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} RunSignup.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} RunSignup.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -286,7 +286,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             {
                 SaveRunSignupInternal(
                     distance.Name,
-                    Path.Combine(filePath, $"{fileName} {distance.Name}{extension}")
+                    DistanceFilePath(filePath, fileName, distance.Name, extension)
                 );
             }
             DialogBox.AsyncShow("Files saved.");
@@ -316,7 +316,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} AbbotWMM.xlsx",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} {distance} AbbotWMM.xlsx"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -433,7 +433,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.ExcelSaveType, Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} Boston.xlsx",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} {distance} Boston.xlsx"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -599,7 +599,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} UltraSignup.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} {distance} UltraSignup.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -633,7 +633,7 @@ public partial class ExportDistanceResults : ChronokeepWindow
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} {distance} RunSignup.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} {distance} RunSignup.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -648,6 +648,10 @@ public partial class ExportDistanceResults : ChronokeepWindow
             DialogBox.AsyncShow("Unable to save the file.");
         }
     }
+
+    /// <summary>The file a distance is saved to when each one gets its own.</summary>
+    internal static string DistanceFilePath(string folder, string fileName, string distance, string extension) =>
+        Path.Combine(folder, Utils.SafeFileName($"{fileName} {distance}{extension}"));
 
     /// <summary>
     /// Makes sure a file name ends with .csv. Any other dots in the path are left alone.

@@ -189,6 +189,19 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void A_range_that_ends_before_it_starts_isnt_sent()
+        {
+            RewindWindow window = Open(Ultra().System);
+            Find<MaskedTextBox>(window, "FromTime").Text = "13:00:00";
+            Find<MaskedTextBox>(window, "ToTime").Text = "08:00:00";
+
+            Click(Find<Button>(window, "Rewind"));
+
+            Assert.True(Pair.NothingSent());
+            Assert.True(window.IsVisible);
+        }
+
+        [AvaloniaFact]
         public void Portal_rewind_sends_unix_seconds()
         {
             RewindWindow window = Open(Portal().System);

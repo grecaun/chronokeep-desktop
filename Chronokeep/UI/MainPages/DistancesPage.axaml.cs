@@ -114,6 +114,34 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             Add.IsEnabled = true;
         }
+        ShowWaveWarning();
+        ShowFinishWarning();
+    }
+
+    /// <summary>Says which waves have distances that start at different times, with what's typed now.</summary>
+    internal void ShowWaveWarning()
+    {
+        List<int> waves = [.. DistancesBox.Items.OfType<DistancePart>()
+            .Where(x => x.WaveShown != null)
+            .GroupBy(x => x.WaveShown!.Value)
+            .Where(x => x.Select(y => y.StartShown).Distinct().Count() > 1)
+            .Select(x => x.Key)
+            .Order()];
+        WaveWarning.IsVisible = waves.Count > 0;
+        WaveWarning.Text = waves.Count == 1
+            ? $"The distances in wave {waves[0]} don't all start at the same time. Give them the same start, or different wave numbers."
+            : $"The distances in waves {string.Join(", ", waves)} don't all start at the same time. Give each wave one start, or use different wave numbers.";
+    }
+
+    /// <summary>Says which distances finish on a crossing past the most the finish allows, with what's picked now.</summary>
+    internal void ShowFinishWarning()
+    {
+        int max = theEvent!.FinishMaxOccurrences;
+        List<string> names = [.. DistancesBox.Items.OfType<DistancePart>()
+            .Where(x => x.FinishShown > max)
+            .Select(x => $"{x.DistanceName.Text} (occurrence {x.FinishShown})")];
+        FinishWarning.IsVisible = names.Count > 0;
+        FinishWarning.Text = $"Nobody can finish {string.Join(", ", names)}, since the finish's Max Occurrences is {max}. Pick a lower occurrence, or raise Max Occurrences on the Locations page.";
     }
 
     internal void RemoveDistance(Distance distance)

@@ -131,6 +131,11 @@ public partial class ReaderListItem : UserControl
                 DialogBox.AsyncShow("The end time isn't a valid time of day.");
                 return;
             }
+            if (endDate < startDate)
+            {
+                DialogBox.AsyncShow("The end can't be before the start.");
+                return;
+            }
             try
             {
                 Event? theEvent = database.GetCurrentEvent();
@@ -185,6 +190,11 @@ public partial class ReaderListItem : UserControl
             if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
             {
                 DialogBox.AsyncShow("The end time isn't a valid time of day.");
+                return;
+            }
+            if (endDate < startDate)
+            {
+                DialogBox.AsyncShow("The end can't be before the start.");
                 return;
             }
             try

@@ -17,6 +17,29 @@ namespace Chronokeep.Test.MemStore
             Assert.Single(Db.GetParticipants(e.Identifier));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Someone_deleted_doesnt_come_back_when_an_older_copy_is_saved(bool severalAtOnce)
+        {
+            Event e = AddCurrentEvent();
+            Distance d = AddStoreDistance(e.Identifier);
+            Participant person = AddStoreParticipant(e.Identifier, d, "1");
+            Store.RemoveParticipantEntries([person]);
+
+            if (severalAtOnce)
+            {
+                Store.UpdateParticipants([person]);
+            }
+            else
+            {
+                Store.UpdateParticipant(person);
+            }
+
+            Assert.Empty(Db.GetParticipants(e.Identifier));
+            Assert.Empty(Store.GetParticipants(e.Identifier));
+        }
+
         [Fact]
         public void AddParticipant_AssignsCommonAgeGroup()
         {

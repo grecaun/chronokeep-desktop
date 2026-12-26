@@ -96,7 +96,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private bool fetchingRemoteStatus;
 
     private readonly WaveClock waveClock = new();
-    private int selectedWave = -1;
+    private int clockDistanceId = -1;
 
     private readonly bool loaded;
     private bool settingReaders;
@@ -594,7 +594,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
 
     private void Timer_Tick(object? sender, EventArgs e)
     {
-        ElapsedTime.Text = Constants.Timing.SecondsToTime(waveClock.Elapsed(RaceClock.Now, startTime, selectedWave));
+        ElapsedTime.Text = Constants.Timing.SecondsToTime(waveClock.Elapsed(RaceClock.Now, startTime, clockDistanceId));
     }
 
     /// <summary>
@@ -932,10 +932,10 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void ElapsedRelativeToBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         Log.E("UI.MainPages.TimingPage", "ElapsedRelativeToBox selection changed.");
-        selectedWave = -1;
+        clockDistanceId = -1;
         if (ElapsedRelativeToBox.SelectedIndex >= 0 && ElapsedRelativeToBox.SelectedItem is TimeRelativeWave wave)
         {
-            selectedWave = wave.Wave;
+            clockDistanceId = wave.DistanceId;
         }
     }
 

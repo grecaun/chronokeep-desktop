@@ -99,7 +99,11 @@ public partial class DistanceStatsPage : UserControl, ISubPage
         UpdateView();
     }
 
-    public void CancelableUpdateView(CancellationToken token) { }
+    public void CancelableUpdateView(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        UpdateView();
+    }
 
     public void Search(CancellationToken token) { }
 
@@ -111,8 +115,14 @@ public partial class DistanceStatsPage : UserControl, ISubPage
 
     public void KeyboardCtrlZ() { }
 
+    /// <summary>The person a row in one of the lists is for.</summary>
+    private static Participant? PersonOf(object? row) => row is StatsParticipant stats ? stats.GetParticipant() : row as Participant;
+
     public void UpdateView()
     {
+        // The page updates as reads come in, so whoever is selected stays selected.
+        ColumnList[] lists = [ActiveListView, DnsListView, UnknownListView, DnfListView, FinishedListView];
+        int?[] selected = [.. lists.Select(x => PersonOf(x.SelectedItem)?.EventSpecific.Identifier)];
         activeParticipants.Clear();
         dnsParticipants.Clear();
         unknownParticipants.Clear();
@@ -207,6 +217,11 @@ public partial class DistanceStatsPage : UserControl, ISubPage
         {
             FinishedPanel.IsVisible = false;
         }
+        for (int i = 0; i < lists.Length; i++)
+        {
+            if (selected[i] is not int id) continue;
+            lists[i].SelectedItem = lists[i].ItemsSource!.Cast<object>().FirstOrDefault(x => PersonOf(x)?.EventSpecific.Identifier == id);
+        }
     }
 
     private void ListView_MouseDoubleClick(object? sender, TappedEventArgs e)
@@ -214,16 +229,7 @@ public partial class DistanceStatsPage : UserControl, ISubPage
         Log.D("UI.Timing.DistanceStatsPage", "Mouse double clicked in a listview.");
         if (sender is not ColumnList listView) return;
         if (listView.SelectedItem == null) return;
-        Participant? selected;
-        if (listView.SelectedItem is StatsParticipant participant)
-        {
-            selected = participant.GetParticipant();
-        }
-        else
-        {
-            selected = listView.SelectedItem as Participant;
-        }
-        ModifyParticipantWindow modifyParticipant = new(window, database, selected!);
+        ModifyParticipantWindow modifyParticipant = new(window, database, PersonOf(listView.SelectedItem)!);
         modifyParticipant.ShowDialog((Window)window);
     }
 

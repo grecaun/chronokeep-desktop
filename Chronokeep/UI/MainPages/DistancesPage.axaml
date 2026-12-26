@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
              Background="{DynamicResource PrimaryBackground}"
              CornerRadius="8,0,0,0"
              >
-    <Grid RowDefinitions="*,auto">
+    <Grid RowDefinitions="*,auto,auto">
         <ListBox
             Name="DistancesBox"
             CornerRadius="8"
@@ -36,7 +36,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             Grid.Row="0"
         >
         </ListBox>
-        <WrapPanel Grid.Row="1"
+        <StackPanel Grid.Row="1">
+            <TextBlock Name="WaveWarning"
+                       IsVisible="False"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       FontWeight="Bold"
+                       Margin="0,8,0,0"/>
+            <TextBlock Name="FinishWarning"
+                       IsVisible="False"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       FontWeight="Bold"
+                       Margin="0,8,0,0"/>
+        </StackPanel>
+        <WrapPanel Grid.Row="2"
                    ItemsAlignment="Center">
             <StackPanel Name="ApiPanel"
                         Orientation="Horizontal"
