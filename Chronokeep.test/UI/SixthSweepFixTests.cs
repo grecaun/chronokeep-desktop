@@ -13,7 +13,7 @@ using TC = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI
 {
-    /// <summary>Fixes from the sixth look through the program: exports, certificates and the local web pages.</summary>
+    /// <summary>Fixes from the sixth look through the program: exports and the local web pages.</summary>
     public class SixthSweepFixTests : UiTestBase
     {
         private string FilePath(string name) => Path.Combine(Path.GetDirectoryName(DbPath)!, name);
@@ -144,49 +144,6 @@ namespace Chronokeep.Test.UI
             await WaitForDialog("is blank");
             Assert.Empty(Db.GetBibChips(e.Identifier));
             Assert.True(tool.IsVisible);
-        }
-
-        [AvaloniaFact]
-        public async Task A_not_ranked_finishers_certificate_has_no_place()
-        {
-            Event e = AddEvent(makeCurrent: true);
-            Distance d = AddDistance(e.Identifier, "5K");
-            Distance fun = AddDistance(e.Identifier, "5K Fun");
-            fun.LinkedDistance = d.Identifier;
-            fun.Type = TC.DISTANCE_TYPE_NOT_RANKED;
-            Db.UpdateDistance(fun);
-            Participant ann = AddParticipant(e.Identifier, d, "1", first: "Ann");
-            Participant nora = AddParticipant(e.Identifier, fun, "2", first: "Nora");
-            Db.AddTimingResults([Result(e, ann, 1400, 1), Result(e, nora, 1500, TC.TIMERESULT_DUMMYPLACE)]);
-
-            string page = await Page("print/2");
-
-            Assert.Contains("Nora", page);
-            Assert.Contains("0:25:00.0", page);
-            Assert.DoesNotContain(">-1<", page);
-            Assert.DoesNotContain(">Overall<", page);
-            Assert.Contains(">Overall<", await Page("print/1"));
-        }
-
-        [AvaloniaFact]
-        public async Task Only_finishers_have_a_certificate_or_an_email()
-        {
-            Event e = AddEvent(makeCurrent: true);
-            Distance d = AddDistance(e.Identifier, "5K");
-            Participant finisher = AddParticipant(e.Identifier, d, "1", first: "Finley");
-            Participant dnf = AddParticipant(e.Identifier, d, "2", first: "Quinn");
-            Participant started = AddParticipant(e.Identifier, d, "3", first: "Sam");
-            Db.AddTimingResults([
-                Result(e, finisher, 1500, 1),
-                Result(e, dnf, 1000, TC.TIMERESULT_DUMMYPLACE, TC.TIMERESULT_STATUS_DNF),
-                Result(e, started, 5, TC.TIMERESULT_DUMMYPLACE, segment: TC.SEGMENT_START, occurrence: 0)]);
-
-            foreach (string page in new[] { "print", "email" })
-            {
-                Assert.Contains("Finley", await Page($"{page}/1"));
-                Assert.Equal("", await Page($"{page}/2"));
-                Assert.Equal("", await Page($"{page}/3"));
-            }
         }
 
         [AvaloniaFact]

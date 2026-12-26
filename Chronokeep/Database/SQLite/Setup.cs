@@ -287,6 +287,7 @@ namespace Chronokeep.Database.SQLite
                     "reader_name VARCHAR NOT NULL, " +
                     "UNIQUE(event_id, api_id, reader_name) ON CONFLICT REPLACE" +
                     ");");
+                // Nothing here uses the next five tables, but version 1.9 reads them when it opens the database.
                 queries.Add("CREATE TABLE IF NOT EXISTS sms_alert(" +
                     "event_id INTEGER NOT NULL REFERENCES events(event_id), " +
                     "eventspecific_id INTEGER NOT NULL REFERENCES eventspecific(eventspecific_id)," +

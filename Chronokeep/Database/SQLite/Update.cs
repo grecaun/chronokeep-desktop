@@ -256,8 +256,7 @@ namespace Chronokeep.Database.SQLite
                     string people = $"eventspecific_id IN (SELECT e.eventspecific_id FROM eventspecific e JOIN distances d ON d.distance_id=e.distance_id WHERE {mainDistance}=@distance)";
                     foreach ((long old, long copy) in copies)
                     {
-                        Run($"UPDATE time_results SET segment_id=@copy WHERE event_id=@event AND segment_id=@old AND {people};" +
-                            $"UPDATE sms_alert SET segment_id=@copy WHERE event_id=@event AND segment_id=@old AND {people};",
+                        Run($"UPDATE time_results SET segment_id=@copy WHERE event_id=@event AND segment_id=@old AND {people};",
                             ("@copy", copy), ("@old", old), ("@event", eventId), ("@distance", distanceId));
                         // With one distance, chips nobody has are taken to be in it.
                         if (distances.Count == 1)
@@ -1407,7 +1406,6 @@ namespace Chronokeep.Database.SQLite
                                 Convert.ToInt32(reader["distance_linked_id"]),
                                 Convert.ToInt32(reader["distance_type"]),
                                 Convert.ToInt32(reader["distance_ranking_order"]),
-                                false,
                                 true,
                                 ""
                                 ));
@@ -1450,7 +1448,6 @@ namespace Chronokeep.Database.SQLite
                                     Convert.ToInt32(reader["eventspecific_status"]),
                                     reader["eventspecific_age_group_name"].ToString()!,
                                     Convert.ToInt32(reader["eventspecific_age_group_id"]),
-                                    false,
                                     false,
                                     "",
                                     "",
@@ -2085,6 +2082,24 @@ namespace Chronokeep.Database.SQLite
                             "CREATE INDEX IF NOT EXISTS idx_segment_id ON segments(segment_id);" +
                             CreateSegmentsIndex +
                             $"UPDATE settings SET value='82' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 82;
+                    case 82:
+                        // Version 83: emails, texts and the web server's certificates are gone. Version 1.9 reads these tables and
+                        // settings, so they're emptied rather than removed. That also stops it sending anything.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 82.");
+                        command = connection.CreateCommand();
+                        command.CommandText = "DELETE FROM sms_alert;" +
+                            "DELETE FROM email_alert;" +
+                            "DELETE FROM sms_subscriptions;" +
+                            "DELETE FROM sms_ban_list;" +
+                            "DELETE FROM email_ban_list;" +
+                            "UPDATE distances SET distance_sms_enabled=0;" +
+                            "UPDATE eventspecific SET eventspecific_sms_enabled=0;" +
+                            "UPDATE settings SET value='' WHERE setting IN ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER', " +
+                            "'MAILGUN_API_KEY', 'MAILGUN_API_URL', 'MAILGUN_FROM_EMAIL', 'MAILGUN_FROM_NAME');" +
+                            "DELETE FROM settings WHERE setting IN ('SETTING_CERTIFICATE_TOP_MARGIN', 'SETTING_CERTIFICATE_LEFT_MARGIN', 'SETTING_CERTIFICATE_SCALE');" +
+                            $"UPDATE settings SET value='83' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
                         break;
 

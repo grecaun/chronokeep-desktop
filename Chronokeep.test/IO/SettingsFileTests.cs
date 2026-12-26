@@ -29,13 +29,11 @@ namespace Chronokeep.Test.IO
                 { DEFAULT_TIMING_SYSTEM, Constants.Readers.SYSTEM_IPICO }, { COMPANY_NAME, "Zoë's Timing" }, { CONTACT_EMAIL, "a@example.com" },
                 { UPDATE_ON_PAGE_CHANGE, SETTING_FALSE }, { EXIT_NO_PROMPT, SETTING_TRUE }, { DEFAULT_CHIP_TYPE, CHIP_TYPE_HEX },
                 { CHECK_UPDATES, SETTING_TRUE }, { CURRENT_THEME, THEME_SYSTEM }, { UPLOAD_INTERVAL, "12" }, { DOWNLOAD_INTERVAL, "13" },
-                { ANNOUNCER_WINDOW, "90" }, { SEEN_WINDOW, "0" }, { ALARM_SOUND, "10" }, { CERTIFICATE_TOP_MARGIN, "0.5" },
-                { CERTIFICATE_LEFT_MARGIN, "-0.25" }, { CERTIFICATE_SCALE, "1.1" }, { RESULTS_COLUMNS, "{}" }, { RAW_READS_COLUMNS, "{\"a\":1}" },
+                { ANNOUNCER_WINDOW, "90" }, { SEEN_WINDOW, "0" }, { ALARM_SOUND, "10" },
+                { RESULTS_COLUMNS, "{}" }, { RAW_READS_COLUMNS, "{\"a\":1}" },
                 { PARTICIPANTS_COLUMNS, "{\"b\":1}" }, { CONFLICTS_COLUMNS, "{}" }, { STATS_ACTIVE_COLUMNS, "{}" }, { STATS_PEOPLE_COLUMNS, "{}" },
                 { CHIP_READER_COLUMNS, "{}" },
                 { MAP_DATA_URL, "https://maps.example.com/planet" }, { MAP_SHADING_URL, "https://maps.example.com/{z}/{x}/{y}.png" }, { MAP_VIEW, "47.5,-121.8,12" },
-                { TWILIO_ACCOUNT_SID, "sid" }, { TWILIO_AUTH_TOKEN, "twilio-secret" }, { TWILIO_PHONE_NUMBER, "+13605551234" },
-                { MAILGUN_FROM_NAME, "Results" }, { MAILGUN_FROM_EMAIL, "r@example.com" }, { MAILGUN_API_KEY, "mailgun-secret" }, { MAILGUN_API_URL, "https://mg" },
             };
             Assert.Equal(SettingsFile.Saved.Keys.Order(), values.Keys.Order());
             foreach ((string name, string value) in values) Db.SetAppSetting(name, value);
@@ -45,7 +43,7 @@ namespace Chronokeep.Test.IO
             SettingsFile.Save(path, SettingsFile.Read(Db), PASSWORD);
 
             string saved = File.ReadAllText(path), decoded = Encoding.Latin1.GetString(File.ReadAllBytes(path));
-            foreach (string secret in new[] { "api-secret", "runsignup-key", "twilio-secret", "mailgun-secret", "a@example.com", PASSWORD })
+            foreach (string secret in new[] { "api-secret", "runsignup-key", "a@example.com", PASSWORD })
             {
                 Assert.DoesNotContain(secret, saved);
                 Assert.DoesNotContain(secret, decoded);
@@ -61,6 +59,23 @@ namespace Chronokeep.Test.IO
                     (Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, "https://results.example.com/", "Mine", "api-secret", "https://web.example.com/"),
                     (Constants.ApiConstants.RUNSIGNUP, "runsignup-secret", "Signup", "runsignup-key", "")],
                 Db.GetAllApi().OrderBy(x => x.Identifier).Select(x => (x.Type, x.Url, x.Nickname, x.AuthToken, x.WebUrl)));
+        }
+
+        [Fact]
+        public void A_file_with_email_text_and_certificate_settings_still_loads()
+        {
+            SettingsFile.Save(path, new()
+            {
+                Settings = new()
+                {
+                    { COMPANY_NAME, "Example Timing" }, { "TWILIO_AUTH_TOKEN", "token" }, { "MAILGUN_API_KEY", "key" }, { "SETTING_CERTIFICATE_SCALE", "1.1" },
+                },
+            }, PASSWORD);
+
+            SettingsFile.Apply(Db, SettingsFile.Load(path, PASSWORD)!);
+
+            Assert.Equal("Example Timing", Db.GetAppSetting(COMPANY_NAME)!.Value);
+            Assert.All(new[] { "TWILIO_AUTH_TOKEN", "MAILGUN_API_KEY", "SETTING_CERTIFICATE_SCALE" }, x => Assert.Null(Db.GetAppSetting(x)));
         }
 
         [Fact]

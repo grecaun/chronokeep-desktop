@@ -12,14 +12,6 @@ namespace Chronokeep.Test.UI
     /// <summary>Backing up the database before an update.</summary>
     public class DatabaseBackupTests : DatabaseTestBase
     {
-        private void Exec(string sql)
-        {
-            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
-            connection.Open();
-            using SQLiteCommand command = new(sql, connection);
-            command.ExecuteNonQuery();
-        }
-
         private static object? ScalarIn(string path, string sql)
         {
             using SQLiteConnection connection = new($"Data Source={path};Version=3;Foreign Keys=False");

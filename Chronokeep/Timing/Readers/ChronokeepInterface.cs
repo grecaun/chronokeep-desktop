@@ -41,6 +41,7 @@ namespace Chronokeep.Timing.Readers
     public partial class ChronokeepInterface(IdbInterface database, int locationId, IMainWindow window) : ITimingSystemInterface
     {
         private readonly Event theEvent = database.GetCurrentEvent()!;
+        private readonly ReadSaver saver = new(database, window);
         private readonly StringBuilder buffer = new();
         private Socket? sock;
         private bool wasShutdown;
@@ -635,10 +636,7 @@ namespace Chronokeep.Timing.Readers
                 }
                 m = Msg().Match(buffer.ToString());
             }
-            if (chipReads.Count > 0)
-            {
-                database.AddChipReads(chipReads);
-            }
+            saver.Save(chipReads, readerName, readerIp);
             return output;
         }
 

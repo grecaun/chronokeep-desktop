@@ -12,7 +12,7 @@ namespace Chronokeep.Test.Timing
 
         private static Participant Person(string bib) =>
             new($"Runner{bib}", "Last", "", "Eugene", "OR", "", new DateTime(1990, 6, 16).ToShortDateString(),
-                new EventSpecific(1, 1, "5K", bib, 0, $"Go {bib}!", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", "");
+                new EventSpecific(1, 1, "5K", bib, 0, $"Go {bib}!", "", "", false, "", ""), "", "", "", "", "", "", "F", "", "");
 
         private static AnnouncerParticipant Seen(string bib, int secondsAgo, Participant? person = null) =>
             new(bib, person, TimingConstants.RfidDateToEpoch(Now.AddSeconds(-secondsAgo)));

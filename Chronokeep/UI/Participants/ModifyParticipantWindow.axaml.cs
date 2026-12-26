@@ -378,7 +378,6 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
                 "",
                 Constants.Timing.TIMERESULT_DUMMYAGEGROUP,
                 AnonymousBox.IsChecked == true,
-                false,
                 ApparelBox.Text ?? "",
                 DivisionBox.Text ?? "",
                 Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION,
@@ -483,7 +482,7 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         Participant? newPart = FromFields();
         // Copy old Version values when modifying.
         if (newPart == null) return;
-        // Keep what this window doesn't show, such as check-in and text alerts, instead of resetting it.
+        // Keep what this window doesn't show, such as check-in, instead of resetting it.
         newPart.EventSpecific.CopyFieldsNotInEditor(person!.EventSpecific);
         newPart.EventSpecific.Removed = ChosenRegistrationState(person.EventSpecific);
         // Removing or reactivating someone changes who places, so results are worked out again.

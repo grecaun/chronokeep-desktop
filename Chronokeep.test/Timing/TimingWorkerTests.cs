@@ -228,37 +228,6 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void A_slow_website_for_text_alerts_doesnt_hold_up_scoring()
-        {
-            using ManualResetEventSlim answer = new();
-            using Chronokeep.Test.Network.FakeApiServer server = new();
-            server.Responder = _ => { answer.Wait(9000); return (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}"""); };
-            DateTime gun = DateTime.Now.AddMinutes(-30);
-            SetupEvent(configure: e => { e.Date = gun.ToString("yyyy/MM/dd"); e.StartSeconds = (long)gun.TimeOfDay.TotalSeconds; });
-            TheEvent.ApiId = Db.AddApi(new ApiObject(0, Chronokeep.Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Test", "token", ""));
-            TheEvent.ApiEventId = "race,2026";
-            Db.UpdateEvent(TheEvent);
-            var d = AddRaceDistance(configure: x => x.SmsEnabled = true);
-            AddRunner(d, "1");
-            AddRunner(d, "2");
-            void Finish(string bib) => Db.AddChipRead(new ChipRead(TheEvent.Identifier, TimingConstants.LOCATION_FINISH, Chip(bib), DateTime.Now.AddSeconds(-5)));
-            Finish("1");
-            StartWorker();
-            TimingWorker.Notify();
-            Assert.True(WaitFor(() => server.Requests.Count == 1), "The subscriptions were never asked for.");
-            Assert.Contains("UpdateTiming", FakeWindow.Calls);
-
-            Finish("2");
-            TimingWorker.Notify();
-
-            Assert.True(WaitFor(() => Results().Count(r => r.Place > 0) == 2, 5000), "Scoring waited for the website.");
-            Assert.Single(server.Requests);
-            // What finished in the meantime is looked at once the first one is done.
-            answer.Set();
-            Assert.True(WaitFor(() => server.Requests.Count >= 2), "The second finisher was never looked at.");
-        }
-
-        [Fact]
         public void Shutdown_ends_the_loop()
         {
             SetupEvent();

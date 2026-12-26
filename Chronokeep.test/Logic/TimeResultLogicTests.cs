@@ -21,7 +21,7 @@ namespace Chronokeep.Test.Logic
 
         private static Participant Runner(string distance = "5K")
             => new("Jane", "Runner", "", "", "", "", new DateTime(1990, 1, 1).ToShortDateString(),
-                new EventSpecific(1, 1, distance, "1", 0, "", "", "", false, false, "", ""),
+                new EventSpecific(1, 1, distance, "1", 0, "", "", "", false, "", ""),
                 "", "", "", "", "", "", "F", "", "");
 
         [Fact]
@@ -293,7 +293,7 @@ namespace Chronokeep.Test.Logic
         {
             var r = Make();
             r.SetParticipant(new Participant("A", "B", "", "", "", "", "",
-                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", gender, "", ""));
+                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, "", ""), "", "", "", "", "", "", gender, "", ""));
             Assert.Equal(expected, r.PrettyGender);
         }
 

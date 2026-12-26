@@ -33,6 +33,7 @@ namespace Chronokeep.Timing.Readers
     internal partial class IpicoInterface(IdbInterface database, int locationId, string type, IMainWindow window) : ITimingSystemInterface
     {
         private readonly Event theEvent = database.GetCurrentEvent()!;
+        private readonly ReadSaver saver = new(database, window);
         private readonly Dictionary<Socket, StringBuilder> bufferDict = [];
         private Socket? controlSocket;
         private Socket? streamSocket;
@@ -215,10 +216,7 @@ namespace Chronokeep.Timing.Readers
                 m = Msg().Match(buff.ToString());
             }
             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- messages parsed successfully adding chipreads");
-            if (chipReads.Count > 0)
-            {
-                database.AddChipReads(chipReads);
-            }
+            saver.Save(chipReads, "Ipico", ipadd);
             return output;
         }
 

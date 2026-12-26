@@ -123,7 +123,7 @@ namespace Chronokeep.Test.Agents
             Participant first = NewParticipant(TheEvent.Identifier, d, "1", "Pat", "Twice", "03/04/1985");
             Db.AddParticipant(first);
             Participant second = new("Pat", "Twice", "9 Other St", "Elsewhere", "OR", "97000", "03/04/1985",
-                new EventSpecific(TheEvent.Identifier, other.Identifier, other.Name, "2", 0, "", "", "", false, false, "M", ""),
+                new EventSpecific(TheEvent.Identifier, other.Identifier, other.Name, "2", 0, "", "", "", false, "M", ""),
                 "", "", "", "", "USA", "", "F", "", "");
             Db.AddParticipant(second);
 

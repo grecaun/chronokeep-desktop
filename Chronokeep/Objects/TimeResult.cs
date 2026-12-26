@@ -22,8 +22,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Chronokeep.Constants;
-using Twilio.Rest.Api.V2010.Account;
-using Twilio.Types;
 
 namespace Chronokeep.Objects
 {
@@ -735,69 +733,6 @@ namespace Chronokeep.Objects
                 !ParticipantName.Contains(value, StringComparison.OrdinalIgnoreCase);
         }
 
-        public bool SmsCanBeSent(TimingDictionary dictionary)
-        {
-            if (GlobalVars.TwilioCredentials.AccountSid.Length < 1 || GlobalVars.TwilioCredentials.AuthToken.Length < 1)
-            {
-                return false;
-            }
-            if (!dictionary.ParticipantBibDictionary.TryGetValue(Bib, out Participant? part) || !part.EventSpecific.SmsEnabled)
-            {
-                return false;
-            }
-            string validPhone = GlobalVars.GetValidPhone(part.Mobile);
-            if (validPhone.Length == 0)
-            {
-                validPhone = GlobalVars.GetValidPhone(part.Phone);
-            }
-            // Invalid length. +15555551234 is a valid phone
-            return validPhone.Length == 12 && GlobalVars.TwilioCredentials.PhoneNumber.Length == 12;
-        }
-
-        public static SmsState SendSmsAlert(string phone, string sms)
-        {
-            // Texting hasn't been set up, or our own phone number isn't valid. +15555551234 is a valid phone.
-            if (GlobalVars.TwilioCredentials.AccountSid.Length < 1
-                || GlobalVars.TwilioCredentials.AuthToken.Length < 1
-                || 12 != GlobalVars.TwilioCredentials.PhoneNumber.Length)
-            {
-                return SmsState.NotSetUp;
-            }
-            // Invalid length.
-            if (12 != phone.Length)
-            {
-                return SmsState.Invalid;
-            }
-            // Verify phone number isn't in our list of banned phone numbers (i.e. they've told us to not send texts)
-            // return true if it is in the banned list, otherwise try to send it, and return true if we were able to send it
-            if (GlobalVars.BannedPhones.Contains(phone))
-            {
-                Log.D("Objects.TimeResult", "Phone number is banned.");
-                return SmsState.Invalid;
-            }
-            try
-            {
-                Log.D("Objects.TimeResult", $"sms: '{sms}' phone: {phone}");
-                CreateMessageOptions messageOptions = new(
-                    new PhoneNumber(phone)
-                    )
-                {
-                    From = new PhoneNumber(GlobalVars.TwilioCredentials.PhoneNumber),
-                    Body = sms
-                };
-                MessageResource? message = MessageResource.Create(messageOptions);
-                if (message.ErrorMessage != null)
-                {
-                    return SmsState.AddToBanned;
-                }
-            }
-            catch
-            {
-                return SmsState.NetworkError;
-            }
-            return SmsState.Success;
-        }
-
         public bool Equals(TimeResult? other)
         {
             return other != null && EventSpecificId == other.EventSpecificId
@@ -812,17 +747,5 @@ namespace Chronokeep.Objects
         {
             theEvent = newEvent;
         }
-
-        public enum SmsState
-        {
-            None = 0,
-            Success,
-            AddToBanned,
-            Invalid,
-            NetworkError,
-            // Texting isn't set up, so the message should be tried again once it is.
-            NotSetUp
-        }
     }
 }
-

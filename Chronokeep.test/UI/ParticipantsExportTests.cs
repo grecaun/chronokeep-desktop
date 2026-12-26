@@ -34,7 +34,7 @@ namespace Chronokeep.Test.UI
             Db.AddParticipant(new Participant(
                 "Ann", "Alpha", "123 Main St", "Springfield", "OR", "97477", "1990/02/01",
                 new EventSpecific(theEvent.Identifier, fiveK.Identifier, fiveK.Name, "1", 0,
-                    "Says \"hi\",\nthen leaves", "owes", "other", false, false, "M", ""),
+                    "Says \"hi\",\nthen leaves", "owes", "other", false, "M", ""),
                 "ann@example.com", "555-0100", "555-0101", "Parent", "USA", "Apt 1",
                 "F", "EC Name", "555-0199"));
             AddParticipant(theEvent.Identifier, tenK, "22", first: "Cat", last: "Charlie", birthday: "1985/11/30", gender: "X");

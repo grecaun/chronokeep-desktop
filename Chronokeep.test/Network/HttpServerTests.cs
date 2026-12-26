@@ -73,10 +73,7 @@ namespace Chronokeep.Test.Network
                 1700, 0, DateTime.Now, bib, TimingConstants.TIMERESULT_STATUS_PROCESSED, ""));
             server.UpdateInformation();
 
-            foreach (string page in new[] { "part", "print", "email" })
-            {
-                Assert.Contains("Zelda", (await Get($"{page}/{Uri.EscapeDataString(bib)}")).Body);
-            }
+            Assert.Contains("Zelda", (await Get($"part/{Uri.EscapeDataString(bib)}")).Body);
         }
 
         [Fact]
@@ -89,7 +86,6 @@ namespace Chronokeep.Test.Network
             Assert.Equal(JsonValueKind.Null, data.GetProperty("event").ValueKind);
             Assert.Empty(data.GetProperty("results").EnumerateObject());
             Assert.Equal(HttpStatusCode.NotFound, (await Get("part/1")).Status);
-            Assert.Equal(HttpStatusCode.NotFound, (await Get("print/1")).Status);
             Assert.Equal(HttpStatusCode.OK, (await Get("announcer/data")).Status);
         }
 
@@ -303,62 +299,15 @@ namespace Chronokeep.Test.Network
             Assert.DoesNotContain("Jane", body);
         }
 
-        [Fact]
-        public async Task PrintablePage_ShowsCertificate()
+        [Theory]
+        [InlineData("print")]
+        [InlineData("print/")]
+        [InlineData("print/12")]
+        [InlineData("email/12")]
+        [InlineData("js/certificates.js")]
+        public async Task Certificates_and_emails_arent_served(string path)
         {
-            var (status, body, type) = await Get("print/12");
-            Assert.Equal(HttpStatusCode.OK, status);
-            Assert.Equal("text/html", type);
-            Assert.Contains("Jane", body);
-        }
-
-        [Fact]
-        public async Task CertificateSearch_IsAtPrint()
-        {
-            var (status, body, type) = await Get("print/");
-            Assert.Equal(HttpStatusCode.OK, status);
-            Assert.Equal("text/html", type);
-            Assert.Contains("js/certificates.js", body);
-            Assert.DoesNotContain("js/results.js", body);
-        }
-
-        [Fact]
-        public async Task CertificateSearch_WithoutTheSlash_GoesToPrintSlash()
-        {
-            using HttpResponseMessage response = await client.GetAsync($"http://localhost:{port}/print", TestContext.Current.CancellationToken);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal("/print/", response.RequestMessage!.RequestUri!.AbsolutePath);
-            Assert.Contains("js/certificates.js", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        }
-
-        [Fact]
-        public async Task CertificateSearch_CanReachWhatItLinksTo()
-        {
-            foreach ((string path, string type) in new[] { ("print/css/results.css", "text/css"), ("print/js/certificates.js", "text/javascript"),
-                ("print/images/logo.png", "image/png"), ("print/results/data", "application/json") })
-            {
-                using HttpResponseMessage file = await client.GetAsync($"http://localhost:{port}/{path}", TestContext.Current.CancellationToken);
-                Assert.Equal(HttpStatusCode.OK, file.StatusCode);
-                Assert.Equal(type, file.Content.Headers.ContentType?.MediaType);
-            }
-            using HttpResponseMessage stream = await client.GetAsync($"http://localhost:{port}/print/results/stream", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
-            Assert.Equal("text/event-stream", stream.Content.Headers.ContentType?.MediaType);
-        }
-
-        [Fact]
-        public async Task PrintablePage_StillWorksAfterViewingParticipantPage()
-        {
-            await Get("part/12");
-            var (_, body, _) = await Get("print/12");
-            Assert.Contains("Jane", body);
-        }
-
-        [Fact]
-        public async Task PrintablePage_DoesNotReplaceParticipantPage()
-        {
-            var (_, printable, _) = await Get("print/12");
-            var (_, participant, _) = await Get("part/12");
-            Assert.NotEqual(printable, participant);
+            Assert.Equal(HttpStatusCode.NotFound, (await Get(path)).Status);
         }
 
         private int Saved(string field) =>
@@ -368,18 +317,14 @@ namespace Chronokeep.Test.Network
         public async Task Pages_for_bibs_nobody_has_arent_made_or_kept()
         {
             await Get("part/12");
-            await Get("print/12");
-            int participants = Saved("participantCache"), printables = Saved("printableCache"), results = Saved("participantResults");
+            int participants = Saved("participantCache"), results = Saved("participantResults");
 
             foreach (string bib in new[] { "999", "nobody", "12x" })
             {
                 Assert.Equal(HttpStatusCode.NotFound, (await Get($"part/{bib}")).Status);
-                Assert.Equal(HttpStatusCode.NotFound, (await Get($"print/{bib}")).Status);
-                Assert.Equal(HttpStatusCode.NotFound, (await Get($"email/{bib}")).Status);
             }
 
             Assert.Equal(participants, Saved("participantCache"));
-            Assert.Equal(printables, Saved("printableCache"));
             Assert.Equal(results, Saved("participantResults"));
         }
 
@@ -390,7 +335,6 @@ namespace Chronokeep.Test.Network
             server.UpdateInformation();
 
             Assert.Equal(HttpStatusCode.OK, (await Get("part/20")).Status);
-            Assert.Equal(HttpStatusCode.OK, (await Get("print/20")).Status);
         }
 
         [Fact]
@@ -404,31 +348,18 @@ namespace Chronokeep.Test.Network
             Assert.Equal(HttpStatusCode.NotFound, (await Get("part/21")).Status);
         }
 
-        [Theory]
-        [InlineData("127.0.0.1", true)]
-        [InlineData("::1", true)]
-        [InlineData("::ffff:127.0.0.1", true)]
-        [InlineData("192.168.1.20", false)]
-        [InlineData("::ffff:192.168.1.20", false)]
-        [InlineData("fe80::1", false)]
-        public void EmailPage_IsOnlyForThisComputer(string address, bool allowed)
-        {
-            Assert.Equal(allowed, HttpServer.IsThisComputer(new IPEndPoint(IPAddress.Parse(address), 50000)));
-            Assert.False(HttpServer.IsThisComputer(null));
-        }
-
         [Fact]
-        public async Task EmailPage_RefreshesWhenResultsChange()
+        public async Task ParticipantPage_RefreshesWhenResultsChange()
         {
             var p = Db.GetParticipantBib(theEvent.Identifier, "12")!;
-            var (status, before, _) = await Get("email/12");
+            var (status, before, _) = await Get("part/12");
             Assert.Equal(HttpStatusCode.OK, status);
             Assert.Contains("0:25:00", before);
 
             AddRunner(Db.GetDistance(p.EventSpecific.DistanceIdentifier)!, "12", "Jane", "F", chipSeconds: 1600);
             server.UpdateInformation();
 
-            var (_, after, _) = await Get("email/12");
+            var (_, after, _) = await Get("part/12");
             Assert.Contains("0:26:40", after);
         }
 
@@ -463,17 +394,6 @@ namespace Chronokeep.Test.Network
         {
             var (status, _, _) = await Get("css/missing.css");
             Assert.Equal(HttpStatusCode.NotFound, status);
-        }
-
-        [Fact]
-        public void UpdateInformation_DoesNotDoubleParticipantCounts()
-        {
-            server.UpdateInformation();
-            server.UpdateInformation();
-
-            var counts = (Dictionary<string, int>)typeof(HttpServer)
-                .GetField("NumberOverallParticipants", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!;
-            Assert.Equal(3, counts["5K"]);
         }
 
         [Fact]

@@ -321,7 +321,6 @@ public partial class ImportFileWindow : ChronokeepWindow
                             data.Data[counter][keys[OWES]] ?? "", // owes
                             data.Data[counter][keys[OTHER]] ?? "", // other
                             (data.Data[counter][keys[ANONYMOUS]] ?? "").Length > 0, // Set Anonymous if anything is in the field
-                            false, // always false, this field is no longer used
                             data.Data[counter][keys[APPAREL_ITEM]] ?? "",
                             data.Data[counter][keys[DIVISION]] ?? ""
                         ),

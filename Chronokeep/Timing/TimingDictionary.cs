@@ -45,10 +45,6 @@ namespace Chronokeep.Timing
         public readonly Dictionary<string, (Distance, int)> LinkedDistanceDictionary = [];
         public readonly Dictionary<int, int> LinkedDistanceIdentifierDictionary = [];
 
-        // HashSet for non-linked distances.
-        public readonly HashSet<Distance> MainDistances = [];
-        public readonly Dictionary<int, ApiObject> Apis = [];
-
         // Dictionaries for keeping track of Segments by distance
         public readonly Dictionary<int, List<Segment>> DistanceSegmentOrder = [];
         public readonly Dictionary<int, Segment> SegmentByIdDictionary = [];

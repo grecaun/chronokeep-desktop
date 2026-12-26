@@ -83,24 +83,6 @@ namespace Chronokeep.Test.Network
             Assert.Equal("058000000002", Assert.Single(Store.GetChipReads(ev.Identifier)).ChipNumber);
         }
 
-        // Texts
-
-        [Theory]
-        [InlineData(TC.TIMERESULT_STATUS_PROCESSED, "", 1)]
-        [InlineData(TC.TIMERESULT_STATUS_DNF, "", 0)]
-        [InlineData(TC.TIMERESULT_STATUS_DNS, "", 0)]
-        [InlineData(TC.TIMERESULT_STATUS_PROCESSED, "removed_removed", 0)]
-        public void Texts_only_go_out_for_people_who_crossed(int status, string removed, int expected)
-        {
-            distance.SmsEnabled = true;
-            Participant p = Person("1");
-            p.EventSpecific.Removed = removed;
-            TimeResult result = new(ev.Identifier, 1, p.EventSpecific.Identifier, TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 0, 0, "", 0, 0, DateTime.Now, "1", status, "");
-            result.SetParticipant(p);
-
-            Assert.Equal(expected, TimingWorker.GetSmsResults([result], new() { [distance.Name] = distance }, [], DateTime.Now.AddMinutes(-15)).Count);
-        }
-
         // Uploads
 
         [Theory]
@@ -193,35 +175,6 @@ namespace Chronokeep.Test.Network
                 using HttpResponseMessage page = await client.GetAsync("part/2", TestContext.Current.CancellationToken);
                 Assert.Equal(System.Net.HttpStatusCode.NotFound, page.StatusCode);
                 Assert.DoesNotContain("Gone", await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-            });
-        }
-
-        [Theory]
-        [InlineData(TC.EVENT_TYPE_TIME, 2, ">6.2<")]
-        [InlineData(TC.EVENT_TYPE_BACKYARD_ULTRA, 3, ">6.2<")]
-        public async Task A_printed_result_is_the_last_lap_completed(int eventType, int lastOccurrence, string covered)
-        {
-            ev.EventType = eventType;
-            Store.UpdateEvent(ev);
-            Distance linked = AddStoreDistance(ev.Identifier, "Early", distance.Identifier);
-            Participant p = Person("1", "Ann");
-            Person("2", "Ben", linked);
-            Participant gone = Person("3", "Gone");
-            gone.EventSpecific.Removed = "removed_removed";
-            Store.UpdateParticipant(gone);
-            AddResult(p, 1, 600);
-            AddResult(p, lastOccurrence, 1260);
-            AddResult(p, lastOccurrence + 2, 2000, TC.TIMERESULT_STATUS_DNF);
-
-            await Serve(async (client, _) =>
-            {
-                string print = await client.GetStringAsync("print/1", TestContext.Current.CancellationToken);
-                Assert.Contains("0:21:00", print);
-                Assert.Contains(covered, print);
-                Assert.Contains("3:23", print);
-                // Ann and Ben. Gone was removed, and Ben's distance is linked to Ann's.
-                Assert.Contains(">2<", print);
-                Assert.DoesNotContain(">3<", print);
             });
         }
 

@@ -387,7 +387,6 @@ namespace Chronokeep.Test.Timing
 
             Assert.Equal(main.Identifier, dictionary.LinkedDistanceIdentifierDictionary[early.Identifier]);
             Assert.Equal((main.Identifier, 1), (dictionary.LinkedDistanceDictionary["Half Early"].Item1.Identifier, dictionary.LinkedDistanceDictionary["Half Early"].Item2));
-            Assert.Equal(main.Identifier, Assert.Single(dictionary.MainDistances).Identifier);
         }
 
         [Fact]

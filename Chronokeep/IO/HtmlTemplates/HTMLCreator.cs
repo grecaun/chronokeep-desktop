@@ -19,95 +19,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using DocumentFormat.OpenXml.Wordprocessing;
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Globalization;
 
 namespace Chronokeep.IO.HtmlTemplates
 {
-    public partial class HtmlPrintableTemplate
-    {
-        private readonly TimeResult result;
-        private readonly int numOverall, numGender, numAgeGroup;
-        private readonly string GenderStr, AgeGroupStr, pace, paceStr, distanceValueStr;
-        private readonly double distanceValue;
-
-        public static int TopMargin = 0;
-        public static int LeftMargin = 0;
-        public static double Scale = 1.0;
-
-        public HtmlPrintableTemplate(
-            TimeResult result,
-            int numOverall,
-            int numGender,
-            int numAgeGroup,
-            Distance? distance,
-            int laps = 1)
-        {
-            this.result = result;
-            this.numOverall = numOverall;
-            this.numGender = numGender;
-            this.numAgeGroup = numAgeGroup;
-            GenderStr = result.Gender == "Man" ? "Men" : result.Gender == "Woman" ? "Women" : result.Gender == "Not Specified" || result.Gender.Equals("ns", StringComparison.OrdinalIgnoreCase) ? "" : result.Gender;
-            AgeGroupStr = $"{GenderStr} {result.PrettyAgeGroupName()}".Trim();
-            // The distance is the length of one lap in events with laps.
-            distanceValue = Math.Round((distance?.DistanceValue ?? 0.0) * laps, 3);
-            distanceValueStr = distance?.DistanceUnit switch
-            {
-                Constants.Distances.KILOMETERS => "kilometers",
-                Constants.Distances.METERS => "meters",
-                Constants.Distances.MILES => "miles",
-                Constants.Distances.YARDS => "yards",
-                Constants.Distances.FEET => "feet",
-                _ => "??",
-            };
-            // Without a distance value there's no pace to show (dividing by 0 used to print a made-up one).
-            pace = distanceValue > 0 ? Constants.Timing.SecondsToMinuteTime((long)(result.ChipSeconds / distanceValue)) : "";
-            paceStr = distanceValue <= 0 ? "" : distance?.DistanceUnit switch
-            {
-                Constants.Distances.KILOMETERS => "min/km",
-                Constants.Distances.METERS => "min/meter",
-                Constants.Distances.MILES => "min/mile",
-                Constants.Distances.YARDS => "min/yard",
-                Constants.Distances.FEET => "min/foot",
-                _ => "min/??",
-            };
-
-        }
-
-        private static string ScaledTextOne()
-        {
-            // CSS always uses a period for decimals, whatever the computer uses.
-            return (Scale * 2).ToString("F1", CultureInfo.InvariantCulture);
-        }
-
-        private static string ScaledTextTwo()
-        {
-            return Scale.ToString("F1", CultureInfo.InvariantCulture);
-        }
-
-        private static int ScaledImageHeight()
-        {
-            return (int)(Scale * 100);
-        }
-
-        private static int ScaledColumnWidth()
-        {
-            return (int)(Scale * 125);
-        }
-
-        private static int ScaledDividerWidth()
-        {
-            return (int)(Scale * 35);
-        }
-
-        private static int ScaledTotalWidth()
-        {
-            return (int)(Scale * 500);
-        }
-    }
-
     public partial class HtmlResultsTemplate
     {
         private readonly Event theEvent;
@@ -285,53 +201,4 @@ namespace Chronokeep.IO.HtmlTemplates
             Add("Overall Pace", latest.ChipSeconds, latest.MetersCompleted);
         }
     }
-
-    public partial class HtmlCertificateEmailTemplate
-    {
-        private readonly string eventName;
-        private readonly string distanceName;
-        private readonly string participantName;
-        private readonly string time;
-        private readonly string resultsLink;
-        private readonly string unsubscribe;
-
-        public HtmlCertificateEmailTemplate(
-            Event theEvent,
-            TimeResult result,
-            string email,
-            bool singleDist,
-            ApiObject? api)
-        {
-            eventName = $"{theEvent.Year} {theEvent.Name}";
-            distanceName = "";
-            if (!singleDist)
-            {
-                distanceName = $" {result.DistanceName}";
-            }
-            participantName = result.First;
-            time = result.ChipTimeNoMilliseconds;
-            resultsLink = "";
-            string[] eventIds = theEvent.ApiEventId.Split(',');
-            if (api is { WebUrl.Length: > 1 })
-            {
-                if (eventIds.Length == 2 && result.Bib.Length > 0)
-                {
-                    // The runner's own page on the website, which shows a certificate to everyone it has one for.
-                    bool certificate = !result.Anonymous
-                        && theEvent.ResultScoringType(result) == Constants.Timing.EVENT_TYPE_DISTANCE;
-                    resultsLink = $"<p><a href=\"{api.WebUrl}results/{eventIds[0]}/{eventIds[1]}/{Uri.EscapeDataString(result.Bib)}\">"
-                        + $"{(certificate ? "See your results and certificate" : "See your results")}</a></p>";
-                }
-                else
-                {
-                    string eventPage = eventIds.Length == 2 ? $"results/{eventIds[0]}/{eventIds[1]}" : "";
-                    resultsLink = $"<p><a href=\"{api.WebUrl}{eventPage}\">Click here for more results.</a></p>";
-                }
-            }
-            // People type their own email when they sign up, so it's encoded to keep it in the link and out of the page.
-            // The website decodes it.
-            unsubscribe = $"<br>If you don't want to receive these emails <a href=\"https://www.chronokeep.com/unsubscribe/{Uri.EscapeDataString(email)}\">click here</a>.";
-        }
-    }
 }
-

@@ -11,15 +11,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 82;
-
-        private void Exec(string sql)
-        {
-            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
-            connection.Open();
-            using SQLiteCommand command = new(sql, connection);
-            command.ExecuteNonQuery();
-        }
+        private const int CurrentVersion = 83;
 
         private void SetVersion(int version)
             => Exec($"UPDATE settings SET value='{version}' WHERE setting='{Constants.Settings.DATABASE_VERSION}';");
@@ -325,7 +317,6 @@ namespace Chronokeep.Test.Database
                 AddResult(e.Identifier, p.EventSpecific.Identifier, 1, lap);
                 AddResult(e.Identifier, p.EventSpecific.Identifier, 2, point);
                 AddResult(e.Identifier, p.EventSpecific.Identifier, 3, Constants.Timing.SEGMENT_FINISH);
-                Db.AddSmsAlert(e.Identifier, p.EventSpecific.Identifier, lap);
             }
             AddResult(e.Identifier, Constants.Timing.TIMERESULT_DUMMYPERSON, 1, lap, "Chip:X");
             Share(e);
@@ -354,10 +345,7 @@ namespace Chronokeep.Test.Database
                 Assert.Equal(Own("Lap"), ResultSegment(e.Identifier, p.EventSpecific.Identifier, 1));
                 Assert.Equal(Own("In loop"), ResultSegment(e.Identifier, p.EventSpecific.Identifier, 2));
                 Assert.Equal(Constants.Timing.SEGMENT_FINISH, ResultSegment(e.Identifier, p.EventSpecific.Identifier, 3));
-                // Nobody is sent the same text again.
-                Assert.Equal(1, Count("sms_alert", $"eventspecific_id={p.EventSpecific.Identifier} AND segment_id={Own("Lap")}"));
             }
-            Assert.Equal(3, Count("sms_alert", $"event_id={e.Identifier}"));
             // Opening it again doesn't copy them again.
             Assert.Equal(segments.Select(x => x.Identifier), Reopen().GetSegments(e.Identifier).Select(x => x.Identifier));
             // It can't be told which distance a chip nobody has is in.
@@ -688,13 +676,48 @@ namespace Chronokeep.Test.Database
             Assert.Equal(("1", "Ann", version >= 60 ? "M" : ""), (ann.Bib, ann.FirstName, ann.EventSpecific.Apparel));
             Assert.Single(db.GetChipReads(e.Identifier));
             Assert.Equal("Results", Assert.Single(db.GetAllApi()).Nickname);
-            Assert.False(db.GetDistance(d.Identifier)!.SmsEnabled);
+            Assert.Equal(1, Count("distances", $"distance_id={d.Identifier} AND distance_sms_enabled=0"));
             // Every table and column later versions added is there.
             Assert.True(ColumnExists("results_api", "api_web_url"));
             Assert.True(ColumnExists("eventspecific", "eventspecific_apparel"));
             Assert.True(ColumnExists("sms_alert", "eventspecific_id"));
             Assert.True(TableExists("email_ban_list"));
             Assert.True(TableExists("sms_subscriptions"));
+        }
+
+        [Fact]
+        public void Version82_ClearsWhatEmailsAndTextsUsedAndKeepsTheirTables()
+        {
+            string[] tables = ["sms_alert", "email_alert", "sms_subscriptions", "sms_ban_list", "email_ban_list"];
+            string[] blanked = ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER",
+                "MAILGUN_API_KEY", "MAILGUN_API_URL", "MAILGUN_FROM_EMAIL", "MAILGUN_FROM_NAME"];
+            string[] removed = ["SETTING_CERTIFICATE_TOP_MARGIN", "SETTING_CERTIFICATE_LEFT_MARGIN", "SETTING_CERTIFICATE_SCALE"];
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            int person = AddParticipant(e.Identifier, d, "1").EventSpecific.Identifier;
+            Exec($"INSERT INTO sms_alert(event_id, eventspecific_id) VALUES ({e.Identifier}, {person});" +
+                $"INSERT INTO email_alert(event_id, eventspecific_id) VALUES ({e.Identifier}, {person});" +
+                $"INSERT INTO sms_subscriptions(event_id, bib, phone) VALUES ({e.Identifier}, '1', '555-0100');" +
+                "INSERT INTO sms_ban_list VALUES ('555-0100'); INSERT INTO email_ban_list VALUES ('a@example.com');" +
+                "UPDATE distances SET distance_sms_enabled=1; UPDATE eventspecific SET eventspecific_sms_enabled=1;");
+            foreach (string name in blanked.Concat(removed))
+            {
+                Db.SetAppSetting(name, "1");
+            }
+            Db.SetAppSetting(Constants.Settings.CONTACT_EMAIL, "contact@example.com");
+            SetVersion(82);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Assert.All(tables, x => Assert.True(TableExists(x), x));
+            Assert.All(tables, x => Assert.Equal((x, 0L), (x, Count(x))));
+            Assert.Equal(0, Count("distances", "distance_sms_enabled!=0"));
+            Assert.Equal(0, Count("eventspecific", "eventspecific_sms_enabled!=0"));
+            Assert.All(blanked, x => Assert.Equal((x, ""), (x, db.GetAppSetting(x)?.Value)));
+            Assert.All(removed, x => Assert.Equal(0, Count("settings", $"setting='{x}'")));
+            Assert.Equal("contact@example.com", db.GetAppSetting(Constants.Settings.CONTACT_EMAIL)!.Value);
+            Assert.Equal("1", Assert.Single(db.GetParticipants(e.Identifier)).Bib);
         }
 
         [Fact]

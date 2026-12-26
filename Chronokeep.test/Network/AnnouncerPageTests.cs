@@ -67,7 +67,7 @@ namespace Chronokeep.Test.Network
         {
             Participant? p = Db.AddParticipant(new Participant(
                 first, "Runner", "123 Main St", "Springfield", "OR", "97477", "01/02/1990",
-                new EventSpecific(theEvent.Identifier, fiveK.Identifier, fiveK.Name, bib, 0, $"Cheer for {first}", "", "", anonymous, false, "", ""),
+                new EventSpecific(theEvent.Identifier, fiveK.Identifier, fiveK.Name, bib, 0, $"Cheer for {first}", "", "", anonymous, "", ""),
                 "", "", "", "", "", "", gender, "", ""));
             Assert.NotNull(p);
             return p;

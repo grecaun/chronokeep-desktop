@@ -27,19 +27,6 @@ namespace Chronokeep.Test.UI
             base.Dispose();
         }
 
-        [AvaloniaFact]
-        public void Text_alerts_by_name_ignore_a_removed_entry_with_the_same_name()
-        {
-            Event e = AddEvent(makeCurrent: true);
-            Distance d = AddDistance(e.Identifier, "5K");
-            Participant old = AddParticipant(e.Identifier, d, "1", first: "Ann", last: "Lee");
-            old.EventSpecific.Removed = "removed_removed";
-            Participant now = AddParticipant(e.Identifier, d, "2", first: "Ann", last: "Lee");
-
-            Assert.Equal("2", TimingWorker.GetNameToBib([old, now])["annlee"]);
-            Assert.Equal("2", TimingWorker.GetNameToBib([now, old])["annlee"]);
-        }
-
         private ImportFileWindow OpenImport(params string[] lines)
         {
             string path = Path.Combine(Path.GetDirectoryName(DbPath)!, "people.csv");

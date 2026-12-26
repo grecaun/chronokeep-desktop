@@ -293,7 +293,6 @@ namespace Chronokeep.Network.Registration
                                                                 "", // owes
                                                                 "", // other
                                                                 false,
-                                                                addReq.Participant.SmsEnabled,
                                                                 "",
                                                                 ""
                                                                 ),
@@ -413,7 +412,6 @@ namespace Chronokeep.Network.Registration
                                                                     "", // owes
                                                                     "", // other
                                                                     false,
-                                                                    part.SmsEnabled,
                                                                     "",
                                                                     ""
                                                                 ),
@@ -561,7 +559,6 @@ namespace Chronokeep.Network.Registration
                 Birthdate = Birthdates.ToShared(participant.Birthdate),
                 Distance = participant.Distance,
                 Mobile = participant.Mobile,
-                SmsEnabled = participant.EventSpecific.SmsEnabled,
                 Apparel = participant.EventSpecific.Apparel,
                 CheckedIn = participant.IsCheckedIn,
             }));
@@ -674,10 +671,9 @@ namespace Chronokeep.Network.Registration
                 sent.Birthdate,
                 distance,
                 sent.Bib,
-                sent.SmsEnabled,
                 sent.Mobile
             );
-            if (!person.Matches(before) || person.Birthdate != before.Birthdate || person.EventSpecific.SmsEnabled != before.EventSpecific.SmsEnabled)
+            if (!person.Matches(before) || person.Birthdate != before.Birthdate)
             {
                 person.EventSpecific.Version += 1;
             }

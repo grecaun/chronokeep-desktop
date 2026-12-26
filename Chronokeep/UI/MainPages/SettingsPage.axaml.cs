@@ -136,13 +136,6 @@ public partial class SettingsPage : UserControl, IMainPage
         MapDataBox.Text = database.GetAppSetting(Constants.Settings.MAP_DATA_URL)?.Value ?? "";
         MapShadingBox.PlaceholderText = Maps.MapData.DEFAULT_SHADING_URL;
         MapShadingBox.Text = database.GetAppSetting(Constants.Settings.MAP_SHADING_URL)?.Value ?? "";
-        TwilioAccountSidBox.Text = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!.Value;
-        TwilioAuthTokenBox.Text = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!.Value;
-        TwilioPhoneNumberBox.Text = database.GetAppSetting(Constants.Settings.TWILIO_PHONE_NUMBER)!.Value;
-        MailgunFromNameBox.Text = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_NAME)!.Value;
-        MailgunFromEmailBox.Text = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL)!.Value;
-        MailgunApiKeyBox.Text = database.GetAppSetting(Constants.Settings.MAILGUN_API_KEY)!.Value;
-        MailgunApiUrlBox.Text = database.GetAppSetting(Constants.Settings.MAILGUN_API_URL)!.Value;
         UniqueProgramId.Text = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!.Value;
     }
 
@@ -171,16 +164,6 @@ public partial class SettingsPage : UserControl, IMainPage
         database.SetAppSetting(Constants.Settings.SERVER_NAME, RegistrationServerNameBox.Text!.Trim());
 
         SaveMapAddresses();
-
-        Constants.GlobalVars.SetTwilioCredentials(TwilioAccountSidBox.Text!.Trim(), TwilioAuthTokenBox.Text!.Trim(), TwilioPhoneNumberBox.Text!.Trim());
-        database.SetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID, Constants.GlobalVars.TwilioCredentials.AccountSid);
-        database.SetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN, Constants.GlobalVars.TwilioCredentials.AuthToken);
-        database.SetAppSetting(Constants.Settings.TWILIO_PHONE_NUMBER, Constants.GlobalVars.TwilioCredentials.PhoneNumber);
-
-        database.SetAppSetting(Constants.Settings.MAILGUN_FROM_NAME, MailgunFromNameBox.Text!.Trim());
-        database.SetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL, MailgunFromEmailBox.Text!.Trim());
-        database.SetAppSetting(Constants.Settings.MAILGUN_API_KEY, MailgunApiKeyBox.Text!.Trim());
-        database.SetAppSetting(Constants.Settings.MAILGUN_API_URL, MailgunApiUrlBox.Text!.Trim());
     }
 
     /// <summary>
@@ -457,7 +440,6 @@ public partial class SettingsPage : UserControl, IMainPage
         Globals.DownloadInterval = Convert.ToInt32(DownloadSlider.Value);
         Globals.AnnouncerWindow = Convert.ToInt32(AnnouncerSlider.Value);
         Globals.SeenWindow = Convert.ToInt32(AnnRepSlider.Value);
-        Constants.GlobalVars.SetTwilioCredentials(database);
     }
 
     // Puts loaded settings to use, without having to restart.

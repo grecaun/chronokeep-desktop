@@ -36,6 +36,10 @@ namespace Chronokeep.Objects.ChronokeepPortal
         public const string BATTERY_CRITICAL = "BATTERY_CRITICAL";
         /// <summary>Not sent by a portal. Chronokeep adds it when it loses the connection to any reader.</summary>
         public const string READER_DISCONNECTED = "READER_DISCONNECTED";
+        /// <summary>Not sent by a portal. Chronokeep adds it when reads from any reader can't be saved.</summary>
+        public const string READS_NOT_SAVED = "READS_NOT_SAVED";
+        /// <summary>Not sent by a portal. Chronokeep adds it once those reads have been saved.</summary>
+        public const string READS_SAVED = "READS_SAVED";
 
         public static string GetRemoteNotificationMessage(string reader, string address, RemoteNotification message)
         {
@@ -73,6 +77,8 @@ namespace Chronokeep.Objects.ChronokeepPortal
                 BATTERY_LOW => $"Notification from '{reader}-{address}'\nBattery level is low.",
                 BATTERY_CRITICAL => $"Notification from '{reader}-{address}'\nBattery level is critical.",
                 READER_DISCONNECTED => $"Reader at {reader} has unexpectedly disconnected. IP Address was {address}.",
+                READS_NOT_SAVED => $"Reads from {reader} can't be saved. IP Address is {address}.\nCheck that the disk isn't full. Chronokeep will keep trying, so leave it open or they'll be lost.",
+                READS_SAVED => $"The reads from {reader} that couldn't be saved have been saved now. IP Address is {address}.",
                 _ => $"Notification from '{reader}-{address}'\nUnknown notification '{message.Type}'",
             };
         }
@@ -109,6 +115,8 @@ namespace Chronokeep.Objects.ChronokeepPortal
                 BATTERY_LOW => $"Battery level is low.",
                 BATTERY_CRITICAL => $"Battery level is critical.",
                 READER_DISCONNECTED => "Reader unexpectedly disconnected.",
+                READS_NOT_SAVED => "Reads can't be saved. Check that the disk isn't full. Chronokeep will keep trying, so leave it open or they'll be lost.",
+                READS_SAVED => "The reads that couldn't be saved have been saved now.",
                 _ => $"Unknown notification. {type}",
             };
         }

@@ -81,19 +81,6 @@ namespace Chronokeep.Objects.ChronokeepAPI
         public string Message { get; init; } = "";
     }
 
-    // Banned emails/phone number responses
-    public class GetBannedPhonesResponse
-    {
-        [JsonPropertyName("phones")]
-        public List<string> Phones { get; init; } = [];
-    }
-
-    public class GetBannedEmailsResponse
-    {
-        [JsonPropertyName("emails")]
-        public List<string> Emails { get; init; } = [];
-    }
-
     // Participants responses
     public class GetParticipantsResponse
     {
@@ -110,13 +97,6 @@ namespace Chronokeep.Objects.ChronokeepAPI
     {
         [JsonPropertyName("bib_chips")]
         public List<BibChip> BibChips { get; init; } = [];
-    }
-
-    // SMS Subscription responses
-    public class GetSmsSubscriptionsResponse
-    {
-        [JsonPropertyName("subscriptions")]
-        public List<ApiSmsSubscription> Subscriptions { get; init; } = [];
     }
 
     // Segment responses

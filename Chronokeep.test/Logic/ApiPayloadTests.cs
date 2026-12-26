@@ -15,7 +15,7 @@ namespace Chronokeep.Test.Logic
 
         private static Participant Runner(bool anonymous = false, string birthday = "06/16/1990", string gender = "Woman")
             => new(7, "Jane", "Runner", "", "", "", "", birthday,
-                new EventSpecific(42, 1, 3, "5K", "101", 0, "", "", "", 0, "30-39", 5, anonymous, true, "M", "Elite", 0, 0),
+                new EventSpecific(42, 1, 3, "5K", "101", 0, "", "", "", 0, "30-39", 5, anonymous, "M", "Elite", 0, 0),
                 "", "", "555-0101", "", "", "", gender, "", "");
 
         private static TimeResult Result(long seconds = 3725, int ms = 5, int status = TimingConstants.TIMERESULT_STATUS_NONE,
@@ -136,7 +136,7 @@ namespace Chronokeep.Test.Logic
             Assert.Equal("Woman", person.Gender);
             Assert.Equal("30-39", person.AgeGroup);
             Assert.Equal("5K", person.Distance);
-            Assert.True(person.SmsEnabled);
+            Assert.False(person.SmsEnabled);
             Assert.Equal("555-0101", person.Mobile);
             Assert.Equal("M", person.Apparel);
         }

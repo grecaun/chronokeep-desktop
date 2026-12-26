@@ -38,8 +38,9 @@ namespace Chronokeep.Objects.Registration
         public string Distance { get; init; } = "";
         [JsonPropertyName("mobile")]
         public string Mobile { get; init; } = "";
+        /// <summary>Whether they want texts. Nothing here sends them, so it's always no, but the app still reads it.</summary>
         [JsonPropertyName("sms")]
-        public bool SmsEnabled { get; init; }
+        public bool SmsEnabled => false;
         [JsonPropertyName("apparel")]
         public string Apparel { get; set; } = "";
         /// <summary>

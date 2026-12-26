@@ -5,169 +5,6 @@ using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.Logic
 {
-    public class CertificateEmailTemplateTests
-    {
-        private static Event TheEvent(string name = "Spring Run") => new()
-        {
-            Name = name,
-            Date = new DateTime(2026, 6, 15).ToShortDateString(),
-            ApiEventId = "spring-run,2026",
-        };
-
-        private static TimeResult Result(string first = "Jane", string last = "Runner", string distance = "10K", string bib = "7", bool anonymous = false)
-        {
-            var r = new TimeResult(1, -1, 42, TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1510, 0, $"Bib:{bib}",
-                1500, 0, DateTime.Now, bib, TimingConstants.TIMERESULT_STATUS_NONE, "");
-            r.SetParticipant(new Participant(first, last, "", "", "", "", "",
-                new EventSpecific(1, 1, distance, bib, 0, "", "", "", anonymous, false, "", ""), "", "", "", "", "", "", "F", "", ""));
-            return r;
-        }
-
-        private static string Field(HtmlCertificateEmailTemplate t, string name)
-            => (string)typeof(HtmlCertificateEmailTemplate).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(t)!;
-
-        private static ApiObject ResultsSite()
-            => new(1, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://api/", "", "", "https://results.example.com/");
-
-        [Fact]
-        public void Email_HasNoCertificateImage()
-        {
-            string html = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, ResultsSite()).TransformText();
-            Assert.DoesNotContain("<img", html);
-            Assert.DoesNotContain("/certificate/", html);
-            Assert.Contains("<strong>0:25:00</strong>", html);
-            Assert.Contains("results/spring-run/2026/7\">See your results and certificate</a>", html);
-        }
-
-        [Theory]
-        [InlineData(TimingConstants.EVENT_TYPE_TIME, false)]
-        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, false)]
-        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE, true)]
-        public void ResultsLink_WithoutACertificate_OnlyMentionsResults(int eventType, bool anonymous)
-        {
-            Event theEvent = TheEvent();
-            theEvent.EventType = eventType;
-            var t = new HtmlCertificateEmailTemplate(theEvent, Result(anonymous: anonymous), "jane@example.com", false, ResultsSite());
-            Assert.Contains(">See your results</a>", Field(t, "resultsLink"));
-        }
-
-        [Fact]
-        public void ResultsLink_BibWithSpecialCharacters_StaysInItsSegment()
-        {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(bib: "A/7 #2"), "jane@example.com", false, ResultsSite());
-            Assert.Contains("results/spring-run/2026/A%2F7%20%232\"", Field(t, "resultsLink"));
-        }
-
-        [Fact]
-        public void ResultsLink_GoesToTheRunnersPage()
-        {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, ResultsSite());
-            Assert.Contains("href=\"https://results.example.com/results/spring-run/2026/7\"", Field(t, "resultsLink"));
-            Assert.Equal("jane@example.com", UnsubscribeAddress(t));
-        }
-
-        private static string UnsubscribeAddress(HtmlCertificateEmailTemplate t)
-        {
-            string link = Field(t, "unsubscribe");
-            const string start = "href=\"https://www.chronokeep.com/unsubscribe/";
-            int from = link.IndexOf(start, StringComparison.Ordinal) + start.Length;
-            return Uri.UnescapeDataString(link[from..link.IndexOf('"', from)]);
-        }
-
-        [Theory]
-        [InlineData("jane+race@example.com")]
-        [InlineData("x\"><script>alert(1)</script>@example.com")]
-        [InlineData("a#b?c@example.com")]
-        public void UnsubscribeLink_KeepsTheWholeAddressInTheLink(string email)
-        {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), email, false, null);
-            Assert.DoesNotContain("<script>", Field(t, "unsubscribe"));
-            Assert.Equal(email, UnsubscribeAddress(t));
-        }
-
-        [Fact]
-        public void ResultsLink_EmptyWithoutAResultsSite()
-        {
-            var t = new HtmlCertificateEmailTemplate(TheEvent(), Result(), "jane@example.com", false, null);
-            Assert.Equal("", Field(t, "resultsLink"));
-        }
-    }
-
-    public class PrintableTemplateTests
-    {
-        private static TimeResult Result()
-        {
-            var r = new TimeResult(1, -1, 42, TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1510, 0, "Bib:7",
-                1500, 0, DateTime.Now, "7", TimingConstants.TIMERESULT_STATUS_NONE, "");
-            r.SetParticipant(new Participant("Jane", "Runner", "", "", "", "", "",
-                new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "Woman", "", ""));
-            return r;
-        }
-
-        private static string Field(HtmlPrintableTemplate t, string name)
-            => (string)typeof(HtmlPrintableTemplate).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(t)!;
-
-        [Fact]
-        public void Pace_IsChipTimePerDistanceUnit()
-        {
-            var d = new Distance("5K", 1) { DistanceValue = 3.0, DistanceUnit = Constants.Distances.MILES };
-            var t = new HtmlPrintableTemplate(Result(), 10, 5, 2, d);
-            Assert.Equal("08:20", Field(t, "pace"));          // 1500 s / 3 miles
-            Assert.Equal("min/mile", Field(t, "paceStr"));
-            Assert.Equal("miles", Field(t, "distanceValueStr"));
-            Assert.Equal("Women", Field(t, "GenderStr"));
-        }
-
-        [Theory]
-        [InlineData(0.0)]
-        [InlineData(-1.0)]
-        public void Pace_WithoutADistanceValue_IsBlank(double value)
-        {
-            var d = new Distance("5K", 1) { DistanceValue = value };
-            var t = new HtmlPrintableTemplate(Result(), 10, 5, 2, d);
-            Assert.Equal("", Field(t, "pace"));
-        }
-
-        [Fact]
-        public void Pace_WithoutADistance_IsBlank()
-        {
-            var t = new HtmlPrintableTemplate(Result(), 10, 5, 2, null);
-            Assert.Equal("", Field(t, "pace"));
-            Assert.Equal("", Field(t, "paceStr"));
-        }
-
-        [Fact]
-        public void Renders()
-        {
-            var d = new Distance("5K", 1) { DistanceValue = 3.1, DistanceUnit = Constants.Distances.MILES };
-            string html = new HtmlPrintableTemplate(Result(), 10, 5, 2, d).TransformText();
-            Assert.Contains("Jane", html);
-            Assert.Contains("min/mile", html);
-        }
-
-        [Fact]
-        public void Gender_and_age_group_places_are_only_on_the_certificate_if_there_are_any()
-        {
-            var d = new Distance("5K", 1) { DistanceValue = 3.1, DistanceUnit = Constants.Distances.MILES };
-            TimeResult result = Result();
-            result.Place = 4;
-            result.AgePlace = 2;
-            result.GenderPlace = 3;
-            string ranked = new HtmlPrintableTemplate(result, 10, 5, 2, d).TransformText();
-            Assert.Contains(">3<", ranked);
-            Assert.Contains(">2<", ranked);
-            Assert.Contains(">Women<", ranked);
-
-            result.GenderPlace = TimingConstants.TIMERESULT_DUMMYPLACE;
-            result.AgePlace = TimingConstants.TIMERESULT_DUMMYPLACE;
-            string html = new HtmlPrintableTemplate(result, 10, 5, 2, d).TransformText();
-
-            Assert.DoesNotContain(">-1<", html);
-            Assert.DoesNotContain(">Women<", html);
-            Assert.Contains(">Overall<", html);
-        }
-    }
-
     public class ResultsTemplateTests
     {
         [Theory]
@@ -193,7 +30,7 @@ namespace Chronokeep.Test.Logic
                 var r = new TimeResult(1, -1, int.Parse(bib), TimingConstants.LOCATION_FINISH, TimingConstants.SEGMENT_FINISH, 1, 1500, 0,
                     TimeResult.BibToIdentifier(bib), 1500, 0, DateTime.Now, bib, TimingConstants.TIMERESULT_STATUS_PROCESSED, "");
                 r.SetParticipant(new Participant(first, "Runner", "", "", "", "", "",
-                    new EventSpecific(1, 1, distance, bib, 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", ""));
+                    new EventSpecific(1, 1, distance, bib, 0, "", "", "", false, "", ""), "", "", "", "", "", "", "F", "", ""));
                 r.Place = 1;
                 results.Add(r);
             }
@@ -236,7 +73,7 @@ namespace Chronokeep.Test.Logic
         public void AnnouncerParticipant_ShowsTimeNameAndAge()
         {
             var p = new Participant("Jane", "Runner", "", "Eugene", "OR", "", new DateTime(1990, 6, 16).ToShortDateString(),
-                new EventSpecific(1, 1, "5K", "7", 0, "Go Jane!", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", "");
+                new EventSpecific(1, 1, "5K", "7", 0, "Go Jane!", "", "", false, "", ""), "", "", "", "", "", "", "F", "", "");
             long seconds = TimingConstants.RfidDateToEpoch(new DateTime(2026, 6, 15, 8, 25, 3));
             AnnouncerParticipant.TheEvent = new Event { Date = new DateTime(2026, 6, 15).ToShortDateString() };
             try

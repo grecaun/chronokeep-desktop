@@ -36,7 +36,6 @@ namespace Chronokeep.Objects.ChronokeepAPI
             AgeGroup = person.EventSpecific.AgeGroupName;
             Distance = person.EventSpecific.DistanceName;
             Anonymous = person.Anonymous;
-            SmsEnabled = person.EventSpecific.SmsEnabled;
             Mobile = person.Mobile;
             Apparel = person.EventSpecific.Apparel;
             CheckedIn = person.IsCheckedIn;
@@ -60,8 +59,9 @@ namespace Chronokeep.Objects.ChronokeepAPI
         public string Distance { get; set; } = "";
         [JsonPropertyName("anonymous")]
         public bool Anonymous { get; set; }
+        /// <summary>Whether they want texts. Nothing here sends them, so it's always no, but other programs still read it.</summary>
         [JsonPropertyName("sms_enabled")]
-        public bool SmsEnabled { get; set; }
+        public bool SmsEnabled => false;
         [JsonPropertyName("mobile")]
         public string Mobile { get; set; } = "";
         [JsonPropertyName("apparel")]

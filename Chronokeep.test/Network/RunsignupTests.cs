@@ -691,6 +691,27 @@ namespace Chronokeep.Test.Network
             Assert.Equal(("12", "CHIP12"), (chip.Bib, chip.Chip));
         }
 
+        [Theory]
+        [InlineData("12")]      // The person wasn't changed here, only their chip.
+        [InlineData("50")]      // They were given a new bib here, and their chip along with it.
+        public void Chips_the_event_already_has_arent_moved(string bib)
+        {
+            RsuParticipant ann = Person("1", bib: "12");
+            ann.Chip = "CHIP12";
+            Download(ann);
+            Participant local = One("1");
+            local.EventSpecific.Bib = bib;
+            local.EventSpecific.Version += 1;
+            Db.UpdateParticipant(local);
+            Db.AddBibChipAssociation(theEvent.Identifier, [new BibChipAssociation { EventId = theEvent.Identifier, Bib = "50", Chip = "CHIP12" }]);
+            RsuParticipant bo = Person("2", "Bo", bib: "13");
+            bo.Chip = "CHIP13";
+
+            Download(ann, bo);
+
+            Assert.Equal([("50", "CHIP12"), ("13", "CHIP13")], Db.GetBibChips(theEvent.Identifier).OrderBy(x => x.Chip).Select(x => (x.Bib, x.Chip)));
+        }
+
         [Fact]
         public void Reactivated_and_active_people_count_on_the_timing_page_but_removed_ones_dont()
         {

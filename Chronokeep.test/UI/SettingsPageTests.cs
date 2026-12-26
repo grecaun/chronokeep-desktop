@@ -62,7 +62,6 @@ namespace Chronokeep.Test.UI
             Find<TextBox>(page, "CompanyNameBox").Text = "  Northwest Timing  ";
             Find<TextBox>(page, "ContactEmailBox").Text = "results@example.com";
             Find<TextBox>(page, "RegistrationServerNameBox").Text = "Front Desk";
-            Find<TextBox>(page, "MailgunFromNameBox").Text = "Race Results";
             SelectByTag(Find<ComboBox>(page, "DefaultTimingBox"), Constants.Readers.SYSTEM_CHRONOKEEP_PORTAL);
             Find<ToggleSwitch>(page, "CheckUpdates").IsChecked = false;
             Find<Slider>(page, "AnnouncerSlider").Value = 300;
@@ -73,7 +72,6 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Northwest Timing", Setting(COMPANY_NAME));
             Assert.Equal("results@example.com", Setting(CONTACT_EMAIL));
             Assert.Equal("Front Desk", Setting(SERVER_NAME));
-            Assert.Equal("Race Results", Setting(MAILGUN_FROM_NAME));
             Assert.Equal(Constants.Readers.SYSTEM_CHRONOKEEP_PORTAL, Setting(DEFAULT_TIMING_SYSTEM));
             Assert.Equal(SETTING_FALSE, Setting(CHECK_UPDATES));
             Assert.Equal("300", Setting(ANNOUNCER_WINDOW));

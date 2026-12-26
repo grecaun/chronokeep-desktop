@@ -37,7 +37,7 @@ namespace Chronokeep.Test.UI
         }
 
         private static Participant Unnamed(Event e, Distance d, string bib) => new("Unknown", "Runner", "", "", "", "", "",
-            new EventSpecific(e.Identifier, d.Identifier, d.Name, bib, 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "", "", "");
+            new EventSpecific(e.Identifier, d.Identifier, d.Name, bib, 0, "", "", "", false, "", ""), "", "", "", "", "", "", "", "", "");
 
         private ModifyParticipantWindow Edit(Event e, string bib) =>
             Show(ModifyParticipantWindow.NewWindow(MainWindow, Db, Db.GetParticipants(e.Identifier).Single(x => x.Bib == bib)));

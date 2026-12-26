@@ -5,14 +5,6 @@ namespace Chronokeep.Test.Database
 {
     public class VacuumTests : DatabaseTestBase
     {
-        private void Exec(string sql)
-        {
-            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
-            connection.Open();
-            using SQLiteCommand command = new(sql, connection);
-            command.ExecuteNonQuery();
-        }
-
         private long AutoVacuum() => Convert.ToInt64(Scalar("PRAGMA auto_vacuum;"));
 
         private long FreePages() => Convert.ToInt64(Scalar("PRAGMA freelist_count;"));

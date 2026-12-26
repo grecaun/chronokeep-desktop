@@ -295,23 +295,6 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void The_printable_text_size_uses_a_period_on_any_computer()
-        {
-            CultureInfo culture = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-                MethodInfo method = typeof(HtmlPrintableTemplate).GetMethod("ScaledTextOne", BindingFlags.NonPublic | BindingFlags.Static)!;
-
-                Assert.Equal("2.0", method.Invoke(null, null));
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = culture;
-            }
-        }
-
-        [AvaloniaFact]
         public void A_race_started_at_midnight_has_started()
         {
             try

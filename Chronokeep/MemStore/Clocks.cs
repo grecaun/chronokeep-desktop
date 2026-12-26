@@ -26,7 +26,7 @@ namespace Chronokeep.MemStore
     internal partial class MemStore
     {
         /**
-         * Banned Email/Phone Functions
+         * Clock Functions
          */
 
         public List<Chronoclock> GetClocks()

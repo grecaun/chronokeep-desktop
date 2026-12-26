@@ -57,10 +57,6 @@ namespace Chronokeep.Constants
         public const string MINIMUM_COMPATIBLE_DATABASE = "SETTING_MINIMUM_COMPATIBLE_DATABASE";
         // Settings 5
         public const string PROGRAM_UNIQUE_MODIFIER     = "SETTING_UNIQUE_MODIFIER";
-        // Printable certificates from the web server, default is not set (no margins, normal size)
-        public const string CERTIFICATE_TOP_MARGIN      = "SETTING_CERTIFICATE_TOP_MARGIN";
-        public const string CERTIFICATE_LEFT_MARGIN     = "SETTING_CERTIFICATE_LEFT_MARGIN";
-        public const string CERTIFICATE_SCALE           = "SETTING_CERTIFICATE_SCALE";
         // Columns hidden or resized on the Timing page's lists, default is not set (how they start out)
         public const string RESULTS_COLUMNS             = "SETTING_RESULTS_COLUMNS";
         public const string RAW_READS_COLUMNS           = "SETTING_RAW_READS_COLUMNS";
@@ -77,15 +73,6 @@ namespace Chronokeep.Constants
         public const string MAP_SHADING_URL             = "SETTING_MAP_SHADING_URL";
         // The part of the course map that was last looked at, default is not set
         public const string MAP_VIEW                    = "SETTING_MAP_VIEW";
-        // Twilio
-        public const string TWILIO_ACCOUNT_SID    = "TWILIO_ACCOUNT_SID";
-        public const string TWILIO_AUTH_TOKEN     = "TWILIO_AUTH_TOKEN";
-        public const string TWILIO_PHONE_NUMBER   = "TWILIO_PHONE_NUMBER";
-        // Mailgun
-        public const string MAILGUN_API_KEY       = "MAILGUN_API_KEY";
-        public const string MAILGUN_API_URL       = "MAILGUN_API_URL";
-        public const string MAILGUN_FROM_EMAIL    = "MAILGUN_FROM_EMAIL";
-        public const string MAILGUN_FROM_NAME     = "MAILGUN_FROM_NAME";
 
         public const string NULL_EVENT_ID     = "-1";
 
@@ -138,13 +125,6 @@ namespace Chronokeep.Constants
                 (AI_AGENTS, () => SETTING_FALSE),
                 (MAP_DATA_URL, () => ""),
                 (MAP_SHADING_URL, () => ""),
-                (TWILIO_ACCOUNT_SID, () => ""),
-                (TWILIO_AUTH_TOKEN, () => ""),
-                (TWILIO_PHONE_NUMBER, () => ""),
-                (MAILGUN_API_KEY, () => ""),
-                (MAILGUN_API_URL, () => ""),
-                (MAILGUN_FROM_EMAIL, () => ""),
-                (MAILGUN_FROM_NAME, () => ""),
             ];
             List<Objects.AppSetting> missing = [];
             foreach ((string name, Func<string> value) in defaults)

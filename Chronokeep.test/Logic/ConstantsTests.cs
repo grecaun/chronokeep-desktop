@@ -103,78 +103,6 @@ namespace Chronokeep.Test.Logic
         }
     }
 
-    public class PhoneValidationTests
-    {
-        [Theory]
-        [InlineData("5551234567", "+15551234567")]
-        [InlineData("555-123-4567", "+15551234567")]
-        [InlineData("(555) 123-4567", "+15551234567")]
-        [InlineData("1-555-123-4567", "+15551234567")]
-        [InlineData("15551234567", "+15551234567")]
-        [InlineData("+1 555 123 4567", "+15551234567")]
-        [InlineData("+1 (555) 123-4567", "+15551234567")]
-        public void GetValidPhone_NormalizesUsNumbers(string input, string expected)
-        {
-            Assert.Equal(expected, Constants.GlobalVars.GetValidPhone(input));
-        }
-
-        [Theory]
-        [InlineData("")]
-        [InlineData("555-1234")]
-        [InlineData("not a phone")]
-        [InlineData("+44 20 7946 0958")]
-        [InlineData("555-123-45678")]
-        public void GetValidPhone_RejectsInvalidNumbers(string input)
-        {
-            Assert.Equal("", Constants.GlobalVars.GetValidPhone(input));
-        }
-    }
-
-    public class BlockedListApiTests
-    {
-        [Fact]
-        public void BannedEmails_IgnoresCapitals()
-        {
-            Constants.GlobalVars.BannedEmails.Add("capitals@example.com");
-            try
-            {
-                Assert.Contains("Capitals@Example.com", (IReadOnlySet<string>)Constants.GlobalVars.BannedEmails);
-            }
-            finally
-            {
-                Constants.GlobalVars.BannedEmails.Remove("capitals@example.com");
-            }
-        }
-
-        private static Objects.ApiObject Api(int id, string type, string token = "key") =>
-            new(id, type, "https://example.invalid/", $"api{id}", token, "");
-
-        [Fact]
-        public void BlockedListApi_UsesTheEventsResultsApi()
-        {
-            Objects.ApiObject eventApi = Api(2, Constants.ApiConstants.CHRONOKEEP_RESULTS);
-            Objects.ApiObject other = Api(1, Constants.ApiConstants.CHRONOKEEP_RESULTS);
-            Assert.Same(eventApi, Constants.GlobalVars.BlockedListApi(eventApi, [other, eventApi]));
-        }
-
-        [Fact]
-        public void BlockedListApi_FallsBackToAnotherResultsApi()
-        {
-            Objects.ApiObject selfHosted = Api(1, Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF);
-            Objects.ApiObject noKey = Api(2, Constants.ApiConstants.CHRONOKEEP_RESULTS, "");
-            Objects.ApiObject results = Api(3, Constants.ApiConstants.CHRONOKEEP_RESULTS);
-            Assert.Same(results, Constants.GlobalVars.BlockedListApi(selfHosted, [selfHosted, noKey, results]));
-            Assert.Same(results, Constants.GlobalVars.BlockedListApi(null, [selfHosted, results]));
-        }
-
-        [Fact]
-        public void BlockedListApi_IsNullWithoutAResultsApi()
-        {
-            Objects.ApiObject selfHosted = Api(1, Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF);
-            Assert.Null(Constants.GlobalVars.BlockedListApi(selfHosted, [selfHosted]));
-        }
-    }
-
     public class UtilsTests
     {
         [Theory]
@@ -203,7 +131,7 @@ namespace Chronokeep.Test.Logic
             Assert.Equal(Constants.Settings.NULL_EVENT_ID, Db.GetAppSetting(Constants.Settings.CURRENT_EVENT)!.Value);
             Assert.Equal(Chronokeep.Database.SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString(),
                 Db.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!.Value);
-            Assert.Equal("", Db.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!.Value);
+            Assert.Equal("", Db.GetAppSetting(Constants.Settings.CONTACT_EMAIL)!.Value);
         }
 
         [Fact]

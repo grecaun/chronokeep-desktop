@@ -18,7 +18,7 @@ namespace Chronokeep.Test.Logic
         }
 
         private static Participant Person(string bib) => new("A", "B", "", "", "", "", "",
-            new EventSpecific(1, 1, "5K", bib, 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "", "", "");
+            new EventSpecific(1, 1, "5K", bib, 0, "", "", "", false, "", ""), "", "", "", "", "", "", "", "", "");
 
         [Fact]
         public void Participants_with_numbers_and_letters_in_their_bibs_sort_the_same_every_time()

@@ -67,7 +67,7 @@ namespace Chronokeep.Test.Logic
 
         private static Participant NewParticipant(string birthday) => new(
             "Jane", "Runner", "", "", "", "", birthday,
-            new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""),
+            new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, "", ""),
             "", "", "", "", "", "", "F", "", "");
 
         [Fact]

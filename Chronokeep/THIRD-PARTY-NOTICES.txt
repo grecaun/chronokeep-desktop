@@ -94,10 +94,6 @@ Tmds.DBus.Protocol
     Copyright (c) Tom Deseyn
     https://github.com/tmds/Tmds.DBus
 
-Twilio
-    Copyright (C) 2023, Twilio, Inc. <https://www.twilio.com/help/contact>
-    https://github.com/twilio/twilio-csharp
-
 XAML Map Control (XAML.MapControl.Avalonia)
     Copyright (c) 2025 Clemens Fischer
     https://github.com/ClemensFischer/XAML-Map-Control

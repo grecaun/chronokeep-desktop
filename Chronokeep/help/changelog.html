@@ -174,7 +174,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Errors are now written to the error log in release builds.</li>
                             <li>The results page on the built-in web server looks like Chronokeep's results website, with search, sorting, a tab for each distance, 25 results to a page (or all of them), and a Live badge listing the latest finishers. It updates by itself as results come in.</li>
                             <li>The database gives back the space left by deleted data when Chronokeep starts, so it doesn't keep growing. The first start after updating may take a little longer on a large database while this is turned on.</li>
-                            <li>The lists of email addresses and phone numbers that asked not to be contacted are downloaded with the key from a Chronokeep results API, which the results server now needs. Set up a Chronokeep results API on the Manage API page to send certificate emails and text alerts.</li>
+                            <li>Removed certificate emails, text alerts and the built-in web server's certificates, along with their settings. Updating clears what was saved for them. The results website still has certificates.</li>
                             <li>Saving segments for a distance in more than one unit (a 60k segment saved in miles, say) asks first, since a segment in the wrong unit is put out of order and can make scoring skip a lap. Updating puts the segments already saved for each distance in the unit most of them use.</li>
                             <li>Added loop segments: a part of the course that's run more than once, like the pigtails on a course that starts with an out and back. A loop has a start/finish reader, how many times that reader is crossed in one time through, how many times it's run, and points inside it, which are named for the time through the loop they're from (Aid 1, Aid 2...). When a loop is run twice and ends at the finish, the first time through is just the loop's name. Each time through is placed on its own and uploaded as its own segment. A loop starts at the start, or at the segment or loop before it at its reader. Saving stops when a segment outside a loop is partway through it or on one of its crossings, when loops overlap, or when a loop needs more crossings than its reader allows, and warns when the loops don't end on the distance's finish.</li>
                             <li>Time based laps can cross the finish more than once: the distance's finish occurrence is how many crossings make a lap, and segments are the crossings in a lap, named for the lap they're in. Segments at other readers repeat every lap, and when a runner is seen further along the lap than a reader's next crossing, the read missed there is skipped over instead of throwing off the laps after it.</li>
@@ -200,9 +200,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <h5>Fixes</h5>
                         <ul class="px-5">
                             <li>Fixed an issue where the switch for downloading remote reads on the Timing page couldn't be used again after stopping the download.</li>
-                            <li>Fixed an issue where the certificate link in certificate emails went to a site that no longer exists. Emails now link to the runner's results page instead, which shows their certificate.</li>
                             <li>Fixed an issue where saving an event to a file changed the open event, stopped partway through, or left out linked distances, statuses, award age groups, and results. Importing an event now works with no event open.</li>
                             <li>Fixed an issue where participants, reads, and other changes could be lost without any warning if the database or timing was busy.</li>
+                            <li>Fixed an issue where reads were lost and the reader was disconnected if they couldn't be saved, such as when the disk was full. They're kept and tried again until they're saved, and Chronokeep tells you if it keeps happening.</li>
                             <li>Fixed an issue where removing a participant from an event also removed them from every other event they were in, and left their results behind.</li>
                             <li>Fixed an issue where changes to events, distances, locations, segments, age groups, chips, alarms, APIs, and readers weren't picked up or could come back until the program was restarted.</li>
                             <li>Fixed an issue where changes to age groups weren't saved, and the last age group (Over 50) turned into a regular one (50-59) after a restart.</li>
@@ -217,7 +217,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where databases from older versions couldn't be upgraded or lost their reads when upgraded, and the check for a database moved to a different computer never ran.</li>
                             <li>Changed the default dummy bib/chip from a value of '-1' to an empty string to ensure a person isn't accidentally assigned to an unknown chip read.</li>
                             <li>Fixed an issue where looking up a timing location or segment by its details would cause a database error.</li>
-                            <li>Fixed an issue where editing a participant cleared their checked in status, what they owe, their other notes and their text alert setting, and marked them as changed even when nothing was edited.</li>
+                            <li>Fixed an issue where editing a participant cleared their checked in status, what they owe and their other notes, and marked them as changed even when nothing was edited.</li>
                             <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants.</li>
                             <li>Fixed an issue where a secondary program would never overwrite participant information from the API with newer information, and a download could stop if a participant matched by their information.</li>
                             <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished.</li>
@@ -268,12 +268,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where setting readers' times used the wrong date or format, or stopped at the first reader that failed.</li>
                             <li>Fixed an issue where saved readers lost their port, were saved more than once, or came back after they were removed.</li>
                             <li>Fixed several issues with Chronoclocks: only the first one added was saved, they were missing with no event open, times were sent in the wrong format, and a failed change left the controls unusable.</li>
-                            <li>Fixed an issue where texts were sent to people who did not start, did not finish, or weren't in the event, were marked as sent when texting wasn't set up, or were lost if a subscription was listed twice.</li>
-                            <li>Fixed an issue where the text message window showed or changed the wrong distances in a wave.</li>
-                            <li>Fixed several issues with certificate emails: they were marked as sent when they failed, sent more than once, sent to people who did not start, did not finish, or unsubscribed, and had broken links for names with some characters.</li>
-                            <li>Fixed an issue where banning a phone number or email that was already banned caused an error.</li>
-                            <li>Fixed several issues with the web server: opening a certificate could replace a runner's results page, missing files never got a response, Start Web could cause an error, and Wi-Fi addresses weren't shown.</li>
-                            <li>Fixed an issue where names with special characters were shown incorrectly on web pages, printouts, and emails.</li>
+                            <li>Fixed several issues with the web server: missing files never got a response, Start Web could cause an error, and Wi-Fi addresses weren't shown.</li>
+                            <li>Fixed an issue where names with special characters were shown incorrectly on web pages and printouts.</li>
                             <li>Fixed several issues with awards and printouts: winners were skipped or listed in the wrong group, groups were in the wrong order, people who share a name were combined, every lap was listed, and PDFs failed from some folders.</li>
                             <li>Fixed an issue where custom award groups outside ages 0 to 100, or with the start age after the end age, could be added.</li>
                             <li>Fixed an issue where the HTML results file listed every lap of a runner.</li>
@@ -316,20 +312,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where unknown chips could lose their start, and where Chronokeep could keep running after it was closed while downloading remote reads.</li>
                             <li>Fixed an issue where the participants page paused with thousands of participants.</li>
                             <li>Fixed an issue where results that were removed, such as by ignoring a read or removing someone, stayed on the website. They're cleared at the next upload, and everything is uploaded again.</li>
-                            <li>Fixed an issue where a slow website held up scoring while text alerts were being sent.</li>
                             <li>Fixed an issue where a repeat read at an aid station in a backyard ultra counted as another crossing, which could leave the next one without a segment.</li>
                             <li>Fixed an issue where reads stayed without a name when a Runsignup download only added someone's chip.</li>
                             <li>Fixed an issue where changing someone without a bib to match another person without one in the same distance removed the other.</li>
-                            <li>Fixed an issue where results pages and certificates on the web server didn't work for bibs with a space.</li>
+                            <li>Fixed an issue where results pages on the web server didn't work for bibs with a space.</li>
                             <li>Fixed an issue where the chip reader could fail to connect, and then couldn't be connected again.</li>
                             <li>Fixed an issue where exports included people removed from registration.</li>
-                            <li>Fixed an issue where certificates on the web server showed -1 as the place of people in Not Ranked distances, and a runner's partial times were under the wrong headings.</li>
+                            <li>Fixed an issue where a runner's partial times were under the wrong headings on the web server.</li>
                             <li>Fixed an issue where Export Results could put an unknown bib's time under the wrong segment.</li>
                             <li>Fixed an issue where starting registration with no network, or with its port in use, closed the program, and starting it again right after stopping it could fail.</li>
                             <li>Fixed an issue where people without a bib couldn't be checked in from the registration app when it sent several at once, and people removed from registration were still listed in it.</li>
                             <li>Fixed an issue where clicking Done again while a participant file was importing could import it twice, and where the age wasn't used for people without a birthday.</li>
                             <li>Fixed an issue where downloading or linking participants could add a second distance to a backyard ultra.</li>
-                            <li>Fixed an issue where text alerts by name weren't sent for someone in the race if an old, removed entry had the same name.</li>
                             <li>Fixed an issue where an invalid ignored chip was saved as chip 0, and a chip could be saved without a bib.</li>
                             <li>Fixed an issue where removing a segment while other new ones hadn't been filled in yet could keep the others from being saved. A new segment at another one's location and occurrence now stays on the page, and Chronokeep says it wasn't saved.</li>
                             <li>Fixed an issue where copying segments lost changes that hadn't been saved, and Delete Uploaded stayed unusable after it failed.</li>

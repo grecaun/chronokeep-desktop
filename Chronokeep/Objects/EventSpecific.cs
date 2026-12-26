@@ -31,7 +31,6 @@ namespace Chronokeep.Objects
             string owes,
             string other,
             bool anonymous,
-            bool smsEnabled,
             string apparel,
             string division
             )
@@ -45,7 +44,6 @@ namespace Chronokeep.Objects
             Owes = owes;
             Other = other;
             Anonymous = anonymous;
-            SmsEnabled = smsEnabled;
             Apparel = apparel;
             Division = division;
             Version = Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION;
@@ -67,7 +65,6 @@ namespace Chronokeep.Objects
             string ageGroupName,
             int ageGroupId,
             bool anonymous,
-            bool smsEnabled,
             string apparel,
             string division,
             int version,
@@ -87,7 +84,6 @@ namespace Chronokeep.Objects
             AgeGroupName = ageGroupName;
             AgeGroupId = ageGroupId;
             Anonymous = anonymous;
-            SmsEnabled = smsEnabled;
             Apparel = apparel;
             Division = division;
             Version = version;
@@ -108,7 +104,7 @@ namespace Chronokeep.Objects
 
         internal static EventSpecific Blank()
         {
-            return new EventSpecific(-1, -1, -1, "None", "", 0, "", "", "", 0, "", Constants.Timing.TIMERESULT_DUMMYAGEGROUP, false, false, "", "", Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION, Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION);
+            return new EventSpecific(-1, -1, -1, "None", "", 0, "", "", "", 0, "", Constants.Timing.TIMERESULT_DUMMYAGEGROUP, false, "", "", Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION, Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION);
         }
 
         public int Identifier { get; set; }
@@ -128,8 +124,6 @@ namespace Chronokeep.Objects
         public string AgeGroupName { get; set; } = "";
         public int AgeGroupId { get; set; } = Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
         public bool Anonymous { get; private set; }
-
-        public bool SmsEnabled { get; set; }
         public string Apparel { get; private set; }
         public string Division { get; private set; }
         public int Version { get; set; }
@@ -163,7 +157,6 @@ namespace Chronokeep.Objects
             AgeGroupName = other.AgeGroupName;
             AgeGroupId = other.AgeGroupId;
             Anonymous = other.Anonymous;
-            SmsEnabled = other.SmsEnabled;
             Apparel = other.Apparel;
             Division = other.Division;
             Version = other.Version;
@@ -173,7 +166,7 @@ namespace Chronokeep.Objects
         }
 
         /// <summary>
-        /// Copies the fields the participant editor doesn't show (check-in, owes, other, text alerts,
+        /// Copies the fields the participant editor doesn't show (check-in, owes, other,
         /// and the registration system's id and removed reason), so saving an edit keeps them.
         /// </summary>
         public void CopyFieldsNotInEditor(EventSpecific other)
@@ -181,7 +174,6 @@ namespace Chronokeep.Objects
             CheckedIn = other.CheckedIn;
             Owes = other.Owes;
             Other = other.Other;
-            SmsEnabled = other.SmsEnabled;
             ExternalId = other.ExternalId;
             Removed = other.Removed;
         }
@@ -195,7 +187,6 @@ namespace Chronokeep.Objects
                    && Owes == other.Owes
                    && Other == other.Other
                    && Anonymous == other.Anonymous
-                   && SmsEnabled == other.SmsEnabled
                    && Apparel == other.Apparel
                    && Division == other.Division;
         }

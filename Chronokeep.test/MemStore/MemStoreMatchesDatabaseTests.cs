@@ -474,7 +474,7 @@ namespace Chronokeep.Test.MemStore
             Constants.Settings.SetupSettings(Store);
             string version = Db.GetAppSetting(Constants.Settings.DATABASE_VERSION)!.Value;
             Store.AddClock(new Chronoclock { Name = "A", Url = "a.local" });
-            Store.AddSmsSubscriptions(ev.Identifier, [new ApiSmsSubscription { Bib = "1", Phone = "5551234567" }]);
+            Exec($"INSERT INTO sms_subscriptions(event_id, bib, first, last, phone) VALUES ({ev.Identifier}, '1', '', '', '5551234567');");
             Store.SetRegistrationDistances(ev.Identifier, [new RegistrationDistance(ev.Identifier, "e1", "5K", distance.Identifier)]);
             Store.AddBibChipAssociation(-1, [new BibChipAssociation { Bib = "", Chip = "IGNORED" }]);
 
@@ -503,7 +503,7 @@ namespace Chronokeep.Test.MemStore
             Constants.Settings.SetupSettings(Store);
 
             Assert.Equal("60", Store.GetAppSetting(Constants.Settings.SEEN_WINDOW)!.Value);
-            foreach (string name in new[] { Constants.Settings.SERVER_NAME, Constants.Settings.PROGRAM_UNIQUE_MODIFIER, Constants.Settings.MAILGUN_FROM_NAME })
+            foreach (string name in new[] { Constants.Settings.SERVER_NAME, Constants.Settings.PROGRAM_UNIQUE_MODIFIER, Constants.Settings.CONTACT_EMAIL })
             {
                 Assert.NotNull(Store.GetAppSetting(name));
                 Assert.Equal(Store.GetAppSetting(name)!.Value, Db.GetAppSetting(name)!.Value);
@@ -614,18 +614,6 @@ namespace Chronokeep.Test.MemStore
             Store.AddChipReads([new ChipRead(ev.Identifier, TC.LOCATION_START, "C1", new DateTime(2026, 6, 15, 8, 0, 0)), Read("C1", 5)]);
 
             Assert.Equal(["Finish", "Start"], Store.GetChipReads(ev.Identifier).Select(x => x.LocationName).Order());
-        }
-
-        [Fact]
-        public void A_subscription_listed_twice_is_kept_once()
-        {
-            Setup();
-            ApiSmsSubscription Sub() => new() { Bib = "1", Phone = "5551234567" };
-
-            Store.AddSmsSubscriptions(ev.Identifier, [Sub(), Sub()]);
-
-            Assert.Single(Store.GetSmsSubscriptions(ev.Identifier));
-            Assert.Single(Db.GetSmsSubscriptions(ev.Identifier));
         }
 
         [Theory]

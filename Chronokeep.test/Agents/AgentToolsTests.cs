@@ -291,7 +291,7 @@ namespace Chronokeep.Test.Agents
 
         private static readonly string[] Secrets =
         [
-            "twilio-sid", "twilio-token", "mailgun-key", "api-token", "contact@timing.example",
+            "api-token", "contact@timing.example",
         ];
 
         // What AddRunner fills in that isn't needed to check results.
@@ -303,9 +303,6 @@ namespace Chronokeep.Test.Agents
 
         private void AddSecrets()
         {
-            Db.SetAppSetting(Settings.TWILIO_ACCOUNT_SID, "twilio-sid");
-            Db.SetAppSetting(Settings.TWILIO_AUTH_TOKEN, "twilio-token");
-            Db.SetAppSetting(Settings.MAILGUN_API_KEY, "mailgun-key");
             Db.SetAppSetting(Settings.CONTACT_EMAIL, "contact@timing.example");
             Db.AddApi(new ApiObject { Type = ApiConstants.CHRONOKEEP_RESULTS_SELF, Url = "https://results.example", AuthToken = "api-token", Nickname = "Results" });
         }
@@ -360,7 +357,7 @@ namespace Chronokeep.Test.Agents
             fiveK = AddRaceDistance();
             Participant person = NewParticipant(TheEvent.Identifier, fiveK, "1", "Secretive");
             Db.AddParticipant(new Participant(person.FirstName, person.LastName, "", "", "", "", person.Birthdate,
-                new EventSpecific(TheEvent.Identifier, fiveK.Identifier, fiveK.Name, "1", 0, "", "", "", true, false, "", ""),
+                new EventSpecific(TheEvent.Identifier, fiveK.Identifier, fiveK.Name, "1", 0, "", "", "", true, "", ""),
                 "", "", "", "", "", "", "F", "", ""));
             Db.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = "1", Chip = Chip("1") }]);
             AddRunner(fiveK, "2", "Anna");

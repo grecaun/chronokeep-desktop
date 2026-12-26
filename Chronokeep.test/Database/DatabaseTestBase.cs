@@ -143,6 +143,15 @@ namespace Chronokeep.Test.Database
             return command.ExecuteScalar();
         }
 
+        /// <summary>Runs SQL that has no answer against the test database.</summary>
+        internal void Exec(string sql)
+        {
+            using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
+            connection.Open();
+            using SQLiteCommand command = new(sql, connection);
+            command.ExecuteNonQuery();
+        }
+
         internal long Count(string table, string where = "1=1")
         {
             return Convert.ToInt64(Scalar($"SELECT COUNT(*) FROM {table} WHERE {where};"));
@@ -191,7 +200,7 @@ namespace Chronokeep.Test.Database
             return new Participant(
                 first, last, "123 Main St", "Springfield", "OR", "97477", birthday,
                 new EventSpecific(eventId, distance.Identifier, distance.Name, bib, 0,
-                    "comment", "owes", "other", false, false, "M", division),
+                    "comment", "owes", "other", false, "M", division),
                 "jane@example.com", "555-0100", "555-0101", "Parent", "USA", "Apt 1",
                 gender, "EC Name", "555-0199");
         }

@@ -73,9 +73,6 @@ internal static class SettingsFile
         { Constants.Settings.ANNOUNCER_WINDOW, x => Between(x, 30, 1200) },
         { Constants.Settings.SEEN_WINDOW, x => Between(x, 0, 300) },
         { Constants.Settings.ALARM_SOUND, x => Between(x, 0, 10) },
-        { Constants.Settings.CERTIFICATE_TOP_MARGIN, IsNumber },
-        { Constants.Settings.CERTIFICATE_LEFT_MARGIN, IsNumber },
-        { Constants.Settings.CERTIFICATE_SCALE, IsNumber },
         { Constants.Settings.RESULTS_COLUMNS, _ => true },
         { Constants.Settings.RAW_READS_COLUMNS, _ => true },
         { Constants.Settings.PARTICIPANTS_COLUMNS, _ => true },
@@ -86,13 +83,6 @@ internal static class SettingsFile
         { Constants.Settings.MAP_DATA_URL, Maps.MapData.IsDataAddress },
         { Constants.Settings.MAP_SHADING_URL, Maps.MapData.IsShadingAddress },
         { Constants.Settings.MAP_VIEW, x => Maps.MapView.Parse(x) != null },
-        { Constants.Settings.TWILIO_ACCOUNT_SID, _ => true },
-        { Constants.Settings.TWILIO_AUTH_TOKEN, _ => true },
-        { Constants.Settings.TWILIO_PHONE_NUMBER, _ => true },
-        { Constants.Settings.MAILGUN_FROM_NAME, _ => true },
-        { Constants.Settings.MAILGUN_FROM_EMAIL, _ => true },
-        { Constants.Settings.MAILGUN_API_KEY, _ => true },
-        { Constants.Settings.MAILGUN_API_URL, _ => true },
     };
 
     /// <summary>What's in a file once it's decrypted.</summary>
@@ -226,9 +216,6 @@ internal static class SettingsFile
 
     private static bool Between(string value, int low, int high) =>
         int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) && number >= low && number <= high;
-
-    private static bool IsNumber(string value) =>
-        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number);
 
     // The folder is kept as a path or as a file address, depending on how it was picked.
     private static bool FolderExists(string value) =>

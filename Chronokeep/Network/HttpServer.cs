@@ -81,15 +81,11 @@ namespace Chronokeep.Network
         // has its connection closed rather than kept open waiting for it.
         internal static TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(30);
         private readonly Dictionary<string, byte[]> participantCache = [];
-        private readonly Dictionary<string, byte[]> printableCache = [];
-        private readonly Dictionary<string, byte[]> emailCache = [];
 
-        private readonly Dictionary<string, Participant> participantDictionary = [];
         private readonly Dictionary<string, Participant> participantBibDictionary = [];
         private readonly Dictionary<string, Distance> distanceDictionary = [];
         // When each distance started, by identifier, for the announcer's clocks; empty until the race starts.
         private readonly Dictionary<int, DateTime> distanceStarts = [];
-        private readonly Dictionary<int, ApiObject> apiDictionary = [];
 
         // The distances with a course, by name, with what a runner's page needs to show it.
         private readonly Dictionary<string, CourseInfo> courses = [];
@@ -101,10 +97,6 @@ namespace Chronokeep.Network
 
         /// <summary>A distance's course, how long it is, and the segments on it the way they're sent to the website.</summary>
         private record CourseInfo(CourseFile File, double Length, string Unit, string Type, List<ApiSegment> Segments);
-
-        private readonly Dictionary<string, int> NumberOverallParticipants = [];
-        private readonly Dictionary<(string, string), int> NumberGenderParticipants = [];
-        private readonly Dictionary<(string, string, string), int> NumberAgeGroupParticipants = [];
 
         private readonly Lock infoLock = new();
 
@@ -147,12 +139,6 @@ namespace Chronokeep.Network
                 mainDistanceNames.Clear();
                 announcerCache.Clear();
                 participantCache.Clear();
-                printableCache.Clear();
-                emailCache.Clear();
-                NumberOverallParticipants.Clear();
-                NumberGenderParticipants.Clear();
-                NumberAgeGroupParticipants.Clear();
-                participantDictionary.Clear();
                 participantBibDictionary.Clear();
                 resultsDataCache = null;
                 announcerGeneration++;
@@ -160,11 +146,6 @@ namespace Chronokeep.Network
                 if (theEvent != null)
                 {
                     LoadEventInformation(theEvent);
-                }
-                apiDictionary.Clear();
-                foreach (ApiObject api in database.GetAllApi())
-                {
-                    apiDictionary[api.Identifier] = api;
                 }
             }
             finally
@@ -182,7 +163,7 @@ namespace Chronokeep.Network
             // People removed from the event aren't shown.
             foreach (TimeResult r in database!.GetTimingResults(theEvent.Identifier).Where(r => !r.Removed))
             {
-                // With Display Placements off no page shows a place: results, participants or certificates.
+                // With Display Placements off no page shows a place: results or participants.
                 // These are the server's own copies, so the places are still saved for awards and printouts.
                 if (!theEvent.DisplayPlacements)
                 {
@@ -225,28 +206,7 @@ namespace Chronokeep.Network
             resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
             foreach (Participant p in database!.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
             {
-                participantDictionary[p.Identifier.ToString()] = p;
                 participantBibDictionary.TryAdd(p.Bib, p);
-                if (p.EventSpecific.IsRemoved) continue;
-                // Results are grouped by the main distance, so people in a linked distance count toward it.
-                Distance? personDistance = distances.Find(d => d.Identifier == p.EventSpecific.DistanceIdentifier);
-                Distance? mainDistance = distances.Find(d => d.Identifier == personDistance?.LinkedDistance) ?? personDistance;
-                string distanceName = mainDistance?.Name ?? p.Distance;
-                if (!NumberOverallParticipants.TryGetValue(distanceName, out int ov))
-                {
-                    ov = 0;
-                }
-                NumberOverallParticipants[distanceName] = ov + 1;
-                if (!NumberGenderParticipants.TryGetValue((distanceName, p.Gender), out int gnd))
-                {
-                    gnd = 0;
-                }
-                NumberGenderParticipants[(distanceName, p.Gender)] = gnd + 1;
-                if (!NumberAgeGroupParticipants.TryGetValue((distanceName, p.Gender, p.EventSpecific.AgeGroupName), out int ag))
-                {
-                    ag = 0;
-                }
-                NumberAgeGroupParticipants[(distanceName, p.Gender, p.EventSpecific.AgeGroupName)] = ag + 1;
             }
         }
 
@@ -424,18 +384,6 @@ namespace Chronokeep.Network
             }
         }
 
-        // The finish to show on a certificate or in an email. Someone who didn't finish doesn't have one. Events with laps
-        // use the last one that was completed.
-        private static TimeResult? GetPrintResult(Event theEvent, List<TimeResult> results)
-        {
-            TimeResult? output = results.Find(r => r.Finish && !r.IsDnf() && !r.IsDns());
-            if (Constants.Timing.EVENT_TYPE_DISTANCE != (results.Count > 0 ? theEvent.ResultScoringType(results[0]) : theEvent.ScoringType(null)))
-            {
-                output = results.Where(r => r.Finish && !r.IsDnf() && !r.IsDns()).MaxBy(r => r.Occurrence);
-            }
-            return output;
-        }
-
         public void Stop()
         {
             keepAlive = false;
@@ -497,10 +445,6 @@ namespace Chronokeep.Network
         private bool InEvent(string bib) =>
             participantResults.ContainsKey(bib) || (participantBibDictionary.TryGetValue(bib, out Participant? person) && !person.EventSpecific.IsRemoved);
 
-        /// <summary>Whether a request came from this computer.</summary>
-        internal static bool IsThisComputer(IPEndPoint? from) =>
-            from != null && IPAddress.IsLoopback(from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address);
-
         private void Process(HttpListenerContext context)
         {
             string filename = context.Request.Url!.AbsolutePath;
@@ -513,28 +457,9 @@ namespace Chronokeep.Network
                 filename = filename[5..];
                 partBib = filename;
             }
-            string emailBib = "";
-            if (filename.StartsWith("email/", StringComparison.OrdinalIgnoreCase))
-            {
-                filename = filename[6..];
-                emailBib = filename;
-            }
-            string printable = "";
-            if (filename.StartsWith("print/", StringComparison.OrdinalIgnoreCase))
-            {
-                printable = filename;
-                filename = filename[6..];
-            }
 
             byte[] message = Encoding.Default.GetBytes("");
             bool answer = false;
-            // The certificate search's links are relative to /print/, so it's only shown there.
-            if (filename.Equals("print", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Response.Redirect("/print/");
-                context.Response.Close();
-                return;
-            }
             if (filename.Equals("announcer", StringComparison.OrdinalIgnoreCase) || filename.Equals("announcer/", StringComparison.OrdinalIgnoreCase))
             {
                 using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.announcer.html");
@@ -553,7 +478,7 @@ namespace Chronokeep.Network
                 context.Response.ContentType = "application/json";
                 context.Response.Headers["Cache-Control"] = "no-store";
             }
-            else if (printable.Length == 0 && (string.IsNullOrEmpty(filename) || filename.Equals("results.htm", StringComparison.OrdinalIgnoreCase) || filename.Equals("results.html", StringComparison.OrdinalIgnoreCase)))
+            else if (string.IsNullOrEmpty(filename) || filename.Equals("results.htm", StringComparison.OrdinalIgnoreCase) || filename.Equals("results.html", StringComparison.OrdinalIgnoreCase))
             {
                 // The page fetches the results itself (results/data) and fetches them again when they change (results/stream).
                 using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.results.html");
@@ -635,83 +560,6 @@ namespace Chronokeep.Network
                     context.Response.ContentType = "image/png";
                 }
             }
-            else if (printable.Length > 0)
-            {
-                answer = true;
-                printable = printable[6..];
-                // A bib's certificate (HtmlPrintableTemplate), or with no bib, the page to find someone's certificate.
-                if (printable.Length > 0 && theEvent == null)
-                {
-                    answer = false;
-                }
-                else if (printable.Length > 0)
-                {
-                    if (!infoLock.TryEnter(3000))
-                    {
-                        Log.D("Network.HttpServer", $"Unable to get lock for outputting participant page for bib {partBib}.");
-                        message = Encoding.Default.GetBytes("");
-                    }
-                    else
-                    {
-                        try
-                        {
-                            // Only pages for people in the event are made and kept, so asking for made up bibs can't fill memory.
-                            List<TimeResult> resList = participantResults.GetValueOrDefault(printable) ?? [];
-                            if (!InEvent(printable))
-                            {
-                                answer = false;
-                            }
-                            else
-                            {
-                                if (!printableCache.TryGetValue(printable, out byte[]? partCache))
-                                {
-                                    partCache = [];
-                                    TimeResult? res = GetPrintResult(theEvent!, resList);
-                                    if (res != null)
-                                    {
-                                        int numberOverall = NumberOverallParticipants.GetValueOrDefault(res.DistanceName, 0);
-                                        int numberGender = NumberGenderParticipants.GetValueOrDefault((res.DistanceName, res.Gender), 0);
-                                        int numberAgeGroup = NumberAgeGroupParticipants.GetValueOrDefault((res.DistanceName, res.Gender, res.AgeGroupName), 0);
-                                        distanceDictionary.TryGetValue(res.DistanceName, out Distance? d);
-                                        // Each loop of a backyard ultra has two occurrences, the odd one is its finish.
-                                        int laps = res.ScoringType switch
-                                        {
-                                            Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => (res.Occurrence + 1) / 2,
-                                            Constants.Timing.EVENT_TYPE_TIME => res.Lap,
-                                            _ => 1,
-                                        };
-                                        HtmlPrintableTemplate print = new(res, numberOverall, numberGender, numberAgeGroup, d, laps);
-                                        partCache = Encoding.Default.GetBytes(print.TransformText());
-                                    }
-                                    printableCache[printable] = partCache;
-                                }
-                                message = partCache;
-                                context.Response.ContentType = "text/html";
-                                Log.D("Network.HttpServer", $"Print html -- bib {printable}");
-                            }
-                        }
-                        finally
-                        {
-                            infoLock.Exit();
-                        }
-                    }
-                }
-                else
-                {
-                    // It finds finishers itself (results/data) and keeps up with new ones (results/stream).
-                    using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chronokeep.IO.HtmlTemplates.certificates.html");
-                    if (stream != null)
-                    {
-                        message = new byte[stream.Length];
-                        stream.ReadExactly(message);
-                        context.Response.ContentType = "text/html";
-                    }
-                    else
-                    {
-                        answer = false;
-                    }
-                }
-            }
             else if (partBib.Length > 0 && theEvent != null)
             {
                 answer = true;
@@ -743,51 +591,6 @@ namespace Chronokeep.Network
                             context.Response.ContentType = "text/html";
                             Log.D("Network.HttpServer", "Participant html");
                         }
-                    }
-                    finally
-                    {
-                        infoLock.Exit();
-                    }
-                }
-            }
-            // The email is only a preview for whoever is timing, and it has the runner's email address in it, so
-            // nobody else on the network gets it.
-            else if (emailBib.Length > 0 && IsThisComputer(context.Request.RemoteEndPoint))
-            {
-                // Someone without a finish has no email, so there's nothing to show.
-                answer = false;
-                // Serve up the HtmlCertificateEmailTemplate
-                if (!infoLock.TryEnter(3000))
-                {
-                    Log.D("Network.HttpServer", $"Unable to get lock for outputting email page for bib {partBib}.");
-                    message = Encoding.Default.GetBytes("");
-                }
-                else
-                {
-                    try
-                    {
-                        message = Encoding.Default.GetBytes("");
-                        TimeResult? finishResult = participantResults.TryGetValue(emailBib, out List<TimeResult>? emailResults) ? GetPrintResult(theEvent!, emailResults) : null;
-                        if (finishResult != null && participantDictionary.TryGetValue(finishResult.ParticipantId, out Participant? finPart))
-                        {
-                            if (!emailCache.TryGetValue(emailBib, out byte[]? cachedEmail))
-                            {
-                                HtmlCertificateEmailTemplate email = new(
-                                    theEvent!,
-                                    finishResult,
-                                    finPart.Email,
-                                    distanceDictionary.Keys.Count == 1,
-                                    apiDictionary.GetValueOrDefault(theEvent!.ApiId)
-                                    );
-                                cachedEmail = Encoding.Default.GetBytes(email.TransformText());
-                                emailCache[emailBib] = cachedEmail;
-                            }
-                            Log.D("Network.HttpServer", "Email html");
-                            message = cachedEmail;
-                            context.Response.ContentType = "text/html";
-                            answer = true;
-                        }
-                        Log.D("Network.HttpServer", "Email html");
                     }
                     finally
                     {

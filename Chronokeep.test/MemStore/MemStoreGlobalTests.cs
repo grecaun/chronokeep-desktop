@@ -10,8 +10,6 @@ namespace Chronokeep.Test.MemStore
             Db.SetAppSetting(Constants.Settings.COMPANY_NAME, "Acme Timing");
             int apiId = Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_RESULTS, "https://a", "Nick", "tok", ""));
             Db.AddTimingSystem(new TimingSystem(0, "10.0.0.5", 4488, Constants.Timing.LOCATION_FINISH, Constants.Readers.SYSTEM_CHRONOKEEP_PORTAL));
-            Db.AddBannedPhone("555");
-            Db.AddBannedEmail("x@y.com");
             var e = AddEvent();
 
             Reload();
@@ -19,8 +17,6 @@ namespace Chronokeep.Test.MemStore
             Assert.Equal("Acme Timing", Store.GetAppSetting(Constants.Settings.COMPANY_NAME)!.Value);
             Assert.NotNull(Store.GetApi(apiId));
             Assert.Single(Store.GetTimingSystems());
-            Assert.Equal(["555"], Store.GetBannedPhones());
-            Assert.Equal(["x@y.com"], Store.GetBannedEmails());
             Assert.Equal(e.Identifier, Assert.Single(Store.GetEvents()).Identifier);
             Assert.Null(Store.GetCurrentEvent());
         }
@@ -81,12 +77,10 @@ namespace Chronokeep.Test.MemStore
         {
             var e = AddCurrentEvent();
             AddStoreDistance(e.Identifier);
-            Store.AddBannedPhone("555");
 
             Store.ResetDatabase();
 
             Assert.Null(Store.GetCurrentEvent());
-            Assert.Empty(Store.GetBannedPhones());
             Assert.Empty(Store.GetDistances(e.Identifier));
             Assert.Empty(Db.GetEvents());
         }
@@ -207,50 +201,6 @@ namespace Chronokeep.Test.MemStore
             Store.RemoveTimingSystem(b);
             Assert.Empty(Store.GetTimingSystems());
             Assert.Empty(Db.GetTimingSystems());
-        }
-    }
-
-    public class MemStoreBannedTests : MemStoreTestBase
-    {
-        [Fact]
-        public void BannedPhones_AddRemoveClear()
-        {
-            Store.AddBannedPhone("1");
-            Store.AddBannedPhones(["2", "3"]);
-            Assert.Equal(["1", "2", "3"], Store.GetBannedPhones().Order());
-
-            Store.RemoveBannedPhone("1");
-            Store.RemoveBannedPhones(["2"]);
-            Assert.Equal(["3"], Store.GetBannedPhones());
-            Assert.Equal(["3"], Db.GetBannedPhones());
-
-            Store.ClearBannedPhones();
-            Assert.Empty(Store.GetBannedPhones());
-            Assert.Empty(Db.GetBannedPhones());
-        }
-
-        [Fact]
-        public void BannedEmails_AddRemoveClear()
-        {
-            Store.AddBannedEmail("a@x.com");
-            Store.AddBannedEmails(["b@x.com", "c@x.com"]);
-            Assert.Equal(3, Store.GetBannedEmails().Count);
-
-            Store.RemoveBannedEmail("a@x.com");
-            Store.RemoveBannedEmails(["b@x.com"]);
-            Assert.Equal(["c@x.com"], Store.GetBannedEmails());
-            Assert.Equal(["c@x.com"], Db.GetBannedEmails());
-
-            Store.ClearBannedEmails();
-            Assert.Empty(Store.GetBannedEmails());
-        }
-
-        [Fact]
-        public void AddBannedPhone_Twice_IsStoredOnce()
-        {
-            Store.AddBannedPhone("1");
-            Store.AddBannedPhone("1");
-            Assert.Single(Store.GetBannedPhones());
         }
     }
 

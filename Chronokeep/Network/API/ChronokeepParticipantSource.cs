@@ -132,7 +132,6 @@ namespace Chronokeep.Network.API
                 old.EventSpecific.AgeGroupName,
                 old.EventSpecific.AgeGroupId,
                 person.Anonymous,
-                person.SmsEnabled,
                 person.Apparel,
                 old.EventSpecific.Division,
                 old.EventSpecific.Version,
@@ -171,7 +170,6 @@ namespace Chronokeep.Network.API
                 "",
                 "",
                 person.Anonymous,
-                person.SmsEnabled,
                 person.Apparel,
                 ""
             ),

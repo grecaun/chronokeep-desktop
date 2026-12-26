@@ -115,7 +115,7 @@ namespace Chronokeep.Test.Logic
         [InlineData("ar-SA")]
         public void Birthdays_are_uploaded_the_same_whatever_calendar_the_computer_uses(string culture)
         {
-            Participant person = new("Ann", "Lee", "", "", "", "", "1990/03/04", new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "F", "", "");
+            Participant person = new("Ann", "Lee", "", "", "", "", "1990/03/04", new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, "", ""), "", "", "", "", "", "", "F", "", "");
             string expected = CultureScope.In("en-US", () => person.Birthdate);
 
             Assert.Contains("1990", expected);

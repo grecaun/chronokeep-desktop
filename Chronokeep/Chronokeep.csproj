@@ -76,7 +76,6 @@
     <None Remove="IO\HtmlTemplates\css\bootstrap.rtl.css.map" />
     <None Remove="IO\HtmlTemplates\css\bootstrap.rtl.min.css" />
     <None Remove="IO\HtmlTemplates\css\bootstrap.rtl.min.css.map" />
-    <None Remove="IO\HtmlTemplates\HtmlCertificateEmailTemplate.tt" />
     <None Remove="IO\HtmlTemplates\HtmlParticipantTemplate.tt" />
     <None Remove="IO\HtmlTemplates\HtmlResultsPrint.tt" />
     <None Remove="IO\HtmlTemplates\images\boston.png" />
@@ -95,18 +94,8 @@
     <None Remove="IO\HtmlTemplates\js\bootstrap.min.js.map" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Update="IO\HtmlTemplates\HtmlPrintableTemplate.cs">
-      <DependentUpon>HtmlPrintableTemplate.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
     <Compile Update="IO\HtmlTemplates\HtmlParticipantTemplate.cs">
       <DependentUpon>HtmlParticipantTemplate.tt</DependentUpon>
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-    </Compile>
-    <Compile Update="IO\HtmlTemplates\HtmlCertificateEmailTemplate.cs">
-      <DependentUpon>HtmlCertificateEmailTemplate.tt</DependentUpon>
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
     </Compile>
@@ -193,14 +182,12 @@
     <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
     <PackageReference Include="System.IO.Ports" Version="10.0.10" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
-    <PackageReference Include="Twilio" Version="7.14.9" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="IO\HtmlTemplates\js\*" />
     <EmbeddedResource Include="IO\HtmlTemplates\css\*" />
     <EmbeddedResource Include="IO\HtmlTemplates\announcer.html" />
     <EmbeddedResource Include="IO\HtmlTemplates\results.html" />
-    <EmbeddedResource Include="IO\HtmlTemplates\certificates.html" />
     <AvaloniaXaml Include="App.xaml" />
     <EmbeddedResource Include="agpl-3.0.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -221,16 +208,8 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="icon.ico" />
-    <Content Include="IO\HtmlTemplates\HtmlPrintableTemplate.tt">
-      <LastGenOutput>HtmlPrintableTemplate.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
     <Content Include="IO\HtmlTemplates\HtmlParticipantTemplate.tt">
       <LastGenOutput>HtmlParticipantTemplate.cs</LastGenOutput>
-      <Generator>TextTemplatingFilePreprocessor</Generator>
-    </Content>
-    <Content Include="IO\HtmlTemplates\HtmlCertificateEmailTemplate.tt">
-      <LastGenOutput>HtmlCertificateEmailTemplate.cs</LastGenOutput>
       <Generator>TextTemplatingFilePreprocessor</Generator>
     </Content>
     <Content Include="IO\HtmlTemplates\HtmlResultsTemplate.tt">

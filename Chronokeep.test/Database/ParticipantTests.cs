@@ -147,7 +147,7 @@ namespace Chronokeep.Test.Database
             var changed = new Participant(
                 p.Identifier, "Janet", "Runner", "1 New St", "Eugene", "OR", "97401", "01/02/1990",
                 new EventSpecific(p.EventSpecific.Identifier, e.Identifier, tenK.Identifier, tenK.Name, "8", 1,
-                    "new comment", "", "", Constants.Timing.EVENTSPECIFIC_FINISHED, "30-39", 5, true, true, "L", "Masters", 2, 1),
+                    "new comment", "", "", Constants.Timing.EVENTSPECIFIC_FINISHED, "30-39", 5, true, "L", "Masters", 2, 1),
                 "janet@example.com", "", "", "", "USA", "", "F", "EC", "");
             Db.UpdateParticipant(changed);
 

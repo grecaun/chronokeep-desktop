@@ -250,14 +250,6 @@ namespace Chronokeep.Test.Network
 
             await Assert.ThrowsAsync<ApiException>(() => ApiHandlers.GetEvents(api));
         }
-
-        [Fact]
-        public async Task AddBannedPhone_InvalidNumber_FailsWithoutCallingTheServer()
-        {
-            var ex = await Assert.ThrowsAsync<ApiException>(() => ApiHandlers.AddBannedPhone("12345"));
-            Assert.Equal("Invalid phone number.", ex.Message);
-            Assert.Empty(server.Requests);
-        }
     }
 
     public class RemoteApiClientTests : IDisposable

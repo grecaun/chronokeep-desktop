@@ -45,7 +45,7 @@ namespace Chronokeep.Objects
         public Distance(int identifier, string name, int eventIdentifier,
             double distance, int distanceUnit, int finishLocation, int finishOccurrence,
             int startLocation, int startWithin, int wave, int startOffsetSeconds, int startOffsetMilliseconds,
-            int endseconds, int linkedDistance, int type, int ranking, bool smsEnabled, bool upload, string certification,
+            int endseconds, int linkedDistance, int type, int ranking, bool upload, string certification,
             int scoringType = Constants.Timing.EVENT_TYPE_DISTANCE)
         {
             Identifier = identifier;
@@ -64,7 +64,6 @@ namespace Chronokeep.Objects
             LinkedDistance = linkedDistance;
             Type = type;
             Ranking = ranking;
-            SmsEnabled = smsEnabled;
             Upload = upload;
             Certification = certification;
             ScoringType = scoringType;
@@ -86,7 +85,6 @@ namespace Chronokeep.Objects
         public int LinkedDistance { get; set; } = Constants.Timing.DISTANCE_NO_LINKED_ID;
         public int Type { get; set; }
         public int Ranking { get; set; }
-        public bool SmsEnabled { get; set; }
         public bool Upload { get; set; }
         public string Certification { get; set; } = "";
         /// <summary>
@@ -127,7 +125,6 @@ namespace Chronokeep.Objects
             LinkedDistance = other.LinkedDistance;
             Type = other.Type;
             Ranking = other.Ranking;
-            SmsEnabled = other.SmsEnabled;
             Upload = other.Upload;
             Certification = other.Certification;
             ScoringType = other.ScoringType;

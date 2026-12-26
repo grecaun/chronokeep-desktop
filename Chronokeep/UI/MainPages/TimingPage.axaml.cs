@@ -31,11 +31,9 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Network.API;
-using Chronokeep.Network;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
 using Chronokeep.Objects.ChronokeepRemote;
-using Chronokeep.Objects.Notifications;
 using Chronokeep.Timing.API;
 using Chronokeep.Timing.Remote;
 using Chronokeep.UI.API.Windows;
@@ -1381,36 +1379,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
     }
 
-    private async void SendEmailsButton_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Log.D("UI.MainPages.TimingPage", "Send Emails button clicked.");
-            if ((string)SendEmailsButton.Content! != "Send Emails")
-            {
-                return;
-            }
-            SendEmailsButton.Content = "Sending...";
-            string message = await Task.Run(() => ResultEmails.Send(database, theEvent!));
-            Log.D("UI.MainPages.TimingPage", "Changing button back and sending dialog box.");
-            DialogBox.AsyncShow(message);
-            SendEmailsButton.Content = "Send Emails";
-        }
-        catch (Exception)
-        {
-            Log.D("UI.MainPages.TimingPage", "Error sending emails.");
-            SendEmailsButton.Content = "Send Emails";
-        }
-    }
-
-    private void ModifySMSButton_Click(object? sender, RoutedEventArgs e)
-    {
-        Log.D("UI.MainPages.TimingPage", "Modify SMS button clicked.");
-        SmsWaveEnabledWindow smsWindow = new(mWindow, database);
-        mWindow.AddWindow(smsWindow);
-        smsWindow.Show();
-    }
-
     private void DnsMode_Click(object? sender, RoutedEventArgs e)
     {
         bool worked;
@@ -1470,14 +1438,6 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         bool running = mWindow.HttpServerActive();
         HttpServerButton.Content = running ? "Stop Web" : "Start Web";
         WebPanel.IsVisible = running;
-    }
-
-    private void WebSettings_Click(object? sender, RoutedEventArgs e)
-    {
-        Log.D("UI.MainPages.TimingPage", "HTMLServerButton_Click");
-        PrintSettingsWindow printWin = new(database, mWindow);
-        mWindow.AddWindow(printWin);
-        printWin.Show();
     }
 
     private void Print_Click(object? sender, RoutedEventArgs e)

@@ -170,9 +170,6 @@ namespace Chronokeep.UI
                 Alarm.AddAlarms(database.GetAlarms(theEvent.Identifier));
             }
 
-            // Setup global twilio account credentials.
-            Constants.GlobalVars.SetTwilioCredentials(database);
-            
             timingController = new TimingController(this, database);
             TimingWorker timingWorker1 = TimingWorker.NewWorker(this, database);
             Thread timingWorkerThread1 = new(timingWorker1.Run);
@@ -1263,6 +1260,7 @@ namespace Chronokeep.UI
                     PortalNotification.SHUTTING_DOWN or
                     PortalNotification.BATTERY_LOW or
                     PortalNotification.BATTERY_CRITICAL or
+                    PortalNotification.READS_NOT_SAVED or
                     PortalNotification.READER_DISCONNECTED => ReaderMessage.SeverityLevel.High,
                     PortalNotification.MAX_TEMP => ReaderMessage.SeverityLevel.Moderate,
                     _ => ReaderMessage.SeverityLevel.Low,

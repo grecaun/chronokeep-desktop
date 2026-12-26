@@ -133,44 +133,4 @@ namespace Chronokeep.Test.UI
             Assert.Equal($"Saved to {path}", Find<TextBlock>(window, "StatusBlock").Text);
         }
     }
-
-    /// <summary>The margins and size of the web server's printable certificates.</summary>
-    public class CertificateSettingsTests : UiTestBase
-    {
-        public override void Dispose()
-        {
-            HtmlPrintableTemplate.TopMargin = 0;
-            HtmlPrintableTemplate.LeftMargin = 0;
-            HtmlPrintableTemplate.Scale = 1.0;
-            base.Dispose();
-        }
-
-        [AvaloniaFact]
-        public void Saved_settings_are_kept_and_the_certificates_are_made_again()
-        {
-            PrintSettingsWindow window = Show(new PrintSettingsWindow(Db, MainWindow));
-            Find<TextBox>(window, "TopMarginBox").Text = "12";
-            Find<TextBox>(window, "LeftMarginBox").Text = "8";
-            Find<TextBox>(window, "ScalingBox").Text = (1.5).ToString();
-            int refreshes = MainWindow.NetworkUpdateResultsCalls;
-
-            Click(Find<Button>(window, "SaveButton"));
-
-            Assert.Equal(refreshes + 1, MainWindow.NetworkUpdateResultsCalls);
-            HtmlPrintableTemplate.TopMargin = 0;
-            HtmlPrintableTemplate.LeftMargin = 0;
-            HtmlPrintableTemplate.Scale = 1.0;
-            // The same as starting the program again, when they come from what was saved.
-            PrintSettingsWindow.LoadSettings(MemStoreTestBase.CreateStore(SavedDb));
-            Assert.Equal((12, 8, 1.5), (HtmlPrintableTemplate.TopMargin, HtmlPrintableTemplate.LeftMargin, HtmlPrintableTemplate.Scale));
-        }
-
-        [AvaloniaFact]
-        public void Settings_that_were_never_saved_keep_the_defaults()
-        {
-            PrintSettingsWindow.LoadSettings(Db);
-
-            Assert.Equal((0, 0, 1.0), (HtmlPrintableTemplate.TopMargin, HtmlPrintableTemplate.LeftMargin, HtmlPrintableTemplate.Scale));
-        }
-    }
 }

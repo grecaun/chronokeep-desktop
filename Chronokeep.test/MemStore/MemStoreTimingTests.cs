@@ -420,47 +420,4 @@ namespace Chronokeep.Test.MemStore
             Assert.Single(Store.GetRemoteReaders(other.Identifier));
         }
     }
-
-    public class MemStoreAlertTests : MemStoreTestBase
-    {
-        [Fact]
-        public void SmsAndEmailAlerts_AreCachedForCurrentEventOnly()
-        {
-            var e = AddCurrentEvent();
-            Store.AddSmsAlert(e.Identifier, 10, Constants.Timing.SEGMENT_FINISH);
-            Store.AddEmailAlert(e.Identifier, 10);
-
-            Assert.Equal([(10, Constants.Timing.SEGMENT_FINISH)], Store.GetSmsAlerts(e.Identifier));
-            Assert.Equal([10], Store.GetEmailAlerts(e.Identifier));
-            Assert.Empty(Store.GetSmsAlerts(e.Identifier + 1));
-            Assert.Single(Db.GetSmsAlerts(e.Identifier));
-        }
-
-        [Fact]
-        public void SmsSubscriptions_AddGetDelete()
-        {
-            var e = AddCurrentEvent();
-            Store.AddSmsSubscriptions(e.Identifier, [new ApiSmsSubscription { Bib = "1", Phone = "555" }]);
-            Assert.Single(Store.GetSmsSubscriptions(e.Identifier));
-
-            Store.DeleteSmsSubscriptions(e.Identifier);
-            Assert.Empty(Store.GetSmsSubscriptions(e.Identifier));
-            Assert.Empty(Db.GetSmsSubscriptions(e.Identifier));
-        }
-
-        [Fact]
-        public void SetCurrentEvent_LoadsAlertsFromDatabase()
-        {
-            var e = AddEvent();
-            Db.AddSmsAlert(e.Identifier, 5, 1);
-            Db.AddEmailAlert(e.Identifier, 6);
-            Db.AddSmsSubscriptions(e.Identifier, [new ApiSmsSubscription { Bib = "1", Phone = "555" }]);
-
-            Store.SetCurrentEvent(e.Identifier);
-
-            Assert.Single(Store.GetSmsAlerts(e.Identifier));
-            Assert.Single(Store.GetEmailAlerts(e.Identifier));
-            Assert.Single(Store.GetSmsSubscriptions(e.Identifier));
-        }
-    }
 }

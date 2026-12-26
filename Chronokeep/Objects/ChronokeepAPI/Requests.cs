@@ -136,54 +136,6 @@ namespace Chronokeep.Objects.ChronokeepAPI
         public List<BibChip> BibChips { get; set; } = [];
     }
 
-    // Banned emails/phone numbers requests
-    public class ModifyBannedPhoneRequest
-    {
-        [JsonPropertyName("phone")]
-        public string Phone { get; set; } = "";
-    }
-
-    public class ModifyBannedEmailRequest
-    {
-        [JsonPropertyName("email")]
-        public string Email { get; set; } = "";
-    }
-
-    // SMS Subscription requests
-    public class GetSmsSubscriptionsRequest
-    {
-        [JsonPropertyName("slug")]
-        public string Slug { get; set; } = "";
-        [JsonPropertyName("year")]
-        public string Year { get; set; } = "";
-    }
-
-    public class AddSmsSubscriptionRequest
-    {
-        [JsonPropertyName("slug")]
-        public string Slug { get; set; } = "";
-        [JsonPropertyName("year")]
-        public string Year { get; set; } = "";
-        [JsonPropertyName("bib")]
-        public string Bib { get; set; } = "";
-        [JsonPropertyName("first")]
-        public string First { get; set; } = "";
-        [JsonPropertyName("last")]
-        public string Last { get; set; } = "";
-        [JsonPropertyName("Phone")]
-        public string Phone { get; set; } = "";
-    }
-
-    public class RemoveSmsSubscriptionRequest
-    {
-        [JsonPropertyName("slug")]
-        public string Slug { get; set; } = "";
-        [JsonPropertyName("year")]
-        public string Year { get; set; } = "";
-        [JsonPropertyName("Phone")]
-        public string Phone { get; set; } = "";
-    }
-
     // Segment requests
     public class GetSegmentsRequest
     {

@@ -1,6 +1,5 @@
 using Chronokeep.Objects;
 
-using Chronokeep.Objects.Notifications;
 using Chronokeep.Objects.Registration;
 using Chronokeep.Test.Database;
 using System.Text.Json;
@@ -55,52 +54,6 @@ namespace Chronokeep.Test.Logic
         }
     }
 
-    public class MailgunCredentialsTests : DatabaseTestBase
-    {
-        private MailgunCredentials Load(string key, string domain, string fromEmail, string fromName)
-        {
-            Db.SetAppSetting(Constants.Settings.MAILGUN_API_KEY, key);
-            Db.SetAppSetting(Constants.Settings.MAILGUN_API_URL, domain);
-            Db.SetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL, fromEmail);
-            Db.SetAppSetting(Constants.Settings.MAILGUN_FROM_NAME, fromName);
-            return MailgunCredentials.GetCredentials(Db);
-        }
-
-        [Fact]
-        public void FromSettings()
-        {
-            MailgunCredentials c = Load("key-123", "mg.example.com", "results@example.com", "Chronokeep Results");
-            Assert.True(c.Valid());
-            Assert.Equal("key-123", c.ApiKey);
-            Assert.Equal("mg.example.com", c.Domain);
-            Assert.Equal("api", c.Username);
-            Assert.Equal("Chronokeep Results <results@example.com>", c.From());
-        }
-
-        [Fact]
-        public void WithoutAName_FromIsJustTheEmail()
-        {
-            Assert.Equal("results@example.com", Load("key-123", "mg.example.com", "results@example.com", "").From());
-        }
-
-        [Theory]
-        [InlineData("", "mg.example.com", "results@example.com")]
-        [InlineData("key-123", "", "results@example.com")]
-        [InlineData("key-123", "mg.example.com", "")]
-        public void MissingAnyRequiredValue_IsNotValid(string key, string domain, string fromEmail)
-        {
-            Assert.False(Load(key, domain, fromEmail, "Name").Valid());
-        }
-
-        [Fact]
-        public void NewDatabase_IsNotValid()
-        {
-            // The main window sets up every setting when the program starts.
-            Constants.Settings.SetupSettings(Db);
-            Assert.False(MailgunCredentials.GetCredentials(Db).Valid());
-        }
-    }
-
     /// <summary>
     /// Messages between the desktop registration server and the Chronokeep Registration app
     /// (D:\Chronokeep\registration, objects/responses and objects/registration).
@@ -126,7 +79,7 @@ namespace Chronokeep.Test.Logic
             {
                 Participants =
                 [
-                    new RegistrationParticipant { Id = "12", Bib = "7", FirstName = "Jane", LastName = "Runner", Birthdate = "6/16/1990", Gender = "F", Distance = "5K", Mobile = "5555550100", SmsEnabled = true, Apparel = "M" }
+                    new RegistrationParticipant { Id = "12", Bib = "7", FirstName = "Jane", LastName = "Runner", Birthdate = "6/16/1990", Gender = "F", Distance = "5K", Mobile = "5555550100", Apparel = "M" }
                 ],
                 Distances = ["5K", "10K"],
             });
@@ -141,7 +94,8 @@ namespace Chronokeep.Test.Logic
             Assert.Equal("F", p.GetProperty("gender").GetString());
             Assert.Equal("5K", p.GetProperty("distance").GetString());
             Assert.Equal("5555550100", p.GetProperty("mobile").GetString());
-            Assert.True(p.GetProperty("sms").GetBoolean());
+            // The app needs this field, but nobody is texted.
+            Assert.False(p.GetProperty("sms").GetBoolean());
             Assert.Equal("M", p.GetProperty("apparel").GetString());
         }
 
@@ -181,7 +135,7 @@ namespace Chronokeep.Test.Logic
             Assert.Equal(Request.ADD_PARTICIPANT, request.Command);
             Assert.Equal("12", request.Participant.Id);
             Assert.Equal("Jane", request.Participant.FirstName);
-            Assert.True(request.Participant.SmsEnabled);
+            Assert.False(request.Participant.SmsEnabled);
             Assert.Equal("M", request.Participant.Apparel);
         }
 
@@ -200,7 +154,7 @@ namespace Chronokeep.Test.Logic
         public void ShowsTheParticipantAndWhenTheyWereLastSeen()
         {
             Objects.Participant p = new("Jane", "Runner", "", "", "", "", "",
-                new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, false, "", ""), "", "", "5555550100", "", "", "", "F", "", "");
+                new EventSpecific(1, 1, "5K", "7", 0, "", "", "", false, "", ""), "", "", "5555550100", "", "", "", "F", "", "");
             StatsParticipant s = new(p, "Mile 3", "08:25:03");
             Assert.Equal("7", s.Bib);
             Assert.Equal("Jane", s.FirstName);

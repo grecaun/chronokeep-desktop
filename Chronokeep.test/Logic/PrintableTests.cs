@@ -42,7 +42,7 @@ namespace Chronokeep.Test.Logic
             TimeResult r = new(1, -1, id, TimingConstants.LOCATION_FINISH, segment, occurrence, 1500 + place, 0,
                 TimeResult.BibToIdentifier(bib), 1500 + place, 0, DateTime.Now, bib, status, "");
             string[] split = name.Split(' ');
-            EventSpecific es = new(1, 1, distance, bib, 0, "", "", "", false, false, "", "")
+            EventSpecific es = new(1, 1, distance, bib, 0, "", "", "", false, "", "")
             {
                 AgeGroupId = ageGroupId,
                 AgeGroupName = ageGroupName,
@@ -505,7 +505,7 @@ namespace Chronokeep.Test.Logic
             Event e = PrintableData.TheEvent();
             TimeResult result = PrintableData.R("1", "Ann First", ageGroupId: TimingConstants.TIMERESULT_DUMMYAGEGROUP, ageGroupName: "");
             result.SetParticipant(new Participant("Ann", "First", "", "", "", "", "",
-                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""), "", "", "", "", "", "", "Woman", "", ""));
+                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, "", ""), "", "", "", "", "", "", "Woman", "", ""));
             var (results, dnf) = PrintableResults.ByAgeGroup([result], e, []);
             List<string> ages = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, []));
             var (groups, winners) = PrintableResults.Awards([result], e, [], new AwardOptions { PrintCustom = false }, []);

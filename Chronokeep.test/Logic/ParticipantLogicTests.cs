@@ -13,7 +13,7 @@ namespace Chronokeep.Test.Logic
             int distanceId = 1, string distanceName = "5K")
         {
             return new Participant(first, last, street, city, state, "97401", birthday == "" ? D(1990, 6, 15) : birthday,
-                new EventSpecific(1, distanceId, distanceName, bib, 0, "", "", "", false, false, "", ""),
+                new EventSpecific(1, distanceId, distanceName, bib, 0, "", "", "", false, "", ""),
                 "", phone, "", "", country, street2, gender, "", "");
         }
 
@@ -32,7 +32,7 @@ namespace Chronokeep.Test.Logic
             Assert.Equal(kept, p.LastName);
 
             Participant changed = Make();
-            changed.Update(typed, typed, "F", D(1990, 6, 15), new Distance("5K", 1) { Identifier = 1 }, "1", false, "");
+            changed.Update(typed, typed, "F", D(1990, 6, 15), new Distance("5K", 1) { Identifier = 1 }, "1", "");
             Assert.Equal(kept, changed.FirstName);
             Assert.Equal(kept, changed.LastName);
         }
@@ -164,7 +164,7 @@ namespace Chronokeep.Test.Logic
         public void Streets_with_commas_keep_everything_but_the_city_state_and_zip(string typed, string apartment, string street, string street2)
         {
             Participant p = new("Jane", "Runner", typed, "Eugene", "OR", "97401", D(1990, 6, 15),
-                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, false, "", ""),
+                new EventSpecific(1, 1, "5K", "1", 0, "", "", "", false, "", ""),
                 "", "", "", "", "US", apartment, "F", "", "");
             p.FormatData(false);
             Assert.Equal(street, p.Street);
@@ -193,7 +193,7 @@ namespace Chronokeep.Test.Logic
         public void Trim_TrimsEveryField()
         {
             var p = new Participant(" Jane ", " Runner ", " 1 Main ", " City ", " OR ", " 97401 ", D(1990, 1, 1),
-                new EventSpecific(1, 1, " 5K ", " 7 ", 0, " c ", " o ", " x ", false, false, " M ", " Elite "),
+                new EventSpecific(1, 1, " 5K ", " 7 ", 0, " c ", " o ", " x ", false, " M ", " Elite "),
                 " e@x.com ", " 555 ", " 556 ", " P ", " US ", " Apt ", " F ", " EC ", " 557 ");
             p.Trim();
             Assert.Equal("Jane", p.FirstName);

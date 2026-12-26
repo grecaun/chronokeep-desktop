@@ -301,14 +301,13 @@ namespace Chronokeep.Network.Runsignup
             if (result.ToAdd.Count > 0) database.AddParticipants(result.ToAdd);
             if (toDelete.Count > 0) database.RemoveParticipantEntries(toDelete);
 
-            // Chips from Runsignup, only where both the bib and the chip are set.
-            Dictionary<string, string> chips = database.GetBibChips(theEvent.Identifier).ToDictionary(bc => bc.Chip, bc => bc.Bib);
+            // Chips from Runsignup, only where both the bib and the chip are set. Chips the event already has are left alone.
+            HashSet<string> chips = [.. database.GetBibChips(theEvent.Identifier).Select(bc => bc.Chip)];
             List<BibChipAssociation> newChips = [];
             foreach (RsuParticipant p in incoming.Where(p => p.Bib.Length > 0 && p.Chip.Length > 0))
             {
-                if (chips.TryGetValue(p.Chip, out string? bib) && bib == p.Bib) continue;
+                if (!chips.Add(p.Chip)) continue;
                 newChips.Add(new BibChipAssociation { EventId = theEvent.Identifier, Bib = p.Bib, Chip = p.Chip });
-                chips[p.Chip] = p.Bib;
             }
             if (newChips.Count > 0) database.AddBibChipAssociation(theEvent.Identifier, newChips);
             return summary;
@@ -504,7 +503,6 @@ namespace Chronokeep.Network.Runsignup
                 old?.EventSpecific.AgeGroupName ?? "",
                 old?.EventSpecific.AgeGroupId ?? Constants.Timing.TIMERESULT_DUMMYAGEGROUP,
                 item.Anonymous,
-                old?.EventSpecific.SmsEnabled ?? false,
                 RunsignupDownload.Apparel(item, giveaways.GetValueOrDefault(item.EventId) ?? "", storeItems.GetValueOrDefault(item.RegistrationId)),
                 old?.EventSpecific.Division ?? "",
                 old?.EventSpecific.Version ?? Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION,

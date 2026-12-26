@@ -74,13 +74,13 @@ namespace Chronokeep.Test.Database
         {
             var e = AddEvent();
             AddDistance(e.Identifier);
-            Db.AddBannedPhone("5551234567");
+            Exec("INSERT INTO sms_ban_list VALUES ('5551234567');");
 
             Db.ResetDatabase();
 
             Assert.Empty(Db.GetEvents());
             Assert.Equal(0L, Count("distances"));
-            Assert.Empty(Db.GetBannedPhones());
+            Assert.Equal(0L, Count("sms_ban_list"));
             Assert.Equal(1L, Count("sqlite_master", "type='table' AND name='events'"));
         }
 

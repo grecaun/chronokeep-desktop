@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Objects.ChronokeepRemote;
 using System;
 using System.Collections.Generic;
@@ -49,8 +48,6 @@ namespace Chronokeep.MemStore
         private static readonly Dictionary<int, ApiObject> apis = [];
         // key == ip
         private static readonly Dictionary<string, TimingSystem> timingSystems = [];
-        private static readonly HashSet<string> bannedPhones = [];
-        private static readonly HashSet<string> bannedEmails = [];
 
         // Event and the related fields
         private static readonly List<Event> allEvents = [];
@@ -77,9 +74,6 @@ namespace Chronokeep.MemStore
         // key == (identifier)
         private static readonly List<Alarm> alarms = [];
         private static readonly List<RemoteReader> remoteReaders = [];
-        private static readonly HashSet<(int, int)> smsAlerts = [];
-        private static readonly HashSet<int> emailAlerts = [];
-        private static readonly List<ApiSmsSubscription> smsSubscriptions = [];
         // key = (event specific id, location id, occurrence, unknown id)
         private static readonly Dictionary<(int, int, int, string), TimeResult> timingResults = [];
         // Chip Read data
@@ -135,9 +129,6 @@ namespace Chronokeep.MemStore
             ageGroups.Clear();
             alarms.Clear();
             remoteReaders.Clear();
-            smsAlerts.Clear();
-            emailAlerts.Clear();
-            smsSubscriptions.Clear();
             timingResults.Clear();
             chipReads.Clear();
             clocks.Clear();
@@ -202,18 +193,6 @@ namespace Chronokeep.MemStore
             alarms.AddRange(database.GetAlarms(theEvent.Identifier));
             // load remote readers
             remoteReaders.AddRange(database.GetRemoteReaders(theEvent.Identifier));
-            // load sms alerts sent
-            foreach ((int, int) alert in database.GetSmsAlerts(theEvent.Identifier))
-            {
-                smsAlerts.Add(alert);
-            }
-            // load email alerts sent
-            foreach (int alert in database.GetEmailAlerts(theEvent.Identifier))
-            {
-                emailAlerts.Add(alert);
-            }
-            // load sms subscriptions
-            smsSubscriptions.AddRange(database.GetSmsSubscriptions(theEvent.Identifier));
             // load timing results
             foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
             {
@@ -238,9 +217,6 @@ namespace Chronokeep.MemStore
             apis.Clear();
             // timing system
             timingSystems.Clear();
-            // banned
-            bannedEmails.Clear();
-            bannedPhones.Clear();
             // distances
             distances.Clear();
             distanceNameDict.Clear();
@@ -256,9 +232,6 @@ namespace Chronokeep.MemStore
             lastAgeGroup.Clear();
             // alarms
             alarms.Clear();
-            // alerts
-            emailAlerts.Clear();
-            smsAlerts.Clear();
             // bib chips
             chipToBibAssociations.Clear();
             bibToChipAssociations.Clear();
@@ -266,7 +239,6 @@ namespace Chronokeep.MemStore
             remoteReaders.Clear();
             // results
             timingResults.Clear();
-            smsSubscriptions.Clear();
             ignoredChips.Clear();
             // chip read
             chipReads.Clear();
@@ -331,10 +303,6 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.MINIMUM_COMPATIBLE_DATABASE] = database.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!;
             // Settings 5
             settings[Constants.Settings.PROGRAM_UNIQUE_MODIFIER] = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
-            // Certificate margins and size
-            settings[Constants.Settings.CERTIFICATE_TOP_MARGIN] = database.GetAppSetting(Constants.Settings.CERTIFICATE_TOP_MARGIN)!;
-            settings[Constants.Settings.CERTIFICATE_LEFT_MARGIN] = database.GetAppSetting(Constants.Settings.CERTIFICATE_LEFT_MARGIN)!;
-            settings[Constants.Settings.CERTIFICATE_SCALE] = database.GetAppSetting(Constants.Settings.CERTIFICATE_SCALE)!;
             // List columns
             settings[Constants.Settings.RESULTS_COLUMNS] = database.GetAppSetting(Constants.Settings.RESULTS_COLUMNS)!;
             settings[Constants.Settings.RAW_READS_COLUMNS] = database.GetAppSetting(Constants.Settings.RAW_READS_COLUMNS)!;
@@ -349,15 +317,6 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.MAP_DATA_URL] = database.GetAppSetting(Constants.Settings.MAP_DATA_URL)!;
             settings[Constants.Settings.MAP_SHADING_URL] = database.GetAppSetting(Constants.Settings.MAP_SHADING_URL)!;
             settings[Constants.Settings.MAP_VIEW] = database.GetAppSetting(Constants.Settings.MAP_VIEW)!;
-            // Twilio
-            settings[Constants.Settings.TWILIO_ACCOUNT_SID] = database.GetAppSetting(Constants.Settings.TWILIO_ACCOUNT_SID)!;
-            settings[Constants.Settings.TWILIO_AUTH_TOKEN] = database.GetAppSetting(Constants.Settings.TWILIO_AUTH_TOKEN)!;
-            settings[Constants.Settings.TWILIO_PHONE_NUMBER] = database.GetAppSetting(Constants.Settings.TWILIO_PHONE_NUMBER)!;
-            // Mailgun
-            settings[Constants.Settings.MAILGUN_FROM_NAME] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_NAME)!;
-            settings[Constants.Settings.MAILGUN_FROM_EMAIL] = database.GetAppSetting(Constants.Settings.MAILGUN_FROM_EMAIL)!;
-            settings[Constants.Settings.MAILGUN_API_KEY] = database.GetAppSetting(Constants.Settings.MAILGUN_API_KEY)!;
-            settings[Constants.Settings.MAILGUN_API_URL] = database.GetAppSetting(Constants.Settings.MAILGUN_API_URL)!;
             // Load apis
             foreach (ApiObject api in database.GetAllApi())
             {
@@ -367,16 +326,6 @@ namespace Chronokeep.MemStore
             foreach (TimingSystem system in database.GetTimingSystems())
             {
                 timingSystems[system.IpAddress.Trim()] = system;
-            }
-            // load banned phones
-            foreach (string phone in database.GetBannedPhones())
-            {
-                bannedPhones.Add(phone);
-            }
-            // load banned emails
-            foreach (string email in database.GetBannedEmails())
-            {
-                bannedEmails.Add(email);
             }
             // Load events
             allEvents.Clear();

@@ -723,7 +723,6 @@ namespace Chronokeep.Objects
             string birthDate,
             Distance d,
             string bib,
-            bool smsEnabled,
             string mobile)
         {
             FirstName = firstName;
@@ -733,7 +732,6 @@ namespace Chronokeep.Objects
             EventSpecific.DistanceIdentifier = d.Identifier;
             EventSpecific.DistanceName = d.Name;
             EventSpecific.Bib = bib;
-            EventSpecific.SmsEnabled = smsEnabled;
             Mobile = mobile;
             Trim();
             //FormatData();

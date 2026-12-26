@@ -20,82 +20,8 @@ using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.UI
 {
-    /// <summary>The web printout margins and scale, opened from the Timing page's Web Settings button.</summary>
-    public class PrintSettingsWindowTests : UiTestBase
+    public class WebServerSetupTests : UiTestBase
     {
-        private readonly (int Top, int Left, double Scale) saved =
-            (HtmlPrintableTemplate.TopMargin, HtmlPrintableTemplate.LeftMargin, HtmlPrintableTemplate.Scale);
-
-        public PrintSettingsWindowTests()
-        {
-            HtmlPrintableTemplate.TopMargin = 5;
-            HtmlPrintableTemplate.LeftMargin = 7;
-            HtmlPrintableTemplate.Scale = 1.0;
-        }
-
-        public override void Dispose()
-        {
-            (HtmlPrintableTemplate.TopMargin, HtmlPrintableTemplate.LeftMargin, HtmlPrintableTemplate.Scale) = saved;
-            base.Dispose();
-        }
-
-        private PrintSettingsWindow Open() => Show(new PrintSettingsWindow());
-
-        [AvaloniaFact]
-        public void Shows_the_current_settings()
-        {
-            PrintSettingsWindow window = Open();
-
-            Assert.Equal("5", Find<TextBox>(window, "TopMarginBox").Text);
-            Assert.Equal("7", Find<TextBox>(window, "LeftMarginBox").Text);
-            Assert.Equal(1.0.ToString(), Find<TextBox>(window, "ScalingBox").Text);
-        }
-
-        [AvaloniaFact]
-        public void Save_keeps_the_typed_settings()
-        {
-            PrintSettingsWindow window = Open();
-            Find<TextBox>(window, "TopMarginBox").Text = "20";
-            Find<TextBox>(window, "LeftMarginBox").Text = "0";
-            Find<TextBox>(window, "ScalingBox").Text = 0.85.ToString();
-
-            Click(Find<Button>(window, "SaveButton"));
-
-            Assert.Equal(20, HtmlPrintableTemplate.TopMargin);
-            Assert.Equal(0, HtmlPrintableTemplate.LeftMargin);
-            Assert.Equal(0.85, HtmlPrintableTemplate.Scale);
-        }
-
-        [AvaloniaTheory]
-        [InlineData("abc", "x", "big")]
-        [InlineData("-10", "-1", "0")]
-        [InlineData("", "", "-0.5")]
-        public void Save_ignores_values_that_cant_be_used(string top, string left, string scale)
-        {
-            PrintSettingsWindow window = Open();
-            Find<TextBox>(window, "TopMarginBox").Text = top;
-            Find<TextBox>(window, "LeftMarginBox").Text = left;
-            Find<TextBox>(window, "ScalingBox").Text = scale;
-
-            Click(Find<Button>(window, "SaveButton"));
-
-            Assert.Equal(5, HtmlPrintableTemplate.TopMargin);
-            Assert.Equal(7, HtmlPrintableTemplate.LeftMargin);
-            Assert.Equal(1.0, HtmlPrintableTemplate.Scale);
-        }
-
-        [AvaloniaFact]
-        public void Close_closes_without_saving()
-        {
-            PrintSettingsWindow window = Open();
-            Find<TextBox>(window, "TopMarginBox").Text = "30";
-
-            Click(Find<Button>(window, "DoneButton"));
-
-            Assert.False(window.IsVisible);
-            Assert.Equal(5, HtmlPrintableTemplate.TopMargin);
-        }
-
         [AvaloniaFact]
         public async Task The_web_server_failure_message_shows_the_setup_command()
         {
@@ -110,19 +36,6 @@ namespace Chronokeep.Test.UI
             {
                 Assert.Equal(Chronokeep.Network.HttpServer.SetupCommand, copy.Text);
             }
-        }
-
-        [AvaloniaFact]
-        public async Task Timing_page_web_settings_opens_it_with_the_main_window()
-        {
-            AddEvent(makeCurrent: true);
-            TimingPage page = new(MainWindow, Db);
-            Host(page);
-            await Settle();
-
-            Click(Find<Button>(page, "WebSettingsButton"));
-
-            Assert.True(AddedWindow<PrintSettingsWindow>().IsVisible);
         }
     }
 

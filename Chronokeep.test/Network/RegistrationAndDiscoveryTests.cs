@@ -288,12 +288,14 @@ namespace Chronokeep.Test.Network
             adder.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc-123", "9", "Sam", mobile: "5555550100", sms: true)}}}");
 
             JsonElement json = other.Read("registration_participants");
-            Assert.Contains(json.GetProperty("participants").EnumerateArray(), p => "Sam" == p.GetProperty("first").GetString());
+            JsonElement sam = Assert.Single(json.GetProperty("participants").EnumerateArray(), p => "Sam" == p.GetProperty("first").GetString());
+            // The app asked for texts, which nothing sends.
+            Assert.False(sam.GetProperty("sms").GetBoolean());
+            Assert.Equal(0, Count("eventspecific", "eventspecific_sms_enabled!=0"));
             Participant saved = Assert.Single(Db.GetParticipants(theEvent.Identifier));
             Assert.Equal("Sam", saved.FirstName);
             Assert.Equal("9", saved.Bib);
             Assert.Equal("5K", saved.Distance);
-            Assert.True(saved.EventSpecific.SmsEnabled);
             Assert.True(WaitFor(() => CallCount("UpdateParticipantsFromRegistration") >= 1));
         }
 

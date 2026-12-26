@@ -33,11 +33,9 @@ Manual times can be entered for anyone without a chip.
   - **Results:** a page that looks like the results website, with search, sorting by gender or age group, a tab
     for each distance, 25 results at a time (or all of them), and a Live badge listing the latest finishers. It
     updates itself as results come in.
-  - **Certificates:** `/print/` lists everyone who has finished, newest first, and can be searched by name or bib.
-    Each runner's certificate is at `/print/<bib>`, ready to print.
   - **Announcer:** `/announcer` lists runners as they pass the announcer location and finish. It has distance
     clocks, light and dark themes, and a full screen mode that keeps the screen awake.
-- **Output:** printable results and awards (as PDF), with custom award groups such as Masters, emails to finishers through Mailgun, and exports for
+- **Output:** printable results and awards (as PDF), with custom award groups such as Masters, and exports for
   RunSignup, UltraSignup, Boston and Abbott World Marathon Majors qualifiers. Exports are CSV by default, with
   Excel available.
 - **AI agents:** an AI agent on the same computer, such as Claude Code, can look through events for problems with

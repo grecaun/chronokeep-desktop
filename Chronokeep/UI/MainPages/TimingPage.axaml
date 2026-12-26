@@ -340,18 +340,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <Grid ColumnDefinitions="1*,1*">
                                 <StackPanel Grid.Column="0">
                                     <Button
-                                        Name="SendEmailsButton" 
-                                        Content="Send Emails"
-                                        Click="SendEmailsButton_Click"
+                                        Name="RawButton"
+                                        Content="Raw Data"
+                                        Click="RawReads_Click"
                                         Classes="tim"
-                                        Margin="0,5,5,0" 
-                                        />
-                                    <Button
-                                        Name="ModifySmsButton" 
-                                        Content="Modify SMS"
-                                        Click="ModifySMSButton_Click"
-                                        Classes="tim"
-                                        Margin="0,5,5,0" 
+                                        Margin="0,5,5,0"
                                         />
                                     <Button
                                         Name="DnsMode"
@@ -371,13 +364,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <StackPanel 
                                     Grid.Column="1"
                                     >
-                                    <Button
-                                        Name="RawButton"
-                                        Content="Raw Data"
-                                        Click="RawReads_Click"
-                                        Classes="tim"
-                                        Margin="5,5,0,0"
-                                        />
                                     <Button 
                                         Name="PrintButton"
                                         Content="Print"
@@ -407,9 +393,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                         <TextBlock Name="WebBlock" Classes="link"></TextBlock>
                                     </StackPanel>
                                 </HyperlinkButton>
-								<Button Name="WebSettingsButton" Click="WebSettings_Click" Margin="5" Height="40">
-									<PathIcon Data="{StaticResource settings_regular}"/>
-								</Button>
 							</StackPanel>
                         </StackPanel>
                     </Expander>

@@ -299,54 +299,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                  ToolTip.Tip="Where the course map's hill shading and heights come from. Leave it blank for Terrain Tiles."
                                  Classes="settings"/>
                     </DockPanel>
-					<Grid>
-						<TextBlock Text="Twilio Settings" Classes="Header" Margin="0,5"/>
-					</Grid>
-                    <DockPanel>
-                        <TextBlock Text="Twilio Account SID"
-                                   Classes="settings"/>
-                        <TextBox Name="TwilioAccountSidBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Twilio Auth Token"
-                                   Classes="settings"/>
-                        <TextBox Name="TwilioAuthTokenBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Twilio Phone Number"
-                                   Classes="settings"/>
-                        <TextBox Name="TwilioPhoneNumberBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-					<Grid>
-						<TextBlock Text="Mailgun Settings" Classes="Header" Margin="0,5"/>
-					</Grid>
-                    <DockPanel>
-                        <TextBlock Text="Mailgun From Name"
-                                   Classes="settings"/>
-                        <TextBox Name="MailgunFromNameBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Mailgun From Email"
-                                   Classes="settings"/>
-                        <TextBox Name="MailgunFromEmailBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Mailgun API Key"
-                                   Classes="settings"/>
-                        <TextBox Name="MailgunApiKeyBox"
-                                 Classes="settings"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Mailgun Domain"
-                                   Classes="settings"/>
-                        <TextBox Name="MailgunApiUrlBox"
-                                 Classes="settings"/>
-                    </DockPanel>
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Column="1">

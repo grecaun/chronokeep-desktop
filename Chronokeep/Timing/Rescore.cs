@@ -40,7 +40,8 @@ namespace Chronokeep.Timing
         private const int CLEAR_WAIT_SECONDS = 30;
         private static readonly Lock ClearLock = new();
         private static bool clearing;
-        private static bool clearAgain;
+        // What still has to be cleared, with each event in it once.
+        private static readonly List<(Event Event, IdbInterface Database)> toClear = [];
 
         // What was uploaded before results were reset or removed, by event, until they've been scored again.
         private static readonly Dictionary<int, HashSet<string>> Uploaded = [];
@@ -450,37 +451,36 @@ namespace Chronokeep.Timing
             if (theEvent.ApiEventId.Split(',').Length != 2 || null == database.GetApi(theEvent.ApiId)) return;
             lock (ClearLock)
             {
-                clearAgain = true;
+                toClear.RemoveAll(x => x.Event.Identifier == theEvent.Identifier);
+                toClear.Add((theEvent, database));
                 if (clearing) return;
                 clearing = true;
             }
-            _ = Task.Run(() => ClearLoop(theEvent, database));
+            _ = Task.Run(ClearLoop);
         }
 
-        private static async Task ClearLoop(Event theEvent, IdbInterface database)
+        private static async Task ClearLoop()
         {
-            try
+            while (true)
             {
-                while (true)
-                {
-                    lock (ClearLock)
-                    {
-                        if (!clearAgain)
-                        {
-                            clearing = false;
-                            return;
-                        }
-                        clearAgain = false;
-                    }
-                    await Clear(theEvent, database, TimeSpan.FromSeconds(CLEAR_WAIT_SECONDS));
-                }
-            }
-            catch (Exception e)
-            {
-                Log.E("Timing.Rescore", $"Error clearing uploaded results. {e.Message}");
+                (Event Event, IdbInterface Database) next;
                 lock (ClearLock)
                 {
-                    clearing = false;
+                    if (toClear.Count < 1)
+                    {
+                        clearing = false;
+                        return;
+                    }
+                    next = toClear[0];
+                    toClear.RemoveAt(0);
+                }
+                try
+                {
+                    await Clear(next.Event, next.Database, TimeSpan.FromSeconds(CLEAR_WAIT_SECONDS));
+                }
+                catch (Exception e)
+                {
+                    Log.E("Timing.Rescore", $"Error clearing uploaded results. {e.Message}");
                 }
             }
         }

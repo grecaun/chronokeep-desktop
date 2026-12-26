@@ -213,13 +213,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <TextBlock Classes="link">Avalonia UI</TextBlock>
                     </StackPanel>
                 </HyperlinkButton>
-                <!-- NavigateUri="https://github.com/twilio/twilio-csharp" -->
-                <HyperlinkButton Classes="link" NavigateUri="https://github.com/twilio/twilio-csharp">
-                    <StackPanel Orientation="Horizontal">
-                        <PathIcon Data="{StaticResource link_regular}" />
-                        <TextBlock Classes="link">Twilio</TextBlock>
-                    </StackPanel>
-                </HyperlinkButton>
             </StackPanel>
             <StackPanel Grid.Column="2">
                 <!-- NavigateUri="https://github.com/naudio/NAudio" -->

@@ -38,6 +38,8 @@ namespace Chronokeep.Timing.Readers
     public partial class RfidUltraInterface(IdbInterface database, int locationId, IMainWindow window) : ITimingSystemInterface
     {
         private readonly Event theEvent = database.GetCurrentEvent()!;
+        private readonly ReadSaver saver = new(database, window);
+        private string readerIp = "";
         private readonly StringBuilder buffer = new();
         private RfidSettings? settingsWindow;
         private Socket? sock;
@@ -72,6 +74,7 @@ namespace Chronokeep.Timing.Readers
 
         public List<Socket>? Connect(string ipAddress, int port)
         {
+            readerIp = ipAddress;
             List<Socket> output = [];
             sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             Log.D("Timing.Readers.RFIDUltraInterface", $"Attempting to connect to {ipAddress}:{port}");
@@ -378,10 +381,7 @@ namespace Chronokeep.Timing.Readers
                 }
                 m = Msg().Match(buffer.ToString());
             }
-            if (chipReads.Count > 0)
-            {
-                database.AddChipReads(chipReads);
-            }
+            saver.Save(chipReads, "RFID Ultra", readerIp);
             if (settingsHolder != null && settingsWindow != null)
             {
                 settingsWindow.UpdateView(settingsHolder);

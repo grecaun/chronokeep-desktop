@@ -17,7 +17,7 @@ using ClosedXML.Excel;
 namespace Chronokeep.Test.UI
 {
     /// <summary>
-    /// Excel participant imports, Chronokeep and IPICO timing logs, the Chip Tool, and SMS alerts by wave.
+    /// Excel participant imports, Chronokeep and IPICO timing logs, and the Chip Tool.
     /// </summary>
     public class MoreImportsAndToolsTests : UiTestBase
     {
@@ -236,54 +236,6 @@ namespace Chronokeep.Test.UI
 
             Assert.Empty(Chips(e));
             Assert.False(tool.ImportComplete);
-        }
-
-        private Event SeedWaves()
-        {
-            Event e = AddEvent(makeCurrent: true);
-            Distance fiveK = AddDistance(e.Identifier, "5K");
-            Distance tenK = AddDistance(e.Identifier, "10K");
-            Distance half = AddDistance(e.Identifier, "Half");
-            fiveK.Wave = 1;
-            tenK.Wave = 2;
-            half.Wave = 2;
-            Db.UpdateDistance(fiveK);
-            Db.UpdateDistance(tenK);
-            Db.UpdateDistance(half);
-            return e;
-        }
-
-        private static List<WaveSms> Waves(SmsWaveEnabledWindow window) =>
-            [.. Find<ListBox>(window, "WaveList").ItemsSource!.Cast<WaveSms>()];
-
-        [AvaloniaFact]
-        public void Sms_alerts_turn_on_for_every_distance_in_a_wave()
-        {
-            Event e = SeedWaves();
-            SmsWaveEnabledWindow window = Show(new SmsWaveEnabledWindow(MainWindow, Db));
-            Assert.Equal([1, 2], Waves(window).Select(w => w.Wave));
-            Assert.All(Waves(window), w => Assert.False(w.SmsEnabled));
-
-            Waves(window).Single(w => w.Wave == 2).SmsEnabled = true;
-            Click(Find<Button>(window, "Set"));
-
-            Dictionary<string, bool> enabled = Db.GetDistances(e.Identifier).ToDictionary(d => d.Name, d => d.SmsEnabled);
-            Assert.Equal((false, true, true), (enabled["5K"], enabled["10K"], enabled["Half"]));
-            Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
-            Assert.False(window.IsVisible);
-        }
-
-        [AvaloniaFact]
-        public void Sms_alerts_done_changes_nothing()
-        {
-            Event e = SeedWaves();
-            SmsWaveEnabledWindow window = Show(new SmsWaveEnabledWindow(MainWindow, Db));
-            Waves(window)[0].SmsEnabled = true;
-
-            Click(Find<Button>(window, "Done"));
-
-            Assert.All(Db.GetDistances(e.Identifier), d => Assert.False(d.SmsEnabled));
-            Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
         }
     }
 }

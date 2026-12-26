@@ -105,7 +105,6 @@ namespace Chronokeep.Database.SQLite
                 "eventspecific_age_group_name, " +
                 "eventspecific_age_group_id, " +
                 "eventspecific_anonymous, " +
-                "eventspecific_sms_enabled, " +
                 "eventspecific_apparel, " +
                 "eventspecific_division, " +
                 "eventspecific_version, " +
@@ -126,7 +125,6 @@ namespace Chronokeep.Database.SQLite
                 "@ageGroupName," +
                 "@ageGroupId," +
                 "@anon," +
-                "@sms," +
                 "@apparel," +
                 "@division, " +
                 "@version, " +
@@ -146,7 +144,6 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@ageGroupName", person.EventSpecific.AgeGroupName),
                 new SQLiteParameter("@ageGroupId", person.EventSpecific.AgeGroupId),
                 new SQLiteParameter("@anon", person.EventSpecific.Anonymous ? 1 : 0),
-                new SQLiteParameter("@sms", person.EventSpecific.SmsEnabled ? 1 : 0),
                 new SQLiteParameter("@apparel", person.EventSpecific.Apparel),
                 new SQLiteParameter("@division", person.EventSpecific.Division),
                 new SQLiteParameter("@version", person.EventSpecific.Version),
@@ -323,7 +320,6 @@ namespace Chronokeep.Database.SQLite
                 "eventspecific_age_group_name=@ageGroupName, " +
                 "eventspecific_age_group_id=@ageGroupId, " +
                 "eventspecific_anonymous=@anon, " +
-                "eventspecific_sms_enabled=@sms, " +
                 "eventspecific_apparel=@apparel, " +
                 "eventspecific_division=@division, " +
                 "eventspecific_version=@version, " +
@@ -344,7 +340,6 @@ namespace Chronokeep.Database.SQLite
                     new SQLiteParameter("@ageGroupName", person.EventSpecific.AgeGroupName),
                     new SQLiteParameter("@ageGroupId", person.EventSpecific.AgeGroupId),
                     new SQLiteParameter("@anon", person.EventSpecific.Anonymous ? 1 : 0),
-                    new SQLiteParameter("@sms", person.EventSpecific.SmsEnabled ? 1 : 0),
                     new SQLiteParameter("@apparel", person.EventSpecific.Apparel),
                     new SQLiteParameter("@division", person.EventSpecific.Division),
                     new SQLiteParameter("@version", person.EventSpecific.Version),
@@ -516,7 +511,6 @@ namespace Chronokeep.Database.SQLite
                 reader["eventspecific_age_group_name"].ToString()!,
                 Convert.ToInt32(reader["eventspecific_age_group_id"]),
                 Convert.ToInt16(reader["eventspecific_anonymous"]) != 0,
-                Convert.ToInt16(reader["eventspecific_sms_enabled"]) != 0,
                 reader["eventspecific_apparel"] != DBNull.Value ? reader["eventspecific_apparel"].ToString()! : "",
                 reader["eventspecific_division"] != DBNull.Value ? reader["eventspecific_division"].ToString()! : "",
                 Convert.ToInt32(reader["eventspecific_version"]),

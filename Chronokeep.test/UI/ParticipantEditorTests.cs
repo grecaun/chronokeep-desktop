@@ -178,13 +178,13 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Updating_keeps_check_in_payment_and_text_alert_details_the_window_does_not_show()
+        public void Updating_keeps_check_in_and_payment_details_the_window_does_not_show()
         {
             (Event e, Distance fiveK, _) = Seed();
             Participant checkedIn = Db.AddParticipant(new Participant(
                 "Kat", "Johnson", "1 Main St", "Springfield", "OR", "97477", "1990/01/02",
                 new EventSpecific(e.Identifier, fiveK.Identifier, fiveK.Name, "300", 1,
-                    "", "$10", "Needs a shirt", false, true, "", ""),
+                    "", "$10", "Needs a shirt", false, "", ""),
                 "", "", "555-0101", "", "US", "", "Woman", "", ""))!;
             checkedIn = Db.GetParticipantEventSpecific(e.Identifier, checkedIn.EventSpecific.Identifier)!;
             ModifyParticipantWindow window = Open(checkedIn);
@@ -197,7 +197,6 @@ namespace Chronokeep.Test.UI
             Assert.Equal(1, saved.EventSpecific.CheckedIn);
             Assert.Equal("$10", saved.EventSpecific.Owes);
             Assert.Equal("Needs a shirt", saved.EventSpecific.Other);
-            Assert.True(saved.EventSpecific.SmsEnabled);
         }
 
         [AvaloniaFact]

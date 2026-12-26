@@ -1,3 +1,4 @@
+using Chronokeep.Database;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
 using System.Net;
@@ -472,6 +473,85 @@ namespace Chronokeep.Test.Timing
             b.Send(ChipLine("6000"));
 
             Assert.True(WaitFor(() => SavedReads().Count == 1, 8000), "A reader connected while the loop was running was never read.");
+        }
+    }
+
+    /// <summary>Several readers connected when something goes wrong with one, or with saving.</summary>
+    public class ReaderLoopTests : ReaderTestBase
+    {
+        private readonly List<FakeUltra> readers = [];
+        private TimingController? controller;
+
+        private (FakeUltra Reader, TimingSystem System) Connect()
+        {
+            FakeUltra reader = new();
+            readers.Add(reader);
+            TimingSystem system = new(0, "127.0.0.1", reader.Port, Location, Constants.Readers.SYSTEM_RFID);
+            controller!.ConnectTimingSystem(system);
+            return (reader, system);
+        }
+
+        private static string Line(string chip) => $"0,{chip},1000000,250,1,-45,0,1,BOX1,0000000000000,0,1000000\n";
+
+        private static bool WaitFor(Func<bool> condition, int ms = 5000) => SpinWait.SpinUntil(() => { Thread.Sleep(20); return condition(); }, ms);
+
+        public override void Dispose()
+        {
+            controller?.Shutdown();
+            WaitFor(() => !TimingController.IsRunning(), 8000);
+            readers.ForEach(x => x.Dispose());
+            base.Dispose();
+        }
+
+        [Fact]
+        public void Reads_that_couldnt_be_saved_the_first_time_arent_lost()
+        {
+            controller = new TimingController(Window, FailOnceDatabase.Wrap(Db, nameof(IdbInterface.AddChipReads)));
+            FakeUltra reader = Connect().Reader;
+            controller.Start();
+
+            reader.Send(Line("1000"));
+            Thread.Sleep(500);
+            try { reader.Send(Line("1001")); } catch (IOException) { }
+
+            WaitFor(() => SavedReads().Count == 2, 3000);
+            Assert.Equal("saved: 1000,1001; disconnects: 0",
+                $"saved: {string.Join(',', SavedReads().Select(x => x.ChipNumber).Order())}; disconnects: {FakeWindow.Calls.Count(x => x == "TimingSystemDisconnected")}");
+        }
+
+        [Fact]
+        public void A_message_that_cant_be_handled_doesnt_disconnect_the_reader()
+        {
+            controller = new TimingController(Window, FailOnceDatabase.Wrap(Db, nameof(IdbInterface.GetBibChips)));
+            FakeUltra reader = Connect().Reader;
+            controller.Start();
+
+            reader.Send(Line("1000"));
+            Thread.Sleep(500);
+            reader.Send(Line("1001"));
+
+            Assert.True(WaitFor(() => SavedReads().Count == 2, 3000));
+            Assert.DoesNotContain("TimingSystemDisconnected", FakeWindow.Calls);
+        }
+
+        [Fact]
+        public void Disconnecting_one_reader_doesnt_make_another_wait_on_a_quiet_one()
+        {
+            controller = new TimingController(Window, Db);
+            Connect();      // Quiet for the whole test.
+            FakeUltra busy = Connect().Reader;
+            controller.Start();
+            for (int i = 0; i < 15; i++)
+            {
+                TimingSystem leaving = Connect().System;
+                controller.Start();
+                Thread.Sleep(i * 10);
+                controller.DisconnectTimingSystem(leaving);
+            }
+
+            busy.Send(Line("2000"));
+
+            Assert.True(WaitFor(() => SavedReads().Count == 1, 8000), "The busy reader's read was never saved.");
         }
     }
 }

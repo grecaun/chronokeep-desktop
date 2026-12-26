@@ -241,31 +241,6 @@ namespace Chronokeep.Test.Network
             Assert.Equal(["", "", ""], [row[1], row[4], row[6]]);
         }
 
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public async Task Certificates_only_show_places_when_places_are_displayed(bool display)
-        {
-            ChangeEvent(e => e.DisplayPlacements = display);
-            Result("1", TC.LOCATION_FINISH, TC.SEGMENT_FINISH, 1, 1500, place: 1, genderPlace: 1, agePlace: 1);
-            using TcpListener listener = new(IPAddress.Loopback, 0);
-            listener.Start();
-            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            listener.Stop();
-            HttpServer server = new(Db, port, "localhost");
-            try
-            {
-                using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(5) };
-                string certificate = await client.GetStringAsync($"http://localhost:{port}/print/1", TestContext.Current.CancellationToken);
-
-                Assert.Equal(display, certificate.Contains("Overall"));
-            }
-            finally
-            {
-                server.Stop();
-            }
-        }
-
         [Fact]
         public async Task There_is_no_blank_age_group_to_pick()
         {

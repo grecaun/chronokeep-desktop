@@ -19,22 +19,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
-using System.Threading.Tasks;
-using Chronokeep.Constants;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
-using Chronokeep.Network.API;
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Timing.Routines;
-using static Chronokeep.Objects.TimeResult;
 
 namespace Chronokeep.Timing
 {
-    internal partial class TimingWorker
+    internal class TimingWorker
     {
         private readonly IdbInterface database;
         private readonly IMainWindow window;
@@ -49,10 +43,6 @@ namespace Chronokeep.Timing
         private static bool resetDictionariesBool = true;
 
         private static readonly TimingDictionary Dictionary = new();
-        private static DateTime lastSubscriptionFetch = DateTime.Now.AddMinutes(-1);
-
-        [GeneratedRegex("[^A-Za-z]")]
-        private static partial Regex AlphaOnly();
 
         private TimingWorker(IMainWindow window, IdbInterface database)
         {
@@ -64,242 +54,6 @@ namespace Chronokeep.Timing
         {
             worker ??= new TimingWorker(window, database);
             return worker;
-        }
-
-        /// <summary>
-        /// Finds the results that could get a text message.
-        /// </summary>
-        /// <param name="results">The event's results.</param>
-        /// <param name="distances">The event's distances by name.</param>
-        /// <param name="alertsSent">The (event specific id, segment id) pairs that already had a text sent.</param>
-        /// <param name="fifteenPrior">The time 15 minutes ago. Results from before then are too old to send.</param>
-        /// <returns>
-        /// Finish and split results for known participants in distances with text alerts turned on,
-        /// that haven't had a text sent and happened in the last 15 minutes.
-        /// </returns>
-        internal static List<TimeResult> GetSmsResults(
-            List<TimeResult> results,
-            Dictionary<string, Distance> distances,
-            HashSet<(int, int)> alertsSent,
-            DateTime fifteenPrior
-            )
-        {
-            List<TimeResult> output = [];
-            foreach (TimeResult result in results)
-            {
-                // verify the distance is set to allow sms alerts and the runner hasn't been notified already,
-                // and we're within 15 minutes of it happening
-                if (!distances.TryGetValue(result.RealDistanceName, out Distance? dist)
-                    || !dist.SmsEnabled
-                    || Constants.Timing.TIMERESULT_DUMMYPERSON == result.EventSpecificId
-                    || result.IsDnf()
-                    || result.IsDns()
-                    || result.Removed
-                    || alertsSent.Contains((result.EventSpecificId, result.SegmentId))
-                    || result.SystemTime.CompareTo(fifteenPrior) <= 0)
-                {
-                    continue;
-                }
-                if (Constants.Timing.SEGMENT_START != result.SegmentId && Constants.Timing.SEGMENT_NONE != result.SegmentId)
-                {
-                    output.Add(result);
-                }
-            }
-            return output;
-        }
-
-        /// <summary>
-        /// Builds a lookup from a participant's name to their bib, used for subscriptions that only have a name.
-        /// </summary>
-        /// <param name="participants">The event's participants.</param>
-        /// <returns>
-        /// Bibs keyed by first and last name, lower case with everything but letters removed. Names shared by more
-        /// than one participant are left out since we can't tell those people apart.
-        /// </returns>
-        internal static Dictionary<string, string> GetNameToBib(List<Participant> participants)
-        {
-            Dictionary<string, string> output = [];
-            HashSet<string> duplicateNames = [];
-            // Someone whose bib changed in Runsignup can have their old entry left behind, which isn't another person.
-            foreach (Participant p in participants.Where(x => !x.EventSpecific.IsRemoved))
-            {
-                string name = p.FirstName.ToLower() + p.LastName.ToLower();
-                name = AlphaOnly().Replace(name, string.Empty);
-                if (output.ContainsKey(name))
-                {
-                    duplicateNames.Add(name);
-                }
-                output[name] = p.Bib;
-            }
-            foreach (string dup in duplicateNames)
-            {
-                output.Remove(dup);
-            }
-            return output;
-        }
-
-        /// <summary>
-        /// Works out which phone numbers are subscribed to each bib.
-        /// </summary>
-        /// <param name="subscriptions">The event's text subscriptions.</param>
-        /// <param name="nameToBib">Bibs by name (see GetNameToBib), for subscriptions without a bib.</param>
-        /// <returns>The valid phone numbers subscribed to each bib.</returns>
-        internal static Dictionary<string, HashSet<string>> GetBibToPhones(List<ApiSmsSubscription> subscriptions, Dictionary<string, string> nameToBib)
-        {
-            Dictionary<string, HashSet<string>> output = [];
-            foreach (ApiSmsSubscription sub in subscriptions)
-            {
-                string bib = sub.Bib;
-                string phone = GlobalVars.GetValidPhone(sub.Phone);
-                if (bib.Length < 1 && sub.First.Length + sub.Last.Length > 0)
-                {
-                    string name = sub.First.ToLower() + sub.Last.ToLower();
-                    name = AlphaOnly().Replace(name, string.Empty);
-                    if (nameToBib.TryGetValue(name, out string? bibFromName))
-                    {
-                        bib = bibFromName;
-                    }
-                }
-                if (bib.Length <= 0 || phone.Length <= 0)
-                {
-                    continue;
-                }
-                if (!output.TryGetValue(bib, out HashSet<string>? phoneSet))
-                {
-                    phoneSet = [];
-                    output[bib] = phoneSet;
-                }
-                phoneSet.Add(phone);
-            }
-            return output;
-        }
-
-        /// <summary>
-        /// Matches results to the phone numbers that should get a text for them.
-        /// </summary>
-        /// <param name="smsResults">The results that could get a text (see GetSmsResults).</param>
-        /// <param name="bibToPhones">The phone numbers subscribed to each bib (see GetBibToPhones).</param>
-        /// <returns>The phone numbers to text for each result. Results with no subscribers are left out.</returns>
-        internal static Dictionary<TimeResult, HashSet<string>> GetPhonesToText(List<TimeResult> smsResults, Dictionary<string, HashSet<string>> bibToPhones)
-        {
-            Dictionary<TimeResult, HashSet<string>> output = [];
-            foreach (TimeResult result in smsResults)
-            {
-                if (!bibToPhones.TryGetValue(result.Bib, out HashSet<string>? phonesFromDict))
-                {
-                    continue;
-                }
-                foreach (string phone in phonesFromDict)
-                {
-                    if (!output.TryGetValue(result, out HashSet<string>? phones))
-                    {
-                        phones = [];
-                        output[result] = phones;
-                    }
-                    phones.Add(phone);
-                }
-            }
-            return output;
-        }
-
-        /// <summary>
-        /// The "More results" link added to text messages.
-        /// </summary>
-        /// <param name="theEvent">The event.</param>
-        /// <param name="api">The results API the event uploads to, if any.</param>
-        /// <returns>The link text, or an empty string if the API has no website.</returns>
-        internal static string GetResultsUrl(Event theEvent, ApiObject? api)
-        {
-            string output = "";
-            if (api != null && api.WebUrl.Length > 0)
-            {
-                string[] eventIds = theEvent.ApiEventId.Split(',');
-                output = eventIds.Length == 2 ? $" More results @ {api.WebUrl}results/{eventIds[0]}/{eventIds[1]}." : $" More results @ {api.WebUrl}.";
-            }
-            return output;
-        }
-
-        /// <summary>
-        /// Sends the text messages and records which results have been handled.
-        /// </summary>
-        /// <param name="toSendTo">The phone numbers to text for each result (see GetPhonesToText).</param>
-        /// <param name="theEvent">The event.</param>
-        /// <param name="multipleDistances">Whether the event has more than one main distance, so the message names the distance.</param>
-        /// <param name="resultsUrl">The link text to add (see GetResultsUrl).</param>
-        /// <param name="database">The database the sent alerts are saved in.</param>
-        /// <param name="sendSms">Sends one message to one phone number and returns how it went.</param>
-        /// <param name="banPhone">Adds a phone number to the banned list.</param>
-        internal static void SendSmsAlerts(
-            Dictionary<TimeResult, HashSet<string>> toSendTo,
-            Event theEvent,
-            bool multipleDistances,
-            string resultsUrl,
-            IdbInterface database,
-            Func<string, string, SmsState> sendSms,
-            Action<string> banPhone
-            )
-        {
-            foreach (TimeResult result in toSendTo.Keys)
-            {
-                // Only send alert if participant wants it sent
-                // Do not add to the AlertsSent database because they
-                // may change their mind later, and
-                // we still want to be able to send an SMS to them.
-                // Only add to the database/dictionary if successful.
-                if (Constants.Timing.TIMERESULT_DUMMYPERSON == result.EventSpecificId)
-                {
-                    continue;
-                }
-                string sms = BuildSmsMessage(result, theEvent, multipleDistances, resultsUrl);
-                bool sent = false;
-                bool tryAgain = false;
-                if (result.Anonymous)
-                {
-                    sent = true;
-                }
-                else
-                {
-                    foreach (string phone in toSendTo[result])
-                    {
-                        SmsState status = sendSms(phone, sms);
-                        switch (status)
-                        {
-                            // add to banned phones list
-                            case SmsState.AddToBanned:
-                                banPhone(phone);
-                                break;
-                            case SmsState.Success:
-                                sent = true;
-                                break;
-                            // Try again later if the message couldn't go out for now.
-                            case SmsState.NetworkError:
-                            case SmsState.NotSetUp:
-                                tryAgain = true;
-                                break;
-                            case SmsState.None:
-                            case SmsState.Invalid:
-                            default:
-                                break;
-                        }
-                    }
-                }
-                // update status if we sent a message out, or there's no reason to try again
-                if (sent || !tryAgain)
-                {
-                    database.AddSmsAlert(theEvent.Identifier, result.EventSpecificId, result.SegmentId);
-                }
-            }
-        }
-
-        /// <summary>The text message sent to people subscribed to a runner's results.</summary>
-        internal static string BuildSmsMessage(TimeResult result, Event theEvent, bool multipleDistances, string resultsUrl)
-        {
-            if (Constants.Timing.SEGMENT_FINISH == result.SegmentId)
-            {
-                string distance = multipleDistances ? $" {result.DistanceName}" : "";
-                return $"{result.First} {result.Last} has finished the {theEvent.Year} {theEvent.Name}{distance} in {result.ChipTimeNoMilliseconds}.{resultsUrl} Reply STOP to opt-out.";
-            }
-            return $"{result.First} {result.Last} has reached {result.SegmentName.Trim()} in {result.ChipTimeNoMilliseconds}.{resultsUrl} Reply STOP to opt-out.";
         }
 
         public static bool NewResultsExist()
@@ -493,7 +247,6 @@ namespace Chronokeep.Timing
             // Dictionary for looking up linked distances
             Dictionary.LinkedDistanceDictionary.Clear();
             Dictionary.LinkedDistanceIdentifierDictionary.Clear();
-            Dictionary.MainDistances.Clear();
             foreach (Distance d in distances)
             {
                 // Check if it's a linked distance
@@ -521,8 +274,6 @@ namespace Chronokeep.Timing
                     // No linked distance found, use distance and 0 as ranking int.
                     Dictionary.LinkedDistanceDictionary[d.Name] = (d, 0);
                     Dictionary.LinkedDistanceIdentifierDictionary[d.Identifier] = d.Identifier;
-                    // not a linked distance, add it to mainDistances so we can check if there's only one distance
-                    Dictionary.MainDistances.Add(d);
                 }
             }
             // How each distance is scored. Linked distances are scored like the distance they're linked to.
@@ -544,11 +295,6 @@ namespace Chronokeep.Timing
                 groups.Add(group);
             }
             RaceClock.Set(theEvent);
-            Dictionary.Apis.Clear();
-            foreach (ApiObject api in database.GetAllApi())
-            {
-                Dictionary.Apis[api.Identifier] = api;
-            }
             // Clear distance segment list if no distance values are set
             List<int> distanceNotSet = [];
             // Sort the segments in our dictionary.
@@ -636,120 +382,6 @@ namespace Chronokeep.Timing
             Dictionary.DnsEntryCount = dnsReads.Count;
         }
 
-        // Texts are only sent by one task at a time, so nobody gets the same one twice.
-        private static readonly Lock SmsLock = new();
-        private static bool sendingSms;
-        private static bool smsWaiting;
-
-        /// <summary>
-        /// Starts sending text alerts for new results, if there are any. If some are still being sent, scoring looks for more
-        /// once they're done.
-        /// </summary>
-        private void StartSmsAlerts(Event theEvent)
-        {
-            if (!theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) return;
-            lock (SmsLock)
-            {
-                if (sendingSms)
-                {
-                    smsWaiting = true;
-                    return;
-                }
-                sendingSms = true;
-            }
-            bool started = false;
-            try
-            {
-                // Changing alerts hashset to locally based and pulled from the database each time we try to send alerts
-                HashSet<(int, int)> alertsSent = [.. database.GetSmsAlerts(theEvent.Identifier)];
-                // Check the finish results for results we can send SMS messages for.
-                List<TimeResult> smsResults = GetSmsResults(ScoringFilter.Only(theEvent, Dictionary, database.GetTimingResults(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE), Dictionary.DistanceNameDictionary, alertsSent, RaceClock.Now.AddMinutes(-15));
-                // Only process further if there are potential SMS results.
-                if (smsResults.Count < 1) return;
-                // Scoring changes its dictionaries, so what's needed from them is copied.
-                Dictionary<int, ApiObject> apis = new(Dictionary.Apis);
-                if (database.GetApi(theEvent.ApiId) is { } linked)
-                {
-                    apis[theEvent.ApiId] = linked;
-                }
-                bool multipleDistances = Dictionary.MainDistances.Count > 1;
-                _ = Task.Run(() => SendAlerts(theEvent, smsResults, apis, multipleDistances));
-                started = true;
-            }
-            finally
-            {
-                if (!started)
-                {
-                    SmsDone();
-                }
-            }
-        }
-
-        private static void SmsDone()
-        {
-            bool again;
-            lock (SmsLock)
-            {
-                again = smsWaiting;
-                sendingSms = false;
-                smsWaiting = false;
-            }
-            if (again)
-            {
-                Notify();
-            }
-        }
-
-        private async Task SendAlerts(Event theEvent, List<TimeResult> smsResults, Dictionary<int, ApiObject> apis, bool multipleDistances)
-        {
-            try
-            {
-                apis.TryGetValue(theEvent.ApiId, out ApiObject? api);
-                DateTime now = DateTime.Now;
-                string[] eventIds = theEvent.ApiEventId.Split(',');
-                if (api != null && eventIds.Length == 2 && lastSubscriptionFetch.AddSeconds(30).CompareTo(now) < 0)
-                {
-                    try
-                    {
-                        GetSmsSubscriptionsResponse subscriptionResponse = await ApiHandlers.GetSmsSubscriptions(api, eventIds[0], eventIds[1]);
-                        // delete old then upload all the new subscriptions
-                        // this is just to make sure that we remove anyone who may have unsubscribed
-                        database.DeleteSmsSubscriptions(theEvent.Identifier);
-                        database.AddSmsSubscriptions(theEvent.Identifier, subscriptionResponse.Subscriptions);
-                        lastSubscriptionFetch = now;
-                    }
-                    catch
-                    {
-                        Log.E("Timing.TimingWorker", "Exception getting sms subscriptions.");
-                    }
-                }
-                Dictionary<string, string> nameToBibDict = GetNameToBib(database.GetParticipants(theEvent.Identifier));
-                Dictionary<string, HashSet<string>> bibToPhonesDict = GetBibToPhones(database.GetSmsSubscriptions(theEvent.Identifier), nameToBibDict);
-                Dictionary<TimeResult, HashSet<string>> toSendTo = GetPhonesToText(smsResults, bibToPhonesDict);
-                // Only check banned phones or try to send texts if there is something to send.
-                if (toSendTo.Count < 1) return;
-                // Update banned phones list.
-                await GlobalVars.UpdateBannedPhones(GlobalVars.BlockedListApi(api, apis.Values));
-                SendSmsAlerts(
-                    toSendTo,
-                    theEvent,
-                    multipleDistances,
-                    GetResultsUrl(theEvent, api),
-                    database,
-                    SendSmsAlert,
-                    GlobalVars.AddBannedPhone
-                    );
-            }
-            catch (Exception e)
-            {
-                Log.E("Timing.TimingWorker", $"Error sending text alerts. {e.Message}");
-            }
-            finally
-            {
-                SmsDone();
-            }
-        }
-
         /// <summary>
         /// Checks for new results that aren't counted as unprocessed, since they can't be ranked by themselves, but still
         /// get something: a DNF in a backyard ultra gets the person's place, and laps by an unknown chip get lap times.
@@ -785,6 +417,8 @@ namespace Chronokeep.Timing
                     }
                     // What was uploaded before a page reset the results.
                     (int EventId, HashSet<string> Results)? remembered = null;
+                    // The same for what's reset here, until it's been compared with the new results.
+                    (int EventId, HashSet<string> Results)? reset = null;
                     // One failed pass (a busy database, bad data) mustn't stop scoring for the rest of the race.
                     try
                     {
@@ -825,8 +459,10 @@ namespace Chronokeep.Timing
                             Log.D("Timing.TimingWorker", "Scoring everything again.");
                             uploaded = Rescore.GetUploaded(theEvent, database);
                             database.ResetTimingResultsEvent(theEvent.Identifier);
-                            // These are compared below.
-                            _ = Rescore.TakeRemembered(theEvent.Identifier);
+                            if (Rescore.TakeRemembered(theEvent.Identifier) is { } results)
+                            {
+                                reset = (theEvent.Identifier, results);
+                            }
                             RecalculateDictionaries(theEvent);
                         }
                         // Process chip reads first.
@@ -913,6 +549,7 @@ namespace Chronokeep.Timing
                             {
                                 Rescore.ClearWebsite(theEvent, database);
                             }
+                            reset = null;
                             window.NetworkClearResults();
                         }
                         // If a page reset the results and something uploaded isn't one any more, the next upload clears it.
@@ -942,8 +579,6 @@ namespace Chronokeep.Timing
                                 window.NetworkUpdateResults();
                             }
                         }
-                        // Texts are sent after the results are shown, and on their own, so a slow website can't hold up scoring.
-                        StartSmsAlerts(theEvent);
                     }
                     catch (Exception e)
                     {
@@ -951,6 +586,10 @@ namespace Chronokeep.Timing
                         if (remembered is { } was)
                         {
                             Rescore.PutBack(was.EventId, was.Results);
+                        }
+                        if (reset is { } lost)
+                        {
+                            Rescore.PutBack(lost.EventId, lost.Results);
                         }
                     }
                 } while (true);

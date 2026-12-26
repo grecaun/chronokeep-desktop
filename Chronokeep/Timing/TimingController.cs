@@ -368,9 +368,14 @@ namespace Chronokeep.Timing
                             }
                         }
                     }
+                    catch (Exception e) when (e is not (SocketException or ObjectDisposedException))
+                    {
+                        // The connection's still good. If it isn't, the next receive says so.
+                        Log.E("Timing.TimingController", $"Error handling a message from {system.IpAddress}. {e.Message}");
+                    }
                     catch (Exception e)
                     {
-                        Log.E("Timing.TimingController", $"Error trying to parse messages. {e.Message}");
+                        Log.E("Timing.TimingController", $"Error reading from the timing system. {e.Message}");
                         if (RemoveSocket(sock) != null)
                         {
                             Log.D("Timing.TimingController", "Socket errored on us.");

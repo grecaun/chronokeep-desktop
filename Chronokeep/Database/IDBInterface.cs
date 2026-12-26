@@ -17,7 +17,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Chronokeep.Objects;
-using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Objects.ChronokeepRemote;
 using System.Collections.Generic;
 
@@ -201,33 +200,6 @@ namespace Chronokeep.Database
         void DeleteRemoteReaders(int eventId, List<RemoteReader> readers);
         void DeleteRemoteReader(int eventId, RemoteReader reader);
         List<RemoteReader> GetRemoteReaders(int eventId);
-
-        // SMS Alerts
-        void AddSmsAlert(int eventId, int eventspecificId, int segmentId);
-        List<(int, int)> GetSmsAlerts(int eventId);
-
-        // Email Alerts
-        void AddEmailAlert(int eventId, int eventspecificId);
-        List<int> GetEmailAlerts(int eventId);
-
-        // Banned phones/emails functions
-        List<string> GetBannedPhones();
-        void AddBannedPhone(string phone);
-        void AddBannedPhones(List<string> phones);
-        List<string> GetBannedEmails();
-        void AddBannedEmail(string email);
-        void AddBannedEmails(List<string> emails);
-        void RemoveBannedEmail(string email);
-        void RemoveBannedEmails(List<string> emails);
-        void RemoveBannedPhone(string phone);
-        void RemoveBannedPhones(List<string> phones);
-        void ClearBannedEmails();
-        void ClearBannedPhones();
-
-        // SMS Subscription functions
-        List<ApiSmsSubscription> GetSmsSubscriptions(int eventId);
-        void AddSmsSubscriptions(int eventId, List<ApiSmsSubscription> subscriptions);
-        void DeleteSmsSubscriptions(int eventId);
 
         // Chronoclock functions
         List<Chronoclock> GetClocks();

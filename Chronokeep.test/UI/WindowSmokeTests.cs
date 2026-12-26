@@ -27,8 +27,8 @@ namespace Chronokeep.Test.UI
         [
             "ApiLink", "EditApiLink", "ChipTool", "ChangeEvent", "NewEvent",
             "ChangeMultiParticipant", "ModifyParticipantNew", "ModifyParticipantExisting",
-            "ParticipantConflicts", "SmsWaveEnabled", "ManualEntry", "Wave",
-            "PrintSettings", "ReaderNotification", "ExportResults", "ExportDistanceResults",
+            "ParticipantConflicts", "ManualEntry", "Wave",
+            "ReaderNotification", "ExportResults", "ExportDistanceResults",
         ];
 
         private Window CreateWindow(string name)
@@ -45,11 +45,9 @@ namespace Chronokeep.Test.UI
                 "ModifyParticipantNew" => ModifyParticipantWindow.NewWindow(MainWindow, Db),
                 "ModifyParticipantExisting" => ModifyParticipantWindow.NewWindow(MainWindow, Db, participants[0]),
                 "ParticipantConflicts" => ParticipantConflicts.NewWindow(MainWindow, Db, participants),
-                "SmsWaveEnabled" => new SmsWaveEnabledWindow(MainWindow, Db),
                 "ManualEntry" => ManualEntryWindow.NewWindow(MainWindow, Db),
                 "Wave" => new WaveWindow(MainWindow, Db),
 
-                "PrintSettings" => new PrintSettingsWindow(),
                 "ReaderNotification" => ReaderNotificationWindow.NewWindow(MainWindow),
                 "ExportResults" => new ExportResults(MainWindow, Db),
                 "ExportDistanceResults" => new ExportDistanceResults(MainWindow, Db),

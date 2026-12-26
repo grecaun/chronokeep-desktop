@@ -9,7 +9,7 @@ namespace Chronokeep.Test.Database
         {
             var e = AddEvent();
             Distance d = new(0, "Half", e.Identifier, 13.1, 1, -2, 2, -1, 30, 3, 120, 500, 7200,
-                Constants.Timing.DISTANCE_NO_LINKED_ID, 0, 4, true, true, "USATF-123");
+                Constants.Timing.DISTANCE_NO_LINKED_ID, 0, 4, true, "USATF-123");
             int id = Db.AddDistance(d);
 
             var stored = Db.GetDistance(id);
@@ -27,7 +27,6 @@ namespace Chronokeep.Test.Database
             Assert.Equal(500, stored.StartOffsetMilliseconds);
             Assert.Equal(7200, stored.EndSeconds);
             Assert.Equal(4, stored.Ranking);
-            Assert.True(stored.SmsEnabled);
             Assert.True(stored.Upload);
             Assert.Equal("USATF-123", stored.Certification);
         }
@@ -86,13 +85,11 @@ namespace Chronokeep.Test.Database
             var d = AddDistance(e.Identifier);
             d.Name = "5 Kilometer";
             d.Wave = 2;
-            d.SmsEnabled = true;
             Db.UpdateDistance(d);
 
             var stored = Db.GetDistance(d.Identifier)!;
             Assert.Equal("5 Kilometer", stored.Name);
             Assert.Equal(2, stored.Wave);
-            Assert.True(stored.SmsEnabled);
         }
 
         [Fact]
