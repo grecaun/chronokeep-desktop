@@ -279,6 +279,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed several issues with the web server: missing files never got a response, Start Web could cause an error, and Wi-Fi addresses weren't shown.</li>
                             <li>Fixed an issue where names with special characters were shown incorrectly on web pages and printouts.</li>
                             <li>Fixed several issues with awards and printouts: winners were skipped or listed in the wrong group, groups were in the wrong order, people who share a name were combined, every lap was listed, and PDFs failed from some folders.</li>
+                            <li>Fixed an issue where someone in a linked distance with more laps was listed ahead of people with better places in time based events, on the results page, printouts and the HTML results file, and could get an age group or custom award that wasn't theirs.</li>
+                            <li>Fixed an issue where overall places were still on printouts and in the HTML results file with Display Participant Placements off.</li>
+                            <li>Fixed an issue where segments in time based events had a different name for people in linked distances.</li>
+                            <li>Fixed an issue where remote reads from before midnight weren't downloaded when downloading was turned on after midnight, and where a read from a reader whose clock was ahead kept later reads from being downloaded.</li>
                             <li>Fixed an issue where custom award groups outside ages 0 to 100, or with the start age after the end age, could be added.</li>
                             <li>Fixed an issue where the HTML results file listed every lap of a runner.</li>
                             <li>Fixed several issues with exported results: unknown bibs and start times were left out, people without a bib were given the times of unknown runners, backyard ultras counted the wrong laps and left the time of each lap blank, and empty values caused an error.</li>

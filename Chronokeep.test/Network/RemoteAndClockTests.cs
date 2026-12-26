@@ -22,7 +22,7 @@ namespace Chronokeep.Test.Network
         private readonly FakeMainWindow window;
         private readonly int previousInterval = Globals.DownloadInterval;
         // Two reads 10 seconds apart, at 8:00 this morning.
-        private readonly long firstRead = TimingConstants.UnixDateToEpoch(DateTime.Today.AddHours(8).ToUniversalTime());
+        private readonly long firstRead = TimingConstants.UnixDateToEpoch(DateTime.UtcNow.AddHours(-1));
 
         public RemoteReadsControllerTests()
         {

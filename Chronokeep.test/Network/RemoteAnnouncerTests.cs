@@ -38,6 +38,7 @@ namespace Chronokeep.Test.Network
         {
             (Globals.DownloadInterval, Globals.SeenWindow, Globals.AnnouncerWindow) = (1, 5, 45);
             theEvent = AddCurrentEvent();
+            StartRace(DateTime.Now.AddHours(-2));
             RaceClock.Set(null);
             distance = AddStoreDistance(theEvent.Identifier);
             for (int i = 1; i <= 2; i++)
@@ -83,6 +84,19 @@ namespace Chronokeep.Test.Network
                 }).ToList();
                 return (HttpStatusCode.OK, JsonSerializer.Serialize(new { count = found.Count, reads = found.Count == 0 ? null : found }));
             }
+        }
+
+        private void StartRace(DateTime start)
+        {
+            theEvent.Date = EventDates.From(start);
+            theEvent.StartSeconds = (long)start.TimeOfDay.TotalSeconds;
+            theEvent.StartMilliseconds = 0;
+            Store.UpdateEvent(theEvent);
+        }
+
+        private long AskedFrom(int request)
+        {
+            lock (remote.Requests) return JsonDocument.Parse(remote.Requests[request].Body).RootElement.GetProperty("start").GetInt64();
         }
 
         private void Use(string name, int location) =>
@@ -267,20 +281,89 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public void Read_uploaded_very_late_is_downloaded_with_the_whole_day()
+        public void Reads_from_before_midnight_are_downloaded()
         {
-            RemoteReadsController controller = StartRemote();
-            Read("C1", 0);
-            Assert.True(WaitFor(() => Saved().Count == 1));
-            Read("C2", 600);
-            int count = Requests();
-            Assert.True(WaitFor(() => Requests() >= count + 2));
-            Assert.Single(Saved());
+            StartRace(DateTime.Now.AddHours(-30));
+            Read("C1", 28 * 3600);
+            Read("C2", 5);
 
-            // Pretend the whole day was last asked for 11 minutes ago.
-            var full = (Dictionary<RemoteReader, DateTime>)typeof(RemoteReadsController)
-                .GetField("lastFullDownload", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
-            full[full.Keys.Single()] = DateTime.UtcNow.AddMinutes(-11);
+            StartRemote();
+
+            Assert.True(WaitFor(() => Saved().Count == 2));
+        }
+
+        [Fact]
+        public void Only_the_first_download_asks_for_the_whole_race()
+        {
+            Read("C1", 3600);
+            Read("C2", 1200);
+            long last = reads[^1].Ms / 1000;
+            StartRemote();
+            Assert.True(WaitFor(() => Requests() >= 4));
+
+            Assert.True(AskedFrom(0) <= DateTimeOffset.Now.AddHours(-2.9).ToUnixTimeSeconds());
+            Assert.All(Enumerable.Range(1, 3), i => Assert.Equal(last - 300, AskedFrom(i)));
+        }
+
+        [Fact]
+        public void Changing_the_readers_does_not_download_everything_again()
+        {
+            Read("C1", 1200);
+            long last = reads[^1].Ms / 1000;
+            StartRemote();
+            Assert.True(WaitFor(() => Requests() >= 2));
+
+            Use("Finish", TimingConstants.LOCATION_FINISH);
+            RemoteReadersNotifier.GetRemoteReadersNotifier().Notify();
+            bool Asked(string name) { lock (remote.Requests) return remote.Requests.Any(r => r.Body.Contains($"\"{name}\"")); }
+            Assert.True(WaitFor(() => Asked("Finish")));
+
+            lock (remote.Requests)
+            {
+                Assert.All(remote.Requests.Skip(1).Select(r => JsonDocument.Parse(r.Body).RootElement).Where(r => r.GetProperty("reader").GetString() == "Announcer"),
+                    r => Assert.Equal(last - 300, r.GetProperty("start").GetInt64()));
+            }
+        }
+
+        [Theory]
+        // An hour before the first distance, which can be before midnight or before the race's own start.
+        [InlineData(20 * 3600, 0, "2026-06-16 01:00:00", "2026-06-15 19:00:00")]
+        [InlineData(0, 0, "2026-06-15 00:30:00", "2026-06-14 23:00:00")]
+        [InlineData(8 * 3600, -1800, "2026-06-15 09:00:00", "2026-06-15 06:30:00")]
+        [InlineData(8 * 3600, 1800, "2026-06-15 09:00:00", "2026-06-15 07:00:00")]
+        // More than an hour before the race.
+        [InlineData(8 * 3600, 0, "2026-06-15 06:59:59", "2026-06-15 00:00:00")]
+        [InlineData(8 * 3600, 0, "2026-06-14 12:00:00", "2026-06-14 00:00:00")]
+        // The start time isn't set.
+        [InlineData(-1, 0, "2026-06-16 01:00:00", "2026-06-15 00:00:00")]
+        [InlineData(-1, 0, "2026-06-14 12:00:00", "2026-06-14 00:00:00")]
+        // Long after the race.
+        [InlineData(8 * 3600, 0, "2026-07-15 12:00:00", "2026-07-15 00:00:00")]
+        public void First_download_starts_an_hour_before_the_race(int startSeconds, int offset, string now, string expected)
+        {
+            Event race = new() { Date = "2026/06/15", StartSeconds = startSeconds };
+            List<Distance> distances = [new("10K", 1), new("5K", 1) { StartOffsetSeconds = offset }];
+
+            Assert.Equal(DateTime.Parse(expected), RemoteReadsController.FirstStart(race, distances, DateTime.Parse(now)));
+        }
+
+        [Fact]
+        public void First_download_ignores_how_long_a_backyard_ultras_loops_have()
+        {
+            Event race = new() { Date = "2026/06/15", StartSeconds = 8 * 3600, EventType = TimingConstants.EVENT_TYPE_BACKYARD_ULTRA };
+
+            Assert.Equal(new DateTime(2026, 6, 15, 7, 0, 0), RemoteReadsController.FirstStart(race, [new("Yard", 1) { StartOffsetSeconds = 3600 }], new DateTime(2026, 6, 15, 12, 0, 0)));
+        }
+
+        [Fact]
+        public void Read_from_the_future_does_not_stop_the_ones_after_it()
+        {
+            StartRemote();
+            // A reader whose clock is wrong.
+            Read("C1", -1800);
+            Assert.True(WaitFor(() => Saved().Count == 1));
+
+            Read("C2", 0);
 
             Assert.True(WaitFor(() => Saved().Count == 2));
         }

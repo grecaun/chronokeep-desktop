@@ -42,13 +42,12 @@ namespace Chronokeep.Timing.Remote
         private const int SLEEP_SECONDS = 30;
         // Reads can get to the API after ones that were read later, so some time before the last one is asked for again.
         private const int OVERLAP_SECONDS = 300;
-        // The whole day is asked for every so often, for reads that took longer than that.
-        private const int FULL_DOWNLOAD_MINUTES = 10;
+        // Races don't last this long, so an older event only gets today's reads.
+        private const int MAX_DAYS = 14;
 
         public int Errors { get; private set; }
-        // These are UTC.
-        private readonly Dictionary<RemoteReader, DateTime> lastReaderTime = [];
-        private readonly Dictionary<RemoteReader, DateTime> lastFullDownload = [];
+        // When each reader's last read was, in UTC. They're kept by what identifies a reader, since the readers are loaded again when one changes.
+        private readonly Dictionary<(int, int, string, int), DateTime> lastReaderTime = [];
         // Reads already saved. They're asked for more than once, and one deleted since then shouldn't come back.
         private readonly HashSet<(int, string, int, string, string, long, int)> savedReads = [];
         private readonly Dictionary<RemoteReader, long> remoteNotificationDictionary = [];
@@ -94,6 +93,37 @@ namespace Chronokeep.Timing.Remote
             {
                 RemRLock.Exit();
             }
+        }
+
+        /// <summary>
+        /// Works out when to ask for a reader's reads from the first time: an hour before the first distance starts, once that's
+        /// passed. Before then it's midnight, so reads from testing readers show up.
+        /// </summary>
+        /// <param name="theEvent">The event the reads are for.</param>
+        /// <param name="distances">The event's distances.</param>
+        /// <param name="now">The race's local time now.</param>
+        /// <returns>The race's local time to start from.</returns>
+        internal static DateTime FirstStart(Event? theEvent, List<Distance> distances, DateTime now)
+        {
+            DateTime output = now.Date;
+            if (theEvent == null || !EventDates.TryParse(theEvent.Date, out DateTime date))
+            {
+                return output;
+            }
+            DateTime raceStart = date.Date;
+            // -1 is a race whose start time isn't set.
+            if (theEvent.StartSeconds >= 0)
+            {
+                // The offset of a backyard ultra's distance is how long each loop has.
+                double offset = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType ? 0
+                    : distances.Select(x => x.StartOffsetSeconds + x.StartOffsetMilliseconds / 1000.0).DefaultIfEmpty(0).Min();
+                raceStart = raceStart.AddSeconds(theEvent.StartSeconds + offset).AddMilliseconds(theEvent.StartMilliseconds).AddHours(-1);
+            }
+            if (raceStart <= now && raceStart > now.AddDays(-1 * MAX_DAYS))
+            {
+                output = raceStart;
+            }
+            return output;
         }
 
         public async void Run()
@@ -165,9 +195,8 @@ namespace Chronokeep.Timing.Remote
                     }
                     // don't query if we just started
                     DateTime now = DateTime.Now;
-                    // Start will start out at the start of the current day for each reader
-                    // It will be changed based upon the last time value a reader sent us
-                    DateTime end = new(now.Year, now.Month, now.Day, 23, 59, 59);
+                    // Past midnight, for readers whose clocks are ahead.
+                    DateTime end = now.AddDays(1);
                     bool announcerNotify = false;
                     foreach (RemoteReader reader in readers)
                     {
@@ -177,24 +206,14 @@ namespace Chronokeep.Timing.Remote
                         }
                         // make sure we know how to check the api
                         if (!apiDictionary.TryGetValue(reader.ApiiDentifier, out ApiObject? api)) continue;
-                        // reset start to the start of the day each loop
-                        DateTime start = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Local).ToUniversalTime();
-                        bool fullDownload = true;
-                        if (lastReaderTime.TryGetValue(reader, out DateTime lastTime))
-                        {
-                            // The last read can be from before midnight.
-                            DateTime overlap = lastTime.AddSeconds(-1 * OVERLAP_SECONDS);
-                            fullDownload = !lastFullDownload.TryGetValue(reader, out DateTime lastFull)
-                                || DateTime.UtcNow - lastFull >= TimeSpan.FromMinutes(FULL_DOWNLOAD_MINUTES);
-                            if (!fullDownload || overlap < start)
-                            {
-                                start = overlap;
-                            }
-                        }
+                        (int, int, string, int) readerKey = (reader.EventId, reader.ApiiDentifier, reader.Name, reader.LocationId);
                         List<ChipRead> reads = [];
-                        bool downloadError = false;
                         try
                         {
+                            // Everything is only asked for until there's a read to go from.
+                            DateTime start = lastReaderTime.TryGetValue(readerKey, out DateTime lastTime)
+                                ? lastTime.AddSeconds(-1 * OVERLAP_SECONDS)
+                                : RaceClock.ToUtc(FirstStart(database.GetEvent(reader.EventId), database.GetDistances(reader.EventId), RaceClock.Now));
                             (reads, RemoteNotification? note) = await api.GetReads(reader, start, end);
                             if (note != null && !(remoteNotificationDictionary.TryGetValue(reader, out long noteId)
                                   && noteId == note?.Id))
@@ -207,7 +226,6 @@ namespace Chronokeep.Timing.Remote
                         {
                             Log.E("API.RemoteReadsController", $"Unable to handle API response - {ex.Message}");
                             apiError = true;
-                            downloadError = true;
                         }
                         // Save them before remembering them, so they're downloaded again if they couldn't be saved.
                         List<ChipRead> newReads = [];
@@ -238,13 +256,14 @@ namespace Chronokeep.Timing.Remote
                             // we want to keep track of the last reader the reader recorded so we don't request
                             // a time period we've already requested.
                             DateTime readTime = RaceClock.ToUtc(read.Time);
-                            if (lastReaderTime.TryGetValue(reader, out DateTime lTime) && lTime >= readTime)
+                            // A reader whose clock is ahead can't keep the reads after it from being asked for.
+                            if (readTime > DateTime.UtcNow)
+                            {
+                                readTime = DateTime.UtcNow;
+                            }
+                            if (lastReaderTime.TryGetValue(readerKey, out DateTime lTime) && lTime >= readTime)
                                 continue;
-                            lastReaderTime[reader] = readTime;
-                        }
-                        if (fullDownload && !downloadError)
-                        {
-                            lastFullDownload[reader] = DateTime.UtcNow;
+                            lastReaderTime[readerKey] = readTime;
                         }
                     }
                     if (announcerNotify)

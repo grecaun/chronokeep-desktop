@@ -199,6 +199,31 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["9", "9", "10", "100"], bibs);
         }
 
+        [AvaloniaTheory]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME, new[] { "10 2", "9 3" })]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA, new[] { "9 3", "9 2", "10 2", "10 1", "9 1" })]
+        public async Task Sort_by_place_puts_first_place_first_when_only_last_laps_show(int eventType, string[] expected)
+        {
+            Seed(eventType);
+            TimeResult Lap(Participant p, int lap, long seconds, int place = TimingConstants.TIMERESULT_DUMMYPLACE)
+            {
+                TimeResult result = Result(p, seconds);
+                result.Occurrence = lap;
+                result.Place = place;
+                return result;
+            }
+            // Ben has more laps, but is ranked after Ann.
+            Db.AddTimingResults([Lap(ann, 1, 1800), Lap(ann, 2, 3600, place: 1), Lap(ben, 1, 1900), Lap(ben, 2, 3700), Lap(ben, 3, 5400, place: 2)]);
+            TimingPage page = OpenPage();
+            await BibsWhen(page, b => b.Count == 5, "results to load");
+
+            Choose(Find<ComboBox>(page, "SortBy"), "Place");
+            Choose(Find<ComboBox>(page, "ViewOnlyBox"), "Show Only Finishes");
+
+            List<string> Shown() => [.. Grid(page).ItemsSource!.Cast<TimeResult>().Select(r => $"{r.Bib} {r.Occurrence}")];
+            await WaitUntil(() => Shown().SequenceEqual(expected), because: $"the place sort to apply, not {string.Join(", ", Shown())}");
+        }
+
         [AvaloniaFact]
         public async Task Sort_by_distance_groups_each_distance()
         {

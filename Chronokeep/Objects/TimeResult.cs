@@ -216,6 +216,7 @@ namespace Chronokeep.Objects
         public int Place { get; set; }
         public string PlaceStr => theEvent is { DisplayPlacements: true } ? Place < 1 ? "" : Place.ToString() : "";
         public string PrettyPlaceStr =>
+            theEvent is { DisplayPlacements: false } ? "" :
             Type == Constants.Timing.DISTANCE_TYPE_EARLY && Place > 0 ? $"{Place}e" :
             Type == Constants.Timing.DISTANCE_TYPE_UNOFFICIAL && Place > 0 ? $"{Place}u" :
             Type == Constants.Timing.DISTANCE_TYPE_DROP && Place > 0 ? $"{Place}d" :
@@ -432,20 +433,7 @@ namespace Chronokeep.Objects
                 {
                     if (Constants.Timing.SEGMENT_START != SegmentId)
                     {
-                        // A point inside a lap is the laps before it plus how far into the lap it is.
-                        if (LinkedDistanceName.Length > 0
-                            && segments.TryGetValue(SegmentId, out Segment? oSeg)
-                            && oSeg is { CumulativeDistance: > 0, IsSubSegment: false })
-                        {
-                            double into = lapDistance != null && lapDistance.DistanceUnit == oSeg.DistanceUnit && oSeg.CumulativeDistance < lapDistance.DistanceValue
-                                ? (Lap - 1) * lapDistance.DistanceValue + oSeg.CumulativeDistance
-                                : oSeg.CumulativeDistance * Lap;
-                            name = $"{into:0.##} {Distances.DistanceString(oSeg.DistanceUnit)} - {name}{Lap}";
-                        }
-                        else
-                        {
-                            name = $"{name.Trim()} {Lap}";
-                        }
+                        name = $"{name.Trim()} {Lap}";
                     }
 
                     break;
@@ -643,6 +631,34 @@ namespace Chronokeep.Objects
             return one.ChipSeconds == two.ChipSeconds ? one.ChipMilliseconds.CompareTo(two.ChipMilliseconds) : one.ChipSeconds.CompareTo(two.ChipSeconds);
         }
 
+        /// <summary>
+        /// Puts finish results in the order of their places. People without a place go after everyone with one, then DNFs, then DNSs.
+        /// It's only for one result for each person, since only their last lap has a place.
+        /// </summary>
+        public static int CompareFinishesByPlace(TimeResult one, TimeResult two)
+        {
+            int output = string.Compare(one.DistanceName, two.DistanceName, StringComparison.Ordinal);
+            if (output == 0)
+            {
+                output = PlaceGroup(one).CompareTo(PlaceGroup(two));
+            }
+            if (output == 0 && one.Place > 0)
+            {
+                output = one.Place.CompareTo(two.Place);
+            }
+            if (output == 0)
+            {
+                output = two.Occurrence.CompareTo(one.Occurrence);
+            }
+            return output == 0 ? one.SystemTime.CompareTo(two.SystemTime) : output;
+        }
+
+        // Where a finish is listed: with a place, without one, DNF, then DNS.
+        private static int PlaceGroup(TimeResult result) => result.IsDns() ? 3 : result.IsDnf() ? 2 : result.Place > 0 ? 0 : 1;
+
+        /// <summary>
+        /// Puts every lap and split in order, with the people who have gone the farthest first.
+        /// </summary>
         public static int CompareByDistancePlace(TimeResult one, TimeResult two)
         {
             if (!one.DistanceName.Equals(two.DistanceName)) return string.Compare(one.DistanceName, two.DistanceName, StringComparison.Ordinal);

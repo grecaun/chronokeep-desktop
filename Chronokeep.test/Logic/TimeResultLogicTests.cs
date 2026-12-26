@@ -251,6 +251,22 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
+        public void CompareFinishesByPlace_PutsPlacesFirstThenUnrankedDnfAndDns()
+        {
+            var dns = Make(status: TimingConstants.TIMERESULT_STATUS_DNS, bib: "dns");
+            var dnf = Make(status: TimingConstants.TIMERESULT_STATUS_DNF, bib: "dnf");
+            var unranked = Make(bib: "unranked"); unranked.Place = TimingConstants.TIMERESULT_DUMMYPLACE;
+            var unrankedLaps = Make(occurrence: 2, bib: "unranked laps"); unrankedLaps.Place = TimingConstants.TIMERESULT_DUMMYPLACE;
+            var second = Make(occurrence: 5, bib: "second"); second.Place = 2;
+            var first = Make(bib: "first"); first.Place = 1;
+            var list = new List<TimeResult> { dns, dnf, unranked, unrankedLaps, second, first };
+
+            list.Sort(TimeResult.CompareFinishesByPlace);
+
+            Assert.Equal(["first", "second", "unranked laps", "unranked", "dnf", "dns"], list.Select(r => r.Bib));
+        }
+
+        [Fact]
         public void CompareByBib_UsesNumericOrderWhenPossible()
         {
             var list = new List<TimeResult> { Make(bib: "10"), Make(bib: "9"), Make(bib: "A1") };

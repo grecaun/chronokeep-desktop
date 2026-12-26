@@ -160,7 +160,7 @@ namespace Chronokeep.Timing.Announcer
             DateTime timeRightNow = RaceClock.Now;
             DateTime delayed = timeRightNow.AddSeconds(-1 * Constants.Timing.ANNOUNCER_MAX_DELAY);
             DateTime window = timeRightNow.AddSeconds(-1 * Globals.AnnouncerWindow);
-            // A remote reader can give us the whole day, so reads too old to be listed aren't announced.
+            // A remote reader can give us the whole race, so reads too old to be listed aren't announced.
             DateTime oldest = delayed < window ? delayed : window;
             foreach (ChipRead read in announcerReads.OrderBy(x => x.Seconds).ThenBy(x => x.Milliseconds))
             {

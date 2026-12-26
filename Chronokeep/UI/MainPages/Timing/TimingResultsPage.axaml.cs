@@ -192,7 +192,9 @@ public partial class TimingResultsPage : UserControl, ISubPage
                 newResults.Sort(TimeResult.CompareByGender);
                 break;
             case SortType.PLACE:
-                newResults.Sort(TimeResult.CompareByDistancePlace);
+                // Every loop of a backyard ultra is listed, and only someone's last one has a place.
+                bool onePerPerson = PeopleType.FINISHES == peopleType && Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent!.EventType;
+                newResults.Sort(onePerPerson ? TimeResult.CompareFinishesByPlace : TimeResult.CompareByDistancePlace);
                 break;
             case SortType.SYSTIME:
             default:

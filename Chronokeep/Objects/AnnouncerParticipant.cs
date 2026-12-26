@@ -77,7 +77,7 @@ namespace Chronokeep.Objects
             List<AnnouncerParticipant> output = [];
             foreach (IGrouping<string, AnnouncerParticipant> sightings in announced
                 .Concat(results
-                    .Where(r => !TimeResult.IsNotFinish(r) && !r.IsDnf() && r.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)
+                    .Where(r => !TimeResult.IsNotFinish(r) && !r.IsDnf() && !r.IsDns() && r.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)
                     .Select(r => new AnnouncerParticipant(r.Bib, null, Constants.Timing.RfidDateToEpoch(r.SystemTime)) { finish = r }))
                 .GroupBy(x => x.Bib))
             {

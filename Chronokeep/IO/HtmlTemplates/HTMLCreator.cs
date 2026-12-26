@@ -44,7 +44,7 @@ namespace Chronokeep.IO.HtmlTemplates
             bool linkPart = false)
         {
             this.theEvent = theEvent;
-            resultList.Sort(TimeResult.CompareByDistancePlace);
+            resultList.Sort(TimeResult.CompareFinishesByPlace);
             foreach (TimeResult result in resultList)
             {
                 if (!distanceResults.TryGetValue(result.DistanceName, out List<TimeResult>? distResList))

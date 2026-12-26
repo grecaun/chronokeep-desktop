@@ -129,7 +129,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             }
             foreach (List<TimeResult> distResults in distanceResults.Values)
             {
-                distResults.Sort(TimeResult.CompareByDistancePlace);
+                distResults.Sort(TimeResult.CompareFinishesByPlace);
             }
             return (distanceResults, dnfResultDictionary);
         }
@@ -189,7 +189,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             {
                 foreach (List<TimeResult> genderResultList in genderResults.Values)
                 {
-                    genderResultList.Sort(TimeResult.CompareByDistancePlace);
+                    genderResultList.Sort(TimeResult.CompareFinishesByPlace);
                 }
             }
             return (distanceResults, dnfResultsDictionary);
@@ -249,7 +249,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             {
                 foreach (List<TimeResult> groupResultList in groupResults.Values)
                 {
-                    groupResultList.Sort(TimeResult.CompareByDistancePlace);
+                    groupResultList.Sort(TimeResult.CompareFinishesByPlace);
                 }
             }
             return (distanceResults, dnfResultsDictionary);
@@ -282,7 +282,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             // Nobody without a place can win anything.
             results.RemoveAll(x => x.GenderPlace < 1);
             results = LastResults(results, theEvent);
-            results.Sort(TimeResult.CompareByDistancePlace);
+            results.Sort(TimeResult.CompareFinishesByPlace);
             // This dictionary stores the list of results with the key being the distance and the header for the grouping (Overall, Age Group, Custom)
             Dictionary<string, Dictionary<string, List<TimeResult>>> resultsDictionary = [];
             // This dictionary keeps track of the number of individuals in an age group so we can choose to not print age group awards
