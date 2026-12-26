@@ -76,24 +76,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <Setter Property="PlaceholderText" Value="m/d/yyyy"/>
         <Setter Property="Padding" Value="10,0, 0,0"/>
     </Style>
-    <Style Selector="Button:disabled">
-        <Setter Property="Opacity" Value="0.2"/>
-    </Style>
-    <Style Selector="TextBox:disabled">
-        <Setter Property="Opacity" Value="0.2"/>
-    </Style>
-    <Style Selector="ComboBox:disabled">
-        <Setter Property="Opacity" Value="0.2"/>
-    </Style>
-    <Style Selector="ToggleSwitch:disabled">
-        <Setter Property="Opacity" Value="0.2"/>
-    </Style>
-    <Style Selector="CalendarDatePicker:disabled">
-        <Setter Property="Opacity" Value="0.2"/>
-    </Style>
-    <Style Selector="CalendarDatePicker:disabled TextBox">
-        <Setter Property="Opacity" Value="1"/>
-    </Style>
     <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
         <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         <Setter Property="Background" Value="{DynamicResource PrimaryBackground}"/>

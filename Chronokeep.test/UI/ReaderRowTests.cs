@@ -44,6 +44,17 @@ namespace Chronokeep.Test.UI
             Assert.Equal("7", SelectedTag(Find<ComboBox>(part, "ReaderLocation")));
         }
 
+        [AvaloniaTheory]
+        [InlineData(SYSTEM_STATUS.CONNECTED)]
+        [InlineData(SYSTEM_STATUS.WORKING)]
+        [InlineData(SYSTEM_STATUS.DISCONNECTED)]
+        public void Buttons_that_cant_be_used_arent_faded(SYSTEM_STATUS status)
+        {
+            ReaderPart part = Row(Ultra(status).System);
+
+            Assert.All(new[] { "ClockButton", "RewindButton", "SettingsButton", "ReaderButton", "ConnectButton", "RemoveButton" }, x => Assert.Equal(1, Find<Button>(part, x).Opacity));
+        }
+
         [AvaloniaFact]
         public void Unknown_location_falls_back_to_the_first()
         {

@@ -176,39 +176,28 @@ public partial class ReaderPart : UserControl
         ReaderPort.IsEnabled = false;
         ReaderLocation.IsEnabled = false;
         RemoveButton.IsEnabled = false;
-        RemoveButton.Opacity = 0.2;
         if (Reader.Type.Equals(Readers.SYSTEM_IPICO_LITE, StringComparison.OrdinalIgnoreCase))
         {
             RewindButton.IsEnabled = false;
             ClockButton.IsEnabled = false;
             SettingsButton.IsEnabled = false;
-            RewindButton.Opacity = 0.2;
-            ClockButton.Opacity = 0.2;
-            SettingsButton.Opacity = 0.2;
         }
         else
         {
             RewindButton.IsEnabled = true;
             ClockButton.IsEnabled = true;
-            RewindButton.Opacity = 1.0;
-            ClockButton.Opacity = 1.0;
             if (Reader.SystemInterface!.SettingsEditable())
             {
                 SettingsButton.IsEnabled = true;
                 ReaderButton.IsEnabled = true;
-                SettingsButton.Opacity = 1.0;
-                ReaderButton.Opacity = 1.0;
             }
             else
             {
                 SettingsButton.IsEnabled = false;
                 ReaderButton.IsEnabled = false;
-                SettingsButton.Opacity = 0.2;
-                ReaderButton.Opacity = 0.2;
             }
         }
         ConnectButton.IsEnabled = true;
-        ConnectButton.Opacity = 1.0;
         Application.Current!.Resources.TryGetResource("stop_16_regular", null, out object? icon);
         ConnectButton.Content = new PathIcon()
         {
@@ -226,17 +215,11 @@ public partial class ReaderPart : UserControl
         // Set Remove and Connect buttons to enabled
         RemoveButton.IsEnabled = true;
         ConnectButton.IsEnabled = true;
-        RemoveButton.Opacity = 1.0;
-        ConnectButton.Opacity = 1.0;
         // Set Clock and Rewind Buttons to disabled
         ClockButton.IsEnabled = false;
         RewindButton.IsEnabled = false;
         SettingsButton.IsEnabled = false;
         ReaderButton.IsEnabled = false;
-        ClockButton.Opacity = 0.2;
-        RewindButton.Opacity = 0.2;
-        SettingsButton.Opacity = 0.2;
-        ReaderButton.Opacity = 0.2;
         Application.Current!.Resources.TryGetResource("play_16_regular", null, out object? icon);
         ConnectButton.Content = new PathIcon()
         {
@@ -257,12 +240,6 @@ public partial class ReaderPart : UserControl
         RemoveButton.IsEnabled = false;
         SettingsButton.IsEnabled = false;
         ReaderButton.IsEnabled = false;
-        ClockButton.Opacity = 0.2;
-        RewindButton.Opacity = 0.2;
-        ConnectButton.Opacity = 0.2;
-        RemoveButton.Opacity = 0.2;
-        SettingsButton.Opacity = 0.2;
-        ReaderButton.Opacity = 0.2;
         ConnectButton.Tag = "working";
     }
 

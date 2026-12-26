@@ -794,15 +794,6 @@ namespace Chronokeep.UI
                 AgeGroupsButton.IsEnabled = false;
                 TimingButton.IsEnabled = false;
                 AnnouncerButton.IsEnabled = false;
-
-                ParticipantsButton.Opacity = 0.2;
-                ChipsButton.Opacity = 0.2;
-                DistancesButton.Opacity = 0.2;
-                LocationsButton.Opacity = 0.2;
-                SegmentsButton.Opacity = 0.2;
-                AgeGroupsButton.Opacity = 0.2;
-                TimingButton.Opacity = 0.2;
-                AnnouncerButton.Opacity = 0.2;
             }
             else
             {
@@ -814,15 +805,6 @@ namespace Chronokeep.UI
                 AgeGroupsButton.IsEnabled = true;
                 TimingButton.IsEnabled = true;
                 AnnouncerButton.IsEnabled = true;
-
-                ParticipantsButton.Opacity = 1.0;
-                ChipsButton.Opacity = 1.0;
-                DistancesButton.Opacity = 1.0;
-                LocationsButton.Opacity = 1.0;
-                SegmentsButton.Opacity = 1.0;
-                AgeGroupsButton.Opacity = 1.0;
-                TimingButton.Opacity = 1.0;
-                AnnouncerButton.Opacity = 1.0;
 
                 // Pull alarms from the database.
                 Alarm.AddAlarms(database.GetAlarms(theEvent.Identifier));

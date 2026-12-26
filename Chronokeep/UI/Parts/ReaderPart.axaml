@@ -59,7 +59,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			Name="ClockButton"
 			Click="Clock_Click"
 			Margin="2"
-			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
@@ -69,7 +68,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 			Name="RewindButton"
 			Click="Rewind_Click"
 			Margin="2"
-			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
@@ -79,7 +77,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		    Name="SettingsButton"
 			Click="Settings_Click"
 			Margin="2"
-			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">
@@ -89,7 +86,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 		    Name="ReaderButton"
 			Click="Readers_Click"
 			Margin="2"
-			Opacity="0.2"
 			IsEnabled="False"
 			HorizontalAlignment="Stretch"
 			VerticalContentAlignment="Center">

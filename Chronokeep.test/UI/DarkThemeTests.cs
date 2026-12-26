@@ -76,5 +76,33 @@ namespace Chronokeep.Test.UI
                 app.RequestedThemeVariant = was;
             }
         }
+
+        [AvaloniaFact]
+        public void Disabled_controls_can_be_read_in_both_themes()
+        {
+            Application app = Application.Current!;
+            ThemeVariant? was = app.RequestedThemeVariant;
+            try
+            {
+                foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+                {
+                    app.RequestedThemeVariant = theme;
+                    Control[] controls = [new Button { Content = "Edit" }, new TextBox { Text = "Name" }, new ComboBox(), new ToggleSwitch(), new CalendarDatePicker()];
+                    StackPanel panel = new() { IsEnabled = false };
+                    panel.Children.AddRange(controls);
+                    Host(panel);
+
+                    // The theme greys them out by itself, so fading them as well makes them too faint.
+                    Assert.All(controls.SelectMany(x => x.GetVisualDescendants().OfType<TextBox>().Append(x)), x => Assert.Equal(1, x.Opacity));
+                    Assert.True(app.TryGetResource("ForegroundBrush", theme, out object? normal));
+                    ContentPresenter face = controls[0].GetVisualDescendants().OfType<ContentPresenter>().First();
+                    Assert.NotEqual(ColorOf((IBrush)normal!), ColorOf(face.Foreground));
+                }
+            }
+            finally
+            {
+                app.RequestedThemeVariant = was;
+            }
+        }
     }
 }
