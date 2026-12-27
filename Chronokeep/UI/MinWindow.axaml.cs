@@ -420,6 +420,8 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
 
     public void UpdateParticipantsFromRegistration() { }
 
+    public void ShowRegistrationWarning(string message) { }
+
     public bool InDidNotStartMode() { return false; }
 
     public bool StartDidNotStartMode() { return false; }

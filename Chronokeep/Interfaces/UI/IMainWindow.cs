@@ -44,6 +44,8 @@ namespace Chronokeep.Interfaces.UI
         void UpdateTiming();
         void UpdateRegistrationDistances();
         void UpdateParticipantsFromRegistration();
+        /// <summary>Tells the user about something a registration app sent. Can be called from any thread, which won't wait.</summary>
+        void ShowRegistrationWarning(string message);
         bool BackgroundProcessesRunning();
         void StopBackgroundProcesses();
 

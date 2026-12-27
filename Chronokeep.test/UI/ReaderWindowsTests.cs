@@ -5,10 +5,13 @@ using Chronokeep.Objects;
 using Chronokeep.Objects.RFID;
 using Chronokeep.Test.Timing;
 using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.Timing;
 using Chronokeep.Timing.Readers;
 using Chronokeep.UI.Timing.ReaderSettings;
 using Chronokeep.UI.Timing.Windows;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -547,6 +550,45 @@ namespace Chronokeep.Test.UI
             Pump();
 
             Assert.False(window.IsVisible);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task A_reader_that_goes_away_closes_its_settings_window(bool cleanly)
+        {
+            using TcpListener reader = new(IPAddress.Loopback, 0);
+            reader.Start();
+            TimingController controller = new(MainWindow, Db);
+            TimingSystem system = new(0, "127.0.0.1", ((IPEndPoint)reader.LocalEndpoint).Port, TimingConstants.LOCATION_FINISH, Readers.SYSTEM_RFID);
+            await Task.Run(() => controller.ConnectTimingSystem(system));
+            using Socket connection = await reader.AcceptSocketAsync();
+            system.SystemInterface!.OpenSettings();
+            Pump();
+            RfidSettings window = AddedWindow<RfidSettings>();
+            Assert.True(window.IsVisible);
+            controller.Start();
+            try
+            {
+                if (cleanly)
+                {
+                    // Ends the connection. Closing it could reset it instead, since there's something unread.
+                    connection.Shutdown(SocketShutdown.Send);
+                }
+                else
+                {
+                    connection.LingerState = new LingerOption(true, 0);
+                    connection.Close();
+                }
+
+                await WaitUntil(() => !TimingController.IsRunning(), because: "the reader to be dropped");
+                await Settle();
+                Assert.False(window.IsVisible);
+            }
+            finally
+            {
+                controller.Shutdown();
+            }
         }
     }
 

@@ -119,22 +119,25 @@ public partial class RewindWindow : ChronokeepWindow
                     // Stay open and busy until the reader has finished replaying, then close.
                     BusyIndicator.IsVisible = true;
                     Rewind.IsEnabled = false;
+                    string problem;
                     try
                     {
-                        await Task.Run(() =>
+                        problem = await Task.Run(() =>
                         {
                             system.SystemInterface!.Rewind(from, to, reader);
-                            ((IpicoInterface)system.SystemInterface).GetRewind();
+                            return ((IpicoInterface)system.SystemInterface).GetRewind();
                         });
                     }
                     catch (Exception ex)
                     {
                         Log.E("UI.Timing.Windows.RewindWindow", $"Error rewinding the reader. {ex.Message}");
+                        problem = "Unable to send the rewind to the reader. Nothing was rewound.";
                     }
-                    finally
+                    BusyIndicator.IsVisible = false;
+                    Close();
+                    if (problem.Length > 0)
                     {
-                        BusyIndicator.IsVisible = false;
-                        Close();
+                        DialogBox.AsyncShow(problem);
                     }
                 });
             return;

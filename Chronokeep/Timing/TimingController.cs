@@ -42,6 +42,9 @@ namespace Chronokeep.Timing
         private static bool running;
         private static bool newReads;
 
+        /// <summary>How long to wait before each try at opening a lost connection again.</summary>
+        internal static TimeSpan ReopenEvery { get; set; } = TimeSpan.FromSeconds(5);
+
         public static bool IsRunning()
         {
             bool output = false;
@@ -227,6 +230,74 @@ namespace Chronokeep.Timing
             }
         }
 
+        /// <summary>
+        /// Handles a connection that was lost. One that a reader can do without is opened again, and losing any other means the
+        /// reader's disconnected, so the rest of its connections are closed too.
+        /// </summary>
+        private void LostConnection(Socket sock)
+        {
+            TimingSystem? system = RemoveSocket(sock);
+            if (system == null)
+            {
+                Log.D("Timing.TimingController", "Successful disconnect.");
+                return;
+            }
+            sock.Close();
+            if (system.SystemInterface!.CanReopen(sock) && StillConnected(system))
+            {
+                Log.D("Timing.TimingController", $"Lost a connection to {system.IpAddress} that isn't used for reads.");
+                new Thread(() => Reopen(system, sock)) { IsBackground = true }.Start();
+                return;
+            }
+            ForgetSockets(system);
+            try
+            {
+                system.SystemInterface.CloseSettings();
+            }
+            catch (Exception e)
+            {
+                Log.E("Timing.TimingController", $"Error attempting to close settings. {e.Message}");
+            }
+            mainWindow.TimingSystemDisconnected(system);
+        }
+
+        /// <summary>Whether a timing system has any connections left.</summary>
+        private bool StillConnected(TimingSystem system)
+        {
+            lock (TimingLock)
+            {
+                return timingSystemDict.ContainsValue(system);
+            }
+        }
+
+        /// <summary>Tries to open a lost connection again until it works or the timing system is disconnected.</summary>
+        private void Reopen(TimingSystem system, Socket lost)
+        {
+            ITimingSystemInterface reader = system.SystemInterface!;
+            while (true)
+            {
+                // A reader that closes it right away isn't asked again and again.
+                Thread.Sleep(ReopenEvery);
+                if (!StillConnected(system) || !ReferenceEquals(reader, system.SystemInterface)) return;
+                Socket? opened = reader.Reopen();
+                if (opened == null) continue;
+                lock (TimingLock)
+                {
+                    // It could have been disconnected, or connected again, while this was opened.
+                    if (timingSystemDict.ContainsValue(system) && ReferenceEquals(reader, system.SystemInterface))
+                    {
+                        timingSystemDict[opened] = system;
+                        timingSystemSockets.Add(opened);
+                        system.ReplaceSocket(lost, opened);
+                        Log.D("Timing.TimingController", $"Opened the lost connection to {system.IpAddress} again.");
+                        return;
+                    }
+                }
+                opened.Close();
+                return;
+            }
+        }
+
         /// <summary>Runs the read loop on the calling thread, unless it's already running.</summary>
         public void Run()
         {
@@ -290,10 +361,7 @@ namespace Chronokeep.Timing
                         if (numReceived == 0)
                         {
                             Log.D("Timing.TimingController", "No longer connected to Timing System");
-                            if (RemoveSocket(sock) != null)
-                            {
-                                mainWindow.TimingSystemDisconnected(system);
-                            }
+                            LostConnection(sock);
                         }
                         else
                         {
@@ -376,23 +444,7 @@ namespace Chronokeep.Timing
                     catch (Exception e)
                     {
                         Log.E("Timing.TimingController", $"Error reading from the timing system. {e.Message}");
-                        if (RemoveSocket(sock) != null)
-                        {
-                            Log.D("Timing.TimingController", "Socket errored on us.");
-                            try
-                            {
-                                system.SystemInterface!.CloseSettings();
-                            }
-                            catch (Exception ex)
-                            {
-                                Log.E("Timing.TimingController", $"Error attempting to close settings. {ex.Message}");
-                            }
-                            mainWindow.TimingSystemDisconnected(system);
-                        }
-                        else
-                        {
-                            Log.D("Timing.TimingController", "Successful disconnect.");
-                        }
+                        LostConnection(sock);
                     }
                 }
                 Log.D("Timing.TimingController", "Loop end.");

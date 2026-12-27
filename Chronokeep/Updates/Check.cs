@@ -38,36 +38,50 @@ namespace Chronokeep.Updates
         public int Major;
         public int Minor;
         public int Patch;
+        /// <summary>"beta" or "rc" for a version given out before it's released, or "" for one that's released.</summary>
+        public string Stage = "";
+        /// <summary>Which beta or release candidate it is.</summary>
+        public int StageNumber;
 
-        public bool Equal(Version other)
+        public bool IsPreRelease => Stage.Length > 0;
+
+        // A release is after its release candidates, which are after its betas.
+        private int StageOrder => Stage switch
         {
-            return Major == other.Major && Minor == other.Minor && Patch == other.Patch;
+            "beta" => 0,
+            "rc" => 1,
+            _ => 2,
+        };
+
+        private int CompareTo(Version other)
+        {
+            return (Major, Minor, Patch, StageOrder, StageNumber).CompareTo((other.Major, other.Minor, other.Patch, other.StageOrder, other.StageNumber));
         }
 
-        public bool Newer(Version other)
-        {
-            return (Major > other.Major)
-                   || (Major == other.Major && Minor > other.Minor)
-                   || (Major == other.Major && Minor == other.Minor && Patch > other.Patch);
-        }
+        public bool Equal(Version other) => CompareTo(other) == 0;
+
+        public bool Newer(Version other) => CompareTo(other) > 0;
 
         public void Set(Version other)
         {
             Major = other.Major;
             Minor = other.Minor;
             Patch = other.Patch;
+            Stage = other.Stage;
+            StageNumber = other.StageNumber;
         }
 
         public override string ToString()
         {
-            return $"v{Major}.{Minor}.{Patch}";
+            return $"v{Major}.{Minor}.{Patch}{(IsPreRelease ? $"-{Stage}.{StageNumber}" : "")}";
         }
 
-        private static readonly Regex VersionPattern = new(@"^\s*[vV]?(\d+)\.(\d+)\.(\d+)");
+        private static readonly Regex VersionPattern = new(@"^\s*[vV]?(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)[.-]?(\d{1,6})?(?![a-z0-9]))?", RegexOptions.IgnoreCase);
 
         /// <summary>
-        /// Reads "major.minor.patch" from the start of a tag, release name, or git describe output,
-        /// with an optional leading "v" and anything after it ignored ("v2.0.0-beta", "v1.9.10-5-gabc123").
+        /// Reads "major.minor.patch" from the start of a tag, release name, or git describe output, with an optional leading "v"
+        /// and an optional beta or release candidate number ("v2.0.0-beta.1", "v2.0.0-rc.2", "v2.0.0-RC2").
+        /// Anything after that is ignored ("v1.9.10-5-gabc123").
         /// </summary>
         public static bool TryParse(string? text, out Version version)
         {
@@ -83,6 +97,8 @@ namespace Chronokeep.Updates
             version.Major = major;
             version.Minor = minor;
             version.Patch = patch;
+            version.Stage = match.Groups[4].Value.ToLowerInvariant();
+            version.StageNumber = match.Groups[5].Success ? int.Parse(match.Groups[5].Value) : 0;
             return true;
         }
     }
@@ -164,7 +180,7 @@ namespace Chronokeep.Updates
         }
 
         /// <summary>
-        /// Picks the newest published release. Drafts and prereleases are skipped, the version comes
+        /// Picks the newest published release. Drafts, betas and release candidates are skipped, the version comes
         /// from the tag (falling back to the release name), and releases without a readable version are ignored.
         /// </summary>
         internal static (GithubRelease? Release, Version Version) FindLatest(IEnumerable<GithubRelease> releases)
@@ -176,7 +192,7 @@ namespace Chronokeep.Updates
                 if (release.Draft || release.PreRelease) continue;
                 if (!Version.TryParse(release.TagName, out Version releaseVersion)
                     && !Version.TryParse(release.Name, out releaseVersion)) continue;
-                if (!releaseVersion.Newer(latestVersion)) continue;
+                if (releaseVersion.IsPreRelease || !releaseVersion.Newer(latestVersion)) continue;
                 latestRelease = release;
                 latestVersion.Set(releaseVersion);
             }

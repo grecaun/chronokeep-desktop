@@ -36,6 +36,9 @@ namespace Chronokeep.UI.ChipAssignment;
 
 public partial class BibChipAssociationWindow : ChronokeepWindow
 {
+    // The most rows that weren't imported to list.
+    private const int INVALID_SHOWN = 10;
+
     private readonly IDataImporter importer;
     private readonly IWindowCallback window;
     private readonly IdbInterface database;
@@ -140,6 +143,7 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                 importer.FetchData();
                 bool extraAssoc = Headers.IsChecked == false;
                 List<BibChipAssociation> conflicts = [];
+                List<BibChipAssociation> invalid = [];
                 await Task.Run(() =>
                 {
                     Dictionary<string, string> currentAssociations = database.GetBibChips(eventId).ToDictionary(x => x.Chip, x => x.Bib);
@@ -171,6 +175,13 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                     }
                     // Rows missing a bib or a chip can't link anything.
                     items.RemoveAll(assoc => string.IsNullOrWhiteSpace(assoc.Bib) || string.IsNullOrWhiteSpace(assoc.Chip));
+                    // Spaces around them aren't part of the bib or chip.
+                    foreach (BibChipAssociation assoc in items)
+                    {
+                        assoc.TrimFields();
+                    }
+                    invalid.AddRange(items.Where(assoc => Constants.Settings.AlphaNum().IsMatch(assoc.Bib)));
+                    items.RemoveAll(invalid.Contains);
                     // Chips already linked to a different bib need confirmation before they're replaced.
                     foreach (BibChipAssociation assoc in items)
                     {
@@ -179,11 +190,17 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                             conflicts.Add(assoc);
                         }
                     }
-                    items.RemoveAll(conflicts.Contains);
+                    // Associations are equal when their bibs are, and a bib's other chips are still added.
+                    HashSet<BibChipAssociation> held = new(conflicts, ReferenceEqualityComparer.Instance);
+                    items.RemoveAll(held.Contains);
                     database.AddBibChipAssociation(eventId, items);
                 });
                 Log.D("UI.BibChipAssociationWindow", "All done with bib chip associations.");
                 ImportComplete = true;
+                if (invalid.Count > 0 && conflicts.Count < 1)
+                {
+                    DialogBox.AsyncShow(InvalidMessage(invalid));
+                }
                 if (conflicts.Count > 0)
                 {
                     // The dialog doesn't wait, so the replacement happens from its Yes button.
@@ -191,6 +208,11 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                     foreach (BibChipAssociation assoc in conflicts)
                     {
                         error.Append($"\nChip {assoc.Chip} - Bib {assoc.Bib}");
+                    }
+                    // One dialog for both, since two opened together get in each other's way.
+                    if (invalid.Count > 0)
+                    {
+                        error.Append($"\n\n{InvalidMessage(invalid)}");
                     }
                     DialogBox.AsyncShow(
                         error.ToString(),
@@ -216,6 +238,21 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
         {
             Log.D("UI.BibChipAssociationWindow", "Error finishing.");
         }
+    }
+
+    /// <summary>Says which rows weren't imported because their bibs have something other than letters and numbers in them.</summary>
+    private static string InvalidMessage(List<BibChipAssociation> invalid)
+    {
+        StringBuilder output = new("Bibs can only have letters and numbers in them, so these weren't imported:");
+        foreach (BibChipAssociation assoc in invalid.Take(INVALID_SHOWN))
+        {
+            output.Append($"\nBib {assoc.Bib} - Chip {assoc.Chip}");
+        }
+        if (invalid.Count > INVALID_SHOWN)
+        {
+            output.Append($"\nand {invalid.Count - INVALID_SHOWN} more");
+        }
+        return output.ToString();
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)

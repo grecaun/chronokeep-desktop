@@ -59,6 +59,7 @@ namespace Chronokeep.Test.UI.Infrastructure
         public void UpdateTiming() => UpdateTimingCalls++;
         public void UpdateRegistrationDistances() { }
         public void UpdateParticipantsFromRegistration() { }
+        public void ShowRegistrationWarning(string message) { }
         /// <summary>Set to make pages think timing or uploads are running in the background.</summary>
         public bool BackgroundRunning { get; set; }
         public bool BackgroundProcessesRunning() => BackgroundRunning;

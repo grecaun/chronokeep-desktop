@@ -365,10 +365,20 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public void AddParticipant_UnknownDistance_IsAnError()
+        public void AddParticipant_UnknownDistance_AddsItAndWarns()
+        {
+            Connect().Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc-123", "9", "Sam", distance: "Marathon ")}}}");
+
+            Assert.True(WaitFor(() => CallCount("ShowRegistrationWarning") == 1));
+            Assert.Equal("Marathon", Assert.Single(Db.GetParticipants(theEvent.Identifier)).Distance);
+            Assert.Contains(Db.GetDistances(theEvent.Identifier), x => x.Name == "Marathon");
+        }
+
+        [Fact]
+        public void AddParticipant_WithoutADistance_IsAnError()
         {
             App app = Connect();
-            app.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc-123", "9", "Sam", distance: "Marathon")}}}");
+            app.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc-123", "9", "Sam", distance: " ")}}}");
             Assert.Equal("DISTANCE_NOT_FOUND", app.Read("registration_error").GetProperty("error").GetString());
             Assert.Empty(Db.GetParticipants(theEvent.Identifier));
         }
@@ -387,12 +397,69 @@ namespace Chronokeep.Test.Network
             Assert.Equal("10K", updated.Distance);
         }
 
+        [Theory]
+        [InlineData("participant_update", "70")]
+        [InlineData("participant_add_update", "70")]
+        [InlineData("participant_update", "")]
+        [InlineData("participant_add_update", "")]
+        public void Someone_with_an_id_that_isnt_from_here_is_added_once(string command, string bib)
+        {
+            AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            string person = Part("website-999", bib, "Nobody", checkedIn: true);
+            string message = command == "participant_update"
+                ? $"{{\"command\":\"{command}\",\"participant\":{person}}}"
+                : $"{{\"command\":\"{command}\",\"participants\":[{person}]}}";
+            App app = Connect();
+
+            app.Send(message);
+            app.Read("registration_participants");
+            app.Send(message);
+            app.Read("registration_participants");
+
+            Assert.Equal(2, Db.GetParticipants(theEvent.Identifier).Count);
+            Participant saved = Db.GetParticipants(theEvent.Identifier).Single(x => x.FirstName == "Nobody");
+            Assert.Equal((bib, "5K", true), (saved.Bib, saved.Distance, saved.IsCheckedIn));
+        }
+
         [Fact]
-        public void UpdateParticipant_Unknown_IsAnError()
+        public void Someone_else_with_the_same_id_is_added()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":["
+                + Part(p.EventSpecific.Identifier.ToString(), "8", "Max", "Other", gender: "M") + "]}");
+
+            app.Read("registration_participants");
+            Assert.Equal([("7", "Jane"), ("8", "Max")], Db.GetParticipants(theEvent.Identifier).Select(x => (x.Bib, x.FirstName)).Order());
+        }
+
+        [Fact]
+        public void Someone_sent_twice_in_one_upload_is_added_once()
         {
             App app = Connect();
-            app.Send($"{{\"command\":\"participant_update\",\"participant\":{Part("999", "70", "Nobody")}}}");
-            Assert.Equal("PARTICIPANT_NOT_FOUND", app.Read("registration_error").GetProperty("error").GetString());
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":["
+                + Part("", "8", "Max") + "," + Part("website-1", "8", "Max", checkedIn: true) + "]}");
+
+            app.Read("registration_participants");
+            Assert.True(Assert.Single(Db.GetParticipants(theEvent.Identifier)).IsCheckedIn);
+        }
+
+        [Theory]
+        [InlineData("7", "10K")]     // moved to another distance here
+        [InlineData("7", "Five K")]  // the distance was renamed here
+        [InlineData("8", "Five K")]
+        public void Someone_already_here_isnt_added_again_when_their_id_isnt_from_here(string bib, string distance)
+        {
+            AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            App app = Connect();
+
+            app.Send($$"""{"command":"participant_add_update","participants":[{{Person("website-1", bib, "Jane").Replace("5K", distance)}}]}""");
+
+            app.Read("registration_participants");
+            Assert.Equal(bib, Assert.Single(Db.GetParticipants(theEvent.Identifier)).Bib);
+            Assert.Equal(2, Db.GetDistances(theEvent.Identifier).Count);
         }
 
         [Fact]
@@ -404,12 +471,96 @@ namespace Chronokeep.Test.Network
             app.Send("{\"command\":\"participant_add_update\",\"participants\":[" +
                 Part(p.EventSpecific.Identifier.ToString(), "77", "Jane") + "," +
                 Part("", "8", "Max", gender: "M") + "," +
-                Part("", "9", "Lost", distance: "Marathon") + "]}");
+                Part("", "9", "Lost", distance: "") + "]}");
 
             Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Count == 2));
             List<Participant> saved = Db.GetParticipants(theEvent.Identifier);
             Assert.Equal("77", saved.Single(x => "Jane" == x.FirstName).Bib);
             Assert.Equal("8", saved.Single(x => "Max" == x.FirstName).Bib);
+        }
+
+        [Fact]
+        public void AddUpdateParticipants_UnknownDistance_IsAddedOnce()
+        {
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":[" +
+                Part("", "8", "Max", gender: "M", distance: "5k") + "," +
+                Part("", "9", "Lost", distance: "Marathon") + "," +
+                Part("", "10", "Found", distance: "marathon ") + "," +
+                Part("", "11", "Blank", distance: "") + "]}");
+
+            JsonElement sent = app.Read("registration_participants");
+            Assert.Contains("Marathon", sent.GetProperty("distances").EnumerateArray().Select(x => x.GetString()));
+            Assert.Equal(["5K", "Marathon", "Marathon"], Db.GetParticipants(theEvent.Identifier).OrderBy(x => int.Parse(x.Bib)).Select(x => x.Distance));
+            Assert.Equal(3, Db.GetDistances(theEvent.Identifier).Count);
+            Assert.True(WaitFor(() => CallCount("ShowRegistrationWarning") == 1));
+        }
+
+        [Fact]
+        public void AddUpdateParticipants_SomeoneSentWithADistancesOldName_StaysInIt()
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner");
+            App app = Connect();
+
+            app.Send("{\"command\":\"participant_add_update\",\"participants\":[" + Part(p.EventSpecific.Identifier.ToString(), "77", "Jane", distance: "Five K") + "]}");
+
+            app.Read("registration_participants");
+            Participant saved = Assert.Single(Db.GetParticipants(theEvent.Identifier));
+            Assert.Equal(("77", "5K"), (saved.Bib, saved.Distance));
+            Assert.Equal(2, Db.GetDistances(theEvent.Identifier).Count);
+            Assert.True(WaitFor(() => CallCount("ShowRegistrationWarning") == 1));
+        }
+
+        [Fact]
+        public void The_warning_says_what_happened()
+        {
+            DistanceWarning warning = new();
+            Assert.Equal("", warning.Message());
+
+            warning.Added.AddRange(["10K", "Marathon"]);
+            warning.Kept = 1;
+            warning.Unknown.Add("5K");
+            warning.Missing = 2;
+
+            Assert.Equal("The registration app sent people in distances this event didn't have, so they were added: 10K, Marathon. Check them on the Distances page.\n\n"
+                + "1 person already in this event was sent with a distance it doesn't have (5K), and kept the distance they're in here.\n\n"
+                + "2 people were sent without a distance and weren't added.", warning.Message());
+        }
+
+        [Theory]
+        [InlineData("71", "5K", "Woman")]
+        [InlineData("7", "10K", "Woman")]
+        [InlineData("7", "5K", "Man")]
+        public void Sending_someone_with_a_change_recalculates_results(string bib, string distance, string gender)
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            Db.AddChipRead(new ChipRead(theEvent.Identifier, Constants.Timing.LOCATION_FINISH, "7", DateTime.Now, Constants.Timing.CHIPREAD_STATUS_NONE));
+            string person = Person(p.EventSpecific.Identifier.ToString(), bib, "Jane").Replace("5K", distance).Replace("Woman", gender);
+            App app = Connect();
+
+            app.Send($$"""{"command":"participant_add_update","participants":[{{person}}]}""");
+
+            app.Read("registration_participants");
+            Assert.Equal(1, CallCount("NetworkClearResults"));
+        }
+
+        [Theory]
+        [InlineData("participant_update")]
+        [InlineData("participant_add_update")]
+        public void Sending_someone_who_hasnt_changed_keeps_the_results(string command)
+        {
+            Participant p = AddParticipant(theEvent.Identifier, fiveK, "7", "Jane", "Runner", "1990/01/02", "Woman");
+            Db.AddChipRead(new ChipRead(theEvent.Identifier, Constants.Timing.LOCATION_FINISH, "7", DateTime.Now, Constants.Timing.CHIPREAD_STATUS_NONE));
+            string person = Person(p.EventSpecific.Identifier.ToString(), "7", "Jane");
+            App app = Connect();
+
+            app.Send(command == "participant_update"
+                ? $$"""{"command":"{{command}}","participant":{{person}}}"""
+                : $$"""{"command":"{{command}}","participants":[{{person}}]}""");
+
+            app.Read("registration_participants");
+            Assert.Equal(0, CallCount("NetworkClearResults"));
         }
 
         [Fact]

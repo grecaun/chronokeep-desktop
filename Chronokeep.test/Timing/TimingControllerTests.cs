@@ -340,6 +340,80 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void Losing_the_connection_for_reads_closes_the_one_for_settings()
+        {
+            (FakeUltra control, FakeUltra stream) = NewIpico();
+            TimingSystem sys = ConnectIpico();
+            StartRun();
+
+            stream.Close();
+
+            Assert.True(StopRun(), "The settings connection was left open.");
+            Assert.Equal(1, CallCount("TimingSystemDisconnected"));
+            Assert.All(sys.Sockets!, x => Assert.False(x.Connected));
+            Assert.Empty(controller.GetConnectedSystems());
+        }
+
+        [Fact]
+        public void Losing_the_connection_for_settings_keeps_reading_and_opens_it_again()
+        {
+            TimeSpan before = TimingController.ReopenEvery;
+            TimingController.ReopenEvery = TimeSpan.FromMilliseconds(200);
+            try
+            {
+                (FakeUltra control, FakeUltra stream) = NewIpico();
+                TimingSystem sys = ConnectIpico();
+                StartRun();
+
+                control.Close();
+                control.StopListening();
+                readers.Remove(control);
+                stream.Send("aa010580001234560000260615080000" + "0aff\n");
+                Assert.True(WaitFor(() => SavedReads().Count == 1), "The read wasn't saved.");
+                Assert.Equal(SYSTEM_STATUS.CONNECTED, sys.Status);
+
+                FakeUltra again = new(Constants.Readers.IPICO_CONTROL_PORT);
+                readers.Add(again);
+                Assert.True(WaitFor(() => sys.Sockets!.All(x => x.Connected)), "The settings connection wasn't opened again.");
+                sys.SystemInterface!.GetTime();
+                Assert.Equal("getdate\n", again.Received());
+                again.Send("date.Mon Jun 15 08:00:00 UTC 2026\n");
+                Assert.True(WaitFor(() => sys.SystemTime.Length > 0), "The reader's answer wasn't read.");
+                Assert.Equal(0, CallCount("TimingSystemDisconnected"));
+            }
+            finally
+            {
+                TimingController.ReopenEvery = before;
+            }
+        }
+
+        [Fact]
+        public void A_settings_connection_isnt_opened_again_after_disconnecting()
+        {
+            TimeSpan before = TimingController.ReopenEvery;
+            TimingController.ReopenEvery = TimeSpan.FromMilliseconds(500);
+            try
+            {
+                (FakeUltra control, _) = NewIpico();
+                TimingSystem sys = ConnectIpico();
+                StartRun();
+                control.Close();
+                Assert.True(WaitFor(() => sys.Sockets!.Exists(x => !x.Connected)));
+
+                controller.DisconnectTimingSystem(sys);
+
+                Assert.True(StopRun());
+                Thread.Sleep(1000);
+                Assert.All(sys.Sockets!, x => Assert.False(x.Connected));
+                Assert.Equal(0, CallCount("TimingSystemDisconnected"));
+            }
+            finally
+            {
+                TimingController.ReopenEvery = before;
+            }
+        }
+
+        [Fact]
         public void Disconnecting_a_reader_thats_already_gone_leaves_it_disconnected()
         {
             var reader = NewReader();

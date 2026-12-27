@@ -23,6 +23,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Timing.Readers;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Sockets;
 using Chronokeep.Constants;
 
@@ -100,8 +101,22 @@ namespace Chronokeep.Objects
             if (Sockets == null) return;
             foreach (Socket sock in Sockets)
             {
-                sock.Disconnect(false);
+                try
+                {
+                    sock.Disconnect(false);
+                }
+                catch (Exception e)
+                {
+                    // One that's already gone doesn't keep the others open.
+                    Log.D("Objects.TimingSystem", $"Error closing a connection. {e.Message}");
+                }
             }
+        }
+
+        /// <summary>Uses a new connection in place of one that was lost.</summary>
+        public void ReplaceSocket(Socket lost, Socket opened)
+        {
+            Sockets = [.. (Sockets ?? []).Where(x => !ReferenceEquals(x, lost)), opened];
         }
 
         public void UpdateSystemType(string type)

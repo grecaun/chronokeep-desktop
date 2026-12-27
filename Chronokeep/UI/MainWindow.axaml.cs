@@ -324,9 +324,10 @@ namespace Chronokeep.UI
                 using StreamReader reader = new(stream);
                 gitVersion = reader.ReadToEnd();
             }
-            if (gitVersion.Contains('-'))
+            // Only the version, without how many changes have been made since.
+            if (Updates.Version.TryParse(gitVersion, out Updates.Version runningVersion))
             {
-                gitVersion = gitVersion.Split('-')[0];
+                gitVersion = runningVersion.ToString();
             }
             gitVersion = gitVersion.Trim();
             AppSetting? programVersion = database.GetAppSetting(Constants.Settings.PROGRAM_VERSION);
@@ -681,6 +682,8 @@ namespace Chronokeep.UI
                 }
             });
         }
+
+        public void ShowRegistrationWarning(string message) => Avalonia.Threading.Dispatcher.UIThread.Post(() => DialogBox.AsyncShow(message));
 
         public void UpdateTimingFromController()
         {

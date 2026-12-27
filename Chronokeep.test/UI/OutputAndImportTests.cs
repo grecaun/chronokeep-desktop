@@ -66,6 +66,61 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["Bib", "Chip"], Items<BibChipHeaderPart>(window, "HeaderListBox").Select(x => Find<TextBlock>(x, "HeaderLabel").Text));
         }
 
+        [AvaloniaFact]
+        public async Task A_chip_import_asks_about_a_linked_chip_with_a_space_after_it()
+        {
+            Seed();
+            Db.AddBibChipAssociation(Ev.Identifier, [new BibChipAssociation { EventId = Ev.Identifier, Bib = "9", Chip = "1001" }]);
+            string path = FilePath("linked.xlsx");
+            WriteSheets(path, ("One", [["Bib", "Chip"], ["1", "1001 "]]));
+            ExcelImporter importer = new(path);
+            importer.FetchHeaders();
+            BibChipAssociationWindow window = Show(BibChipAssociationWindow.NewWindow(MainWindow, importer, Db));
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+
+            Assert.Equal("9", Assert.Single(Db.GetBibChips(Ev.Identifier)).Bib);
+        }
+
+        [AvaloniaFact]
+        public async Task A_chip_import_adds_a_bibs_other_chips_when_one_is_already_linked()
+        {
+            Seed();
+            Db.AddBibChipAssociation(Ev.Identifier, [new BibChipAssociation { EventId = Ev.Identifier, Bib = "9", Chip = "1001" }]);
+            string path = FilePath("two.xlsx");
+            WriteSheets(path, ("One", [["Bib", "Chip"], ["1", "1001"], ["1", "1002"]]));
+            ExcelImporter importer = new(path);
+            importer.FetchHeaders();
+            BibChipAssociationWindow window = Show(BibChipAssociationWindow.NewWindow(MainWindow, importer, Db));
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+
+            Assert.Equal([("9", "1001"), ("1", "1002")], Db.GetBibChips(Ev.Identifier).Select(x => (x.Bib, x.Chip)).OrderBy(x => x.Chip));
+        }
+
+        [AvaloniaFact]
+        public async Task A_chip_import_leaves_out_bibs_with_spaces_or_punctuation_and_says_so()
+        {
+            AllowDialogs();
+            Seed();
+            Db.AddBibChipAssociation(Ev.Identifier, [new BibChipAssociation { EventId = Ev.Identifier, Bib = "9", Chip = "1001" }]);
+            string path = FilePath("invalid.xlsx");
+            WriteSheets(path, ("One", [["Bib", "Chip"], [" A12 ", " 2001 "], ["1 2", "2002"], ["#13", "2003"], ["1", "1001"]]));
+            ExcelImporter importer = new(path);
+            importer.FetchHeaders();
+            BibChipAssociationWindow window = Show(BibChipAssociationWindow.NewWindow(MainWindow, importer, Db));
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+            await WaitUntil(() => OpenDialogs().Count > 0, because: "the bibs that weren't imported");
+
+            Assert.Equal([("9", "1001"), ("A12", "2001")], Db.GetBibChips(Ev.Identifier).Select(x => (x.Bib, x.Chip)).OrderBy(x => x.Chip));
+            // The linked chip and the invalid bibs are in the same dialog.
+            string message = Find<TextBlock>(Assert.Single(OpenDialogs()), "MessageBox").Text!;
+            Assert.Contains("already linked", message);
+            Assert.Contains("Bib 1 2 - Chip 2002", message);
+            Assert.Contains("Bib #13 - Chip 2003", message);
+        }
+
         private async Task ImportLog(string name, LogImporter.Type type, int count, params string[] lines)
         {
             File.WriteAllLines(FilePath(name), lines);

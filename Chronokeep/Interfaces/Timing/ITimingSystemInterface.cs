@@ -43,6 +43,15 @@ namespace Chronokeep.Interfaces.Timing
         void OpenSettings();
         void CloseSettings();
         bool WasShutdown();
+
+        /// <summary>
+        /// Whether a connection that was lost can be opened again with <see cref="Reopen"/> while the reader keeps sending reads on another one.
+        /// </summary>
+        bool CanReopen(Socket lost) => false;
+
+        /// <summary>Opens a connection that was lost again.</summary>
+        /// <returns>The new connection, or null if the reader didn't answer.</returns>
+        Socket? Reopen() => null;
     }
 
     public enum MessageType

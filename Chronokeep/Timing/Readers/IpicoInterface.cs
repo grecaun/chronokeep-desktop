@@ -41,6 +41,8 @@ namespace Chronokeep.Timing.Readers
         private string ipadd = "";
         // The reader replays its stored reads on this port after a replay_start command.
         private int rewindPort = 10300;
+        // The last time to keep reads from in a rewind. The reader's only told when to start.
+        private DateTime? rewindEnd;
 
         /// <summary>Where to collect rewound reads from, instead of the reader's own address and rewind port.</summary>
         internal void SetRewindAddress(string ipAddress, int port)
@@ -62,30 +64,13 @@ namespace Chronokeep.Timing.Readers
         {
             this.ipadd = ipAddress;
             List<Socket> output = [];
-            controlSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             streamSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             if (type != Constants.Readers.SYSTEM_IPICO_LITE)
             {
-                try
+                controlSocket = ConnectControl();
+                if (controlSocket != null)
                 {
-                    Log.D("Timing.Readers.IpicoInterface", $"Attempting to connect to {ipAddress}:{Constants.Readers.IPICO_CONTROL_PORT}");
-                    IAsyncResult result = controlSocket.BeginConnect(ipAddress, Constants.Readers.IPICO_CONTROL_PORT, null, null);
-                    result.AsyncWaitHandle.WaitOne(Constants.Readers.TIMEOUT, true);
-                    if (controlSocket.Connected)
-                    {
-                        controlSocket.EndConnect(result);
-                    }
-                    else
-                    {
-                        controlSocket.Close();
-                        throw new ApplicationException("Failed to connect to reader's control socket.");
-                    }
                     output.Add(controlSocket);
-                }
-                catch
-                {
-                    Log.D("Timing.Readers.IpicoInterface", "Unable to connect to control socket...");
-                    controlSocket = null;
                 }
             }
             else
@@ -116,7 +101,47 @@ namespace Chronokeep.Timing.Readers
             }
             if ((controlSocket == null && type != Constants.Readers.SYSTEM_IPICO_LITE) || streamSocket == null)
             {
+                // Both are needed, so one that did connect isn't left open.
+                output.ForEach(x => x.Close());
                 return null;
+            }
+            return output;
+        }
+
+        /// <summary>Connects to the port that settings are sent to.</summary>
+        /// <returns>The connection, or null if the reader didn't answer.</returns>
+        private Socket? ConnectControl()
+        {
+            Socket output = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                Log.D("Timing.Readers.IpicoInterface", $"Attempting to connect to {ipadd}:{Constants.Readers.IPICO_CONTROL_PORT}");
+                IAsyncResult result = output.BeginConnect(ipadd, Constants.Readers.IPICO_CONTROL_PORT, null, null);
+                result.AsyncWaitHandle.WaitOne(Constants.Readers.TIMEOUT, true);
+                if (!output.Connected)
+                {
+                    throw new ApplicationException("Failed to connect to reader's control socket.");
+                }
+                output.EndConnect(result);
+            }
+            catch
+            {
+                Log.D("Timing.Readers.IpicoInterface", "Unable to connect to control socket...");
+                output.Close();
+                return null;
+            }
+            return output;
+        }
+
+        // Reads come in on the other connection, so they don't stop when this one's lost.
+        public bool CanReopen(Socket lost) => ReferenceEquals(lost, controlSocket);
+
+        public Socket? Reopen()
+        {
+            Socket? output = ConnectControl();
+            if (output != null)
+            {
+                controlSocket = output;
             }
             return output;
         }
@@ -172,6 +197,11 @@ namespace Chronokeep.Timing.Readers
                         {
                             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- chipread found");
                             DateTime time = DateTime.ParseExact(message.Substring(20, 12), "yyMMddHHmmss", CultureInfo.InvariantCulture);
+                            if (ReferenceEquals(sock, rewindSocket) && time > rewindEnd)
+                            {
+                                m = Msg().Match(buff.ToString());
+                                continue;
+                            }
                             int.TryParse(message.AsSpan(32, 2), NumberStyles.HexNumber, null, out int milliseconds);
                             milliseconds *= 10;
                             time = time.AddMilliseconds(milliseconds);
@@ -241,8 +271,11 @@ namespace Chronokeep.Timing.Readers
 
         public void StopSending() { }
 
-        public void GetRewind()
+        /// <summary>Collects the reads the reader was asked to send again.</summary>
+        /// <returns>What went wrong, or "" if it sent all of them.</returns>
+        public string GetRewind()
         {
+            string output = "";
             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- connecting to rewind socket");
             rewindSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
@@ -261,7 +294,7 @@ namespace Chronokeep.Timing.Readers
                 rewindSocket.Close();
                 Log.D("Timing.Readers.IpicoInterface", "Upable to connect to rewind socket...");
                 rewindSocket = null;
-                return;
+                return "Unable to connect to the reader to get its reads. Nothing was rewound.";
             }
             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- looking for messages");
             byte[] recvd = new byte[4112];
@@ -281,6 +314,7 @@ namespace Chronokeep.Timing.Readers
             catch
             {
                 Log.E("Timing.Readers.IpicoInterface", "Something went wrong with the rewind.");
+                output = "The reader stopped before it said it was done, so some reads may be missing. What it sent was saved.";
             }
             finally
             {
@@ -301,19 +335,21 @@ namespace Chronokeep.Timing.Readers
                 }
             }
             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- finished rewind");
+            return output;
         }
 
         public void Rewind(DateTime start, DateTime end, int reader = 1)
         {
+            rewindEnd = end;
             // Always the same calendar, since the reader doesn't know which one this computer uses.
             string from = start.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
             if (reader == 1)
             {
-                SendMessage($"replay_start file.ttyS0 port.10300 datetime.{from}");
+                SendRewind($"replay_start file.ttyS0 port.10300 datetime.{from}");
             }
             else
             {
-                SendMessage($"replay_start file.ttyS1 port.10300 datetime.{from}");
+                SendRewind($"replay_start file.ttyS1 port.10300 datetime.{from}");
             }
         }
 
@@ -321,7 +357,17 @@ namespace Chronokeep.Timing.Readers
 
         public void Rewind(int reader = 1)
         {
-            SendMessage(reader == 1 ? "replay_start file.ttyS0 port.10300" : "replay_start file.ttyS1 port.10300");
+            rewindEnd = null;
+            SendRewind(reader == 1 ? "replay_start file.ttyS0 port.10300" : "replay_start file.ttyS1 port.10300");
+        }
+
+        private void SendRewind(string msg)
+        {
+            if (controlSocket == null)
+            {
+                throw new InvalidOperationException("There's no connection to send the rewind on.");
+            }
+            SendMessage(msg);
         }
 
         public void SetMainSocket(Socket iSock)

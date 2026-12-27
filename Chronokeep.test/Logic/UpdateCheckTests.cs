@@ -19,6 +19,42 @@ namespace Chronokeep.Test.Logic
         }
 
         [Theory]
+        [InlineData("v2.0.0-RC1", "v2.0.0-rc.1")]
+        [InlineData("v2.0.0-rc.12", "v2.0.0-rc.12")]
+        [InlineData("2.0.0-beta-3", "v2.0.0-beta.3")]
+        [InlineData("v2.0.0-beta", "v2.0.0-beta.0")]
+        [InlineData("v2.0.0-RC1-5-gabc123\n", "v2.0.0-rc.1")]
+        [InlineData("v2.0.0-5-gbeta12", "v2.0.0")]
+        [InlineData("v2.0.0", "v2.0.0")]
+        public void TryParse_ReadsBetasAndReleaseCandidates(string text, string expected)
+        {
+            Assert.True(Updates.Version.TryParse(text, out Updates.Version version));
+            Assert.Equal(expected, version.ToString());
+        }
+
+        [Fact]
+        public void Newer_PutsAReleaseAfterItsBetasAndReleaseCandidates()
+        {
+            string[] inOrder = ["v1.9.10", "v2.0.0-beta.1", "v2.0.0-beta.2", "v2.0.0-RC1", "v2.0.0-rc.2", "v2.0.0-rc.10", "v2.0.0", "v2.0.1-beta.1", "v2.0.1"];
+            List<Updates.Version> versions = [.. inOrder.Select(x => Updates.Version.TryParse(x, out Updates.Version v) ? v : throw new FormatException(x))];
+            for (int i = 0; i < versions.Count; i++)
+            {
+                for (int j = 0; j < versions.Count; j++)
+                {
+                    Assert.Equal(i > j, versions[i].Newer(versions[j]));
+                    Assert.Equal(i == j, versions[i].Equal(versions[j]));
+                }
+            }
+        }
+
+        [Fact]
+        public void FindLatest_SkipsAReleaseCandidateThatWasntMarkedAsOne()
+        {
+            (GithubRelease? release, _) = Check.FindLatest([Release("v2.0.0"), Release("v2.1.0-rc.1")]);
+            Assert.Equal("v2.0.0", release!.TagName);
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         [InlineData("Chronokeep 2.0")]

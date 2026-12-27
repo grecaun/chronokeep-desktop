@@ -142,6 +142,12 @@ dotnet test Chronokeep.test                                                    #
 - When you're asked to commit, commit on `main`. Check that it's up to date with the server first, and only include the
   work you were asked to commit.
 
+## Naming versions
+
+- Releases are `v2.0.0`. Betas are `v2.0.0-beta.1` and release candidates are `v2.0.0-rc.1`, in lowercase, counting up
+  from 1. The version is the one they'll become.
+- The tag is the version, and the program compares them in that order: betas, release candidates, then the release.
+
 ## When you're done
 
 - If a change makes something in this file wrong, fix it here too. Don't add details that go stale, such as versions and

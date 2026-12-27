@@ -272,3 +272,5 @@ jobs:
         artifacts: release/*
         allowUpdates: true
         replacesArtifacts: true
+        # Only betas and release candidates (v2.0.0-beta.1, v2.0.0-rc.1) and builds between releases have a dash.
+        prerelease: ${{ contains(steps.release-version.outputs.RELEASE_VERSION, '-') }}

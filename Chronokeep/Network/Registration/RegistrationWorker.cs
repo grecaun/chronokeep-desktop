@@ -273,43 +273,13 @@ namespace Chronokeep.Network.Registration
                                                 {
                                                     ModifyParticipant addReq = JsonSerializer.Deserialize<ModifyParticipant>(message)!;
                                                     Format(addReq.Participant, theEvent);
-                                                    if (distanceDictionary.TryGetValue(addReq.Participant.Distance, out Distance? oDist))
+                                                    DistanceWarning warning = new();
+                                                    if ((FindDistance(addReq.Participant.Distance) ?? AddDistance(theEvent, addReq.Participant.Distance, warning)) is { } oDist)
                                                     {
-                                                        Objects.Participant newPart = new(
-                                                            addReq.Participant.FirstName,
-                                                            addReq.Participant.LastName,
-                                                            "", // street
-                                                            "", // city
-                                                            "", // state
-                                                            "", // zip
-                                                            addReq.Participant.Birthdate,
-                                                            new EventSpecific(
-                                                                theEvent.Identifier,
-                                                                oDist.Identifier,
-                                                                addReq.Participant.Distance,
-                                                                addReq.Participant.Bib,
-                                                                addReq.Participant.CheckedIn ? 1 : 0,
-                                                                "", // comments
-                                                                "", // owes
-                                                                "", // other
-                                                                false,
-                                                                "",
-                                                                ""
-                                                                ),
-                                                            "", // email
-                                                            "", // phone
-                                                            addReq.Participant.Mobile,
-                                                            "", // parent
-                                                            "", // country
-                                                            "", // street2
-                                                            addReq.Participant.Gender,
-                                                            "", // emergency name
-                                                            ""  // emergency phone
-                                                            );
-                                                        newPart.Trim();
-                                                        newPart.FormatData(theEvent.UseMaleFemale);
+                                                        Objects.Participant newPart = NewPerson(theEvent, addReq.Participant, oDist);
                                                         database.AddParticipant(newPart);
                                                         ParticipantsChanged(theEvent, [newPart.Bib]);
+                                                        Warn(warning);
                                                     }
                                                     else
                                                     {
@@ -333,33 +303,7 @@ namespace Chronokeep.Network.Registration
                                                 try
                                                 {
                                                     ModifyParticipant addReq = JsonSerializer.Deserialize<ModifyParticipant>(message)!;
-                                                    Format(addReq.Participant, theEvent);
-                                                    if (!int.TryParse(addReq.Participant.Id, out int eventSpecId))
-                                                    {
-                                                        eventSpecId = -1;
-                                                    }
-                                                    Objects.Participant updatedPart = database.GetParticipantEventSpecific(theEvent.Identifier, eventSpecId)!;
-                                                    if (!updatedPart.IsSimilar(addReq.Participant))
-                                                    {
-                                                        SendMessage(sock, JsonSerializer.Serialize(new ErrorResponse
-                                                        {
-                                                            Error = RegistrationError.PARTICIPANT_NOT_FOUND
-                                                        }));
-                                                    }
-                                                    else if (!distanceDictionary.TryGetValue(addReq.Participant.Distance, out Distance? tDist))
-                                                    {
-                                                        SendMessage(sock, JsonSerializer.Serialize(new ErrorResponse
-                                                        {
-                                                            Error = RegistrationError.DISTANCE_NOT_FOUND
-                                                        }));
-                                                    }
-                                                    else
-                                                    {
-                                                        HashSet<string> bibs = [updatedPart.Bib, addReq.Participant.Bib.Trim()];
-                                                        Change(updatedPart, addReq.Participant, tDist);
-                                                        database.UpdateParticipant(updatedPart);
-                                                        ParticipantsChanged(theEvent, bibs);
-                                                    }
+                                                    SavePeople(theEvent, [addReq.Participant], true);
                                                 }
                                                 catch (Exception e)
                                                 {
@@ -375,89 +319,7 @@ namespace Chronokeep.Network.Registration
                                                 try
                                                 {
                                                     ModifyMultipleParticipants addReq = JsonSerializer.Deserialize<ModifyMultipleParticipants>(message)!;
-                                                    List<Objects.Participant> newParts = [];
-                                                    List<Objects.Participant> updParts = [];
-                                                    HashSet<string> bibs = [];
-                                                    Dictionary<(string, string, string, string), Objects.Participant> partDictionary = [];
-                                                    Dictionary<string, Objects.Participant> partEsDict = [];
-                                                    // Anyone removed goes first, so someone still in the race with the same details is the one found.
-                                                    foreach (Objects.Participant p in database.GetParticipants(theEvent.Identifier).OrderByDescending(x => x.EventSpecific.IsRemoved))
-                                                    {
-                                                        partEsDict[p.EventSpecific.Identifier.ToString()] = p;
-                                                        partDictionary[(p.FirstName, p.LastName, p.Birthdate, p.Distance)] = p;
-                                                    }
-                                                    foreach (Participant part in addReq.Participants)
-                                                    {
-                                                        Format(part, theEvent);
-                                                        Log.D("Network.Registration.RegistrationWorker", $"Participant ID: {part.Id}");
-                                                        if (!distanceDictionary.TryGetValue(part.Distance, out Distance? distance)) continue;
-                                                        if (part.Id.Length < 1)
-                                                        {
-                                                            Log.D("Network.Registration.RegistrationWorker", $"New Part - Bib: {part.Bib}");
-                                                            Objects.Participant newPart = new(
-                                                                part.FirstName,
-                                                                part.LastName,
-                                                                "", // street
-                                                                "", // city
-                                                                "", // state
-                                                                "", // zip
-                                                                part.Birthdate,
-                                                                new EventSpecific(
-                                                                    theEvent.Identifier,
-                                                                    distance.Identifier,
-                                                                    part.Distance,
-                                                                    part.Bib,
-                                                                    part.CheckedIn ? 1 : 0,
-                                                                    "", // comments
-                                                                    "", // owes
-                                                                    "", // other
-                                                                    false,
-                                                                    "",
-                                                                    ""
-                                                                ),
-                                                                "", // email
-                                                                "", // phone
-                                                                part.Mobile,
-                                                                "", // parent
-                                                                "", // country
-                                                                "", // street2
-                                                                part.Gender,
-                                                                "", // emergency name
-                                                                ""  // emergency phone
-                                                            );
-                                                            newPart.Trim();
-                                                            newPart.FormatData(theEvent.UseMaleFemale);
-                                                            bibs.Add(newPart.Bib);
-                                                            newParts.Add(newPart);
-                                                        }
-                                                        else if (part.Bib.Length > 0)
-                                                        {
-                                                            if (partEsDict.TryGetValue(part.Id, out Objects.Participant? updatedPart) && updatedPart.IsSimilar(part))
-                                                            {
-                                                                Log.D("Network.Registration.RegistrationWorker", $"Updated Part - Bib: {part.Bib}");
-                                                                bibs.UnionWith([updatedPart.Bib, part.Bib.Trim()]);
-                                                                Change(updatedPart, part, distance);
-                                                                updParts.Add(updatedPart);
-                                                            }
-                                                            else if (partDictionary.TryGetValue((part.FirstName, part.LastName, part.Birthdate, part.Distance), out Objects.Participant? oldTwo))
-                                                            {
-                                                                Log.D("Network.Registration.RegistrationWorker", $"Updated Part2 - Bib: {part.Bib}");
-                                                                bibs.UnionWith([oldTwo.Bib, part.Bib.Trim()]);
-                                                                Change(oldTwo, part, distance);
-                                                                updParts.Add(oldTwo);
-                                                            }
-                                                        }
-                                                        // Without a bib their details are left alone, but they've still checked in.
-                                                        else if (part.CheckedIn && partEsDict.TryGetValue(part.Id, out Objects.Participant? arrived)
-                                                            && arrived.IsSimilar(part) && !arrived.IsCheckedIn)
-                                                        {
-                                                            arrived.EventSpecific.CheckIn();
-                                                            updParts.Add(arrived);
-                                                        }
-                                                    }
-                                                    database.AddParticipants(newParts);
-                                                    database.UpdateParticipants(updParts);
-                                                    ParticipantsChanged(theEvent, bibs);
+                                                    SavePeople(theEvent, addReq.Participants, false);
                                                 }
                                                 catch (Exception e)
                                                 {
@@ -658,10 +520,140 @@ namespace Chronokeep.Network.Registration
         }
 
         /// <summary>
+        /// Saves everyone an app sent. People who are already here are changed, and anyone else is added.
+        /// </summary>
+        /// <param name="blankBibs">Whether to change the details of someone sent without a bib. They're checked in either way.</param>
+        private void SavePeople(Event theEvent, List<Participant> sent, bool blankBibs)
+        {
+            List<Objects.Participant> added = [];
+            List<Objects.Participant> changed = [];
+            HashSet<string> bibs = [];
+            DistanceWarning warning = new();
+            // Anyone removed goes last, so someone still in the race with the same details is the one found.
+            List<Objects.Participant> people = [.. database.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved)];
+            Dictionary<string, Objects.Participant> byId = people.ToDictionary(x => x.EventSpecific.Identifier.ToString());
+            foreach (Participant part in sent)
+            {
+                Format(part, theEvent);
+                Distance? distance = FindDistance(part.Distance);
+                Objects.Participant? person = part.Id.Length < 1 ? null : FindPerson(part, distance, byId, people);
+                if (person == null)
+                {
+                    distance ??= AddDistance(theEvent, part.Distance, warning);
+                    if (distance == null)
+                    {
+                        warning.Missing++;
+                        continue;
+                    }
+                    person = NewPerson(theEvent, part, distance);
+                    bibs.Add(person.Bib);
+                    added.Add(person);
+                    // The app can have someone twice, once from the website and once from here.
+                    people.Add(person);
+                    continue;
+                }
+                if (part.Bib.Trim().Length < 1 && !blankBibs)
+                {
+                    // Without a bib their details are left alone, but they've still checked in.
+                    if (part.CheckedIn && !person.IsCheckedIn)
+                    {
+                        person.EventSpecific.CheckIn();
+                        changed.Add(person);
+                    }
+                    continue;
+                }
+                // Renaming a distance here doesn't move everyone back to the old one when an app that still has it sends them.
+                if (distance == null)
+                {
+                    warning.Kept++;
+                    warning.Unknown.Add(part.Distance.Trim().Length > 0 ? part.Distance.Trim() : "blank");
+                    distance = CurrentDistance(person);
+                }
+                string oldBib = person.Bib;
+                if (Change(person, part, distance))
+                {
+                    bibs.UnionWith([oldBib, person.Bib]);
+                }
+                changed.Add(person);
+            }
+            database.AddParticipants(added);
+            // Someone who was just added is already saved with their changes.
+            database.UpdateParticipants([.. changed.Where(x => !added.Exists(y => ReferenceEquals(x, y)))]);
+            ParticipantsChanged(theEvent, bibs);
+            Warn(warning);
+        }
+
+        /// <summary>
+        /// Finds who an app sent. The id only says who it is if it came from here. The app can also have people from the website or
+        /// another event, so they're found by their name and birthdate, along with their distance or bib.
+        /// </summary>
+        /// <returns>The person, or null if they aren't in the event.</returns>
+        private static Objects.Participant? FindPerson(Participant sent, Distance? distance, Dictionary<string, Objects.Participant> byId,
+            List<Objects.Participant> people)
+        {
+            if (byId.TryGetValue(sent.Id, out Objects.Participant? output) && output.IsSimilar(sent))
+            {
+                return output;
+            }
+            List<Objects.Participant> same = [.. people.Where(x => x.FirstName.Equals(sent.FirstName.Trim(), StringComparison.OrdinalIgnoreCase)
+                && x.LastName.Equals(sent.LastName.Trim(), StringComparison.OrdinalIgnoreCase)
+                && x.Birthdate == sent.Birthdate)];
+            string bib = sent.Bib.Trim();
+            output = same.Find(x => x.EventSpecific.DistanceIdentifier == distance?.Identifier)
+                ?? same.Find(x => bib.Length > 0 && x.Bib == bib);
+            // There's no telling which of them it is by a distance that isn't here.
+            if (output == null && distance == null && same.Count == 1)
+            {
+                output = same[0];
+            }
+            return output;
+        }
+
+        /// <summary>Someone an app sent who isn't here yet.</summary>
+        private static Objects.Participant NewPerson(Event theEvent, Participant sent, Distance distance)
+        {
+            Objects.Participant output = new(
+                sent.FirstName,
+                sent.LastName,
+                "", // street
+                "", // city
+                "", // state
+                "", // zip
+                sent.Birthdate,
+                new EventSpecific(
+                    theEvent.Identifier,
+                    distance.Identifier,
+                    distance.Name,
+                    sent.Bib,
+                    sent.CheckedIn ? 1 : 0,
+                    "", // comments
+                    "", // owes
+                    "", // other
+                    false,
+                    "",
+                    ""
+                ),
+                "", // email
+                "", // phone
+                sent.Mobile,
+                "", // parent
+                "", // country
+                "", // street2
+                sent.Gender,
+                "", // emergency name
+                ""  // emergency phone
+            );
+            output.Trim();
+            output.FormatData(theEvent.UseMaleFemale);
+            return output;
+        }
+
+        /// <summary>
         /// Gives a person the details sent by a registration app. If that changes any, they're marked as changed here so
         /// downloading participants doesn't put the old ones back.
         /// </summary>
-        private static void Change(Objects.Participant person, Participant sent, Distance distance)
+        /// <returns>True if something shown on or used for their results changed.</returns>
+        private static bool Change(Objects.Participant person, Participant sent, Distance distance)
         {
             Objects.Participant before = person.Clone();
             person.Update(
@@ -679,9 +671,63 @@ namespace Chronokeep.Network.Registration
             }
             // Checking in isn't a change to their details, and downloads never undo it.
             if (sent.CheckedIn) person.EventSpecific.CheckIn();
+            return person.Bib != before.Bib
+                || person.EventSpecific.DistanceIdentifier != before.EventSpecific.DistanceIdentifier
+                || person.FirstName != before.FirstName
+                || person.LastName != before.LastName
+                || person.Gender != before.Gender
+                || person.Birthdate != before.Birthdate;
         }
 
-        // Results are worked out again if anyone who's been read was added or changed.
+        /// <summary>The event's distance with a name an app sent, or null if there isn't one.</summary>
+        private Distance? FindDistance(string name)
+        {
+            name = name.Trim();
+            return distanceDictionary.TryGetValue(name, out Distance? exact)
+                ? exact
+                : distanceDictionary.Values.FirstOrDefault(x => x.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Adds a distance an app sent that the event doesn't have. A backyard ultra only has one distance, so that one's used if it's there.
+        /// </summary>
+        /// <returns>The distance, or null if the name is blank or it couldn't be added.</returns>
+        private Distance? AddDistance(Event theEvent, string name, DistanceWarning warning)
+        {
+            name = name.Trim();
+            if (name.Length < 1) return null;
+            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && distanceDictionary.Count > 0)
+            {
+                return distanceDictionary.Values.MinBy(x => x.Identifier);
+            }
+            Distance output = new(name, theEvent.Identifier) { ScoringType = theEvent.ScoringType(null) };
+            output.Identifier = database.AddDistance(output);
+            if (output.Identifier < 1)
+            {
+                Log.E("Network.Registration.RegistrationWorker", "Unable to add a distance sent by a registration app.");
+                return null;
+            }
+            distanceDictionary[output.Name] = output;
+            warning.Added.Add(output.Name);
+            return output;
+        }
+
+        /// <summary>The distance someone's in now.</summary>
+        private static Distance CurrentDistance(Objects.Participant person)
+        {
+            return new Distance(person.Distance, person.EventSpecific.EventIdentifier) { Identifier = person.EventSpecific.DistanceIdentifier };
+        }
+
+        private void Warn(DistanceWarning warning)
+        {
+            string message = warning.Message();
+            if (message.Length > 0)
+            {
+                mWindow.ShowRegistrationWarning(message);
+            }
+        }
+
+        // Results are worked out again if anyone who's been read is one of these bibs.
         private void ParticipantsChanged(Event theEvent, HashSet<string> bibs)
         {
             bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);

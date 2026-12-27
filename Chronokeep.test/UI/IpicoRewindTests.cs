@@ -107,7 +107,7 @@ namespace Chronokeep.Test.UI
             closed.Dispose();
             (_, IpicoInterface ipico) = Ipico(port);
 
-            ipico.GetRewind();
+            Assert.Contains("Unable to connect", ipico.GetRewind());
 
             Assert.Empty(Reads());
         }
@@ -131,6 +131,41 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => Reads().Count == 1, because: "the replayed read to be saved");
             await WaitUntil(() => !window.IsVisible, because: "the window to close once the rewind is done");
             Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
+        }
+
+        [AvaloniaFact]
+        public async Task Reads_after_the_end_time_arent_added()
+        {
+            using FakeIpicoReplay replay = new(Read("058000123456"), Read("058000654321", "260615100000"));
+            (TimingSystem system, _) = Ipico(replay.Port);
+            RewindWindow window = Show(new RewindWindow(system, Parent));
+            Find<CalendarDatePicker>(window, "FromDate").SelectedDate = new DateTime(2026, 6, 15);
+            Find<MaskedTextBox>(window, "FromTime").Text = "07:30:00";
+            Find<CalendarDatePicker>(window, "ToDate").SelectedDate = new DateTime(2026, 6, 15);
+            Find<MaskedTextBox>(window, "ToTime").Text = "09:00:00";
+
+            Click(Find<Button>(window, "Rewind"));
+            Answer(await WaitForDialog("can take up to 3 minutes"), true);
+            await WaitUntil(() => !window.IsVisible, because: "the window to close once the rewind is done");
+
+            Assert.Equal(["058000123456"], Reads().Select(r => r.ChipNumber));
+        }
+
+        [AvaloniaFact]
+        public async Task A_rewind_that_cant_connect_says_so()
+        {
+            FakeIpicoReplay closed = new();
+            int port = closed.Port;
+            closed.Dispose();
+            (TimingSystem system, _) = Ipico(port);
+            RewindWindow window = Show(new RewindWindow(system, Parent));
+
+            Click(Find<Button>(window, "Rewind"));
+            Answer(await WaitForDialog("can take up to 3 minutes"), true);
+            await WaitUntil(() => !window.IsVisible || OpenDialogs().Count > 0, because: "the rewind to give up");
+            await Settle();
+
+            Assert.NotEmpty(OpenDialogs());
         }
 
         [AvaloniaFact]

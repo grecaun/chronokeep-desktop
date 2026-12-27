@@ -171,6 +171,7 @@ namespace Chronokeep.Test.UI
         [InlineData("v2.0.0", "v1.9.10", true)]
         [InlineData("v2.0.1", "v2.0.0", true)]
         [InlineData("v2.0.0", "v2.0.0", false)]
+        [InlineData("v2.0.0", "v2.0.0-rc.1", true)]
         [InlineData("v1.9.10", "v2.0.0", false)]
         [InlineData("v2.0.0", "not a version", true)]
         [InlineData("not a version", "v2.0.0", false)]
