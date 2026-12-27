@@ -135,6 +135,302 @@ namespace Chronokeep.Test.UI
             return Items<DistancePart>(page, "DistancesBox")[0];
         }
 
+        private void LinkToWebsite(string url = "http://127.0.0.1:1/")
+        {
+            Ev.ApiId = Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, url, "Local", "token", ""));
+            Ev.ApiEventId = "race,2026";
+            Db.UpdateEvent(Ev);
+        }
+
+        private void MarkUploaded()
+        {
+            List<TimeResult> results = Db.GetTimingResults(Ev.Identifier);
+            results.ForEach(r => r.Uploaded = TC.TIMERESULT_UPLOADED_TRUE);
+            Db.SetUploadedTimingResults(results);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void Renaming_a_distance_says_to_upload_its_participants_again(bool linked, bool people, bool warns)
+        {
+            AllowDialogs();
+            Seed();
+            if (linked) LinkToWebsite();
+            if (people) AddParticipant(Ev.Identifier, Dist, "1");
+            string oldName = Dist.Name;
+            DistancePart part = OpenDistances(out DistancesPage page);
+
+            page.Closing();
+            Assert.Empty(OpenDialogs());
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            page.Closing();
+            Pump();
+
+            Assert.Equal(warns ? 1 : 0, OpenDialogs().Count);
+            if (warns) Assert.Contains($"You renamed {oldName} to 5 Mile.", DialogText(OpenDialogs()[0]));
+            Assert.Equal(1, MainWindow.NetworkUpdateResultsCalls);
+        }
+
+        [AvaloniaFact]
+        public void Renaming_a_distance_then_removing_one_opens_a_single_box()
+        {
+            AllowDialogs();
+            Seed();
+            LinkToWebsite();
+            AddParticipant(Ev.Identifier, Dist, "1");
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+
+            page.RemoveDistance(part.GetDistance());
+            Pump();
+
+            string text = DialogText(Assert.Single(OpenDialogs()));
+            Assert.Contains("to 5 Mile.", text);
+            Assert.Contains("Distance has participants, continue?", text);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Renaming_a_distance_clears_and_uploads_its_results_again(bool uploadSpecific)
+        {
+            using FakeApiServer server = new() { Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""") };
+            Seed(e => e.UploadSpecific = uploadSpecific);
+            Dist.Upload = true;
+            Db.UpdateDistance(Dist);
+            string oldName = Dist.Name;
+            LinkToWebsite(server.Url);
+            Chronokeep.Timing.Rescore.WebsiteCleared(Ev.Identifier);
+            Distance other = AddDistance(Ev.Identifier, "10K");
+            AddResult(AddParticipant(Ev.Identifier, Dist, "1"), 1, 1000);
+            AddResult(AddParticipant(Ev.Identifier, other, "2", first: "Other"), 1, 2000);
+            MarkUploaded();
+            OpenDistances(out DistancesPage page);
+            DistancePart part = Items<DistancePart>(page, "DistancesBox").Single(x => x.GetDistance().Identifier == Dist.Identifier);
+
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            page.Closing();
+
+            // Saved, so it's still uploaded again after a restart.
+            Assert.Equal("5 Mile", Assert.Single(SavedDb.GetNonUploadedResults(Ev.Identifier)).DistanceName);
+            Assert.Empty(server.Requests);
+            ApiObject api = Db.GetApi(Ev.ApiId)!;
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db);
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db);
+            Assert.All(server.Requests, r => Assert.Equal("results/delete", r.Path));
+            if (uploadSpecific)
+            {
+                Assert.Contains(server.Requests, r => r.Body.Contains($"\"{oldName}\""));
+                Assert.Contains(server.Requests, r => r.Body.Contains("\"5 Mile\""));
+            }
+            else
+            {
+                Assert.Single(server.Requests);
+            }
+            Assert.Equal(2, Db.GetNonUploadedResults(Ev.Identifier).Count);
+        }
+
+        [AvaloniaFact]
+        public async Task Renamed_results_stay_on_the_website_until_there_are_new_ones_to_upload()
+        {
+            using FakeApiServer server = new() { Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""") };
+            Seed();
+            LinkToWebsite(server.Url);
+            Chronokeep.Timing.Rescore.WebsiteCleared(Ev.Identifier);
+            Participant person = AddParticipant(Ev.Identifier, Dist, "1");
+            AddResult(person, 1, 1000);
+            MarkUploaded();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            Find<TextBox>(part, "StartOffset").Text = "00:00:10.000";
+            page.Closing();
+            ApiObject api = Db.GetApi(Ev.ApiId)!;
+
+            // The results are waiting to be scored again.
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db);
+            Assert.Empty(server.Requests);
+
+            AddResult(person, 1, 990);
+            server.Responder = _ => (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""");
+            await Assert.ThrowsAnyAsync<Exception>(() => Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db));
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":1}""");
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db);
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, api, ["race", "2026"], Db);
+            Assert.Equal(["results/delete", "results/delete"], server.Requests.Select(r => r.Path));
+        }
+
+        [AvaloniaTheory]
+        [InlineData("Bridge", true)]
+        [InlineData("Mile 2", false)]
+        public async Task Renaming_a_location_clears_uploaded_results_at_the_next_upload(string name, bool clears)
+        {
+            using FakeApiServer server = new() { Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":1}""") };
+            Seed();
+            LinkToWebsite(server.Url);
+            Chronokeep.Timing.Rescore.WebsiteCleared(Ev.Identifier);
+            int location = Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "Mile 2"));
+            Participant person = AddParticipant(Ev.Identifier, Dist, "1");
+            AddResult(person, 1, 1000);
+            Db.AddChipReads([new ChipRead(Ev.Identifier, location, "Y", new DateTime(2026, 6, 15, 8, 10, 0))]);
+            int read = Db.GetChipReads(Ev.Identifier).Max(x => x.ReadId);
+            Db.AddTimingResult(new TimeResult(Ev.Identifier, read, person.EventSpecific.Identifier, location, TC.SEGMENT_NONE, 1, 600, 0, "", 600, 0, DateTime.Now, "1", TC.TIMERESULT_STATUS_PROCESSED, ""));
+            MarkUploaded();
+            LocationsPage page = new(MainWindow, Db);
+            Host(page);
+
+            Find<TextBox>(Items<LocationPart>(page, "LocationsBox").Single(x => x.MyLocation.Identifier == location), "LocationName").Text = name;
+            page.Closing();
+
+            Assert.Empty(server.Requests);
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, Db.GetApi(Ev.ApiId)!, ["race", "2026"], Db);
+            Assert.Equal(clears ? 1 : 0, server.Requests.Count);
+            Assert.Equal(clears ? 2 : 0, Db.GetNonUploadedResults(Ev.Identifier).Count);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("reset")]
+        [InlineData("leave")]
+        [InlineData("save")]
+        [InlineData("clear")]
+        public void Copied_segments_replace_the_old_ones_only_when_saved(string action)
+        {
+            Seed();
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, Constants.Settings.SETTING_FALSE);
+            Distance ten = AddDistance(Ev.Identifier, "10K");
+            Db.AddSegments([
+                new Segment(Ev.Identifier, Dist.Identifier, TC.LOCATION_FINISH, 1, 1, 1, Constants.Distances.MILES, "Old", "", ""),
+                new Segment(Ev.Identifier, ten.Identifier, TC.LOCATION_FINISH, 1, 2, 2, Constants.Distances.MILES, "Copied", "", "")]);
+            AddScoredRead();
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+
+            page.CopyFromDistance(Dist.Identifier, ten.Identifier);
+            Pump();
+            if (action == "reset") Click(Find<Button>(page, "ResetBtn"));
+            if (action == "save") Click(Find<Button>(page, "UpdateBtn"));
+            if (action == "clear") page.ClearSegments(Dist.Identifier);
+            page.Closing();
+
+            string[] expected = action switch { "save" => ["Copied"], "clear" => [], _ => ["Old"] };
+            Assert.Equal(expected, SavedDb.GetSegments(Ev.Identifier).Where(x => x.DistanceId == Dist.Identifier).Select(x => x.Name));
+            Assert.Equal(action is "save" or "clear", Recalculated());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("  ", "5K", 1)]
+        [InlineData(" 5 Mile ", "5 Mile", 0)]
+        [InlineData(" 5K", "5K", 0)]
+        public void A_distance_name_is_trimmed_and_cannot_be_blank(string typed, string saved, int messages)
+        {
+            AllowDialogs();
+            Seed();
+            Dist.Name = "5K";
+            Db.UpdateDistance(Dist);
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = typed;
+
+            page.Closing();
+            Pump();
+
+            Assert.Equal(saved, SavedDb.GetDistances(Ev.Identifier)[0].Name);
+            Assert.Equal(messages, OpenDialogs().Count);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(" ", "Mile 2", 1)]
+        [InlineData("finish", "Mile 2", 1)]
+        [InlineData("Start/Finish", "Mile 2", 1)]
+        [InlineData("DNF", "Mile 2", 1)]
+        [InlineData(" Bridge ", "Bridge", 0)]
+        public void A_location_name_cannot_be_blank_or_built_in(string typed, string saved, int messages)
+        {
+            AllowDialogs();
+            Seed();
+            int location = Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "Mile 2"));
+            LocationsPage page = new(MainWindow, Db);
+            Host(page);
+            LocationPart part = Items<LocationPart>(page, "LocationsBox").Single(x => x.MyLocation.Identifier == location);
+            Find<TextBox>(part, "LocationName").Text = typed;
+            Find<TextBox>(part, "IgnoreWithin").Text = "00:03:00";
+
+            page.Closing();
+            Pump();
+
+            TimingLocation now = SavedDb.GetTimingLocations(Ev.Identifier).Single();
+            // Everything else on the row is still saved.
+            Assert.Equal((saved, 180), (now.Name, now.IgnoreWithin));
+            Assert.Equal(messages, OpenDialogs().Count);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(" New Name ", "New Name", 1)]
+        [InlineData("  ", null, 0)]
+        [InlineData(null, null, 0)]
+        public void An_event_name_is_shown_on_the_web_pages_and_cannot_be_blank(string? typed, string? saved, int updates)
+        {
+            AllowDialogs();
+            Seed();
+            string oldName = Ev.Name;
+            DashboardPage page = new(MainWindow, Db);
+            Host(page);
+            Click(Find<Button>(page, "EditButton"));
+            // Null leaves what's there, which isn't a change.
+            if (typed != null) Find<TextBox>(page, "EventNameTextBox").Text = typed;
+
+            Click(Find<Button>(page, "EditButton"));
+            Pump();
+
+            Assert.Equal(saved ?? oldName, SavedDb.GetEvents()[0].Name);
+            Assert.Equal(updates, MainWindow.NetworkUpdateResultsCalls);
+            bool blank = typed != null && saved == null;
+            Assert.Equal(blank ? 1 : 0, OpenDialogs().Count);
+            // It's still being edited, so nothing else that was changed is lost.
+            Assert.Equal(blank, Find<TextBox>(page, "EventNameTextBox").IsEnabled);
+        }
+
+        [AvaloniaFact]
+        public void Copying_a_distance_copies_how_its_scored_to_its_linked_distances_too()
+        {
+            Seed(e => e.EventType = TC.EVENT_TYPE_MIXED);
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, Constants.Settings.SETTING_FALSE);
+            Distance timed = AddDistance(Ev.Identifier, "6 Hour");
+            timed.ScoringType = TC.EVENT_TYPE_TIME;
+            Db.UpdateDistance(timed);
+            Distance early = AddDistance(Ev.Identifier, "Early");
+            early.LinkedDistance = Dist.Identifier;
+            Db.UpdateDistance(early);
+            OpenDistances(out DistancesPage page);
+            DistancePart part = Items<DistancePart>(page, "DistancesBox").Single(x => x.GetDistance().Identifier == Dist.Identifier);
+            ComboBox box = Find<ComboBox>(part, "CopyFromBox");
+
+            box.SelectedItem = box.Items.OfType<ComboBoxItem>().Single(x => (string?)x.Tag == timed.Identifier.ToString());
+            Pump();
+
+            Assert.All(SavedDb.GetDistances(Ev.Identifier), x => Assert.Equal(TC.EVENT_TYPE_TIME, x.ScoringType));
+        }
+
+        [AvaloniaFact]
+        public void Renaming_a_linked_distance_uploads_nothing_again()
+        {
+            Seed();
+            LinkToWebsite();
+            Distance early = AddDistance(Ev.Identifier, "Early");
+            early.LinkedDistance = Dist.Identifier;
+            early.Type = TC.DISTANCE_TYPE_EARLY;
+            Db.UpdateDistance(early);
+            AddResult(AddParticipant(Ev.Identifier, early, "1"), 1, 1000);
+            MarkUploaded();
+            OpenDistances(out DistancesPage page);
+
+            Find<TextBox>(Items<DistancePart>(page, "DistancesBox")[1], "DistanceName").Text = "Early Birds";
+            page.Closing();
+
+            Assert.Equal("Early Birds", SavedDb.GetDistance(early.Identifier)!.Name);
+            Assert.Empty(Db.GetNonUploadedResults(Ev.Identifier));
+        }
+
         [AvaloniaFact]
         public void Distances_sharing_a_wave_with_different_starts_show_a_warning()
         {

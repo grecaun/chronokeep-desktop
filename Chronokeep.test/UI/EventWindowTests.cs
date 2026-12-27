@@ -89,6 +89,28 @@ namespace Chronokeep.Test.UI
             Assert.Equal(2, Db.GetDistances(old.Identifier).Count);
         }
 
+        [AvaloniaTheory]
+        [InlineData("2025 HARVEST half ", true)]
+        [InlineData("Harvest", false)]
+        public void New_event_copies_the_old_event_typed_or_says_there_is_not_one(string typed, bool found)
+        {
+            AllowDialogs();
+            Event old = AddEvent("Harvest Half");
+            old.YearCode = "2025";
+            Db.UpdateEvent(old);
+            AddDistance(old.Identifier, "Half");
+            NewEventWindow window = OpenNewEvent();
+            FillNewEvent(window, "Next Half", "2027", new DateTime(2027, 10, 3));
+            Find<AutoCompleteBox>(window, "OldEvent").Text = typed;
+
+            Click(Find<Button>(window, "SubmitButton"));
+
+            Assert.Equal(!found, window.IsVisible);
+            Assert.Equal(found ? 2 : 1, Db.GetEvents().Count);
+            Assert.Equal(found ? 0 : 1, OpenDialogs().Count);
+            if (found) Assert.Equal("Half", Assert.Single(Db.GetDistances(Db.GetCurrentEvent()!.Identifier)).Name);
+        }
+
         [AvaloniaFact]
         public void Cancel_closes_without_creating_an_event()
         {

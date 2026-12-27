@@ -25,6 +25,7 @@ using Chronokeep.Interfaces.UI;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepAPI;
+using Chronokeep.Timing;
 using Chronokeep.Timing.API;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
@@ -43,6 +44,8 @@ public partial class DistancesPage : UserControl, IMainPage
     private readonly HashSet<int> distancesChanged = [];
     private List<Distance>? distances;
     private bool updateTimingWorker;
+    // A new name was saved, and the web pages haven't been told.
+    private bool renamedSinceUpdate;
     private int distanceCount = 1;
 
     public DistancesPage(IMainWindow mWindow, IdbInterface database)
@@ -147,9 +150,10 @@ public partial class DistancesPage : UserControl, IMainPage
     internal void RemoveDistance(Distance distance)
     {
         Log.D("UI.MainPages.DistancesPage", "Remove distance clicked.");
+        string messages = "";
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
         {
-            UpdateDatabase();
+            messages = SaveDistances();
         }
         // A distance goes with the distances linked to it. Ask once if any of them has participants.
         List<Distance> toRemove = [.. database.GetDistances(theEvent!.Identifier)
@@ -157,14 +161,16 @@ public partial class DistancesPage : UserControl, IMainPage
         toRemove.Add(distance);
         if (toRemove.Any(d => database.GetParticipants(theEvent.Identifier, d.Identifier).Count > 0))
         {
+            // One box, since two opened together take the focus from each other on macOS.
             DialogBox.AsyncShow(
-                "Distance has participants, continue?",
+                messages.Length > 0 ? $"{messages}\n\nDistance has participants, continue?" : "Distance has participants, continue?",
                 "Yes",
                 "No",
                 () => RemoveDistances(toRemove)
             );
             return;
         }
+        ShowMessages(messages);
         RemoveDistances(toRemove);
     }
 
@@ -190,7 +196,19 @@ public partial class DistancesPage : UserControl, IMainPage
         || saved.DistanceUnit != changed.DistanceUnit
         || saved.ScoringType != changed.ScoringType;
 
-    private void UpdateDatabase()
+    private void UpdateDatabase() => ShowMessages(SaveDistances());
+
+    private static void ShowMessages(string messages)
+    {
+        if (messages.Length > 0)
+        {
+            DialogBox.AsyncShow(messages);
+        }
+    }
+
+    /// <summary>Saves every distance as shown.</summary>
+    /// <returns>What to tell the user about what was saved, or an empty string.</returns>
+    private string SaveDistances()
     {
         Dictionary<int, Distance> oldDistances = [];
         foreach (Distance distance in database.GetDistances(theEvent!.Identifier))
@@ -198,9 +216,15 @@ public partial class DistancesPage : UserControl, IMainPage
             oldDistances[distance.Identifier] = distance;
         }
         List<string> notRenamed = [];
+        List<string> blank = [];
+        List<(Distance Saved, string OldName)> renamed = [];
         foreach (DistancePart listDiv in DistancesBox.Items.Cast<DistancePart>())
         {
             listDiv.UpdateDistance();
+            if (string.IsNullOrWhiteSpace(listDiv.DistanceName.Text))
+            {
+                blank.Add(listDiv.GetDistance().Name);
+            }
             int divId = listDiv.GetDistance().Identifier;
             string typedName = listDiv.GetDistance().Name;
             if (oldDistances.TryGetValue(divId, out Distance? oDist) && ResultsChange(oDist, listDiv.GetDistance()))
@@ -214,11 +238,51 @@ public partial class DistancesPage : UserControl, IMainPage
             {
                 notRenamed.Add(typedName);
             }
+            if (oDist != null && oDist.Name != listDiv.GetDistance().Name)
+            {
+                renamed.Add((listDiv.GetDistance(), oDist.Name));
+            }
         }
+        List<string> messages = [];
         if (notRenamed.Count > 0)
         {
-            DialogBox.AsyncShow($"Another distance is already named {string.Join(", ", notRenamed)}, so those changes weren't saved.");
+            messages.Add($"Another distance is already named {string.Join(", ", notRenamed)}, so those changes weren't saved.");
         }
+        if (blank.Count > 0)
+        {
+            messages.Add($"A distance's name can't be blank, so these weren't renamed: {string.Join(", ", blank)}.");
+        }
+        string warning = DistancesRenamed(renamed);
+        if (warning.Length > 0)
+        {
+            messages.Add(warning);
+        }
+        return string.Join("\n\n", messages);
+    }
+
+    /// <summary>
+    /// Uploads the results of renamed distances again.
+    /// </summary>
+    /// <returns>What to tell the user if the website may have participants under the old names, or an empty string.</returns>
+    private string DistancesRenamed(List<(Distance Saved, string OldName)> renamed)
+    {
+        string output = "";
+        if (renamed.Count < 1) return output;
+        // Results of linked distances go up under the main distance's name.
+        Rescore.DistancesRenamed(theEvent!, database, [.. renamed
+            .Where(x => Constants.Timing.DISTANCE_NO_LINKED_ID == x.Saved.LinkedDistance)
+            .Select(x => (x.OldName, x.Saved.Name))]);
+        renamedSinceUpdate = true;
+        if (!ApiPanel.IsVisible) return output;
+        // Someone uploaded and never edited looks the same as someone who wasn't uploaded, so this asks the user to know.
+        List<string> names = [.. renamed
+            .Where(x => database.GetParticipants(theEvent!.Identifier, x.Saved.Identifier).Any(p => !p.EventSpecific.IsRemoved))
+            .Select(x => $"{x.OldName} to {x.Saved.Name}")];
+        if (names.Count > 0)
+        {
+            output = $"You renamed {string.Join(", ", names)}. If you've already uploaded participants, upload them again from the Participants page. Until then the website has the old name, and downloading participants would bring it back.";
+        }
+        return output;
     }
 
     public void KeyboardCtrlA()
@@ -232,6 +296,7 @@ public partial class DistancesPage : UserControl, IMainPage
         Log.D("UI.MainPages.DistancesPage", "Ctrl + S Passed to this page.");
         UpdateDatabase();
         UpdateView();
+        ShowRenamed();
     }
 
     public void KeyboardCtrlZ()
@@ -245,10 +310,22 @@ public partial class DistancesPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        if (!updateTimingWorker && distancesChanged.Count <= 0) return;
+        if (!updateTimingWorker && distancesChanged.Count <= 0)
+        {
+            ShowRenamed();
+            return;
+        }
         database.ResetTimingResultsEvent(theEvent!.Identifier);
         mWindow.NotifyTimingWorker();
         mWindow.UpdateRegistrationDistances();
+        mWindow.NetworkUpdateResults();
+    }
+
+    // Shows new names on the web pages.
+    private void ShowRenamed()
+    {
+        if (!renamedSinceUpdate) return;
+        renamedSinceUpdate = false;
         mWindow.NetworkUpdateResults();
     }
 
@@ -272,6 +349,17 @@ public partial class DistancesPage : UserControl, IMainPage
             distancesChanged.Add(divId);
         }
         database.UpdateDistance(distance);
+        // Linked distances are scored the same way as the distance they're linked to.
+        foreach (Distance linked in database.GetDistances(theEvent!.Identifier)
+            .Where(x => x.LinkedDistance == divId && x.ScoringType != distance.ScoringType))
+        {
+            linked.ScoringType = distance.ScoringType;
+            database.UpdateDistance(linked);
+        }
+        if (oldDiv.Name != distance.Name)
+        {
+            ShowMessages(DistancesRenamed([(distance, oldDiv.Name)]));
+        }
         UpdateView();
     }
 
@@ -291,6 +379,7 @@ public partial class DistancesPage : UserControl, IMainPage
         Log.D("UI.MainPages.DistancesPage", "Update clicked.");
         UpdateDatabase();
         UpdateView();
+        renamedSinceUpdate = false;
         mWindow.NetworkUpdateResults();
     }
 

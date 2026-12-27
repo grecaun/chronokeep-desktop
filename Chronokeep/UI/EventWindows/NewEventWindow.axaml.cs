@@ -35,7 +35,7 @@ public partial class NewEventWindow : ChronokeepWindow
     private readonly IdbInterface database;
     private readonly IWindowCallback window;
 
-    private readonly Dictionary<string, Event> eventDict = [];
+    private readonly Dictionary<string, Event> eventDict = new(StringComparer.OrdinalIgnoreCase);
 
     private NewEventWindow(IWindowCallback window, IdbInterface database)
     {
@@ -48,7 +48,7 @@ public partial class NewEventWindow : ChronokeepWindow
         List<string> eventNames = [];
         foreach (Event e in events)
         {
-            string name = $"{e.YearCode} {e.Name}";
+            string name = $"{e.YearCode} {e.Name}".Trim();
             // Events with the same name and year can still be on different days.
             if (eventDict.ContainsKey(name))
             {
@@ -78,8 +78,14 @@ public partial class NewEventWindow : ChronokeepWindow
             return;
         }
         int oldEventId = -1;
-        if (OldEvent.Text is { Length: > 0 } oldName && eventDict.TryGetValue(oldName, out Event? oEvent))
+        string oldName = OldEvent.Text?.Trim() ?? "";
+        if (oldName.Length > 0)
         {
+            if (!eventDict.TryGetValue(oldName, out Event? oEvent))
+            {
+                DialogBox.AsyncShow($"There's no event named {oldName} to copy from. Pick one from the list, or clear the box to start a new event without copying one.");
+                return;
+            }
             oldEventId = oEvent.Identifier;
         }
         Event newEvent = new(nameString, dateVal, yearString);

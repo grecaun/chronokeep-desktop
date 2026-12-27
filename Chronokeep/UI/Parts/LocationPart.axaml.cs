@@ -82,12 +82,23 @@ public partial class LocationPart : UserControl
     /// only the max occurrences and ignore window, which change how reads are counted. A rename alone
     /// doesn't need results recalculated. Invalid values change nothing.
     /// </summary>
-    public (bool Changed, bool TimingChanged) UpdateLocation()
+    /// <param name="problem">Why the name wasn't changed, or an empty string.</param>
+    public (bool Changed, bool TimingChanged) UpdateLocation(out string problem)
     {
         Log.D("UI.MainPages.LocationsPage", "Updating location.");
+        problem = "";
         try
         {
-            string name = LocationName.Text ?? "";
+            string name = Names.ToSave(LocationName.Text, MyLocation.Name);
+            if (string.IsNullOrWhiteSpace(LocationName.Text))
+            {
+                problem = $"A location's name can't be blank, so {MyLocation.Name} wasn't renamed.";
+            }
+            else if (name != MyLocation.Name && Names.IsBuiltInLocation(name))
+            {
+                problem = $"{name} is already used by Chronokeep, so {MyLocation.Name} wasn't renamed.";
+                name = MyLocation.Name;
+            }
             int maxOccurrences = Convert.ToInt32(MaxOccurrences.Text);
             string[] parts = IgnoreWithin.Text!.Replace('_', '0').Split(':');
             int hours = Convert.ToInt32(parts[0]), minutes = Convert.ToInt32(parts[1]), seconds = Convert.ToInt32(parts[2]);

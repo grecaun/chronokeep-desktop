@@ -86,12 +86,31 @@ public partial class AlarmsPage : UserControl, ISubPage
         Log.D("UI.Timing.AlarmsPage", "Closing Page.");
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value !=
             Constants.Settings.SETTING_TRUE) return;
-        if (AlarmErrors(true))
+        // The page is going away, so everything that can be saved is.
+        List<AlarmPart> rows = [.. AlarmsBox.Items.Cast<AlarmPart>()];
+        HashSet<(string, string)> repeated = Repeated(rows);
+        SaveAlarms([.. rows.Where(x => !repeated.Contains(Watched(x)))]);
+        if (repeated.Count > 0)
         {
-            return;
+            DialogBox.AsyncShow($"There's more than one alarm for {Names(repeated)}, so changes to those weren't saved.");
         }
-        SaveAlarms();
     }
+
+    // The bib and chip in a row's boxes.
+    private static (string Bib, string Chip) Watched(AlarmPart row)
+    {
+        Alarm alarm = row.GetUpdatedAlarm();
+        return (alarm.Bib, alarm.Chip);
+    }
+
+    private static bool IsBlank((string Bib, string Chip) watched) => watched.Bib.Length == 0 && watched.Chip.Length == 0;
+
+    /// <summary>Gets the bibs and chips that are in more than one row.</summary>
+    private static HashSet<(string Bib, string Chip)> Repeated(List<AlarmPart> rows) =>
+        [.. rows.Select(Watched).Where(x => !IsBlank(x)).GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key)];
+
+    private static string Names(IEnumerable<(string Bib, string Chip)> watched) =>
+        string.Join(", ", watched.Select(x => x.Bib.Length > 0 ? $"bib {x.Bib}" : $"chip {x.Chip}"));
 
     public void KeyboardCtrlA() { }
 
@@ -102,7 +121,7 @@ public partial class AlarmsPage : UserControl, ISubPage
         {
             return;
         }
-        SaveAlarms();
+        SaveAlarms([.. AlarmsBox.Items.Cast<AlarmPart>()]);
     }
 
     internal void RemoveAlarm(AlarmPart alarm)
@@ -124,10 +143,11 @@ public partial class AlarmsPage : UserControl, ISubPage
         UpdateAlarms();
     }
 
-    private void SaveAlarms()
+    // Rows without a bib or chip are left out, since they'd never go off.
+    private void SaveAlarms(List<AlarmPart> toSave)
     {
         Log.D("UI.Timing.AlarmsPage", "Saving Alarms.");
-        List<(AlarmPart Row, Alarm Updated)> rows = [.. AlarmsBox.Items.Cast<AlarmPart>().Select(x => (x, x.GetUpdatedAlarm()))];
+        List<(AlarmPart Row, Alarm Updated)> rows = [.. toSave.Select(x => (x, x.GetUpdatedAlarm()))];
         // Saving only replaces alarms with the same bib and chip, so ones changed to another are removed first.
         foreach ((AlarmPart row, Alarm updated) in rows)
         {
@@ -139,51 +159,22 @@ public partial class AlarmsPage : UserControl, ISubPage
         Alarm.ClearAlarms();
         foreach ((AlarmPart row, Alarm updated) in rows)
         {
-            Alarm.AddAlarm(updated);
+            if (!IsBlank((updated.Bib, updated.Chip)))
+            {
+                Alarm.AddAlarm(updated);
+            }
             row.SetSaved(updated);
         }
         Alarm.SaveAlarms(theEvent!.Identifier, database);
     }
 
-    private bool AlarmErrors(bool silent = false)
+    // Says which bibs or chips are in more than one row, so they can be fixed before saving.
+    private bool AlarmErrors()
     {
-        // Verify there are no repeating bibs/chips.
-        HashSet<string> bibs = [];
-        HashSet<string> chips = [];
-        bool notSetExists = false;
-        foreach (AlarmPart? alarm in AlarmsBox.Items.Cast<AlarmPart?>())
-        {
-            Alarm al = alarm!.GetUpdatedAlarm();
-            if (al.Bib.Length > 0 && bibs.Contains(al.Bib))
-            {
-                if (!silent)
-                {
-                    DialogBox.AsyncShow("Unable to continue, multiples of the same bib found.");
-                }
-                return true;
-            }
-            bibs.Add(al.Bib);
-            if (al.Chip.Length > 0 && chips.Contains(al.Chip))
-            {
-                if (!silent)
-                {
-                    DialogBox.AsyncShow("Unable to continue, multiples of the same chip found.");
-                }
-                return true;
-            }
-            chips.Add(al.Chip);
-            if (al.Bib.Length != 0 || al.Chip.Length != 0) continue;
-            if (notSetExists)
-            {
-                if (!silent)
-                {
-                    DialogBox.AsyncShow("Only one alarm without a bib & chip allowed at a time.");
-                }
-                return true;
-            }
-            notSetExists = true;
-        }
-        return false;
+        HashSet<(string, string)> repeated = Repeated([.. AlarmsBox.Items.Cast<AlarmPart>()]);
+        if (repeated.Count < 1) return false;
+        DialogBox.AsyncShow($"Unable to save, there's more than one alarm for {Names(repeated)}.");
+        return true;
     }
 
     private void DoneButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -199,7 +190,7 @@ public partial class AlarmsPage : UserControl, ISubPage
         {
             return;
         }
-        SaveAlarms();
+        SaveAlarms([.. AlarmsBox.Items.Cast<AlarmPart>()]);
         UpdateAlarms();
     }
 

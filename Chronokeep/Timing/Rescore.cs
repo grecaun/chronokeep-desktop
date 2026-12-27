@@ -47,6 +47,9 @@ namespace Chronokeep.Timing
         private static readonly Dictionary<int, HashSet<string>> Uploaded = [];
         // Events with something on the website that's no longer a result. It's cleared just before the next upload.
         private static readonly HashSet<int> OutOfDate = [];
+        // Events with uploaded results that are under a distance or location's old name, with the old names of the
+        // distances since results can be taken down by those. It's cleared just before they're uploaded again.
+        private static readonly Dictionary<int, HashSet<string>> Renamed = [];
         // The website link each event had when it was unlinked, in case it's linked to the same one again.
         private static readonly Dictionary<int, (int ApiId, string ApiEventId)> OldLinks = [];
         private static readonly Lock UploadedLock = new();
@@ -366,8 +369,65 @@ namespace Chronokeep.Timing
             {
                 Uploaded.Remove(eventId);
                 OutOfDate.Remove(eventId);
+                Renamed.Remove(eventId);
             }
         }
+
+        /// <summary>
+        /// Uploads results again after distances are renamed, since the website has them under the old names. It's cleared
+        /// just before the next upload. Does nothing if none of their results were uploaded.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="database">The database, with the new names saved.</param>
+        /// <param name="renamed">The old and new name of each distance.</param>
+        public static void DistancesRenamed(Event theEvent, IdbInterface database, List<(string Old, string New)> renamed)
+        {
+            HashSet<string> newNames = [.. renamed.Select(x => x.New)];
+            List<TimeResult> results = [.. database.GetTimingResults(theEvent.Identifier)
+                .Where(x => x.IsUploaded() && newNames.Contains(x.DistanceName))];
+            if (results.Count < 1) return;
+            AddRenamed(theEvent.Identifier, renamed.Select(x => x.Old));
+            // Saved, so they still replace what's on the website if Chronokeep is closed before the next upload.
+            foreach (TimeResult result in results)
+            {
+                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+            }
+            database.SetUploadedTimingResults(results);
+        }
+
+        /// <summary>
+        /// Uploads results again after locations are renamed. The website tells results apart by location name, so the ones
+        /// under the old name have to be cleared, which is done just before the next upload.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="locations">The identifiers of the renamed locations.</param>
+        public static void LocationsRenamed(Event theEvent, IdbInterface database, HashSet<int> locations)
+        {
+            List<TimeResult> results = [.. database.GetTimingResults(theEvent.Identifier).Where(x => locations.Contains(x.LocationId))];
+            // Ones being uploaded now could already have been sent with the old name.
+            if (results.Exists(x => x.IsUploaded()) || (results.Count > 0 && ApiController.IsUploading()))
+            {
+                AddRenamed(theEvent.Identifier, []);
+            }
+        }
+
+        private static void AddRenamed(int eventId, IEnumerable<string> distances)
+        {
+            lock (UploadedLock)
+            {
+                if (!Renamed.TryGetValue(eventId, out HashSet<string>? names))
+                {
+                    names = [];
+                    Renamed[eventId] = names;
+                }
+                names.UnionWith(distances);
+            }
+        }
+
+        // Whether anything's been scored that can go up in place of what's on the website.
+        private static bool HasReplacement(int eventId, IdbInterface database) =>
+            database.GetTimingResults(eventId).Exists(x => Constants.Timing.SEGMENT_START != x.SegmentId && !x.Removed && ApiController.IsReady(x));
 
         /// <summary>
         /// Keeps the event's website link, for when it's about to be unlinked.
@@ -397,15 +457,19 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
-        /// Clears the website if it has something that's no longer a result, and marks everything to be uploaded again.
+        /// Clears the website if it has something that's no longer a result or is under an old name, and marks everything to be uploaded again.
         /// Used right before uploading. Throws if the website can't be reached, and it's tried again at the next upload.
         /// </summary>
         public static async Task ClearOutOfDate(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database)
         {
+            bool renamed;
             lock (UploadedLock)
             {
-                if (!OutOfDate.Contains(theEvent.Identifier)) return;
+                renamed = !OutOfDate.Contains(theEvent.Identifier);
+                if (renamed && !Renamed.ContainsKey(theEvent.Identifier)) return;
             }
+            // Results under an old name are better than none, so they're left up until there's something to replace them.
+            if (renamed && !HasReplacement(theEvent.Identifier, database)) return;
             // An upload that's already going would put old results back, so it's left for the next one.
             if (ApiController.IsUploading()) return;
             await DeleteUploaded(theEvent, api, eventIds, database);
@@ -413,6 +477,7 @@ namespace Chronokeep.Timing
             lock (UploadedLock)
             {
                 OutOfDate.Remove(theEvent.Identifier);
+                Renamed.Remove(theEvent.Identifier);
             }
         }
 
@@ -420,9 +485,16 @@ namespace Chronokeep.Timing
         {
             if (theEvent.UploadSpecific)
             {
-                foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID }))
+                HashSet<string> names = [.. database.GetDistances(theEvent.Identifier)
+                    .Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID })
+                    .Select(d => d.Name)];
+                lock (UploadedLock)
                 {
-                    await ApiHandlers.DeleteDistanceResults(api, eventIds[0], eventIds[1], d.Name);
+                    names.UnionWith(Renamed.GetValueOrDefault(theEvent.Identifier, []));
+                }
+                foreach (string name in names)
+                {
+                    await ApiHandlers.DeleteDistanceResults(api, eventIds[0], eventIds[1], name);
                 }
             }
             else
@@ -515,6 +587,7 @@ namespace Chronokeep.Timing
                         lock (UploadedLock)
                         {
                             OutOfDate.Remove(theEvent.Identifier);
+                            Renamed.Remove(theEvent.Identifier);
                         }
                     }
                     catch (Exception e)

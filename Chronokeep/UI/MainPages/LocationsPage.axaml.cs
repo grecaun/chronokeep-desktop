@@ -22,6 +22,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
@@ -87,10 +88,16 @@ public partial class LocationsPage : UserControl, IMainPage
     private void UpdateDatabase()
     {
         List<string> notRenamed = [];
+        HashSet<int> renamed = [];
         foreach (LocationPart? locItem in LocationsBox.Items.Cast<LocationPart?>())
         {
             // Each row reports what the user changed, so an unchanged page never recalculates or clears results.
-            (bool changed, bool timingChanged) = locItem!.UpdateLocation();
+            string oldName = locItem!.MyLocation.Name;
+            (bool changed, bool timingChanged) = locItem.UpdateLocation(out string problem);
+            if (problem.Length > 0)
+            {
+                DialogBox.AsyncShow(problem);
+            }
             switch (locItem.MyLocation.Identifier)
             {
                 case Constants.Timing.LOCATION_FINISH when !timingChanged:
@@ -118,6 +125,10 @@ public partial class LocationsPage : UserControl, IMainPage
                         notRenamed.Add(typedName);
                         continue;
                     }
+                    if (oldName != locItem.MyLocation.Name)
+                    {
+                        renamed.Add(locItem.MyLocation.Identifier);
+                    }
                     // A rename is saved, but only occurrence or ignore changes need results recalculated.
                     if (!timingChanged) continue;
                     break;
@@ -125,6 +136,10 @@ public partial class LocationsPage : UserControl, IMainPage
             }
 
             updateTimingWorker = true;
+        }
+        if (renamed.Count > 0)
+        {
+            Rescore.LocationsRenamed(theEvent!, database, renamed);
         }
         if (notRenamed.Count > 0)
         {

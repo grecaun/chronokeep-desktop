@@ -1003,12 +1003,17 @@ public partial class DashboardPage : UserControl, IMainPage
         else if (EditButton.Content.ToString() == Constants.DashboardLabels.SAVE)
         {
             Log.D("UI.DashboardPage", "Saving");
+            if (string.IsNullOrWhiteSpace(EventNameTextBox.Text))
+            {
+                DialogBox.AsyncShow("The event needs a name.");
+                return;
+            }
             EditButton.Content = Constants.DashboardLabels.WORKING;
             DisableEditableFields();
             // The event is the one in use everywhere, so remember what it was to know what's changed.
             Event oldEvent = new();
             oldEvent.CopyAll(theEvent!);
-            theEvent!.Name = EventNameTextBox.Text!;
+            theEvent!.Name = Names.ToSave(EventNameTextBox.Text, theEvent.Name);
             theEvent.YearCode = EventYearCodeTextBox.Text!;
             theEvent.Date = EventDates.From(EventDatePicker.SelectedDate ?? DateTime.Now);
             theEvent.RankedBy = RankBox.SelectedIndex switch
@@ -1094,11 +1099,19 @@ public partial class DashboardPage : UserControl, IMainPage
                 database.ResetTimingResultsEvent(theEvent.Identifier);
                 mWindow.NetworkClearResults();
             }
-            // Places are only shown and uploaded while Display Placements is on, so the pages and the website are brought up to date.
-            else if (oldEvent.DisplayPlacements != theEvent.DisplayPlacements)
+            else
             {
-                Rescore.MarkNotUploaded(theEvent, database);
-                mWindow.NetworkUpdateResults();
+                // Places are only shown and uploaded while Display Placements is on, so the website is brought up to date.
+                bool placementsChanged = oldEvent.DisplayPlacements != theEvent.DisplayPlacements;
+                if (placementsChanged)
+                {
+                    Rescore.MarkNotUploaded(theEvent, database);
+                }
+                // The web pages show these.
+                if (placementsChanged || oldEvent.Name != theEvent.Name || oldEvent.YearCode != theEvent.YearCode)
+                {
+                    mWindow.NetworkUpdateResults();
+                }
             }
             Log.D("UI.DashboardPage", "Updating view.");
             mWindow.NotifyTimingWorker();

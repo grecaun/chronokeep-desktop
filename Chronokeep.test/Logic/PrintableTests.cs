@@ -288,6 +288,20 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
+        public void CustomGroups_AreAfterTheAgeGroups()
+        {
+            List<TimeResult> results =
+            [
+                W("1", 1, 25, "20-29"), W("2", 2, 45, "40-49"), W("3", 3, 55, "50-59"),
+            ];
+
+            (Dictionary<string, List<string>> groups, _) = PrintableResults.Awards(results, PrintableData.TheEvent(), [],
+                new AwardOptions { PrintOverall = false }, [new AgeGroup(1, 1, 20, 59, "20-59 Open"), new AgeGroup(1, 1, 0, 29)]);
+
+            Assert.Equal(["Women 20-29", "Women 40-49", "Women 50-59", "Women Under 30 (Custom)", "Women 20-59 Open"], Assert.Single(groups).Value);
+        }
+
+        [Fact]
         public void CustomGroups_ExcludingAgeGroupWinners_GoToTheNextRunner()
         {
             List<TimeResult> results =
@@ -360,6 +374,31 @@ namespace Chronokeep.Test.Logic
             List<TimeResult> results = [W("1", 1, 25, "20-29"), M("2", 1, 35, "30-39")];
             var (groups, _) = PrintableResults.Awards(results, TheEvent, [], new AwardOptions { PrintCustom = false }, []);
             Assert.Equal(["Men", "Men 30-39", "Women", "Women 20-29"], groups["5K"]);
+        }
+
+        [Fact]
+        public void Custom_awards_are_listed_after_the_age_groups_of_their_gender()
+        {
+            Dictionary<string, AgeGroup> custom = [];
+            foreach (string gender in (string[])["Men", "Women"])
+            {
+                custom[$"{gender} Under 30 (Custom)"] = new AgeGroup(1, -1, 0, 29);
+                custom[$"{gender} Masters"] = new AgeGroup(1, -1, 40, 100);
+            }
+            string[] expected =
+            [
+                "Overall",
+                "Men", "Men Under 20", "Men 20-29", "Men Over 60", "Men Under 30 (Custom)", "Men Masters",
+                "Women", "Women Under 20", "Women 20-29", "Women Over 60", "Women Under 30 (Custom)", "Women Masters",
+            ];
+            List<string> forward = [.. expected];
+            List<string> backward = [.. expected.Reverse()];
+
+            forward.Sort((one, two) => PrintableResults.CompareAwards(one, two, custom));
+            backward.Sort((one, two) => PrintableResults.CompareAwards(one, two, custom));
+
+            Assert.Equal(expected, forward);
+            Assert.Equal(expected, backward);
         }
 
         [Theory]

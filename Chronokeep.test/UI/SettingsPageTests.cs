@@ -115,12 +115,14 @@ namespace Chronokeep.Test.UI
             Db.SetAppSetting(PROGRAM_UNIQUE_MODIFIER, "AAA");
             SettingsPage page = Open();
 
+            Find<TextBox>(page, "CompanyNameBox").Text = "Not saved yet";
             Click(Find<Button>(page, "RegenerateUniqueProgramIdButton"));
 
             string id = Setting(PROGRAM_UNIQUE_MODIFIER);
             Assert.Matches("^[A-Z0-9]{3}$", id);
             Assert.NotEqual("AAA", id);
             Assert.Equal(id, Find<TextBox>(page, "UniqueProgramId").Text);
+            Assert.Equal("Not saved yet", Find<TextBox>(page, "CompanyNameBox").Text);
         }
 
         [AvaloniaFact]

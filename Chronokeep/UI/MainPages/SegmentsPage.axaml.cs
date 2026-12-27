@@ -52,6 +52,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     private bool askedToLeave;
 
     private readonly Dictionary<int, List<Segment>> allSegments = [];
+    // Saved segments that copies on the page take the place of. They're removed when the copies are saved.
+    private readonly List<Segment> replacedSegments = [];
     // Loops that aren't saved yet get an identifier below this, so the points in them can say which loop they're in.
     private const int NEW_LOOP_IDENTIFIER = -1000;
     private int nextLoopIdentifier = NEW_LOOP_IDENTIFIER;
@@ -268,6 +270,7 @@ public partial class SegmentsPage : UserControl, IMainPage
     private void UpdateSegments()
     {
         allSegments.Clear();
+        replacedSegments.Clear();
         List<Segment> segments = database.GetSegments(theEvent!.Identifier);
         foreach (Distance d in distances)
         {
@@ -309,7 +312,8 @@ public partial class SegmentsPage : UserControl, IMainPage
         Log.D("UI.MainPages.SegmentsPage", "Clearing a distance's segments.");
         // Keep what's been typed for the other distances, the rows are made again.
         ShownSegments();
-        List<Segment> saved = [.. allSegments[distanceId].Where(x => x.Identifier > 0)];
+        List<Segment> saved = [.. allSegments[distanceId].Where(x => x.Identifier > 0), .. replacedSegments.Where(x => x.DistanceId == distanceId)];
+        replacedSegments.RemoveAll(x => x.DistanceId == distanceId);
         allSegments[distanceId].Clear();
         if (saved.Count > 0)
         {
@@ -348,6 +352,13 @@ public partial class SegmentsPage : UserControl, IMainPage
     /// </summary>
     private void UpdateDatabase()
     {
+        // The copies can be at the same places as the segments they replace, so those go first.
+        if (replacedSegments.Count > 0)
+        {
+            database.RemoveSegments([.. replacedSegments]);
+            replacedSegments.Clear();
+            updateTimingWorker = true;
+        }
         Dictionary<int, Segment> saved = database.GetSegments(theEvent!.Identifier).ToDictionary(s => s.Identifier);
         List<Segment> shown = ShownSegments();
         // New loops are saved first, so the points in them can be given the loop's identifier.
@@ -662,8 +673,8 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        database.RemoveSegments([.. allSegments[intoDistance].Where(x => x.Identifier > 0)]);
-        updateTimingWorker = true;
+        // They're still saved until the copies are, so leaving or resetting keeps them.
+        replacedSegments.AddRange(allSegments[intoDistance].Where(x => x.Identifier > 0));
         allSegments[intoDistance].Clear();
         // Copied loops are new, so their points are pointed at the copies.
         Dictionary<int, int> loopCopies = [];

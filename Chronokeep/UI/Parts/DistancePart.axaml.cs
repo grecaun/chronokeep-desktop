@@ -361,7 +361,7 @@ public partial class DistancePart : UserControl
     public void UpdateDistance()
     {
         Log.D("UI.MainPages.DistancesPage", "Updating distance.");
-        theDistance.Name = DistanceName.Text!;
+        theDistance.Name = Names.ToSave(DistanceName.Text, theDistance.Name);
         double dist;
         try
         {
@@ -503,11 +503,12 @@ public partial class DistancePart : UserControl
             || !distanceDictionary.TryGetValue(newDivId, out Distance? newDiv)) return;
         // The page is reloaded after the copy, so save what's been typed first.
         page.SaveIfAutoSaving();
-        theDistance.Name = DistanceName.Text!;
+        theDistance.Name = Names.ToSave(DistanceName.Text, theDistance.Name);
         theDistance.DistanceValue = newDiv.DistanceValue;
         theDistance.DistanceUnit = newDiv.DistanceUnit;
         theDistance.FinishOccurrence = newDiv.FinishOccurrence;
         theDistance.EndSeconds = newDiv.EndSeconds;
+        theDistance.ScoringType = newDiv.ScoringType;
         theDistance.Wave = newDiv.Wave;
         theDistance.StartOffsetSeconds = newDiv.StartOffsetSeconds;
         theDistance.StartOffsetMilliseconds = newDiv.StartOffsetMilliseconds;

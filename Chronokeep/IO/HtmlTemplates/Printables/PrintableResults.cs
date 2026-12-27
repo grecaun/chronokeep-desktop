@@ -290,6 +290,8 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             Dictionary<(string, string), int> ageGroupCounter = [];
             // The last winner of each age group, since anyone tied with them wins too.
             Dictionary<(string, string), TimeResult> lastAgeGroupWinner = [];
+            // The awards that are for custom groups, since they're listed after the age groups.
+            Dictionary<string, AgeGroup> customGroups = [];
             bool WinsAgeGroup(TimeResult result, string ageGroup, int count)
             {
                 return count < options.NumAgeGroups
@@ -359,7 +361,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                         || !options.PrintCustom
                         || "" == gender
                         || (options.ExcludeAgeGroupsCustom && addedToAgeGroupResults)) continue;
-                    AddToCustomGroups(result, gender, theEvent, options, customAgeGroups, distResultsDict);
+                    AddToCustomGroups(result, gender, theEvent, options, customAgeGroups, distResultsDict, customGroups);
                 }
                 else if ("" != gender)
                 {
@@ -390,7 +392,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     // Ensure we don't care about excluding age group winners, or they didn't actually win
                     if (!options.PrintCustom ||
                         (options.ExcludeAgeGroupsCustom && addedToAgeGroupResults)) continue;
-                    AddToCustomGroups(result, gender, theEvent, options, customAgeGroups, distResultsDict);
+                    AddToCustomGroups(result, gender, theEvent, options, customAgeGroups, distResultsDict, customGroups);
                 }
             }
             // Collect all the groups into lists according to their distance
@@ -415,7 +417,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
             // sort our lists
             foreach (List<string> groups in distanceGroups.Values)
             {
-                groups.Sort(CompareGroups);
+                groups.Sort((one, two) => CompareAwards(one, two, customGroups));
             }
             // Leave out distances with no winners at all, there's nothing to print for them.
             foreach (string dist in resultsDictionary.Keys.Where(dist => !distanceGroups.ContainsKey(dist)).ToList())
@@ -436,13 +438,15 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
         /// <param name="options">The award options.</param>
         /// <param name="customAgeGroups">The custom age groups.</param>
         /// <param name="distResultsDict">The award groups for the result's distance.</param>
+        /// <param name="customGroups">The custom group each award is for, by the award's name. Added to here.</param>
         private static void AddToCustomGroups(
             TimeResult result,
             string gender,
             Event theEvent,
             AwardOptions options,
             IEnumerable<AgeGroup> customAgeGroups,
-            Dictionary<string, List<TimeResult>> distResultsDict
+            Dictionary<string, List<TimeResult>> distResultsDict,
+            Dictionary<string, AgeGroup> customGroups
             )
         {
             int age = result.Age(theEvent.Date);
@@ -453,6 +457,7 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                 // so they aren't mixed in with a regular age group with the same ages.
                 string name = group.CustomName.Trim().Length > 0 ? group.CustomName.Trim() : $"{group.PrettyName()} (Custom)";
                 string customGroup = $"{gender} {name}";
+                customGroups.TryAdd(customGroup, group);
                 if (!distResultsDict.TryGetValue(customGroup, out List<TimeResult>? customResults))
                 {
                     customResults = [];
@@ -467,6 +472,27 @@ namespace Chronokeep.IO.HtmlTemplates.Printables
                     customResults.Add(result);
                 }
             }
+        }
+
+        /// <summary>
+        /// Orders award groups, with each gender's custom groups after its age groups, youngest first.
+        /// </summary>
+        internal static int CompareAwards(string group1, string group2, Dictionary<string, AgeGroup> customGroups)
+        {
+            bool isCustom1 = customGroups.TryGetValue(group1, out AgeGroup? custom1);
+            bool isCustom2 = customGroups.TryGetValue(group2, out AgeGroup? custom2);
+            if ((!isCustom1 && !isCustom2) || group1.Split(' ')[0] != group2.Split(' ')[0])
+            {
+                return CompareGroups(group1, group2);
+            }
+            if (isCustom1 != isCustom2)
+            {
+                return isCustom1 ? 1 : -1;
+            }
+            int output = custom1!.StartAge.CompareTo(custom2!.StartAge);
+            if (output == 0) output = custom1.EndAge.CompareTo(custom2.EndAge);
+            if (output == 0) output = string.Compare(group1, group2, StringComparison.Ordinal);
+            return output;
         }
 
         /// <summary>

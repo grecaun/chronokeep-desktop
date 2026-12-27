@@ -262,7 +262,29 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Only_one_alarm_without_a_bib_or_chip_is_allowed()
+        public void Leaving_saves_every_alarm_it_can_and_says_which_it_could_not()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            Alarm.ClearAlarms();
+            Alarm.AddAlarm(new Alarm(-1, "42", "", true, 3));
+            Alarm.SaveAlarms(e.Identifier, Db);
+            AlarmsPage page = OpenAlarms(out _);
+            for (int i = 0; i < 4; i++) Click(Find<Button>(page, "AddButton"));
+            SetAlarm(AlarmRows(page)[1], "7");
+            SetAlarm(AlarmRows(page)[2], "42");
+
+            page.Closing();
+            Pump();
+
+            // The one that was already saved is kept, and the blank rows are left out.
+            Assert.Equal(["42", "7"], Db.GetAlarms(e.Identifier).Select(a => a.Bib).Order());
+            Assert.Equal(3, Alarm.GetAlarmByBib("42")!.AlarmSound);
+            Assert.Contains("bib 42", DialogText(Assert.Single(OpenDialogs())));
+        }
+
+        [AvaloniaFact]
+        public void Alarms_without_a_bib_or_chip_are_not_saved()
         {
             Event e = AddEvent(makeCurrent: true);
             AlarmsPage page = OpenAlarms(out _);

@@ -524,6 +524,7 @@ public partial class SettingsPage : UserControl, IMainPage
     {
         string randomMod = Constants.Settings.AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3];
         database.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, randomMod);
-        UpdateView();
+        // Only this is shown again, so other changes that haven't been saved are kept.
+        UniqueProgramId.Text = randomMod;
     }
 }
