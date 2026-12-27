@@ -225,22 +225,34 @@ public partial class DistancesPage : UserControl, IMainPage
             {
                 blank.Add(listDiv.GetDistance().Name);
             }
-            int divId = listDiv.GetDistance().Identifier;
-            string typedName = listDiv.GetDistance().Name;
-            if (oldDistances.TryGetValue(divId, out Distance? oDist) && ResultsChange(oDist, listDiv.GetDistance()))
+        }
+        List<Distance> shown = [.. DistancesBox.Items.Cast<DistancePart>().Select(x => x.GetDistance())];
+        foreach ((Distance distance, bool aside) in SaveOrder.Find(shown, x => oldDistances.GetValueOrDefault(x.Identifier, x).Name, x => x.Name))
+        {
+            int divId = distance.Identifier;
+            if (aside)
+            {
+                // Two distances are trading names, so one gets a name nothing else has until the other's is saved.
+                Distance waiting = oldDistances[divId].Clone();
+                waiting.Name = $"{waiting.Name} {Guid.NewGuid()}";
+                database.UpdateDistance(waiting);
+                continue;
+            }
+            string typedName = distance.Name;
+            if (oldDistances.TryGetValue(divId, out Distance? oDist) && ResultsChange(oDist, distance))
             {
                 distancesChanged.Add(divId);
                 updateTimingWorker = true;
             }
-            database.UpdateDistance(listDiv.GetDistance());
+            database.UpdateDistance(distance);
             // A name another distance already has isn't saved.
-            if (typedName != listDiv.GetDistance().Name)
+            if (typedName != distance.Name)
             {
                 notRenamed.Add(typedName);
             }
-            if (oDist != null && oDist.Name != listDiv.GetDistance().Name)
+            if (oDist != null && oDist.Name != distance.Name)
             {
-                renamed.Add((listDiv.GetDistance(), oDist.Name));
+                renamed.Add((distance, oDist.Name));
             }
         }
         List<string> messages = [];

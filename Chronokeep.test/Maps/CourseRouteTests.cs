@@ -106,6 +106,18 @@ namespace Chronokeep.Test.Maps
         }
 
         [Fact]
+        public async Task Deleting_a_point_on_a_straight_line_joins_the_ones_beside_it()
+        {
+            await route.Add(At(0, 0), false, null);
+            await route.Add(At(1000, 1000), false, null);
+            await route.Add(At(2000, 0), false, null);
+
+            await route.Delete(1, null);
+
+            Assert.Equal(Meters(At(0, 0), At(2000, 0)), route.LengthMeters(), 0.1);
+        }
+
+        [Fact]
         public async Task With_no_connection_the_line_is_straight_and_it_says_so()
         {
             service.Offline = true;
@@ -196,6 +208,13 @@ namespace Chronokeep.Test.Maps
             int count = route.Points.Count;
             await route.Insert(2, route.Midpoint(2), null);
             Assert.Equal((count + 1, before), (route.Points.Count, route.LengthMeters()), new Near());
+            // Deleting one does too, whether it was just added or came with the course.
+            await route.Delete(2, null);
+            Assert.Equal((count, before), (route.Points.Count, route.LengthMeters()), new Near());
+            await route.Delete(2, null);
+            Assert.Equal((count - 1, before), (route.Points.Count, route.LengthMeters()), new Near());
+            route.Undo();
+            route.Undo();
             List<Location> later = route.Points[4].Path;
             route.StartDrag();
             await route.Drop(2, At(1300, 2300), null);

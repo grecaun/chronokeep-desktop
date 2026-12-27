@@ -25,6 +25,7 @@ using Chronokeep.Objects;
 using Chronokeep.Timing;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -89,6 +90,7 @@ public partial class LocationsPage : UserControl, IMainPage
     {
         List<string> notRenamed = [];
         HashSet<int> renamed = [];
+        List<(TimingLocation Location, string OldName, bool TimingChanged)> toSave = [];
         foreach (LocationPart? locItem in LocationsBox.Items.Cast<LocationPart?>())
         {
             // Each row reports what the user changed, so an unchanged page never recalculates or clears results.
@@ -115,27 +117,42 @@ public partial class LocationsPage : UserControl, IMainPage
                     database.SetStartOptions(theEvent);
                     break;
                 default:
-                {
-                    if (!changed) continue;
-                    string typedName = locItem.MyLocation.Name;
-                    database.UpdateTimingLocation(locItem.MyLocation);
-                    // A name another location already has isn't saved.
-                    if (typedName != locItem.MyLocation.Name)
+                    if (changed)
                     {
-                        notRenamed.Add(typedName);
-                        continue;
+                        toSave.Add((locItem.MyLocation, oldName, timingChanged));
                     }
-                    if (oldName != locItem.MyLocation.Name)
-                    {
-                        renamed.Add(locItem.MyLocation.Identifier);
-                    }
-                    // A rename is saved, but only occurrence or ignore changes need results recalculated.
-                    if (!timingChanged) continue;
-                    break;
-                }
+                    continue;
             }
 
             updateTimingWorker = true;
+        }
+        foreach (((TimingLocation location, string oldName, bool timingChanged), bool aside) in SaveOrder.Find(toSave, x => x.OldName, x => x.Location.Name))
+        {
+            if (aside)
+            {
+                // Two locations are trading names, so one gets a name nothing else has until the other's is saved.
+                TimingLocation waiting = location.Clone();
+                waiting.Name = $"{oldName} {Guid.NewGuid()}";
+                database.UpdateTimingLocation(waiting);
+                continue;
+            }
+            string typedName = location.Name;
+            database.UpdateTimingLocation(location);
+            // A name another location already has isn't saved.
+            if (typedName != location.Name)
+            {
+                notRenamed.Add(typedName);
+                continue;
+            }
+            if (oldName != location.Name)
+            {
+                renamed.Add(location.Identifier);
+            }
+            // A rename is saved, but only occurrence or ignore changes need results recalculated.
+            if (timingChanged)
+            {
+                updateTimingWorker = true;
+            }
         }
         if (renamed.Count > 0)
         {

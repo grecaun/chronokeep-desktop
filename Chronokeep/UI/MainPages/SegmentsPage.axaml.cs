@@ -296,7 +296,8 @@ public partial class SegmentsPage : UserControl, IMainPage
         List<Segment> removed = [mySegment, .. mySegment.IsLoop ? segments.Where(x => x.ParentId == mySegment.Identifier) : []];
         foreach (Segment seg in removed)
         {
-            segments.Remove(seg);
+            // Segments at the same place are equal, so this goes by which one it is.
+            segments.RemoveAll(x => ReferenceEquals(x, seg) || (seg.Identifier > 0 && x.Identifier == seg.Identifier));
             if (seg.Identifier > 0)
             {
                 database.RemoveSegment(seg);
@@ -388,6 +389,26 @@ public partial class SegmentsPage : UserControl, IMainPage
             }
         }
         newSegments.RemoveAll(x => x.Occurrence < 0);
+        // Ones that move go first, since a new one can be where another was.
+        if (upSegments.Count > 0)
+        {
+            List<(int, int)> typed = [.. upSegments.Select(x => (x.LocationId, x.Occurrence))];
+            database.UpdateSegments(InSaveOrder(upSegments, saved));
+            updateTimingWorker = true;
+            // A location and occurrence another segment of the distance already has isn't saved.
+            List<string> notMoved = [];
+            for (int i = 0; i < upSegments.Count; i++)
+            {
+                if (typed[i] != (upSegments[i].LocationId, upSegments[i].Occurrence))
+                {
+                    notMoved.Add(upSegments[i].Name);
+                }
+            }
+            if (notMoved.Count > 0)
+            {
+                DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't changed: {string.Join(", ", notMoved)}.");
+            }
+        }
         List<string> notAdded = [];
         if (newSegments.Count > 0)
         {
@@ -410,25 +431,26 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't saved: {string.Join(", ", notAdded)}.");
         }
-        if (upSegments.Count > 0)
+    }
+
+    // Puts segments that moved in an order where each one's new place is free by the time it's saved.
+    private static List<Segment> InSaveOrder(List<Segment> moved, Dictionary<int, Segment> saved)
+    {
+        // Loops can share a place.
+        static (int, int, int, int, int) Place(Segment x) => (x.DistanceId, x.LocationId, x.Occurrence, x.ParentId, x.IsLoop ? x.Identifier : 0);
+        List<Segment> output = [];
+        foreach ((Segment segment, bool aside) in SaveOrder.Find(moved, x => Place(saved.GetValueOrDefault(x.Identifier, x)), Place))
         {
-            List<(int, int)> typed = [.. upSegments.Select(x => (x.LocationId, x.Occurrence))];
-            database.UpdateSegments(upSegments);
-            updateTimingWorker = true;
-            // A location and occurrence another segment of the distance already has isn't saved.
-            List<string> notMoved = [];
-            for (int i = 0; i < upSegments.Count; i++)
+            Segment next = segment;
+            if (aside)
             {
-                if (typed[i] != (upSegments[i].LocationId, upSegments[i].Occurrence))
-                {
-                    notMoved.Add(upSegments[i].Name);
-                }
+                next = segment.Clone();
+                // Nothing else has an occurrence below 0. They're all saved together, so it's never left there.
+                next.Occurrence = -1 - segment.Identifier;
             }
-            if (notMoved.Count > 0)
-            {
-                DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't changed: {string.Join(", ", notMoved)}.");
-            }
+            output.Add(next);
         }
+        return output;
     }
 
     private static bool SameValues(Segment one, Segment two) =>

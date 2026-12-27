@@ -161,11 +161,20 @@ namespace Chronokeep.Maps
             points[index + 1].Path = points[index + 1].Path.GetRange(best, points[index + 1].Path.Count - best);
         }
 
+        /// <summary>
+        /// Takes out a point. The points beside it are joined by a new line, except where the line came from a file, which keeps
+        /// its shape.
+        /// </summary>
         public async Task Delete(int index, MapArea? view)
         {
             Remember();
+            CoursePoint deleted = points[index];
             points.RemoveAt(index);
-            if (index < points.Count)
+            if (0 < index && index < points.Count && !deleted.Snapped && !points[index].Snapped && (1 < deleted.Path.Count || 1 < points[index].Path.Count))
+            {
+                points[index].Path = [.. deleted.Path, .. points[index].Path];
+            }
+            else if (index < points.Count)
             {
                 await Rebuild(index, index, view);
             }
