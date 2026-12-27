@@ -56,6 +56,19 @@ namespace Chronokeep.Helpers
             return output;
         }
 
+        /// <summary>
+        /// A copy of someone that holds a bib they don't use anymore. It's marked as removed, so it isn't placed, counted or uploaded.
+        /// </summary>
+        public static Participant BibChangedRow(Participant local)
+        {
+            Participant output = local.Clone();
+            output.Identifier = Constants.Timing.PARTICIPANT_DUMMYIDENTIFIER;
+            output.EventSpecific.Identifier = -1;
+            output.EventSpecific.ExternalId = "";
+            output.EventSpecific.Removed = Constants.Registration.Removed(Constants.Registration.BIB_CHANGED);
+            return output;
+        }
+
         /// <summary>Edited in Chronokeep since it was last uploaded or downloaded.</summary>
         public static bool WasEditedLocally(Participant local) =>
             local.EventSpecific.UploadedVersion < local.EventSpecific.Version;

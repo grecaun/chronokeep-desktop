@@ -135,6 +135,28 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
+        public void Birthdates_in_the_future_become_the_default()
+        {
+            string tomorrow = DateTime.Today.AddDays(1).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+            string shared = DateTime.Today.AddDays(1).ToString("M/d/yyyy", CultureInfo.InvariantCulture);
+            string today = DateTime.Today.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+
+            Assert.Equal(Birthdates.Default, Birthdates.Normalize(tomorrow));
+            Assert.Equal(Birthdates.Default, Birthdates.FromShared(shared));
+            Assert.Equal(today, Birthdates.Normalize(today));
+            ApiPerson downloaded = new() { Birthdate = shared };
+            downloaded.FormatData();
+            Assert.Equal(Birthdates.Default, downloaded.Birthdate);
+
+            Participant runner = NewParticipant(tomorrow);
+            runner.Update("Jane", "Runner", "F", tomorrow, new Distance("5K", 1), "1", "");
+            // The default is shown as blank, and is sent as a date the website takes.
+            Assert.Equal("", runner.Birthdate);
+            Assert.Equal("", runner.Age(today));
+            Assert.Equal("1/1/1901", new ApiPerson(runner, "ID-").Birthdate);
+        }
+
+        [Fact]
         public void Downloaded_api_person_birthdates_use_the_stored_format()
         {
             ApiPerson person = new() { Birthdate = " 01/02/1990 " };

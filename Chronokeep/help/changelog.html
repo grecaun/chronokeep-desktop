@@ -231,7 +231,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where an age group could be saved with an end age below its start age, and a reader could be rewound, or its remote reads deleted, with an end before the start.</li>
                             <li>Fixed an issue where searching or sorting on the participants page showed every distance even when one was selected.</li>
                             <li>Fixed an issue where the same person without a bib could show up twice until Chronokeep was restarted.</li>
-                            <li>Fixed an issue where two-digit birth years such as 45 were read as 2045, and a birthdate after the event gave a negative age.</li>
+                            <li>Fixed an issue where two-digit birth years such as 45 were read as 2045, and a birthdate after the event gave a negative age. Birthdates in the future are now left blank, since the website wouldn't take those people.</li>
                             <li>Fixed an issue where an address with a comma added a space to the second line, and Louisiana wasn't abbreviated.</li>
                             <li>Fixed an issue where removing a distance could remove the wrong linked distances.</li>
                             <li>Fixed an issue where giving a distance, location, or event a name already in use, or moving a segment onto another segment's location and occurrence, looked saved but was lost after a restart. Chronokeep now says the change wasn't saved.</li>
@@ -270,9 +270,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where wave starts set as a time of day saved or showed the wrong time.</li>
                             <li>Fixed the issues with the 'base the running clock on this distance/wave' combobox, including distances in the same wave with different starts using each other's.</li>
                             <li>Fixed an issue where the net time of reads before the start didn't show they were before the start.</li>
-                            <li>Fixed an issue where an alarm removed on the alarms page kept going off, alarms could be duplicated, and alarm sounds wouldn't play if the program was started from a different folder. Leaving the page with the same bib or chip entered twice also lost every other new alarm.</li>
+                            <li>Fixed an issue where an alarm removed on the alarms page kept going off, alarms could be duplicated, and alarm sounds wouldn't play if the program was started from a different folder. Alarms that hadn't been saved were also lost when leaving the page.</li>
                             <li>Fixed an issue where a DNS result stopped all results from uploading, and results were uploaded again every cycle or not uploaded again when only some places changed.</li>
                             <li>Fixed an issue where backyard ultras uploaded every distance when uploading specific distances was on, and the local time uploaded for them and late starts was wrong.</li>
+                            <li>Fixed an issue where old results could stay on the website if it couldn't be reached to clear them. They're now cleared before the next upload.</li>
                             <li>Fixed an issue where the Manual Upload button could stay stuck on Uploading, and stopping uploads more than once caused an error.</li>
                             <li>Fixed an issue where an upload or download interval of 60 seconds, or the window for repeating announcements, went back to the default.</li>
                             <li>Fixed an issue where adding an API with the same URL and key as another unlinked events from the first one.</li>
@@ -328,6 +329,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where changing someone's details to match a person already in the database was lost after a restart, and where naming or giving a bib to one of two people with the same details changed or removed the other.</li>
                             <li>Fixed several issues on computers that use a comma for decimals or a period in times: Start Race didn't save the start, and setting wave starts cleared them.</li>
                             <li>Fixed an issue where changes from the registration app could be undone by downloading participants, and accented names could be garbled.</li>
+                            <li>Fixed an issue where downloading participants after uploading brought back the old bib of someone whose bib was changed. The new bib is kept, and the old one is added as a removed entry with the reason Bib Changed.</li>
                             <li>Fixed an issue where downloading participants didn't update results for people already scored, and changes made during an upload were marked as uploaded.</li>
                             <li>Fixed an issue where saving a log with several locations could save one location over another.</li>
                             <li>Fixed an issue where one unreadable line stopped a log from being imported. It's skipped now, and Chronokeep says how many were.</li>

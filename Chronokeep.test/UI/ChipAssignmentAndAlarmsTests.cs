@@ -435,6 +435,38 @@ namespace Chronokeep.Test.UI
             Assert.Equal("88", Assert.Single(Db.GetAlarms(e.Identifier)).Bib);
         }
 
+        [AvaloniaTheory]
+        [InlineData("done", true)]
+        [InlineData("RawButton", true)]
+        [InlineData("PrintButton", true)]
+        [InlineData("AwardButton", true)]
+        [InlineData("leave", true)]
+        [InlineData("leave", false)]
+        public void Alarms_are_saved_however_the_page_is_left(string how, bool saveOnChange)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, saveOnChange ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+            Alarm.ClearAlarms();
+            TimingPage timing = new(MainWindow, Db);
+            Host(timing);
+            Click(Find<Button>(timing, "AlarmButton"));
+            AlarmsPage page = (AlarmsPage)Find<ContentControl>(timing, "TimingFrame").Content!;
+            Click(Find<Button>(page, "AddButton"));
+            SetAlarm(AlarmRows(page).Single(), "88");
+            // Opening it again keeps what's been typed.
+            Click(Find<Button>(timing, "AlarmButton"));
+            Assert.Same(page, Find<ContentControl>(timing, "TimingFrame").Content);
+
+            switch (how)
+            {
+                case "done": Click(Find<Button>(page, "DoneButton")); break;
+                case "leave": timing.Closing(); break;
+                default: Click(Find<Button>(timing, how)); break;
+            }
+
+            Assert.Equal(saveOnChange ? ["88"] : [], Db.GetAlarms(e.Identifier).Select(x => x.Bib));
+        }
+
         [AvaloniaFact]
         public void Done_returns_to_the_results_view()
         {

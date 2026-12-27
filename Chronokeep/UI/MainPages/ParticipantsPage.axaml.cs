@@ -318,21 +318,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
             }
             try
             {
-                int page = 1;
-                List<ApiPerson> newPersons = [];
-                do
-                {
-                    Download.Content = $"Page {page}";
-                    GetParticipantsResponse response = await ApiHandlers.GetParticipants(api, eventIds[0], eventIds[1], 50, page);
-                    newPersons.AddRange(response.Participants);
-                    Log.D("UI.MainPages.ParticipantsPage", $"{response.Participants.Count} participants downloaded.");
-                    if (response.Participants.Count != 50)
-                    {
-                        break;
-                    }
-                    page++;
-                } while (true);
-                Log.D("UI.MainPages.ParticipantsPage", $"{newPersons.Count} total participants downloaded.");
+                List<ApiPerson> newPersons = await ChronokeepParticipantSource.GetWebsitePeople(api, eventIds, page => Download.Content = $"Page {page}");
                 // Merging and saving runs off the UI thread so the window stays usable.
                 Event downloadEvent = theEvent;
                 bool rescore = await Task.Run(() =>
@@ -438,7 +424,9 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 Log.D("UI.MainPages.TimingPage", $"Total: {total} Count: {response.Count}");
                 Log.D("UI.MainPages.TimingPage", $"Upload finished. Count total: {total}");
             }
-            foreach ((Participant part, int version) in sent)
+            // Someone whose bib the website didn't change still counts as edited, so downloading doesn't bring their old bib back.
+            HashSet<string> oldBibs = await FindOldBibs(api, eventIds, upParticipants, uniqueId, sent);
+            foreach ((Participant part, int version) in sent.Where(x => !oldBibs.Contains($"{uniqueId}{x.Person.EventSpecific.Identifier}")))
             {
                 // record the version number that we uploaded, should default to 0 for anything we haven't touched
                 part.EventSpecific.UploadedVersion = version;
@@ -489,6 +477,24 @@ public partial class ParticipantsPage : UserControl, IMainPage
         {
             Log.D("UI.MainPages.ParticipantsPage", "Error uploading participants.");
         }
+    }
+
+    /// <summary>Finds who was edited before an upload and still has a different bib on the website after it.</summary>
+    /// <returns>Their ids on the website, or everyone who was edited if it can't be checked.</returns>
+    private async Task<HashSet<string>> FindOldBibs(ApiObject api, string[] eventIds, List<ApiPerson> people, string uniqueId, List<(Participant Person, int Version)> sent)
+    {
+        HashSet<string> output = [.. sent.Where(x => x.Person.EventSpecific.UploadedVersion < x.Version).Select(x => $"{uniqueId}{x.Person.EventSpecific.Identifier}")];
+        if (output.Count < 1) return output;
+        try
+        {
+            Upload.Content = "Checking";
+            output.IntersectWith(ChronokeepParticipantSource.KeptOldBibs(people, await ChronokeepParticipantSource.GetWebsitePeople(api, eventIds)));
+        }
+        catch (ApiException ex)
+        {
+            Log.E("UI.MainPages.ParticipantsPage", $"Unable to check the bibs on the website. {ex.Message}");
+        }
+        return output;
     }
 
     private async void Import_Click(object? sender, RoutedEventArgs e)

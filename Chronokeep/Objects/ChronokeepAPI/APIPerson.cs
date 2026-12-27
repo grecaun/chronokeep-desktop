@@ -89,8 +89,8 @@ namespace Chronokeep.Objects.ChronokeepAPI
         public void FormatData()
         {
             Birthdate = Helpers.Birthdates.TryParse(Birthdate, out DateTime birthDateTime)
-                ? birthDateTime.ToString(Helpers.Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)
-                : Helpers.Birthdates.JanuaryFirst(DateTime.Now.Year - 130);
+                ? Helpers.Birthdates.Stored(birthDateTime)
+                : Helpers.Birthdates.Default;
         }
     }
 }

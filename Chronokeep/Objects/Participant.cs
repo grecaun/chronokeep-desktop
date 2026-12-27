@@ -456,8 +456,8 @@ namespace Chronokeep.Objects
             }
             Gender = FormatGender(Gender, UseMaleFemale);
             birthdate = Helpers.Birthdates.TryParse(birthdate, out DateTime birthDateTime)
-                ? birthDateTime.ToString(Helpers.Birthdates.Format, System.Globalization.CultureInfo.InvariantCulture)
-                : Helpers.Birthdates.JanuaryFirst(DateTime.Now.Year - 130);
+                ? Helpers.Birthdates.Stored(birthDateTime)
+                : Helpers.Birthdates.Default;
         }
 
         /// <summary>

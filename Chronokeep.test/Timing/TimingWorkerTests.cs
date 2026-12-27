@@ -341,6 +341,13 @@ namespace Chronokeep.Test.Timing
 
             Assert.True(Chronokeep.Timing.API.ApiController.GetUploadable(3000));
             Assert.All(Results(), r => Assert.False(r.IsUploaded()));
+            // It's cleared before the next upload instead.
+            int before = server.Requests.Count;
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
+            Event ev = Db.GetCurrentEvent()!;
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(ev, Db.GetApi(ev.ApiId)!, ev.ApiEventId.Split(','), Db);
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(ev, Db.GetApi(ev.ApiId)!, ev.ApiEventId.Split(','), Db);
+            Assert.Equal(before + 1, server.Requests.Count);
         }
     }
 

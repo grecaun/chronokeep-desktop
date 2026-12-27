@@ -86,6 +86,7 @@ public partial class AlarmsPage : UserControl, ISubPage
         Log.D("UI.Timing.AlarmsPage", "Closing Page.");
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value !=
             Constants.Settings.SETTING_TRUE) return;
+        if (theEvent == null || theEvent.Identifier < 0) return;
         // The page is going away, so everything that can be saved is.
         List<AlarmPart> rows = [.. AlarmsBox.Items.Cast<AlarmPart>()];
         HashSet<(string, string)> repeated = Repeated(rows);

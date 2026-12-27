@@ -44,28 +44,6 @@ namespace Chronokeep.Timing.API
 
         private const int SleepSeconds = 30;
 
-        public static async Task DeleteResults(ApiObject api, string slug, string year, string? distance)
-        {
-            try
-            {
-                AddResultsResponse? response;
-                if (distance is { Length: > 0 })
-                {
-                    response = await ApiHandlers.DeleteDistanceResults(api, slug, year, distance);
-                }
-                else
-                {
-                    response = await ApiHandlers.DeleteResults(api, slug, year);
-                }
-
-                Log.D("API.APIController", $"API Controller response: {response.Count}");
-            }
-            catch
-            {
-                Log.D("API.APIController", "Error deleting results.");
-            }
-        }
-
         /// <summary>
         /// Gets when the clock time of each distance is counted from.
         /// </summary>

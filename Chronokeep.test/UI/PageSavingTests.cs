@@ -261,6 +261,63 @@ namespace Chronokeep.Test.UI
             Assert.Equal(["results/delete", "results/delete"], server.Requests.Select(r => r.Path));
         }
 
+        private async Task Recalculate()
+        {
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+            int calls = MainWindow.NotifyTimingWorkerCalls;
+            Click(Find<Button>(page, "RecalculateButton"));
+            await WaitUntil(() => MainWindow.NotifyTimingWorkerCalls > calls, because: "the recalculation to finish");
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Recalculate_clears_the_website_at_the_next_upload_if_it_cant_now(bool reachable)
+        {
+            AllowDialogs();
+            using FakeApiServer server = new();
+            server.Responder = _ => reachable
+                ? (System.Net.HttpStatusCode.OK, """{"count":1}""")
+                : (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""");
+            Seed();
+            LinkToWebsite(server.Url);
+            Chronokeep.Timing.Rescore.WebsiteCleared(Ev.Identifier);
+            AddResult(AddParticipant(Ev.Identifier, Dist, "1"), 1, 1000);
+            MarkUploaded();
+
+            await Recalculate();
+            Assert.Equal("results/delete", Assert.Single(server.Requests).Path);
+            Assert.Empty(OpenDialogs());
+
+            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":1}""");
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, Db.GetApi(Ev.ApiId)!, ["race", "2026"], Db);
+            await Chronokeep.Timing.Rescore.ClearOutOfDate(Ev, Db.GetApi(Ev.ApiId)!, ["race", "2026"], Db);
+            Assert.Equal(reachable ? 1 : 2, server.Requests.Count);
+        }
+
+        [AvaloniaFact]
+        public async Task Recalculate_clears_results_under_a_distances_old_name()
+        {
+            using FakeApiServer server = new() { Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":1}""") };
+            Seed(e => e.UploadSpecific = true);
+            Dist.Upload = true;
+            Db.UpdateDistance(Dist);
+            string oldName = Dist.Name;
+            LinkToWebsite(server.Url);
+            Chronokeep.Timing.Rescore.WebsiteCleared(Ev.Identifier);
+            AddResult(AddParticipant(Ev.Identifier, Dist, "1"), 1, 1000);
+            MarkUploaded();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            page.Closing();
+
+            await Recalculate();
+
+            Assert.Contains(server.Requests, r => r.Path == "results/delete" && r.Body.Contains($"\"{oldName}\""));
+            Assert.Contains(server.Requests, r => r.Path == "results/delete" && r.Body.Contains("\"5 Mile\""));
+        }
+
         [AvaloniaTheory]
         [InlineData("Bridge", true)]
         [InlineData("Mile 2", false)]

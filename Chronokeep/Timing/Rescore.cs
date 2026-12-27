@@ -481,7 +481,22 @@ namespace Chronokeep.Timing
             }
         }
 
-        private static async Task DeleteUploaded(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database)
+        /// <summary>
+        /// Clears the website just before the next upload, for when it couldn't be reached to clear it now.
+        /// </summary>
+        public static void ClearBeforeUpload(int eventId)
+        {
+            lock (UploadedLock)
+            {
+                OutOfDate.Add(eventId);
+            }
+        }
+
+        /// <summary>
+        /// Deletes the event's results from the website, or only those of the distances being uploaded if it's set to upload
+        /// specific ones. Includes the old names of renamed distances. Throws if the website can't be reached.
+        /// </summary>
+        internal static async Task DeleteUploaded(Event theEvent, ApiObject api, string[] eventIds, IdbInterface database)
         {
             if (theEvent.UploadSpecific)
             {
@@ -567,6 +582,7 @@ namespace Chronokeep.Timing
         internal static async Task<bool> Clear(Event theEvent, IdbInterface database, TimeSpan wait)
         {
             bool output = false;
+            bool linked = false;
             while (!ApiController.SetUploadableFalse(3000)) { }
             try
             {
@@ -579,10 +595,11 @@ namespace Chronokeep.Timing
                     }
                     ApiObject? api = database.GetApi(theEvent.ApiId);
                     string[] eventIds = theEvent.ApiEventId.Split(',');
-                    if (null == api || eventIds.Length != 2) break;
+                    linked = null != api && eventIds.Length == 2;
+                    if (!linked) break;
                     try
                     {
-                        await DeleteUploaded(theEvent, api, eventIds, database);
+                        await DeleteUploaded(theEvent, api!, eventIds, database);
                         output = true;
                         lock (UploadedLock)
                         {
@@ -598,6 +615,7 @@ namespace Chronokeep.Timing
                 }
                 // Everything still has to go up again, even if what was there couldn't be deleted.
                 MarkNotUploaded(theEvent, database);
+                if (linked && !output) ClearBeforeUpload(theEvent.Identifier);
             }
             finally
             {

@@ -44,8 +44,8 @@ namespace Chronokeep.Helpers
         ];
 
         /// <summary>
-        /// Returns the date as yyyy/MM/dd. Empty input stays empty. Text that is not a date is
-        /// returned trimmed but otherwise untouched, so nothing a person typed is thrown away.
+        /// Returns the date as yyyy/MM/dd, or <see cref="Default"/> if it's in the future. Empty input stays empty.
+        /// Text that is not a date is returned trimmed but otherwise untouched, so nothing a person typed is thrown away.
         /// Day/month order for slashed dates such as 01/02/1990 follows the computer's culture,
         /// the same rule the app has always used to read them.
         /// </summary>
@@ -61,7 +61,7 @@ namespace Chronokeep.Helpers
                 return "";
             }
             return TryParse(trimmed, out DateTime date)
-                ? date.ToString(Format, CultureInfo.InvariantCulture)
+                ? Stored(date)
                 : trimmed;
         }
 
@@ -111,8 +111,15 @@ namespace Chronokeep.Helpers
         /// </summary>
         public static string FromShared(string? value) =>
             DateTime.TryParseExact(value?.Trim(), SharedFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
-                ? date.ToString(Format, CultureInfo.InvariantCulture)
+                ? Stored(date)
                 : Normalize(value);
+
+        /// <summary>A date in the stored format. Nobody is born in the future, so one that is becomes <see cref="Default"/>.</summary>
+        public static string Stored(DateTime date) =>
+            date.Date > DateTime.Today ? Default : date.ToString(Format, CultureInfo.InvariantCulture);
+
+        /// <summary>The birthdate of someone without a real one. It's too long ago to be anyone's, so it's shown as blank.</summary>
+        public static string Default => JanuaryFirst(DateTime.Today.Year - 130);
 
         /// <summary>A placeholder birthdate on January 1st of the given year, in the stored format.</summary>
         public static string JanuaryFirst(int year) => new DateTime(year, 1, 1).ToString(Format, CultureInfo.InvariantCulture);

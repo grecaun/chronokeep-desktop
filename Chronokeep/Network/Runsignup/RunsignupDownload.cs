@@ -422,7 +422,7 @@ namespace Chronokeep.Network.Runsignup
         {
             string[] formats = ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "MM/dd/yyyy", "M/d/yyyy", "yyyy/MM/dd"];
             return DateTime.TryParseExact(dob.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
-                ? date.ToString(Birthdates.Format, CultureInfo.InvariantCulture)
+                ? Birthdates.Stored(date)
                 : Birthdates.Normalize(dob);
         }
 
@@ -466,16 +466,7 @@ namespace Chronokeep.Network.Runsignup
         // Name matching is only for people entered before the link existed, never old or removed entries.
         public override bool CanMatchByName(Participant local) => local.EventSpecific.ExternalId.Length == 0 && !local.EventSpecific.IsRemoved;
 
-        public override Participant? OldBibRow(Participant local)
-        {
-            // A copy, since the person found may be the one in use and is about to be given their new bib.
-            Participant output = local.Clone();
-            output.Identifier = Constants.Timing.PARTICIPANT_DUMMYIDENTIFIER;
-            output.EventSpecific.Identifier = -1;
-            output.EventSpecific.ExternalId = "";
-            output.EventSpecific.Removed = RunsignupDownload.BibChanged;
-            return output;
-        }
+        public override Participant? OldBibRow(Participant local) => BibChangedRow(local);
 
         public override Participant Updated(RsuParticipant item, Participant old)
         {

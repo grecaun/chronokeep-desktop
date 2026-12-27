@@ -20,8 +20,10 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepAPI;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Chronokeep.Network.API
 {
@@ -31,6 +33,8 @@ namespace Chronokeep.Network.API
     /// </summary>
     internal class ChronokeepParticipantSource(Event theEvent, string uniqueId, Dictionary<string, Distance> distances) : MergeSource<ApiPerson>
     {
+        private const int PAGE_SIZE = 50;
+
         /// <summary>
         /// Saves the downloaded people into the event, adding any distance they name that the event
         /// doesn't have yet.
@@ -74,6 +78,7 @@ namespace Chronokeep.Network.API
                 valid.Add(person);
             }
             MergeResult result = ParticipantMerger.Merge(database.GetParticipants(theEvent.Identifier), valid, new ChronokeepParticipantSource(theEvent, uniqueId, distances));
+            AddOldBibs(database.GetParticipants(theEvent.Identifier), valid, result);
             // People left alone, such as those edited here since the last upload, still take a check-in
             // from results.
             foreach (ApiPerson person in valid)
@@ -94,6 +99,59 @@ namespace Chronokeep.Network.API
             return result;
         }
 
+        /// <summary>
+        /// Someone whose bib was changed here keeps it, but could still be wearing the one the website has. A copy of them
+        /// with that bib is added, marked as removed, unless someone already has it.
+        /// </summary>
+        private static void AddOldBibs(List<Participant> existing, List<ApiPerson> people, MergeResult result)
+        {
+            HashSet<string> bibs = new(existing.Concat(result.ToAdd).Concat(result.ToUpdate).Select(x => x.Bib), StringComparer.OrdinalIgnoreCase);
+            foreach (ApiPerson person in people)
+            {
+                if (person.Bib.Length < 1 || !result.ByKey.TryGetValue(person.Identifier, out Participant? local)) continue;
+                if (local.Bib.Length < 1 || !WasEditedLocally(local) || !bibs.Add(person.Bib)) continue;
+                Participant old = BibChangedRow(local);
+                old.EventSpecific.Bib = person.Bib;
+                result.ToAdd.Add(old);
+            }
+        }
+
+        /// <summary>Gets everyone the website has for an event.</summary>
+        /// <param name="onPage">Runs with the number of each page before it's downloaded.</param>
+        /// <exception cref="ApiException">The website couldn't be reached.</exception>
+        public static async Task<List<ApiPerson>> GetWebsitePeople(ApiObject api, string[] eventIds, Action<int>? onPage = null)
+        {
+            List<ApiPerson> output = [];
+            int page = 1;
+            int count;
+            do
+            {
+                onPage?.Invoke(page);
+                GetParticipantsResponse response = await ApiHandlers.GetParticipants(api, eventIds[0], eventIds[1], PAGE_SIZE, page);
+                count = response.Participants?.Count ?? 0;
+                output.AddRange(response.Participants ?? []);
+                page++;
+            } while (count == PAGE_SIZE);
+            Log.D("Network.API.ChronokeepParticipantSource", $"{output.Count} total participants downloaded.");
+            return output;
+        }
+
+        /// <summary>
+        /// Finds who still has a different bib on the website after uploading. It doesn't change the bib of someone it already has.
+        /// </summary>
+        /// <returns>Their ids on the website.</returns>
+        public static HashSet<string> KeptOldBibs(List<ApiPerson> sent, List<ApiPerson> website)
+        {
+            Dictionary<string, string> bibs = [];
+            foreach (ApiPerson person in website)
+            {
+                bibs[person.Identifier] = person.Bib.Trim();
+            }
+            // Someone without a bib here can still be given the one from the website.
+            return [.. sent.Where(x => x.Bib.Length > 0 && bibs.TryGetValue(x.Identifier, out string? bib) && bib.Length > 0
+                && !bib.Equals(x.Bib, StringComparison.OrdinalIgnoreCase)).Select(x => x.Identifier)];
+        }
+
         private Distance DistanceOf(ApiPerson person) => distances[person.Distance.ToLower()];
 
         public override string LocalKey(Participant local) => $"{uniqueId}{local.EventSpecific.Identifier}";
@@ -102,6 +160,10 @@ namespace Chronokeep.Network.API
 
         public override (string First, string Last, string Birthdate, string Distance) BasicKey(ApiPerson item) =>
             (item.First, item.Last, item.Birthdate, item.Distance);
+
+        // A row kept for an old bib isn't who they are anymore.
+        public override bool CanMatchByName(Participant local) =>
+            Constants.Registration.Removed(Constants.Registration.BIB_CHANGED) != local.EventSpecific.Removed;
 
         public override bool IsSamePerson(ApiPerson item, Participant local) => local.IsSimilar(item);
 

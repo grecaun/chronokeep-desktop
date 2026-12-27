@@ -181,9 +181,10 @@ namespace Chronokeep.Test.Logic
         }
 
         [Fact]
-        public void A_four_digit_future_year_is_kept_as_given()
+        public void A_four_digit_future_year_isnt_moved_back_a_century()
         {
-            Assert.Equal("2045/01/02", Birthdates.Normalize("2045/01/02"));
+            int year = DateTime.Today.Year + 19;
+            Assert.Equal(Birthdates.Default, Birthdates.Normalize($"{year}/01/02"));
         }
 
         [Fact]

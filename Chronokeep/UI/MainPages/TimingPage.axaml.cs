@@ -346,6 +346,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
 
     public void Closing()
     {
+        subPage?.Closing();
         List<TimingSystem> removedSystems = database.GetTimingSystems();
         List<TimingSystem> ourSystems = [];
         foreach (ReaderPart? box in ReadersBox.Items)
@@ -797,6 +798,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     public void LoadMainDisplay()
     {
         Log.D("UI.MainPages.TimingPage", "Going back to main display.");
+        subPage?.Closing();
         subPage = new TimingResultsPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -1015,6 +1017,9 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void AlarmButton_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Alarms selected.");
+        // Opening it again would lose changes that haven't been saved.
+        if (subPage is AlarmsPage) return;
+        subPage?.Closing();
         subPage = new AlarmsPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -1214,6 +1219,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             return;
         }
         Log.D("UI.MainPages.TimingPage", $"Stats double clicked. Distance is {selected.DistanceName}");
+        subPage?.Closing();
         subPage = new DistanceStatsPage(this, mWindow, database, selected.DistanceId, selected.DistanceName, CondenseSwitch.IsChecked == false);
         TimingFrame.Content = subPage;
     }
@@ -1296,35 +1302,32 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             string[] eventIds = theEvent!.ApiEventId.Split(',');
             bool cleared = false;
             Log.D("UI.MainPages.TimingPage", $"Event Id's found: {eventIds.Length} API is null? {api == null}");
-            if (eventIds.Length == 2 && api != null)
+            bool linked = eventIds.Length == 2 && api != null;
+            if (linked)
             {
                 try
                 {
                     Log.D("UI.MainPages.TimingPage", "Deleting results from API.");
-                    if (theEvent.UploadSpecific)
-                    {
-                        foreach (Distance d in database.GetDistances(theEvent.Identifier).Where(d => d is { Upload: true, LinkedDistance: Constants.Timing.DISTANCE_NO_LINKED_ID }))
-                        {
-                            await ApiController.DeleteResults(api, eventIds[0], eventIds[1], d.Name);
-                        }
-                    }
-                    else
-                    {
-                        await ApiController.DeleteResults(api, eventIds[0], eventIds[1], null);
-                    }
+                    await Rescore.DeleteUploaded(theEvent, api!, eventIds, database);
                     cleared = true;
                 }
-                catch (ApiException ex)
+                catch (Exception ex)
                 {
-
-                    DialogBox.AsyncShow(ex.Message);
+                    Log.E("UI.MainPages.TimingPage", $"Unable to delete results from API, they'll be deleted before the next upload. {ex.Message}");
                 }
             }
             // We do this because we want to ensure we've reset all the results before we allow
             // the auto uploader to start uploading any more results so we don't upload
             // old results over our brand-new results.
             database.ResetTimingResultsEvent(theEvent.Identifier);
-            if (cleared) Rescore.WebsiteCleared(theEvent.Identifier);
+            if (cleared)
+            {
+                Rescore.WebsiteCleared(theEvent.Identifier);
+            }
+            else if (linked)
+            {
+                Rescore.ClearBeforeUpload(theEvent.Identifier);
+            }
             stopped = false;
             await AllowUploads();
             RecalculateButton.Content = "Recalculate";
@@ -1404,6 +1407,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         Log.D("UI.MainPages.TimingPage", "Raw Reads selected.");
         // It updates by itself, so when it's already open it's left as it is.
         if (subPage is TimingRawReadsPage) return;
+        subPage?.Closing();
         subPage = new TimingRawReadsPage(this, database, mWindow);
         TimingFrame.Content = subPage;
     }
@@ -1443,6 +1447,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void Print_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Print clicked.");
+        subPage?.Closing();
         subPage = new PrintPage(this, database);
         TimingFrame.Content = subPage;
     }
@@ -1450,6 +1455,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void Award_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Awards clicked.");
+        subPage?.Closing();
         subPage = new AwardPage(this, database);
         TimingFrame.Content = subPage;
     }
