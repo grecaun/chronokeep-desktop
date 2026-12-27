@@ -510,6 +510,7 @@ namespace Chronokeep.Network.Runsignup
                 old?.EventSpecific.Version ?? Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION,
                 old?.EventSpecific.Version ?? Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION)
             {
+                RegistrationDate = old?.EventSpecific.RegistrationDate ?? "",
                 ExternalId = Key(item),
                 // Someone reactivated by hand stays that way, so later removals leave them in the race.
                 Removed = old is { EventSpecific.IsReactivated: true } ? old.EventSpecific.Removed : Constants.Registration.ACTIVE,

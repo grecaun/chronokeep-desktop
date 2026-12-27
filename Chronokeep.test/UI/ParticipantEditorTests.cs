@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Participants;
 
 namespace Chronokeep.Test.UI
@@ -158,12 +159,13 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Updating_keeps_the_runsignup_id_and_removed_reason()
+        public void Updating_keeps_the_registration_date_runsignup_id_and_removed_reason()
         {
             (Event e, Distance fiveK, _) = Seed();
             Participant grace = SeedPerson(e, fiveK);
             grace.EventSpecific.ExternalId = "rsu-9001";
             grace.EventSpecific.Removed = "removed_transferred";
+            grace.EventSpecific.RegistrationDate = "2026/01/15";
             Db.UpdateParticipant(grace);
             grace = Db.GetParticipantEventSpecific(e.Identifier, grace.EventSpecific.Identifier)!;
             ModifyParticipantWindow window = Open(grace);
@@ -175,6 +177,7 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Edited locally", saved.Comments);
             Assert.Equal("rsu-9001", saved.EventSpecific.ExternalId);
             Assert.Equal("removed_transferred", saved.EventSpecific.Removed);
+            Assert.Equal("2026/01/15", saved.EventSpecific.RegistrationDate);
         }
 
         [AvaloniaFact]
@@ -281,6 +284,43 @@ namespace Chronokeep.Test.UI
 
             Answer(await WaitForDialog("Please enter an age from 1 to 120"), false);
             Assert.Equal("1990/01/02", Assert.Single(Db.GetParticipants(e.Identifier)).Birthdate);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Adding_someone_for_an_unknown_bib_closes_the_window(bool taken)
+        {
+            AllowDialogs();
+            (Event e, Distance fiveK, _) = Seed();
+            string bib = taken ? SeedPerson(e, fiveK).Bib : "77";
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+            ModifyParticipantWindow window = Show(new ModifyParticipantWindow(page, Db, Constants.Timing.TIMERESULT_DUMMYPERSON, bib));
+            Find<TextBox>(window, "FirstBox").Text = "New";
+
+            Click(Find<Button>(window, "Add"));
+            if (taken)
+            {
+                Answer(await WaitForDialog("This bib is already taken"), true);
+            }
+
+            Assert.False(window.IsVisible);
+            Assert.Equal(bib, Db.GetParticipants(e.Identifier).Single(x => x.FirstName == "New").Bib);
+        }
+
+        [AvaloniaFact]
+        public void Adding_someone_from_the_participants_page_leaves_the_window_open_for_the_next_person()
+        {
+            Seed();
+            ModifyParticipantWindow window = Show(ModifyParticipantWindow.NewWindow(MainWindow, Db));
+            Find<TextBox>(window, "BibBox").Text = "77";
+            Find<TextBox>(window, "FirstBox").Text = "New";
+
+            Click(Find<Button>(window, "Add"));
+
+            Assert.True(window.IsVisible);
+            Assert.Equal("", Find<TextBox>(window, "BibBox").Text);
         }
     }
 }

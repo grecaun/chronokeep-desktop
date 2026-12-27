@@ -109,6 +109,7 @@ namespace Chronokeep.Database.SQLite
                 "eventspecific_division, " +
                 "eventspecific_version, " +
                 "eventspecific_uploaded_version, " +
+                "eventspecific_registration_date, " +
                 "eventspecific_external_id, " +
                 "eventspecific_removed" +
                 ") " +
@@ -129,6 +130,7 @@ namespace Chronokeep.Database.SQLite
                 "@division, " +
                 "@version, " +
                 "@uploaded, " +
+                "@registrationDate, " +
                 "@externalId, " +
                 "@removed" +
                 ")";
@@ -148,6 +150,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@division", person.EventSpecific.Division),
                 new SQLiteParameter("@version", person.EventSpecific.Version),
                 new SQLiteParameter("@uploaded", person.EventSpecific.UploadedVersion),
+                new SQLiteParameter("@registrationDate", person.EventSpecific.RegistrationDate),
                 new SQLiteParameter("@externalId", person.EventSpecific.ExternalId),
                 new SQLiteParameter("@removed", person.EventSpecific.Removed)
             ]);
@@ -324,6 +327,7 @@ namespace Chronokeep.Database.SQLite
                 "eventspecific_division=@division, " +
                 "eventspecific_version=@version, " +
                 "eventspecific_uploaded_version=@uploaded, " +
+                "eventspecific_registration_date=@registrationDate, " +
                 "eventspecific_external_id=@externalId, " +
                 "eventspecific_removed=@removed " +
                 "WHERE eventspecific_id=@eventspecid";
@@ -344,6 +348,7 @@ namespace Chronokeep.Database.SQLite
                     new SQLiteParameter("@division", person.EventSpecific.Division),
                     new SQLiteParameter("@version", person.EventSpecific.Version),
                     new SQLiteParameter("@uploaded", person.EventSpecific.UploadedVersion),
+                    new SQLiteParameter("@registrationDate", person.EventSpecific.RegistrationDate),
                     new SQLiteParameter("@externalId", person.EventSpecific.ExternalId),
                     new SQLiteParameter("@removed", person.EventSpecific.Removed)
                 ]);
@@ -517,6 +522,7 @@ namespace Chronokeep.Database.SQLite
                 Convert.ToInt32(reader["eventspecific_uploaded_version"])
                 )
             {
+                RegistrationDate = reader["eventspecific_registration_date"].ToString()!,
                 ExternalId = reader["eventspecific_external_id"].ToString()!,
                 Removed = reader["eventspecific_removed"].ToString()!,
             };

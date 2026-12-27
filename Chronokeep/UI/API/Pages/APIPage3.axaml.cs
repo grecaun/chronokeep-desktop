@@ -151,6 +151,9 @@ public partial class ApiPage3 : UserControl
 
     private async void Next_Click(object? sender, RoutedEventArgs e)
     {
+        // It's off while adding, so clicking twice doesn't add it twice.
+        if (!FinishButton.IsEnabled) return;
+        FinishButton.IsEnabled = false;
         try
         {
             Log.D("UI.API.APIPage3", $"DateTime: {DateBox.SelectedDate}");
@@ -185,6 +188,10 @@ public partial class ApiPage3 : UserControl
         catch (Exception)
         {
             Log.D("UI.API.Pages.ApiPage3", "Error finishing.");
+        }
+        finally
+        {
+            FinishButton.IsEnabled = true;
         }
     }
 

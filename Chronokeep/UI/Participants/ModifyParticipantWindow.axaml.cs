@@ -33,7 +33,7 @@ namespace Chronokeep.UI.Participants;
 public partial class ModifyParticipantWindow : ChronokeepWindow
 {
     // Anyone older doesn't get an age.
-    private const int MAX_AGE = 120;
+    internal const int MAX_AGE = 120;
 
     private readonly IMainWindow? window;
     private readonly IdbInterface database;
@@ -612,8 +612,7 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
                     {
                         participantChanged = true;
                     }
-                    Clear();
-                    BibBox.Focus();
+                    FinishAdding();
                 });
         }
         else
@@ -628,9 +627,20 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             {
                 participantChanged = true;
             }
-            Clear();
-            BibBox.Focus();
+            FinishAdding();
         }
+    }
+
+    /// <summary>Gets ready for the next person, or closes when this was opened from the Timing page to add someone for one bib.</summary>
+    private void FinishAdding()
+    {
+        if (tPage != null)
+        {
+            Close();
+            return;
+        }
+        Clear();
+        BibBox.Focus();
     }
 
     protected override Border? TitleBar()

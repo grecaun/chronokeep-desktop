@@ -21,6 +21,7 @@ using Chronokeep.Interfaces.IO;
 using ClosedXML.Excel;
 using System;
 using System.Globalization;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -94,6 +95,7 @@ namespace Chronokeep.IO
             }
         }
 
+        /// <summary>Reads every row. Throws an InvalidDataException that says where if a cell can't be read, so nobody is left out unnoticed.</summary>
         public void FetchData()
         {
             Log.D("IO.ExcelImporter", "Getting data from excel file.");
@@ -106,23 +108,33 @@ namespace Chronokeep.IO
                 for (int row = 2; row <= lastRow; row++)
                 {
                     string[] dataLine = new string[numHeaders];
-                    bool blank = true;
                     for (int column = 1; column <= numHeaders; column++)
                     {
-                        dataLine[column - 1] = CellText(worksheet.Cell(row, column).Value);
-                        blank = blank && dataLine[column - 1].Length == 0;
+                        dataLine[column - 1] = ReadCell(worksheet.Cell(row, column));
                     }
                     // Skip completely empty rows rather than importing a blank participant.
-                    if (!blank)
+                    if (!ImportData.IsBlank(dataLine))
                     {
                         Data!.AddData(dataLine);
                     }
                 }
+            }
+            finally
+            {
                 Finish();
+            }
+        }
+
+        private static string ReadCell(IXLCell cell)
+        {
+            try
+            {
+                return CellText(cell.Value);
             }
             catch (Exception excep)
             {
-                Log.E("IO.ExcelImporter", $"Couldn't get data. {excep.StackTrace}");
+                Log.E("IO.ExcelImporter", $"Couldn't read cell {cell.Address}. {excep}");
+                throw new InvalidDataException($"Cell {cell.Address} couldn't be read, so nothing was imported. If it has a formula, replace it with its value and try again.", excep);
             }
         }
 

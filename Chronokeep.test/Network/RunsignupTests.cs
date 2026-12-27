@@ -393,6 +393,21 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void An_update_keeps_the_registration_date()
+        {
+            Download(Person("1"));
+            Participant ann = One("1");
+            ann.EventSpecific.RegistrationDate = "2026/01/15";
+            Db.UpdateParticipant(ann);
+            RsuParticipant changed = Person("1");
+            changed.City = "Elsewhere";
+
+            Assert.Equal(1, Download(changed).Updated);
+
+            Assert.Equal(("Elsewhere", "2026/01/15"), (One("1").City, One("1").EventSpecific.RegistrationDate));
+        }
+
+        [Fact]
         public void An_apartment_that_changes_is_saved()
         {
             RsuParticipant ann = Person("1");

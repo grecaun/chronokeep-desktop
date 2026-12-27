@@ -138,6 +138,7 @@ namespace Chronokeep.Network.API
                 old.EventSpecific.UploadedVersion
             )
             {
+                RegistrationDate = old.EventSpecific.RegistrationDate,
                 ExternalId = old.EventSpecific.ExternalId,
                 Removed = old.EventSpecific.Removed,
             },

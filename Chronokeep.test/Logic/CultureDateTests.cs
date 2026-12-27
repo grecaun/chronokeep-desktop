@@ -41,6 +41,32 @@ namespace Chronokeep.Test.Logic
             });
         }
 
+        [Theory]
+        [InlineData("2026-06-15T04:00:00Z", -4)] // added here
+        [InlineData("2026-06-15T04:00:00Z", -7)] // added in New York
+        [InlineData("2026-06-15T07:00:00Z", -4)] // added in Los Angeles
+        [InlineData("2026-06-14T14:00:00Z", -7)] // added in Sydney
+        [InlineData("2026-06-14T11:00:00Z", 13)] // added here, more than 12 hours ahead
+        [InlineData("2026-06-14T21:00:00-07:00", -4)] // the website's own time zone
+        [InlineData("2026/06/15 00:00:00 -07:00", 2)]
+        public void A_year_from_the_website_keeps_its_day_in_any_time_zone(string sent, int hoursFromUtc)
+        {
+            TimeZoneInfo zone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(hoursFromUtc), "Test", "Test");
+
+            Assert.Equal(new DateTime(2026, 6, 15), EventDates.FromWebsite(sent, zone));
+        }
+
+        [Theory]
+        [InlineData("en-US", "01/02/2026", "2026/01/02")]
+        [InlineData("en-GB", "01/02/2026", "2026/02/01")]
+        [InlineData("en-GB", "2026/02/01 09:30:00", "2026/02/01")]
+        [InlineData("de-DE", " soon ", "soon")]
+        [InlineData("de-DE", null, "")]
+        public void Dates_from_files_are_read_the_way_the_computer_writes_them(string culture, string? text, string expected)
+        {
+            Assert.Equal(expected, CultureScope.In(culture, () => EventDates.FromFile(text)));
+        }
+
         [Fact]
         public void A_database_written_on_a_us_computer_opens_on_a_german_one()
         {

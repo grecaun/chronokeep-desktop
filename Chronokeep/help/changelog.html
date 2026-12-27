@@ -241,7 +241,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where locations couldn't be reset, and the new event window didn't open if two events had the same name and year code.</li>
                             <li>Fixed an issue where the Change button stayed disabled after a search with no matches, and deleting an event from the change event window didn't ask first.</li>
                             <li>Fixed an issue where buttons and boxes on the Dashboard, Manage API, Distances, Segments and Settings pages were cut off in a small window.</li>
-                            <li>Fixed several issues with CSV and Excel imports: extra or dropped rows and columns, quoted values, accented names, short rows, dates and decimals that depended on the computer's language, and distances with a space after them.</li>
+                            <li>Fixed several issues with CSV and Excel imports: extra or dropped rows and columns, quoted values, accented names, short rows, dates and decimals that depended on the computer's language, distances with a space after them, and blank rows and distances being added.</li>
+                            <li>Fixed an issue where an Excel import could leave people out without saying so when a cell couldn't be read. Nothing is imported now, and Chronokeep says which cell it was.</li>
+                            <li>Fixed an issue where registration dates weren't saved when importing participants.</li>
+                            <li>Fixed an issue where one impossible age stopped everyone from being imported, or gave someone the wrong birthday. They're imported without an age now, and Chronokeep says who they are.</li>
                             <li>Fixed an issue where importing participants ignored the distance chosen for the file, or didn't save a bib for someone already entered without one.</li>
                             <li>Fixed several issues with importing and copying chips: the wrong sheet was used, chips were replaced without asking, a bib's other chips were left out when one was already linked, blank bibs and chips were added, chips couldn't be copied from another event, and deleted chips came back. Bibs with spaces or punctuation in them are now left out and listed.</li>
                             <li>Fixed several issues with log imports: custom logs never imported anything, logs with column names failed, Ipico logs from readers with letters in their number failed, and Chronokeep logs lost their DNF, DNS, and ignored entries.</li>
@@ -287,7 +290,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where remote reads from before midnight weren't downloaded when downloading was turned on after midnight, and where a read from a reader whose clock was ahead kept later reads from being downloaded.</li>
                             <li>Fixed an issue where custom award groups outside ages 0 to 100, or with the start age after the end age, could be added.</li>
                             <li>Fixed an issue where the HTML results file listed every lap of a runner.</li>
-                            <li>Fixed several issues with exported results: unknown bibs and start times were left out, people without a bib were given the times of unknown runners, backyard ultras counted the wrong laps and left the time of each lap blank, and empty values caused an error.</li>
+                            <li>Fixed several issues with exported results: unknown bibs and start times were left out, people without a bib were given the times of unknown runners, backyard ultras counted the wrong laps and left the time of each lap blank, segments in different units were numbered in the wrong order, and empty values caused an error.</li>
                             <li>Fixed several issues with RunSignup, UltraSignup, Abbott WMM and Boston exports: genders were blank, many nationalities were blank in the Abbott export, dates were in the wrong format, names were swapped, backyard ultra runners got credit for an unfinished loop, DNF and DNS were written incorrectly, and file names with a dot failed.</li>
                             <li>Fixed an issue where some windows could stay open after closing Chronokeep, keeping the program running, and reader notifications could cause reader disconnects.</li>
                             <li>Fixed an issue where a reader removed in safe mode came back the next time.</li>
@@ -329,6 +332,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a repeat read at an aid station in a backyard ultra counted as another crossing, which could leave the next one without a segment.</li>
                             <li>Fixed an issue where reads stayed without a name when a Runsignup download only added someone's chip.</li>
                             <li>Fixed an issue where changing someone without a bib to match another person without one in the same distance removed the other.</li>
+                            <li>Fixed an issue where adding someone for an unknown bib on the Timing page left the window open, and the next person added didn't get a bib.</li>
+                            <li>Fixed an issue where editing an event's year on the website could move its date back a day if it was added in another time zone.</li>
+                            <li>Fixed an issue where clicking Next or Finish twice while linking an event could add it to the website twice.</li>
                             <li>Fixed an issue where results pages on the web server didn't work for bibs with a space.</li>
                             <li>Fixed an issue where the chip reader could fail to connect, and then couldn't be connected again.</li>
                             <li>Fixed an issue where exports included people removed from registration.</li>

@@ -74,6 +74,23 @@ namespace Chronokeep.Test.Database
         }
 
         [Fact]
+        public void Registration_date_round_trips_on_add_and_update()
+        {
+            Event e = AddEvent();
+            Participant fresh = NewParticipant(e.Identifier, AddDistance(e.Identifier), "1");
+            fresh.EventSpecific.RegistrationDate = "2026/01/15";
+            Db.AddParticipant(fresh);
+
+            Participant read = Assert.Single(Db.GetParticipants(e.Identifier));
+            Assert.Equal("2026/01/15", read.EventSpecific.RegistrationDate);
+
+            read.EventSpecific.RegistrationDate = "2026/02/01";
+            Db.UpdateParticipant(read);
+
+            Assert.Equal("2026/02/01", Db.GetParticipantEventSpecific(e.Identifier, read.EventSpecific.Identifier)!.EventSpecific.RegistrationDate);
+        }
+
+        [Fact]
         public void Distance_map_is_empty_until_set_and_set_replaces_the_whole_map()
         {
             Event e = AddEvent();

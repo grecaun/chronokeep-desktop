@@ -324,8 +324,11 @@ namespace Chronokeep.Test.Agents
         {
             Race();
             AddSecrets();
+            Participant registered = Db.GetParticipants(TheEvent.Identifier)[0];
+            registered.EventSpecific.RegistrationDate = "2026/01/15";
+            Db.UpdateParticipant(registered);
             // Birthdates stay in the copy, since ages and people entered twice are worked out from them.
-            string[] never = [.. Secrets, .. Contacts.Where(c => !c.Contains("19"))];
+            string[] never = [.. Secrets, .. Contacts.Where(c => !c.Contains("19")), "2026/01/15"];
 
             SQLiteConnection copy = Reader.Current();
 

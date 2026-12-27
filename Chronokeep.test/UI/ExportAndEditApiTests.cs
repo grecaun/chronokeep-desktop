@@ -256,6 +256,18 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Edit_year_keeps_the_day_of_a_year_added_in_another_time_zone()
+        {
+            // Midnight in New York.
+            EditYearPage page = await OpenEditYear(OpenLinkedEventWindow(yearJson: YearJson.Replace("2026/06/15 08:00:00 -07:00", "2026-06-15T04:00:00Z")));
+
+            Click(Find<Button>(page, "SaveButton"));
+            await WaitUntil(() => server.Requests.Any(r => r.Path == "event-year/update"), because: "the year to be saved");
+
+            Assert.StartsWith("2026/06/15 00:00:00", BodyOf("event-year/update").GetProperty("event_year").GetProperty("date_time").GetString());
+        }
+
+        [AvaloniaFact]
         public async Task Edit_year_save_sends_the_changes_for_the_same_year()
         {
             EditApiWindow window = OpenLinkedEventWindow();

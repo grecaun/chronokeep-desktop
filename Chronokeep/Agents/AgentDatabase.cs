@@ -208,7 +208,7 @@ namespace Chronokeep.Agents
                 " participant_zip='', participant_email='', participant_phone='', participant_mobile='', participant_parent=''," +
                 " participant_country='', emergencycontact_name='', emergencycontact_phone='';" +
                 "UPDATE eventspecific SET eventspecific_comments='', eventspecific_owes='', eventspecific_other='', eventspecific_apparel=''," +
-                " eventspecific_external_id='';" +
+                " eventspecific_external_id='', eventspecific_registration_date='';" +
                 "UPDATE events SET api_event_id='', registration_race_id='', registration_comment_fields='';" +
                 // Someone who asked to be anonymous isn't named in results, so an agent doesn't see their name either.
                 "UPDATE participants SET participant_first='', participant_last='' WHERE participant_id IN" +

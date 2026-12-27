@@ -28,6 +28,7 @@ using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -234,9 +235,15 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                 DialogBox.AsyncShow($"Multiple values given for: {val}");
             }
         }
-        catch (Exception)
+        catch (InvalidDataException ex)
         {
-            Log.D("UI.BibChipAssociationWindow", "Error finishing.");
+            DialogBox.AsyncShow(ex.Message);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.BibChipAssociationWindow", $"Error importing chips. {ex}");
+            DialogBox.AsyncShow("Unable to import the file.");
         }
     }
 

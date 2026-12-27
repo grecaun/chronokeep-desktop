@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Chronokeep.Interfaces.IO;
 using Chronokeep.IO;
 using Chronokeep.IO.HtmlTemplates;
 using Chronokeep.Network;
@@ -49,6 +50,132 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => SavedDb.GetParticipants(Ev.Identifier).Count == 2, because: "both people");
 
             Assert.Equal(["5K"], SavedDb.GetDistances(Ev.Identifier).Select(x => x.Name));
+        }
+
+        private async Task<List<Participant>> ImportPeople(IDataImporter importer)
+        {
+            importer.FetchHeaders();
+            ImportFileWindow window = Show(ImportFileWindow.NewWindow(MainWindow, importer, Db));
+            Click(Find<Button>(window, "Done"));
+            if (window.IsVisible)
+            {
+                Click(Find<Button>(window, "Done"));
+            }
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+            return SavedDb.GetParticipants(Ev.Identifier);
+        }
+
+        /// <summary>An Excel file with a bib that's a formula going around in a circle, so it can't be worked out.</summary>
+        private string UnreadableSheet(params string[] headers)
+        {
+            string path = FilePath("unreadable.xlsx");
+            using ClosedXML.Excel.XLWorkbook book = new();
+            ClosedXML.Excel.IXLWorksheet sheet = book.Worksheets.Add("One");
+            for (int row = 1; row <= 4; row++)
+            {
+                for (int column = 1; column <= headers.Length; column++)
+                {
+                    sheet.Cell(row, column).Value = row == 1 ? headers[column - 1] : $"{headers[column - 1]}{row}";
+                }
+            }
+            sheet.Cell(3, 1).FormulaA1 = "A3";
+            book.SaveAs(path);
+            return path;
+        }
+
+        [AvaloniaTheory]
+        [InlineData("")]
+        [InlineData(",,,")]
+        [InlineData(" , ,\"\",")]
+        public async Task Blank_rows_in_a_csv_arent_imported(string blank)
+        {
+            Seed();
+            File.WriteAllLines(FilePath("p.csv"), ["Bib,First,Last,Distance", "1,Ann,A,5K", blank, "2,Bob,B,5K", blank]);
+
+            Assert.Equal(["Ann", "Bob"], (await ImportPeople(new CsvImporter(FilePath("p.csv")))).Select(x => x.FirstName).Order());
+        }
+
+        [AvaloniaFact]
+        public async Task Spaces_in_an_excel_file_arent_a_person_or_a_distance()
+        {
+            Seed();
+            string path = FilePath("d.xlsx");
+            WriteSheets(path, ("One", [["Bib", "First", "Last", "Distance"], ["1", "Ann", "A", "5K"], ["2", "Bob", "B", " "], [" ", "", " ", ""]]));
+
+            Assert.Equal(["Ann", "Bob"], (await ImportPeople(new ExcelImporter(path))).Select(x => x.FirstName).Order());
+            Assert.Equal(["5K"], SavedDb.GetDistances(Ev.Identifier).Select(x => x.Name));
+        }
+
+        [AvaloniaFact]
+        public async Task Nobody_is_imported_from_an_excel_file_with_a_cell_that_cant_be_read()
+        {
+            AllowDialogs();
+            Seed();
+
+            Assert.Empty(await ImportPeople(new ExcelImporter(UnreadableSheet("Bib", "First", "Last"))));
+            Assert.Contains("Cell A3", DialogText(Assert.Single(OpenDialogs())));
+        }
+
+        [AvaloniaFact]
+        public async Task No_chips_are_imported_from_an_excel_file_with_a_cell_that_cant_be_read()
+        {
+            AllowDialogs();
+            Seed();
+            ExcelImporter importer = new(UnreadableSheet("Bib", "Chip"));
+            importer.FetchHeaders();
+            BibChipAssociationWindow window = Show(BibChipAssociationWindow.NewWindow(MainWindow, importer, Db));
+            Click(Find<Button>(window, "Done"));
+            await WaitUntil(() => !window.IsVisible, because: "the window to close");
+
+            Assert.Empty(Db.GetBibChips(Ev.Identifier));
+            Assert.False(window.ImportComplete);
+            Assert.Contains("Cell A3", DialogText(Assert.Single(OpenDialogs())));
+        }
+
+        [AvaloniaFact]
+        public async Task People_with_impossible_ages_are_imported_without_one_and_listed()
+        {
+            AllowDialogs();
+            Seed();
+            File.WriteAllLines(FilePath("a.csv"), ["First,Last,Age", "Ann,A,120", "Bob,B,999999", "Cat,C,-5", "Dan,D,1990", "Eve,E,0", "Fay,F,", "Gus,G,99999999999"]);
+
+            List<Participant> people = await ImportPeople(new CsvImporter(FilePath("a.csv")));
+
+            Assert.Equal(7, people.Count);
+            Assert.Equal("120", people.Single(x => x.FirstName == "Ann").Age(Ev.Date));
+            Assert.All(people.Where(x => x.FirstName != "Ann"), x => Assert.Equal("", x.Birthdate));
+            string message = DialogText(Assert.Single(OpenDialogs()));
+            Assert.Contains("Bob B - Age 999999\nCat C - Age -5\nDan D - Age 1990\nEve E - Age 0\nGus G - Age 99999999999", message);
+            Assert.DoesNotContain("Ann", message);
+            Assert.DoesNotContain("Fay", message);
+        }
+
+        [AvaloniaFact]
+        public async Task Registration_dates_are_imported()
+        {
+            Seed();
+            File.WriteAllLines(FilePath("r.csv"), ["Bib,First,Last,Registration Date", "1,Ann,A,2026-01-15 13:45:00", "2,Bob,B,", "3,Cat,C,At the race"]);
+
+            List<Participant> people = await ImportPeople(new CsvImporter(FilePath("r.csv")));
+
+            Assert.Equal(["2026/01/15", "", "At the race"], people.OrderBy(x => x.Bib).Select(x => x.EventSpecific.RegistrationDate));
+        }
+
+        [AvaloniaFact]
+        public void Exported_segments_are_numbered_by_how_far_they_are_in_any_unit()
+        {
+            Seed();
+            Participant ann = AddParticipant(Ev.Identifier, Dist, "5");
+            Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "A"));
+            Db.AddTimingLocation(new TimingLocation(Ev.Identifier, "B"));
+            int Location(string name) => Db.GetTimingLocations(Ev.Identifier).Single(x => x.Name == name).Identifier;
+            Db.AddSegment(new Segment(Ev.Identifier, Dist.Identifier, Location("A"), 1, 2, 2, Constants.Distances.KILOMETERS, "Near", "", ""));
+            Db.AddSegment(new Segment(Ev.Identifier, Dist.Identifier, Location("B"), 1, 1.5, 1.5, Constants.Distances.MILES, "Far", "", ""));
+            int Id(string name) => Db.GetSegments(Ev.Identifier).Single(x => x.Name == name).Identifier;
+            AddResult(ann, 1, 600, segment: Id("Near"));
+            AddResult(ann, 2, 900, segment: Id("Far"));
+
+            Assert.Equal("Near,0:10:00.000,Far,0:15:00.000", Assert.Single(Export("Segment 1 Name", "Segment 1 Clock Time", "Segment 2 Name", "Segment 2 Clock Time")));
         }
 
         [AvaloniaFact]

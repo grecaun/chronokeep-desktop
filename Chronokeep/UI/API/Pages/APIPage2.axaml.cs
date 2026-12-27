@@ -131,6 +131,9 @@ public partial class ApiPage2 : UserControl
 
     private async void Next_Click(object? sender, RoutedEventArgs? e)
     {
+        // It's off while adding, so clicking twice doesn't add it twice.
+        if (!NextButton.IsEnabled) return;
+        NextButton.IsEnabled = false;
         try
         {
             if (EventList == null)
@@ -185,6 +188,10 @@ public partial class ApiPage2 : UserControl
         catch (Exception)
         {
             Log.D("UI.API.Pages.ApiPage2", "Error proceeding.");
+        }
+        finally
+        {
+            NextButton.IsEnabled = true;
         }
     }
 

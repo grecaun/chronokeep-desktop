@@ -65,9 +65,30 @@ namespace Chronokeep.Helpers
                 || DateTime.TryParseExact(trimmed, StoredFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
         }
 
+        /// <summary>
+        /// A date from an imported file in the stored format, read the way this computer writes dates and without any time.
+        /// Text that isn't a date is only trimmed, so nothing is thrown away.
+        /// </summary>
+        public static string FromFile(string? value) =>
+            TryParseLocalFirst(value, out DateTime date) ? From(date) : value?.Trim() ?? "";
+
         /// <summary>The event's date at midnight. Throws FormatException if it isn't a date, as DateTime.Parse did.</summary>
         public static DateTime Parse(string? value) =>
             TryParse(value, out DateTime date) ? date.Date : throw new FormatException($"'{value}' is not an event date.");
+
+        /// <summary>
+        /// The day of an event year from Chronokeep Results. Years are sent as midnight where they were added, but can come back
+        /// in another time zone, such as 4 AM in UTC for midnight in New York. Throws FormatException if it isn't a date.
+        /// </summary>
+        /// <param name="value">The date and time from the website.</param>
+        /// <param name="zone">This computer's time zone.</param>
+        public static DateTime FromWebsite(string value, TimeZoneInfo zone)
+        {
+            DateTimeOffset sent = DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+            DateTime here = TimeZoneInfo.ConvertTime(sent, zone).DateTime;
+            // Midnight here means it was added in this time zone. Otherwise it's the closest midnight.
+            return here.TimeOfDay == TimeSpan.Zero ? here : sent.DateTime.AddHours(12).Date;
+        }
 
         /// <summary>A date in the stored format.</summary>
         public static string From(DateTime date) => date.ToString(Format, CultureInfo.InvariantCulture);

@@ -24,10 +24,12 @@ using Chronokeep.Interfaces.IO;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -100,6 +102,9 @@ public partial class ImportFileWindow : ChronokeepWindow
     
     private UserControl? page;
     private int[] keys = [];
+
+    // How many people are listed when their ages aren't imported.
+    private const int INVALID_SHOWN = 10;
 
     private bool noDistance;
 
@@ -206,6 +211,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                 lastAgeGroup[g.DistanceId] = group;
             }
 
+            List<string> invalidAges = [];
             await Task.Run(() =>
             {
                 ImportData data = importer.Data!;
@@ -299,9 +305,18 @@ public partial class ImportFileWindow : ChronokeepWindow
                         birthday = data.Data[counter][keys[BIRTHDAY]] ?? ""; // birthday
                     }
                     // Anyone without a birthday can still have an age.
-                    if (birthday.Trim().Length < 1 && keys[AGE] != 0 && int.TryParse(data.Data[counter][keys[AGE]], out age))
+                    string ageText = data.Data[counter][keys[AGE]].Trim();
+                    if (string.IsNullOrWhiteSpace(birthday) && ageText.Length > 0)
                     {
-                        birthday = Birthdates.JanuaryFirst(thisYear - age);
+                        if (int.TryParse(ageText, out age) && age is >= 1 and <= ModifyParticipantWindow.MAX_AGE)
+                        {
+                            birthday = Birthdates.JanuaryFirst(thisYear - age);
+                        }
+                        else
+                        {
+                            string name = $"{data.Data[counter][keys[FIRST]]} {data.Data[counter][keys[LAST]]}".Trim();
+                            invalidAges.Add($"{name} - Age {ageText}");
+                        }
                     }
                     Participant output = new(
                         data.Data[counter][keys[FIRST]] ?? "", // First Name
@@ -323,7 +338,10 @@ public partial class ImportFileWindow : ChronokeepWindow
                             (data.Data[counter][keys[ANONYMOUS]] ?? "").Length > 0, // Set Anonymous if anything is in the field
                             data.Data[counter][keys[APPAREL_ITEM]] ?? "",
                             data.Data[counter][keys[DIVISION]] ?? ""
-                        ),
+                        )
+                        {
+                            RegistrationDate = EventDates.FromFile(data.Data[counter][keys[REGISTRATION_DATE]]),
+                        },
                         data.Data[counter][keys[EMAIL]] ?? "", // email
                         data.Data[counter][keys[PHONE]] ?? "", // phone
                         data.Data[counter][keys[MOBILE]] ?? "", // mobile
@@ -420,6 +438,10 @@ public partial class ImportFileWindow : ChronokeepWindow
                 window?.NetworkClearResults();
                 window?.NotifyTimingWorker();
                 Close();
+                if (invalidAges.Count > 0)
+                {
+                    DialogBox.AsyncShow(InvalidAgeMessage(invalidAges));
+                }
             }
             catch (Exception e)
             {
@@ -434,6 +456,21 @@ public partial class ImportFileWindow : ChronokeepWindow
             DialogBox.AsyncShow("Unable to import the file.");
             AllowImport();
         }
+    }
+
+    /// <summary>Says whose ages weren't imported.</summary>
+    private static string InvalidAgeMessage(List<string> invalid)
+    {
+        StringBuilder output = new($"Ages have to be from 1 to {ModifyParticipantWindow.MAX_AGE}, so these people were imported without one:");
+        foreach (string person in invalid.Take(INVALID_SHOWN))
+        {
+            output.Append($"\n{person}");
+        }
+        if (invalid.Count > INVALID_SHOWN)
+        {
+            output.Append($"\nand {invalid.Count - INVALID_SHOWN} more");
+        }
+        return output.ToString();
     }
 
     private void AllowImport()
@@ -660,6 +697,11 @@ public partial class ImportFileWindow : ChronokeepWindow
                     try
                     {
                         StartImport(page1.GetListBoxItems());
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        DialogBox.AsyncShow(ex.Message);
+                        Close();
                     }
                     catch
                     {

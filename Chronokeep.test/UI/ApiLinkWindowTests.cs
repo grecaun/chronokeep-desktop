@@ -298,5 +298,51 @@ namespace Chronokeep.Test.UI
 
             await WaitUntil(() => Frame(window) is ApiPage3, because: "the year page");
         }
+
+        private static void ClickTwice(Button button)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        }
+
+        [AvaloniaFact]
+        public async Task Clicking_twice_adds_a_new_event_and_year_once()
+        {
+            SeedEvent("Brand New");
+            AddResultsApi();
+            ApiWindow window = OpenWizard();
+            ApiPage2 page2 = await GoToEvents(window);
+            await WaitUntil(() => Find<ListBox>(page2, "EventList").SelectedItem != null, because: "New Event to be selected");
+
+            ClickTwice(Find<Button>(page2, "NextButton"));
+            await WaitUntil(() => Frame(window) is ApiPage3, because: "the year page");
+            ApiPage3 page3 = (ApiPage3)Frame(window);
+            await WaitUntil(() => Find<Panel>(page3, "YearPanel").IsVisible, because: "years to load");
+            Find<ComboBox>(page3, "YearCopyBox").SelectedIndex = 0;
+            ClickTwice(Find<Button>(page3, "FinishButton"));
+            await WaitUntil(() => !window.IsVisible, because: "the window to close");
+            await Settle();
+
+            Assert.Single(server.Requests, r => r.Path == "event/add");
+            Assert.Single(server.Requests, r => r.Path == "event-year/add");
+        }
+
+        [AvaloniaFact]
+        public async Task An_event_can_be_added_again_after_the_website_refuses_it()
+        {
+            AllowDialogs();
+            SeedEvent("Brand New");
+            AddResultsApi();
+            ApiWindow window = OpenWizard();
+            ApiPage2 page2 = await GoToEvents(window);
+            await WaitUntil(() => Find<ListBox>(page2, "EventList").SelectedItem != null, because: "New Event to be selected");
+            server.Responder = _ => (HttpStatusCode.BadRequest, """{"message":"slug taken"}""");
+            Button next = Find<Button>(page2, "NextButton");
+
+            Click(next);
+            await WaitUntil(() => OpenDialogs().Count > 0, because: "the refusal");
+
+            await WaitUntil(() => next.IsEnabled, because: "the button to work again");
+        }
     }
 }

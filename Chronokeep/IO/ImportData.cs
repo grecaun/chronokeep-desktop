@@ -65,6 +65,9 @@ namespace Chronokeep.IO
             return Headers.Length;
         }
 
+        /// <summary>If a row has nothing but spaces in it, so there's nothing to import.</summary>
+        internal static bool IsBlank(string[] row) => row.All(string.IsNullOrWhiteSpace);
+
         public void AddData(string[] data)
         {
             // Rows can be short when a program leaves off trailing empty cells; pad them so every column exists.
@@ -82,7 +85,7 @@ namespace Chronokeep.IO
         public string[] GetDistanceNames(int index)
         {
             HashSet<string> values = [];
-            foreach (string[] line in Data.Where(line => line[index].Length > 0))
+            foreach (string[] line in Data.Where(line => !string.IsNullOrWhiteSpace(line[index])))
             {
                 values.Add(line[index].Trim());
             }

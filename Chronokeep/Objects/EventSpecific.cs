@@ -100,6 +100,7 @@ namespace Chronokeep.Objects
             AgeGroupName = AgeGroupName.Trim();
             Apparel = Apparel.Trim();
             Division = Division.Trim();
+            RegistrationDate = RegistrationDate.Trim();
         }
 
         internal static EventSpecific Blank()
@@ -128,6 +129,8 @@ namespace Chronokeep.Objects
         public string Division { get; private set; }
         public int Version { get; set; }
         public int UploadedVersion { get; set; }
+        /// <summary>The day they registered as yyyy/MM/dd, or as it was in the file if it isn't a date. Empty when it isn't known.</summary>
+        public string RegistrationDate { get; set; } = "";
         /// <summary>The registration system's id for this entry, such as rsu-{registration_id}. Empty when entered locally.</summary>
         public string ExternalId { get; set; } = "";
         /// <summary>
@@ -161,19 +164,21 @@ namespace Chronokeep.Objects
             Division = other.Division;
             Version = other.Version;
             UploadedVersion = other.UploadedVersion;
+            RegistrationDate = other.RegistrationDate;
             ExternalId = other.ExternalId;
             Removed = other.Removed;
         }
 
         /// <summary>
         /// Copies the fields the participant editor doesn't show (check-in, owes, other,
-        /// and the registration system's id and removed reason), so saving an edit keeps them.
+        /// registration date, and the registration system's id and removed reason), so saving an edit keeps them.
         /// </summary>
         public void CopyFieldsNotInEditor(EventSpecific other)
         {
             CheckedIn = other.CheckedIn;
             Owes = other.Owes;
             Other = other.Other;
+            RegistrationDate = other.RegistrationDate;
             ExternalId = other.ExternalId;
             Removed = other.Removed;
         }

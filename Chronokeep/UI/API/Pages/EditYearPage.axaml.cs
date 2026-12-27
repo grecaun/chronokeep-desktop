@@ -65,7 +65,7 @@ public partial class EditYearPage : UserControl
                 return;
             }
             YearBox.Text = response.EventYear.Year;
-            DateBox.SelectedDate = DateTime.Parse(response.EventYear.DateTime, CultureInfo.InvariantCulture);
+            DateBox.SelectedDate = EventDates.FromWebsite(response.EventYear.DateTime, TimeZoneInfo.Local);
             if (response.Event.Type == Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_BACKYARD_ULTRA)
             {
                 RankBox.Items.Add(new ComboBoxItem

@@ -104,6 +104,23 @@ namespace Chronokeep.Test.UI
             Assert.Equal(TC.EVENT_TYPE_TIME, Assert.Single(Db.GetDistances(e.Identifier)).ScoringType);
         }
 
+        [AvaloniaFact]
+        public void Downloading_someone_again_keeps_their_registration_date()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            ChronokeepParticipantSource.Download(Db, e, [Downloaded("a", "1", "Ann", "5K")]);
+            Participant ann = Assert.Single(Db.GetParticipants(e.Identifier));
+            ann.EventSpecific.RegistrationDate = "2026/01/15";
+            Db.UpdateParticipant(ann);
+
+            ApiPerson changed = Downloaded("a", "1", "Ann", "5K");
+            changed.Mobile = "555-0101";
+            ChronokeepParticipantSource.Download(Db, e, [changed]);
+
+            Participant saved = Assert.Single(Db.GetParticipants(e.Identifier));
+            Assert.Equal(("555-0101", "2026/01/15"), (saved.Mobile, saved.EventSpecific.RegistrationDate));
+        }
+
         private async Task<ChipAssignmentPage> OpenChips()
         {
             AllowDialogs();

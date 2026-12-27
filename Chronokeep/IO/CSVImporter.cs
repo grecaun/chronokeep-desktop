@@ -73,7 +73,12 @@ namespace Chronokeep.IO
             Log.D("IO.CSVImporter", "Getting data from file.");
             while (ReadRecord() is { } record)
             {
-                Data!.AddData(ParseLine(record, Separator));
+                string[] row = ParseLine(record, Separator);
+                // Skip empty rows, which are common at the end of files saved from Excel.
+                if (!ImportData.IsBlank(row))
+                {
+                    Data!.AddData(row);
+                }
             }
             Finish();
         }

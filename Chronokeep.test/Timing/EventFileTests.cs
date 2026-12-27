@@ -26,7 +26,7 @@ namespace Chronokeep.Test.Timing
                 .. from.GetDistances(id).Select(x => $"distance {x.Name} linked {Distance(x.LinkedDistance)} type {x.Type}"),
                 .. from.GetSegments(id).Select(x => $"segment {x.Name} {Distance(x.DistanceId)} {Location(x.LocationId)} {x.Occurrence} in {SegmentName(x.ParentId)} loop {x.LoopCount}"),
                 .. from.GetAgeGroups(id).Select(x => $"age group {Distance(x.DistanceId)} {x.StartAge}-{x.EndAge} {x.CustomName}"),
-                .. from.GetParticipants(id).Select(x => $"person {x.Bib} {x.FirstName} {x.Distance} {x.Status} {x.EventSpecific.AgeGroupName} {x.EventSpecific.Removed}"),
+                .. from.GetParticipants(id).Select(x => $"person {x.Bib} {x.FirstName} {x.Distance} {x.Status} {x.EventSpecific.AgeGroupName} {x.EventSpecific.Removed} {x.EventSpecific.RegistrationDate}"),
                 .. from.GetBibChips(id).Select(x => $"chip {x.Chip} {x.Bib}"),
                 .. from.GetChipReads(id).Select(x => $"read {Read(x)} {x.Status} {x.Bib} {x.Name}"),
                 .. from.GetTimingResults(id).Select(x => $"result {x.UnknownId} {x.First} {Location(x.LocationId)} {SegmentName(x.SegmentId)} {x.Occurrence} {x.Time} {x.ChipTime} {x.Place}/{x.AgePlace}/{x.GenderPlace} {x.Status} " +
@@ -64,11 +64,12 @@ namespace Chronokeep.Test.Timing
             // The program gives people their age group when they're added.
             AgeGroup under40 = Db.GetAgeGroups(TheEvent.Identifier).Single(x => x.StartAge == 0);
             List<Participant> people = Db.GetParticipants(TheEvent.Identifier);
-            people.ForEach(x => { x.EventSpecific.AgeGroupId = under40.GroupId; x.EventSpecific.AgeGroupName = under40.PrettyName(); });
+            people.ForEach(x => { x.EventSpecific.AgeGroupId = under40.GroupId; x.EventSpecific.AgeGroupName = under40.PrettyName(); x.EventSpecific.RegistrationDate = "2026/01/15"; });
             Db.UpdateParticipants(people);
             ProcessDistance();
             List<string> before = Everything(Db, TheEvent.Identifier);
             Assert.Contains(before, x => x.StartsWith("result bib:1", StringComparison.OrdinalIgnoreCase) || x.Contains("Runner1"));
+            Assert.Contains(before, x => x.Contains("2026/01/15"));
 
             SqLiteInterface file = new(Path.Combine(Path.GetDirectoryName(DbPath)!, "file.sqlite"));
             file.Initialize();

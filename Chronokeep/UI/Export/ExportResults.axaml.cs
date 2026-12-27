@@ -286,9 +286,10 @@ public partial class ExportResults : ChronokeepWindow
         Dictionary<(int, int), int> segmentNumberDict = [];
         foreach (List<Segment> segments in distanceSegmentDict.Values)
         {
+            // Compared in meters, since segments can have different units.
             segments.Sort((a, b) =>
                 // ReSharper disable once CompareOfFloatsByEqualityOperator
-                a.CumulativeDistance == b.CumulativeDistance ? a.Occurrence.CompareTo(b.Occurrence) : a.CumulativeDistance.CompareTo(b.CumulativeDistance)
+                a.CumulativeMeters == b.CumulativeMeters ? a.Occurrence.CompareTo(b.Occurrence) : a.CumulativeMeters.CompareTo(b.CumulativeMeters)
             );
             int count = 1;
             foreach (Segment segment in segments)
