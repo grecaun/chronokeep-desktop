@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Objects;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Chronokeep.Helpers
 {
@@ -39,6 +40,12 @@ namespace Chronokeep.Helpers
         public virtual bool IsSamePerson(T item, Participant local) => true;
         /// <summary>Whether a local participant may be matched by name, birthdate and distance.</summary>
         public virtual bool CanMatchByName(Participant local) => true;
+        /// <summary>Finds someone by more than their name, for a person who isn't matched by id.</summary>
+        public virtual Participant? FindSame(T item, List<Participant> people) => null;
+        /// <summary>Whether a person is another entry of someone who was already matched, instead of someone else with the same name.</summary>
+        public virtual bool IsRepeat(T item, Participant matched) => false;
+        /// <summary>Gives someone the bib from another entry of theirs if they don't have one. Returns whether it did.</summary>
+        public virtual bool TakeBib(T item, Participant matched) => false;
         /// <summary>Whether this download may change the local participant. False skips them.</summary>
         public virtual bool CanUpdate(T item, Participant local) => !WasEditedLocally(local);
         public abstract Participant Updated(T item, Participant local);
@@ -86,8 +93,9 @@ namespace Chronokeep.Helpers
 
     /// <summary>
     /// Merges downloaded people into an event's participants. A person is matched by the source's id
-    /// first, then by first name, last name, birthdate and distance. Participants edited in Chronokeep
-    /// since the last upload aren't overwritten. Nothing is saved; the caller saves ToAdd and ToUpdate.
+    /// first, then any other way the source has, then by first name, last name, birthdate and distance.
+    /// Participants edited in Chronokeep since the last upload aren't overwritten. Nothing is saved; the
+    /// caller saves ToAdd and ToUpdate.
     /// </summary>
     internal static class ParticipantMerger
     {
@@ -108,28 +116,53 @@ namespace Chronokeep.Helpers
                     byKey[key] = p;
                 }
             }
-            HashSet<Participant> used = [];
-            foreach (T item in incoming)
+            // Everyone matched so far, with what they are after the merge.
+            Dictionary<Participant, Participant> merged = [];
+            List<T> people = [.. incoming];
+            // Ids go first, so someone isn't taken by another entry with their name.
+            Dictionary<int, Participant> byId = [];
+            HashSet<Participant> taken = [];
+            for (int i = 0; i < people.Count; i++)
             {
+                if (byKey.TryGetValue(source.Key(people[i]), out Participant? keyed) && !taken.Contains(keyed) && source.IsSamePerson(people[i], keyed))
+                {
+                    byId[i] = keyed;
+                    taken.Add(keyed);
+                }
+            }
+            List<Participant> known = [.. existing.Where(source.CanMatchByName)];
+            // People matched by id are merged first, so other entries of theirs are compared with what they'll be.
+            foreach (int i in Enumerable.Range(0, people.Count).OrderBy(x => !byId.ContainsKey(x)))
+            {
+                T item = people[i];
                 string key = source.Key(item);
                 (string first, string last, string birthdate, string distance) = source.BasicKey(item);
-                Participant? old = null;
-                if (byKey.TryGetValue(key, out Participant? keyed) && !used.Contains(keyed) && source.IsSamePerson(item, keyed))
+                (string, string, string, string) name = (first, last, birthdate, distance.ToLower());
+                Participant? old = byId.GetValueOrDefault(i) ?? source.FindSame(item, known) ?? byName.GetValueOrDefault(name);
+                if (old != null && merged.TryGetValue(old, out Participant? matched))
                 {
-                    old = keyed;
-                }
-                else if (byName.TryGetValue((first, last, birthdate, distance.ToLower()), out Participant? named) && !used.Contains(named))
-                {
-                    old = named;
+                    if (source.IsRepeat(item, matched))
+                    {
+                        if (source.TakeBib(item, matched) && !result.ToAdd.Contains(matched) && !result.ToUpdate.Contains(matched))
+                        {
+                            result.ToUpdate.Add(matched);
+                        }
+                        result.ByKey[key] = matched;
+                        continue;
+                    }
+                    old = null;
                 }
                 if (old == null)
                 {
                     Participant created = source.Created(item);
                     result.ToAdd.Add(created);
                     result.ByKey[key] = created;
+                    merged[created] = created;
+                    byName.TryAdd(name, created);
+                    known.Add(created);
                     continue;
                 }
-                used.Add(old);
+                merged[old] = old;
                 if (!source.CanUpdate(item, old))
                 {
                     result.Skipped++;
@@ -143,6 +176,7 @@ namespace Chronokeep.Helpers
                     result.ToAdd.Add(oldRow);
                 }
                 result.ToUpdate.Add(updated);
+                merged[old] = updated;
                 result.ByKey[key] = updated;
             }
             return result;

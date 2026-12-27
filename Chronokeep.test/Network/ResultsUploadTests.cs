@@ -161,12 +161,12 @@ namespace Chronokeep.Test.Network
         {
             Setup();
             Finishers(Distance("5K"), 3);
-            _ = Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier);
+            Chronokeep.Timing.Rescore.WebsiteCleared(theEvent.Identifier);
             WhileUploading(() => Db.RemoveTimingResult(Db.GetTimingResults(theEvent.Identifier).Single(x => x.Bib == "1")));
 
             await Upload();
 
-            Assert.Single(Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier) ?? []);
+            Assert.True(Chronokeep.Timing.Rescore.HasGone(theEvent, Db));
             Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
         }
 
@@ -231,17 +231,20 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
-        public void NoLongerMarkedFinished_LeavesSomethingToTakeDown()
+        public async Task NoLongerMarkedFinished_LeavesSomethingToTakeDown()
         {
             Setup(e => e.EventType = TimingConstants.EVENT_TYPE_TIME);
             Finishers(Distance("12 Hour"), 1);
-            List<TimeResult> before = Db.GetTimingResults(theEvent.Identifier);
-            Chronokeep.Timing.Rescore.RememberSent(theEvent.Identifier, before);
-            int laps = Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier)!.Count;
+            Chronokeep.Timing.Rescore.WebsiteCleared(theEvent.Identifier);
             MarkFinished("1");
-            Chronokeep.Timing.Rescore.RememberSent(theEvent.Identifier, Db.GetTimingResults(theEvent.Identifier));
+            await Upload();
+            Assert.False(Chronokeep.Timing.Rescore.HasGone(theEvent, Db));
 
-            Assert.Equal((1, 2), (laps, Chronokeep.Timing.Rescore.TakeRemembered(theEvent.Identifier)!.Count));
+            Participant person = Db.GetParticipants(theEvent.Identifier).Single(x => x.Bib == "1");
+            person.Status = TimingConstants.EVENTSPECIFIC_STARTED;
+            Db.UpdateParticipants([person]);
+
+            Assert.True(Chronokeep.Timing.Rescore.HasGone(theEvent, Db));
         }
 
         [Fact]

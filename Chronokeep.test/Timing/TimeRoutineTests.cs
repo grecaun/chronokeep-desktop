@@ -112,7 +112,8 @@ namespace Chronokeep.Test.Timing
             Assert.True(LapsFor("2").Single().Done);
             Assert.False(LapsFor("1").Single().Done);
             // The website has something different than before, even though the laps are the same.
-            Assert.False(Chronokeep.Timing.Rescore.KeepUploaded(TheEvent, Db, before));
+            Chronokeep.Timing.Rescore.KeepUploaded(TheEvent, Db, before);
+            Assert.Equal("2", Assert.Single(Db.GetNonUploadedResults(TheEvent.Identifier)).Bib);
             // It only happens once.
             SetUploaded();
             ReadAt(Chip("1"), 1200);

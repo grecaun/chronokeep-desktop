@@ -10,7 +10,7 @@ using TimingConstants = Chronokeep.Constants.Timing;
 
 namespace Chronokeep.Test.Timing
 {
-    /// <summary>Clearing results from the website when something else happens at the same time.</summary>
+    /// <summary>Clearing results from the website after the timing worker scores again.</summary>
     public class WebsiteClearingTests : RoutineTestBase
     {
         private readonly FakeApiServer server = new() { ResponseBody = """{"count":0}""" };
@@ -65,43 +65,6 @@ namespace Chronokeep.Test.Timing
             {
                 return server.Requests.Count(x => x.Path == "results/delete" && x.Body.Contains(slug));
             }
-        }
-
-        [Fact]
-        public void Clearing_a_second_event_while_the_first_is_still_going_clears_both()
-        {
-            Event one = AddEvent("One"), two = AddEvent("Two");
-            Link(one, "one");
-            Link(two, "two");
-            using ManualResetEventSlim go = new();
-            server.Responder = _ => { go.Wait(5000); return (HttpStatusCode.OK, """{"count":0}"""); };
-
-            Rescore.ClearWebsite(one, ScoringDb);
-            Assert.True(WaitFor(() => Deletes("one") == 1));
-            Rescore.ClearWebsite(two, ScoringDb);
-            go.Set();
-
-            WaitFor(() => Deletes("two") > 0, 3000);
-            Assert.Equal((1, 1), (Deletes("one"), Deletes("two")));
-        }
-
-        [Fact]
-        public void Clearing_an_event_again_while_its_still_going_clears_it_again()
-        {
-            Event one = AddEvent("One");
-            Link(one, "one");
-            using ManualResetEventSlim go = new();
-            server.Responder = _ => { go.Wait(5000); return (HttpStatusCode.OK, """{"count":0}"""); };
-
-            Rescore.ClearWebsite(one, ScoringDb);
-            Assert.True(WaitFor(() => Deletes("one") == 1));
-            Rescore.ClearWebsite(one, ScoringDb);
-            Rescore.ClearWebsite(one, ScoringDb);
-            go.Set();
-
-            Assert.True(WaitFor(() => Deletes("one") == 2, 3000));
-            Thread.Sleep(300);
-            Assert.Equal(2, Deletes("one"));
         }
 
         [Theory]

@@ -136,5 +136,120 @@ namespace Chronokeep.Test.UI
 
             Assert.DoesNotContain(server.Requests, r => r.Path == "participants");
         }
+
+        private static void Set(object of, string name, object value) => of.GetType().GetProperty(name)!.SetValue(of, value);
+
+        // Someone who registered on the website, which has them by its own id.
+        private async Task<ParticipantsPage> Registered(string birthdate = "2/1/1990")
+        {
+            ParticipantsPage page = await Uploaded(("Ann", "301"));
+            website.Add(new() { Identifier = "newCara123", Bib = "303", First = "Cara", Last = "Cole", Birthdate = birthdate, Gender = "Woman", Distance = Dist.Name });
+            await page.DownloadParticipants();
+            Edit("Cara", x => Set(x.EventSpecific, "Comments", "Allergic to bees"));
+            return page;
+        }
+
+        private async Task Rounds(ParticipantsPage page, bool upload)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (upload) await page.UploadParticipants();
+                await page.DownloadParticipants();
+            }
+        }
+
+        [AvaloniaTheory]
+        [InlineData("2/1/1990", true)]
+        [InlineData("2/1/1990", false)]
+        [InlineData("", true)]
+        public async Task Someone_registered_on_the_website_isnt_added_again(string birthdate, bool upload)
+        {
+            ParticipantsPage page = await Registered(birthdate);
+
+            await Rounds(page, upload);
+
+            Assert.Equal("Ann 301, Cara 303", People());
+            Assert.Equal("Allergic to bees", SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Cara").EventSpecific.Comments);
+            Assert.Equal(upload ? 2 : 1, website.Count(x => x.First == "Cara"));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Someone_registered_on_the_website_isnt_added_again_with_a_corrected_name(bool upload)
+        {
+            ParticipantsPage page = await Registered();
+            Edit("Cara", x => Set(x, "FirstName", "Kara"));
+
+            await Rounds(page, upload);
+
+            Assert.Equal("Ann 301, Kara 303", People());
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Someone_registered_on_the_website_isnt_added_again_in_another_distance(bool upload)
+        {
+            ParticipantsPage page = await Registered();
+            Distance other = AddDistance(Ev.Identifier, "Other");
+            Edit("Cara", x =>
+            {
+                x.EventSpecific.DistanceIdentifier = other.Identifier;
+                x.EventSpecific.DistanceName = other.Name;
+            });
+
+            await Rounds(page, upload);
+
+            Assert.Equal("Ann 301, Cara 303", People());
+            Assert.Equal("Other", SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Cara").Distance);
+        }
+
+        [AvaloniaFact]
+        public async Task A_changed_bib_of_someone_registered_on_the_website_only_adds_the_old_one()
+        {
+            ParticipantsPage page = await Registered();
+            Edit("Cara", x => x.EventSpecific.Bib = "399");
+
+            await Rounds(page, true);
+
+            Assert.Equal("Ann 301, Cara 303 Bib Changed, Cara 399", People());
+        }
+
+        [AvaloniaFact]
+        public async Task A_check_in_on_the_other_entry_still_counts()
+        {
+            ParticipantsPage page = await Registered();
+            await page.UploadParticipants();
+            website.Single(x => x.Identifier == "newCara123").CheckedIn = true;
+
+            await page.DownloadParticipants();
+
+            Assert.True(SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Cara").IsCheckedIn);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("304", "Dana", "Cole", "5/5/1960")]
+        [InlineData("303", "Dana", "Dale", "2/1/1990")]
+        public async Task Someone_else_on_the_website_is_still_added(string bib, string first, string last, string birthdate)
+        {
+            ParticipantsPage page = await Registered();
+            website.Add(new() { Identifier = "newDana456", Bib = bib, First = first, Last = last, Birthdate = birthdate, Gender = "Woman", Distance = Dist.Name });
+
+            await Rounds(page, true);
+
+            Assert.Equal($"Ann 301, Cara 303, Dana {bib}", People());
+        }
+
+        [AvaloniaFact]
+        public async Task Two_people_with_one_name_and_no_birthdates_are_both_kept_once()
+        {
+            ParticipantsPage page = await Registered("");
+            website.Add(new() { Identifier = "newCara456", Bib = "304", First = "Cara", Last = "Cole", Birthdate = "", Gender = "Woman", Distance = Dist.Name });
+
+            await Rounds(page, true);
+
+            Assert.Equal("Ann 301, Cara 303, Cara 304", People());
+        }
     }
 }

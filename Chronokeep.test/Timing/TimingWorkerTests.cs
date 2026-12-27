@@ -280,7 +280,7 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void A_late_read_scores_everything_again_and_clears_the_website()
+        public void A_late_read_scores_everything_again_and_uploads_what_changed()
         {
             using Chronokeep.Test.Network.FakeApiServer server = new();
             SetupUploaded(server);
@@ -290,10 +290,13 @@ namespace Chronokeep.Test.Timing
             TimingWorker.Notify();
 
             Assert.True(WaitFor(() => LapsFor("1").Count == 2), "The late lap wasn't scored.");
-            Assert.True(WaitFor(() => server.Requests.Any(r => r.Path == "results/delete")), "The website wasn't cleared.");
-            Assert.True(WaitFor(() => Results().All(r => !r.IsUploaded())), "Results weren't marked to be uploaded again.");
-            Assert.True(WaitFor(() => Chronokeep.Timing.API.ApiController.GetUploadable(3000)), "Uploads weren't started again.");
-            Assert.Equal(1, server.Requests.Count(r => r.Path == "results/delete"));
+            Assert.True(WaitFor(() => LapsFor("1").All(r => !r.IsUploaded())), "Laps weren't marked to be uploaded again.");
+            Thread.Sleep(400);
+            // Their start is the same, so it isn't uploaded again.
+            Assert.True(Assert.Single(Results(), r => r.SegmentId != TimingConstants.SEGMENT_FINISH).IsUploaded());
+            // The first lap is replaced and the second is new, so nothing has to be taken down.
+            Assert.DoesNotContain(server.Requests, r => r.Path == "results/delete");
+            Assert.False(Rescore.HasGone(TheEvent, Db));
         }
 
         [Fact]
@@ -314,40 +317,6 @@ namespace Chronokeep.Test.Timing
             Thread.Sleep(400);
             Assert.DoesNotContain(server.Requests, r => r.Path == "results/delete");
             Assert.All(Results(), r => Assert.True(r.IsUploaded()));
-        }
-
-        [Fact]
-        public async Task Clearing_the_website_tries_again_until_it_works()
-        {
-            using Chronokeep.Test.Network.FakeApiServer server = new();
-            SetupUploaded(server);
-            int tries = 0;
-            server.Responder = _ => ++tries < 3 ? (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""") : (System.Net.HttpStatusCode.OK, """{"count":0}""");
-
-            Assert.True(await Chronokeep.Timing.Rescore.Clear(Db.GetCurrentEvent()!, Db, TimeSpan.FromMilliseconds(10)));
-
-            Assert.Equal(3, tries);
-            Assert.True(Chronokeep.Timing.API.ApiController.GetUploadable(3000));
-        }
-
-        [Fact]
-        public async Task Clearing_the_website_gives_up_and_lets_uploads_start_again()
-        {
-            using Chronokeep.Test.Network.FakeApiServer server = new();
-            SetupUploaded(server);
-            server.Responder = _ => (System.Net.HttpStatusCode.InternalServerError, """{"message":"down"}""");
-
-            Assert.False(await Chronokeep.Timing.Rescore.Clear(Db.GetCurrentEvent()!, Db, TimeSpan.FromMilliseconds(5)));
-
-            Assert.True(Chronokeep.Timing.API.ApiController.GetUploadable(3000));
-            Assert.All(Results(), r => Assert.False(r.IsUploaded()));
-            // It's cleared before the next upload instead.
-            int before = server.Requests.Count;
-            server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
-            Event ev = Db.GetCurrentEvent()!;
-            await Chronokeep.Timing.Rescore.ClearOutOfDate(ev, Db.GetApi(ev.ApiId)!, ev.ApiEventId.Split(','), Db);
-            await Chronokeep.Timing.Rescore.ClearOutOfDate(ev, Db.GetApi(ev.ApiId)!, ev.ApiEventId.Split(','), Db);
-            Assert.Equal(before + 1, server.Requests.Count);
         }
     }
 

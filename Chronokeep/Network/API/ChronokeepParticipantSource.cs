@@ -29,9 +29,10 @@ namespace Chronokeep.Network.API
 {
     /// <summary>
     /// People downloaded from Chronokeep Results. They are matched on the id this computer gave them
-    /// when uploading ({program id}-{entry id}), and only people with a bib are updated.
+    /// when uploading ({program id}-{entry id}), and only people with a bib are updated. Someone who registered on the
+    /// website has another id there too, so they can be in it twice.
     /// </summary>
-    internal class ChronokeepParticipantSource(Event theEvent, string uniqueId, Dictionary<string, Distance> distances) : MergeSource<ApiPerson>
+    internal class ChronokeepParticipantSource(Event theEvent, string uniqueId, Dictionary<string, Distance> distances, HashSet<string> nameless) : MergeSource<ApiPerson>
     {
         private const int PAGE_SIZE = 50;
 
@@ -52,6 +53,8 @@ namespace Chronokeep.Network.API
                 ? distances.Values.Where(d => d.LinkedDistance == Constants.Timing.DISTANCE_NO_LINKED_ID).MinBy(d => d.Identifier)
                 : null;
             List<ApiPerson> valid = [];
+            // Anonymous people are uploaded without a name, so theirs can't be told from another entry of theirs.
+            HashSet<string> nameless = [];
             foreach (ApiPerson person in people)
             {
                 person.Trim();
@@ -59,6 +62,7 @@ namespace Chronokeep.Network.API
                 // A person must have a distance and a first or last name. Everything else is optional.
                 if (person.Distance.Length < 1 || (person.First.Length < 1 && person.Last.Length < 1))
                 {
+                    nameless.Add(person.Identifier);
                     continue;
                 }
                 if (!distances.ContainsKey(person.Distance.ToLower()))
@@ -77,16 +81,19 @@ namespace Chronokeep.Network.API
                 }
                 valid.Add(person);
             }
-            MergeResult result = ParticipantMerger.Merge(database.GetParticipants(theEvent.Identifier), valid, new ChronokeepParticipantSource(theEvent, uniqueId, distances));
+            MergeResult result = ParticipantMerger.Merge(database.GetParticipants(theEvent.Identifier), valid, new ChronokeepParticipantSource(theEvent, uniqueId, distances, nameless));
             AddOldBibs(database.GetParticipants(theEvent.Identifier), valid, result);
             // People left alone, such as those edited here since the last upload, still take a check-in
             // from results.
             foreach (ApiPerson person in valid)
             {
                 if (!person.CheckedIn || !result.ByKey.TryGetValue(person.Identifier, out Participant? local)) continue;
-                if (local.IsCheckedIn || result.ToAdd.Contains(local) || result.ToUpdate.Contains(local)) continue;
+                if (local.IsCheckedIn) continue;
                 local.EventSpecific.CheckIn();
-                result.ToUpdate.Add(local);
+                if (!result.ToAdd.Contains(local) && !result.ToUpdate.Contains(local))
+                {
+                    result.ToUpdate.Add(local);
+                }
             }
             if (result.ToUpdate.Count > 0)
             {
@@ -100,8 +107,9 @@ namespace Chronokeep.Network.API
         }
 
         /// <summary>
-        /// Someone whose bib was changed here keeps it, but could still be wearing the one the website has. A copy of them
-        /// with that bib is added, marked as removed, unless someone already has it.
+        /// Someone whose bib was changed here keeps it, but could still be wearing the one the website has. The website can also
+        /// have them twice with different bibs. A copy of them with the other bib is added, marked as removed, unless someone
+        /// already has it.
         /// </summary>
         private static void AddOldBibs(List<Participant> existing, List<ApiPerson> people, MergeResult result)
         {
@@ -109,7 +117,7 @@ namespace Chronokeep.Network.API
             foreach (ApiPerson person in people)
             {
                 if (person.Bib.Length < 1 || !result.ByKey.TryGetValue(person.Identifier, out Participant? local)) continue;
-                if (local.Bib.Length < 1 || !WasEditedLocally(local) || !bibs.Add(person.Bib)) continue;
+                if (local.Bib.Length < 1 || !bibs.Add(person.Bib)) continue;
                 Participant old = BibChangedRow(local);
                 old.EventSpecific.Bib = person.Bib;
                 result.ToAdd.Add(old);
@@ -167,8 +175,37 @@ namespace Chronokeep.Network.API
 
         public override bool IsSamePerson(ApiPerson item, Participant local) => local.IsSimilar(item);
 
-        // Only update if a bib exists and it hasn't been changed in Chronokeep since it was uploaded.
-        public override bool CanUpdate(ApiPerson item, Participant local) => item.Bib.Length > 0 && !WasEditedLocally(local);
+        // Someone whose name or distance was changed here still has the old one on the website if they registered there.
+        public override Participant? FindSame(ApiPerson item, List<Participant> people)
+        {
+            if (item.Bib.Length < 1) return null;
+            return people.Find(x => x.Bib.Equals(item.Bib, StringComparison.OrdinalIgnoreCase) && SameDetails(item, x) >= 2);
+        }
+
+        // How many of their first name, last name and birthdate are the same. Not having a birthdate doesn't count.
+        private static int SameDetails(ApiPerson item, Participant local) =>
+            (local.FirstName.Equals(item.First, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            + (local.LastName.Equals(item.Last, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            + (HasBirthdate(local) && local.Birthdate == item.Birthdate ? 1 : 0);
+
+        private static bool HasBirthdate(Participant person) => person.Birthdate.Length > 0 && person.Birthdate != Birthdates.Default;
+
+        // Without a birthdate, two people with the same name and different bibs could be a parent and child.
+        public override bool IsRepeat(ApiPerson item, Participant matched) =>
+            HasBirthdate(matched) || matched.Bib.Length < 1 || item.Bib.Length < 1
+            || matched.Bib.Equals(item.Bib, StringComparison.OrdinalIgnoreCase);
+
+        public override bool TakeBib(ApiPerson item, Participant matched)
+        {
+            if (matched.Bib.Length > 0 || item.Bib.Length < 1 || WasEditedLocally(matched)) return false;
+            matched.EventSpecific.Bib = item.Bib;
+            return true;
+        }
+
+        // Only update if a bib exists and it hasn't been changed in Chronokeep since it was uploaded. What was uploaded is
+        // newer than another entry of theirs.
+        public override bool CanUpdate(ApiPerson item, Participant local) =>
+            item.Bib.Length > 0 && !WasEditedLocally(local) && (item.Identifier == LocalKey(local) || !nameless.Contains(LocalKey(local)));
 
         public override Participant Updated(ApiPerson person, Participant old) => new(
             old.Identifier,

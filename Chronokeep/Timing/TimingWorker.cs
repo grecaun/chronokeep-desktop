@@ -415,10 +415,6 @@ namespace Chronokeep.Timing
                     {
                         break;
                     }
-                    // What was uploaded before a page reset the results.
-                    (int EventId, HashSet<string> Results)? remembered = null;
-                    // The same for what's reset here, until it's been compared with the new results.
-                    (int EventId, HashSet<string> Results)? reset = null;
                     // One failed pass (a busy database, bad data) mustn't stop scoring for the rest of the race.
                     try
                     {
@@ -450,19 +446,11 @@ namespace Chronokeep.Timing
                         }
                         // Check if something has changed what we've already scored.
                         Dictionary<(int, int, int, string), string>? uploaded = null;
-                        if (Rescore.TakeRemembered(theEvent.Identifier) is { } before)
-                        {
-                            remembered = (theEvent.Identifier, before);
-                        }
                         if (Rescore.Needed(theEvent, database, Dictionary))
                         {
                             Log.D("Timing.TimingWorker", "Scoring everything again.");
                             uploaded = Rescore.GetUploaded(theEvent, database);
                             database.ResetTimingResultsEvent(theEvent.Identifier);
-                            if (Rescore.TakeRemembered(theEvent.Identifier) is { } results)
-                            {
-                                reset = (theEvent.Identifier, results);
-                            }
                             RecalculateDictionaries(theEvent);
                         }
                         // Process chip reads first.
@@ -541,23 +529,15 @@ namespace Chronokeep.Timing
                             Log.D("Timing.TimingWorker", $"Time to process placements was: {time.Hours} hours {time.Minutes} minutes {time.Seconds} seconds {time.Milliseconds} milliseconds");
     #endif
                         }
-                        // If we scored everything again and it changed what's been uploaded, clear it all and upload again.
+                        // If we scored everything again, only what changed is uploaded again.
                         if (uploaded != null)
                         {
                             touched = true;
-                            if (!Rescore.KeepUploaded(theEvent, database, uploaded))
-                            {
-                                Rescore.ClearWebsite(theEvent, database);
-                            }
-                            reset = null;
+                            Rescore.KeepUploaded(theEvent, database, uploaded);
                             window.NetworkClearResults();
                         }
-                        // If a page reset the results and something uploaded isn't one any more, the next upload clears it.
-                        if (remembered is { } was)
-                        {
-                            Rescore.CheckRemembered(theEvent, database, was.Results);
-                            remembered = null;
-                        }
+                        // If something uploaded isn't a result any more, the next upload clears the website first.
+                        Rescore.CheckSent(theEvent, database);
                         if (touched)
                         {
                             if (ResultsLock.TryEnter(3000))
@@ -583,14 +563,6 @@ namespace Chronokeep.Timing
                     catch (Exception e)
                     {
                         Log.E("Timing.TimingWorker", $"Error processing timing data, will try again on the next pass. {e.Message}");
-                        if (remembered is { } was)
-                        {
-                            Rescore.PutBack(was.EventId, was.Results);
-                        }
-                        if (reset is { } lost)
-                        {
-                            Rescore.PutBack(lost.EventId, lost.Results);
-                        }
                     }
                 } while (true);
             }

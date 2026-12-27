@@ -84,6 +84,13 @@ namespace Chronokeep.Timing.API
             || (Constants.Timing.DISTANCE_TYPE_NOT_RANKED == result.Type && Constants.Timing.TIMERESULT_STATUS_NONE != result.Status);
 
         /// <summary>
+        /// Checks if a result is a DNF from a backyard ultra. They're never uploaded, since multiples are generated and that
+        /// info isn't useful to others.
+        /// </summary>
+        internal static bool IsUnusedDnf(Event theEvent, TimeResult result) =>
+            Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && Constants.Timing.TIMERESULT_STATUS_DNF == result.Status;
+
+        /// <summary>
         /// Checks if a result is one we want on the website.
         /// </summary>
         /// <param name="theEvent">The event.</param>
@@ -93,9 +100,7 @@ namespace Chronokeep.Timing.API
         private static bool ShouldUpload(Event theEvent, TimeResult result, HashSet<string> uploadDistances)
         {
             bool output = !theEvent.UploadSpecific || uploadDistances.Contains(result.DistanceName);
-            // DNF entries are not uploaded when timing a Backyard Ultra since multiples are generated and
-            // that info isn't useful to others.
-            if (Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType && Constants.Timing.TIMERESULT_STATUS_DNF == result.Status)
+            if (IsUnusedDnf(theEvent, result))
             {
                 output = false;
             }
@@ -170,6 +175,7 @@ namespace Chronokeep.Timing.API
                     List<(TimeResult Result, string Values)> sent = [];
                     // People marked finished in a time based race, who have a DNF sent along with their laps.
                     HashSet<int> finished = [];
+                    List<Rescore.SentResult> recorded = [];
                     List<TimeResult> uploaded = results.GetRange(i * Constants.Timing.API_LOOP_COUNT, Constants.Timing.API_LOOP_COUNT);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -181,6 +187,7 @@ namespace Chronokeep.Timing.API
                             bool done = tr.Done;
                             upRes.Add(sending);
                             sent.Add((tr, SentValues(sending, done)));
+                            recorded.AddRange(Rescore.ToSent(tr));
                             // Once is enough for each person.
                             if (done && finished.Add(tr.EventSpecificId))
                             {
@@ -189,6 +196,7 @@ namespace Chronokeep.Timing.API
                         }
                     }
                     if (upRes.Count == 0) continue;
+                    Rescore.RecordSent(theEvent.Identifier, recorded);
                     try
                     {
                         response = await ApiHandlers.UploadResults(api, eventIds[0], eventIds[1], upRes);
@@ -220,6 +228,7 @@ namespace Chronokeep.Timing.API
                     List<(TimeResult Result, string Values)> sent = [];
                     // People marked finished in a time based race, who have a DNF sent along with their laps.
                     HashSet<int> finished = [];
+                    List<Rescore.SentResult> recorded = [];
                     List<TimeResult> uploaded = results.GetRange(loops * Constants.Timing.API_LOOP_COUNT, leftovers);
                     foreach (TimeResult tr in uploaded)
                     {
@@ -231,6 +240,7 @@ namespace Chronokeep.Timing.API
                             bool done = tr.Done;
                             upRes.Add(sending);
                             sent.Add((tr, SentValues(sending, done)));
+                            recorded.AddRange(Rescore.ToSent(tr));
                             // Once is enough for each person.
                             if (done && finished.Add(tr.EventSpecificId))
                             {
@@ -238,6 +248,7 @@ namespace Chronokeep.Timing.API
                             }
                         }
                     }
+                    Rescore.RecordSent(theEvent.Identifier, recorded);
                     try
                     {
                         if (upRes.Count > 0)
@@ -317,11 +328,11 @@ namespace Chronokeep.Timing.API
                 }
             }
             database.SetUploadedTimingResults(now);
-            if (now.Count >= values.Count) return;
-            // Results reset or removed in the meantime are on the website, so it has to be checked for ones that don't come back.
-            HashSet<(int, int, int, string)> still = [.. now.Select(Rescore.Key)];
-            Rescore.RememberSent(theEvent.Identifier, sent.Select(x => x.Result).Where(x => !still.Contains(Rescore.Key(x))));
-            TimingWorker.Notify();
+            // Results can be scored again before the website has them, so what it was sent is checked once more.
+            if (Rescore.HasGone(theEvent, database))
+            {
+                TimingWorker.Notify();
+            }
         }
 
         // Whether the event was linked to something else since the upload started. What was just sent isn't on the new one.
