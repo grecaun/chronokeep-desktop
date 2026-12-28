@@ -261,6 +261,19 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Results_and_awards_pdfs_are_named_without_slashes()
+        {
+            Event e = AddEvent("5K/10K", makeCurrent: true);
+            AddDistance(e.Identifier);
+            AwardPage awards = OpenAwards(e, out TimingPage timing);
+            Assert.EndsWith("-5K_10K-Awards.pdf", awards.FileName());
+
+            PrintPage print = ShowSubPage(timing, new PrintPage(timing, Db));
+            Find<ListBox>(print, "PlacementType").SelectedIndex = 0;
+            Assert.EndsWith("-5K_10K-Overall-Results.pdf", print.BuildDocument()!.Value.FileName);
+        }
+
+        [AvaloniaFact]
         public void Awards_and_print_done_return_to_the_results_view()
         {
             Event e = AddEvent(makeCurrent: true);

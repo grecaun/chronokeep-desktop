@@ -71,9 +71,8 @@ namespace Chronokeep.IO
         public void FetchData()
         {
             Log.D("IO.CSVImporter", "Getting data from file.");
-            while (ReadRecord() is { } record)
+            while (ReadRow() is { } row)
             {
-                string[] row = ParseLine(record, Separator);
                 // Skip empty rows, which are common at the end of files saved from Excel.
                 if (!ImportData.IsBlank(row))
                 {
@@ -82,6 +81,9 @@ namespace Chronokeep.IO
             }
             Finish();
         }
+
+        /// <summary>Reads the values in the next row of the file, or null at the end.</summary>
+        protected virtual string[]? ReadRow() => ReadRecord() is { } record ? ParseLine(record, Separator) : null;
 
         /// <summary>
         /// Reads one row of the file. A quoted value can hold line breaks, so a row carries on over as many lines
@@ -112,7 +114,7 @@ namespace Chronokeep.IO
         }
 
         /// <summary>Splits a row into values, and says whether it ends inside a quoted value that isn't closed yet.</summary>
-        private static bool Parse(string line, char separator, out List<string> values)
+        protected static bool Parse(string line, char separator, out List<string> values)
         {
             values = [];
             StringBuilder current = new();

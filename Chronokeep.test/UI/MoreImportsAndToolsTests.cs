@@ -125,6 +125,45 @@ namespace Chronokeep.Test.UI
             Assert.Equal(original.Time, read.Time);
         }
 
+        private static string RfidLine(int chip, string time) => $"1,{chip},1,\"2026-06-15 {time}";
+
+        [AvaloniaFact]
+        public async Task Clicking_import_twice_reads_the_log_once()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            const int count = 5000;
+            DateTime start = new(2026, 6, 15, 8, 0, 0);
+            string path = TempFile("rfid.csv");
+            File.WriteAllLines(path, Enumerable.Range(0, count).Select(i => RfidLine(1000 + i, $"{start.AddSeconds(i):HH:mm:ss}.000\"")));
+            ImportLogWindow window = OpenLog(path);
+            Button import = Find<Button>(LogPage(window), "NextButton");
+
+            Click(import);
+            Click(import);
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+
+            Assert.False(import.IsEffectivelyEnabled);
+            Assert.Equal(Enumerable.Range(0, count).Select(i => ($"{1000 + i}", start.AddSeconds(i))),
+                Db.GetChipReads(e.Identifier).Select(r => (r.ChipNumber, r.Time)).Order());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("1,1002,1,\"2026-06-15 08:0")]
+        [InlineData("1,1002")]
+        public async Task A_line_cut_off_in_a_log_is_the_only_one_skipped(string cut)
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            string path = TempFile("rfid.csv");
+            File.WriteAllLines(path, [RfidLine(1001, "08:00:01.000\""), cut, RfidLine(1003, "08:00:03.000\""), RfidLine(1004, "08:00:04.000\"")]);
+            ImportLogWindow window = OpenLog(path);
+
+            Click(Find<Button>(LogPage(window), "NextButton"));
+
+            await WaitForDialog("1 line in the log");
+            Assert.Equal(["1001", "1003", "1004"], Db.GetChipReads(e.Identifier).Select(r => r.ChipNumber).Order());
+        }
+
         private ChipTool OpenChipTool() => Show(ChipTool.NewWindow(MainWindow, Db));
 
         private static List<TagRangePart> Ranges(ChipTool tool) =>

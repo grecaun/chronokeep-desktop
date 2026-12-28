@@ -427,7 +427,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Chips.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Chips.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;

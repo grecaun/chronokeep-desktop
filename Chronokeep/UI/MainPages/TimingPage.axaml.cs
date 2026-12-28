@@ -1109,7 +1109,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Log.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Log.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;
@@ -1479,7 +1479,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.HtmlType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Web.html",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Web.html"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;

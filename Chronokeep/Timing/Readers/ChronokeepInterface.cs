@@ -224,6 +224,7 @@ namespace Chronokeep.Timing.Readers
                             Log.D("Timing.Readers.ChronokeepInterface", "Reader sent error message.");
                             try
                             {
+                                settingsWindow?.SaveFailed();
                                 ErrorResponse err = JsonSerializer.Deserialize<ErrorResponse>(message)!;
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {

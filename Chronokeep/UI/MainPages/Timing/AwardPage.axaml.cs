@@ -253,7 +253,7 @@ public partial class AwardPage : UserControl, ISubPage
         return GetPrintableAwards(divsToPrint, options);
     }
 
-    private string FileName() => $"{theEvent!.YearCode}-{theEvent.Name}-Awards.pdf".Replace(' ', '-');
+    internal string FileName() => Utils.SafeFileName($"{theEvent!.YearCode}-{theEvent.Name}-Awards.pdf".Replace(' ', '-'));
 
     private async void PrintButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

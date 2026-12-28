@@ -601,6 +601,50 @@ namespace Chronokeep.Test.UI
             Assert.Equal(1, MainWindow.WindowFinalizeCalls);
         }
 
+        [AvaloniaTheory]
+        [InlineData("NameBlock", "Finish Clock", "the name \"Finish Clock\"")]
+        [InlineData("UrlBlock", "finish.local", "the address \"finish.local\"")]
+        public async Task Two_clocks_with_the_same_name_or_address_keep_the_window_open_and_say_so(string box, string taken, string message)
+        {
+            AllowDialogs();
+            AddClock("Start Clock", "start.local", enabled: false);
+            AddClock("Finish Clock", "finish.local");
+            ClockControl window = Open();
+            ClockPart start = Rows(window)[0];
+            Find<TextBox>(start, box).Text = taken;
+            Find<ToggleSwitch>(start, "EnabledSwitch").IsChecked = true;
+
+            Click(Find<Button>(window, "DoneButton"));
+
+            await WaitForDialog(message);
+            Assert.True(window.IsVisible);
+            Find<TextBox>(start, box).Text = "other";
+            Click(Find<Button>(window, "DoneButton"));
+            Assert.False(window.IsVisible);
+            Assert.True(SavedDb.GetClocks().Single(c => c.Name == "other" || c.Url == "other").Enabled);
+        }
+
+        [AvaloniaFact]
+        public void Clocks_can_trade_names_and_addresses()
+        {
+            AddClock("One", "one.local");
+            AddClock("Two", "two.local", enabled: false);
+            AddClock("Three", "three.local");
+            ClockControl window = Open();
+            List<ClockPart> rows = Rows(window);
+            Find<TextBox>(rows[0], "NameBlock").Text = "Two";
+            Find<TextBox>(rows[1], "NameBlock").Text = "Three";
+            Find<TextBox>(rows[2], "NameBlock").Text = "One";
+            Find<TextBox>(rows[0], "UrlBlock").Text = "two.local";
+            Find<TextBox>(rows[1], "UrlBlock").Text = "one.local";
+
+            Click(Find<Button>(window, "DoneButton"));
+
+            (string, string, bool)[] expected = [("Two", "two.local", true), ("Three", "one.local", false), ("One", "three.local", true)];
+            Assert.Equal(expected, SavedDb.GetClocks().OrderBy(c => c.Identifier).Select(c => (c.Name, c.Url, c.Enabled)));
+            Assert.Equal(expected, Db.GetClocks().OrderBy(c => c.Identifier).Select(c => (c.Name, c.Url, c.Enabled)));
+        }
+
         [AvaloniaFact]
         public void Opening_twice_gives_the_same_window_until_it_closes()
         {

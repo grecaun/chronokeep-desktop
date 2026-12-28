@@ -30,6 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         CanResize="False"
         Topmost="True"
         SizeToContent="WidthAndHeight"
+        Closing="Window_Closing"
         Closed="Window_Closed"
         >
     <Grid RowDefinitions="auto,*">

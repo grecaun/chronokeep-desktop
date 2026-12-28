@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Chronokeep.Helpers;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Chronokeep.IO
@@ -58,6 +59,21 @@ namespace Chronokeep.IO
                 Separator = '\t';
             }
             ProcessFirstLine(headerLine);
+        }
+
+        /// <summary>
+        /// Reads the next line of the log, or null at the end. Each read is on its own line, so a line that was cut off
+        /// inside quotes, such as when a reader lost power, doesn't carry on into the next one. The value that was cut off
+        /// is left blank, since part of a time could be read as a different time.
+        /// </summary>
+        protected override string[]? ReadRow()
+        {
+            if (File.ReadLine() is not { } line) return null;
+            if (Parse(line, Separator, out List<string> values))
+            {
+                values[^1] = "";
+            }
+            return [.. values];
         }
 
         public enum Type

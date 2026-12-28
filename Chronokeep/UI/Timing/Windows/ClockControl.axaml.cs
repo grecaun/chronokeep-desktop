@@ -23,6 +23,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,15 +94,61 @@ public partial class ClockControl : ChronokeepWindow
         CurrentTimeLabel.IsVisible = true;
     }
 
+    private List<Chronoclock> UpdatedClocks() => [.. ClockListView.Items.OfType<ClockPart>().Select(x => x.GetUpdatedClock())];
+
+    /// <summary>Says which name or address more than one clock has, or nothing if they're all different.</summary>
+    private static string UsedTwice(List<Chronoclock> clocks)
+    {
+        string output = "";
+        if (clocks.GroupBy(x => x.Name).FirstOrDefault(x => x.Count() > 1) is { } name)
+        {
+            output = $"More than one clock has the name \"{name.Key}\". Give each one a different name.";
+        }
+        else if (clocks.GroupBy(x => x.Url).FirstOrDefault(x => x.Count() > 1) is { } url)
+        {
+            output = $"More than one clock has the address \"{url.Key}\". Give each one a different address.";
+        }
+        return output;
+    }
+
+    private void SaveClocks()
+    {
+        List<Chronoclock> clocks = UpdatedClocks();
+        // The database ignores a clock with a name or address another one has, so when they're trading them, the one that
+        // still has it is given a temporary one first.
+        if (UsedTwice(clocks).Length < 1)
+        {
+            foreach (Chronoclock saved in database.GetClocks())
+            {
+                if (clocks.Exists(x => x.Identifier != saved.Identifier && (x.Name == saved.Name || x.Url == saved.Url)))
+                {
+                    string temporary = $"swap-{saved.Identifier}";
+                    database.UpdateClock(new Chronoclock { Identifier = saved.Identifier, Name = temporary, Url = temporary, Enabled = saved.Enabled });
+                }
+            }
+        }
+        foreach (Chronoclock clock in clocks)
+        {
+            database.UpdateClock(clock);
+        }
+    }
+
+    private void Window_Closing(object? sender, WindowClosingEventArgs e)
+    {
+        string problem = UsedTwice(UpdatedClocks());
+        // The program or computer closing isn't stopped for this.
+        if (problem.Length > 0 && e.CloseReason is WindowCloseReason.WindowClosing or WindowCloseReason.Undefined)
+        {
+            e.Cancel = true;
+            DialogBox.AsyncShow(problem);
+        }
+    }
+
     private void Window_Closed(object? sender, EventArgs e)
     {
         Log.D("UI.Timing.ClockControl", "Window is closed.");
         theOne = null;
-        foreach (ClockPart? clItem in ClockListView.Items.Cast<ClockPart?>())
-        {
-            Chronoclock clock = clItem!.GetUpdatedClock();
-            database.UpdateClock(clock);
-        }
+        SaveClocks();
         window.WindowFinalize();
     }
 

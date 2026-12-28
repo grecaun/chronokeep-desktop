@@ -162,6 +162,10 @@ public partial class ImportLogWindow : ChronokeepWindow
 
     public async void Import(LogImporter.Type type, int iLocationId, int chipColumn, int timeColumn)
     {
+        // It's off while importing, so clicking twice doesn't read the file twice at once.
+        Control page = (Control)Frame.Content!;
+        if (!page.IsEnabled) return;
+        page.IsEnabled = false;
         try
         {
             Log.D("UI.Timing.Import.ImportLogWindow", $"Type is {type} ChipIx {chipColumn} TimeIx {timeColumn}");
@@ -226,11 +230,16 @@ public partial class ImportLogWindow : ChronokeepWindow
                         // column names, so skip it when its time doesn't parse rather than failing the import.
                         // A time without a date is on the event's day, read the same on every computer.
                         string eventDay = EventDates.TryParse(theEvent.Date, out DateTime day) ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
-                        bool TryReadTime(string value, out DateTime readTime) =>
-                            DateRegex().IsMatch(value)
+                        bool TryReadTime(string value, out DateTime readTime)
+                        {
+                            readTime = default;
+                            // A blank time would be midnight.
+                            if (string.IsNullOrWhiteSpace(value)) return false;
+                            return DateRegex().IsMatch(value)
                                 ? DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out readTime)
                                 : DateTime.TryParse($"{eventDay} {value.Trim()}", CultureInfo.InvariantCulture, DateTimeStyles.None, out readTime)
                                     || DateTime.TryParse($"{eventDay} {value.Trim()}", out readTime);
+                        }
                         if (TryReadTime(data.Headers[time], out DateTime date))
                         {
                             chipReads.Add(new ChipRead(theEvent.Identifier, locationId, data.Headers[chip], date));
@@ -266,6 +275,8 @@ public partial class ImportLogWindow : ChronokeepWindow
         {
             Log.D("UI.Timing.Import.ImportLogWindow", "Error importing.");
             DialogBox.AsyncShow("Unable to import the log.");
+            // The file's already been read, so trying again means opening it again.
+            Close();
         }
     }
 

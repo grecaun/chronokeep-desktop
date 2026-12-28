@@ -569,7 +569,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Entrants.csv",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Entrants.csv"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;

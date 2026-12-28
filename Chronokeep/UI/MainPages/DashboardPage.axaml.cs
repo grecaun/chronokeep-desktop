@@ -607,7 +607,7 @@ public partial class DashboardPage : UserControl, IMainPage
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 FileTypeChoices = [Utils.SqLiteType],
-                SuggestedFileName = $"{theEvent.YearCode} {theEvent.Name}.sqlite",
+                SuggestedFileName = Utils.SafeFileName($"{theEvent.YearCode} {theEvent.Name}.sqlite"),
                 SuggestedStartLocation = startingFolder,
             });
             if (file is null) return;

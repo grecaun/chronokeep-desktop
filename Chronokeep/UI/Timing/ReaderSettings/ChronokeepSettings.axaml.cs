@@ -62,7 +62,8 @@ public partial class ChronokeepSettings : ChronokeepWindow
         Log.D("UI.Timing.ReaderSettings.ChronokeepSettings", "UpdateView.");
         Application.Current!.Dispatcher.Invoke(delegate
         {
-            if (saving)
+            // Other updates, such as a reader changing, aren't an answer to saving.
+            if (saving && allSettings.Changes.Contains(PortalSettingsHolder.ChangeType.SETTINGS))
             {
                 Close();
             }
@@ -184,6 +185,12 @@ public partial class ChronokeepSettings : ChronokeepWindow
                     break;
             }
         });
+    }
+
+    /// <summary>Keeps the window open after the portal answers with an error, so what was entered can be fixed.</summary>
+    internal void SaveFailed()
+    {
+        Application.Current!.Dispatcher.Invoke(() => saving = false);
     }
 
     public void CloseWindow()

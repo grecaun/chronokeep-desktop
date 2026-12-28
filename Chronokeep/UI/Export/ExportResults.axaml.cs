@@ -153,7 +153,7 @@ public partial class ExportResults : ChronokeepWindow
                 IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
                     FileTypeChoices = [Utils.CsvType, Utils.ExcelSaveType],
-                    SuggestedFileName = $"{theEvent!.YearCode} {theEvent.Name} Results.csv",
+                    SuggestedFileName = Utils.SafeFileName($"{theEvent!.YearCode} {theEvent.Name} Results.csv"),
                     SuggestedStartLocation = startingFolder,
                 });
                 if (file is not null)

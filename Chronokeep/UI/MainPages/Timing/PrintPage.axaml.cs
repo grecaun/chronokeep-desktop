@@ -104,7 +104,7 @@ public partial class PrintPage : UserControl, ISubPage
     /// The results to print or save, for the distances and kind of results picked.
     /// </summary>
     /// <returns>The document and the name to suggest for its file, or null if no kind of results is picked.</returns>
-    private (Document Document, string FileName)? BuildDocument()
+    internal (Document Document, string FileName)? BuildDocument()
     {
         List<string> divsToPrint = [];
         if (DistancesBox.SelectedItems != null)
@@ -140,7 +140,7 @@ public partial class PrintPage : UserControl, ISubPage
                 DialogBox.AsyncShow("Please select a type.");
                 return null;
         }
-        return (document, $"{theEvent!.YearCode}-{theEvent.Name}-{kind}-Results.pdf".Replace(' ', '-'));
+        return (document, Utils.SafeFileName($"{theEvent!.YearCode}-{theEvent.Name}-{kind}-Results.pdf".Replace(' ', '-')));
     }
 
     private async void Print_Click(object? sender, RoutedEventArgs e)

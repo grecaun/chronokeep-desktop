@@ -737,6 +737,38 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Settings_the_portal_refused_stay_open_through_later_updates()
+        {
+            ChronokeepSettings window = Open();
+            Receive(AllSettings());
+            Click(Find<Button>(window, "SaveButton"));
+            SentSettings();
+
+            Receive("{\"command\":\"error\",\"error\":{\"type\":\"INVALID_SETTING\",\"message\":\"bad\"}}\n");
+            Receive("{\"command\":\"readers\",\"readers\":[]}\n");
+            Assert.True(window.IsVisible);
+            Receive(AllSettings());
+            Assert.True(window.IsVisible);
+
+            Click(Find<Button>(window, "SaveButton"));
+            SentSettings();
+            Receive(AllSettings());
+            Assert.False(window.IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void Only_settings_coming_back_close_the_window_after_saving()
+        {
+            ChronokeepSettings window = Open();
+            Receive(AllSettings());
+            Click(Find<Button>(window, "SaveButton"));
+
+            Receive("{\"command\":\"readers\",\"readers\":[]}\n");
+
+            Assert.True(window.IsVisible);
+        }
+
+        [AvaloniaFact]
         public void A_bad_read_window_sends_nothing_and_keeps_the_window_open()
         {
             ChronokeepSettings window = Open();
