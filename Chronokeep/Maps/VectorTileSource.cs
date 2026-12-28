@@ -33,7 +33,8 @@ namespace Chronokeep.Maps
     /// Map tiles drawn here from vector tiles, since the map control only shows pictures. Vector tiles stop at zoom 14;
     /// closer than that, part of the zoom 14 tile is drawn larger.
     /// </summary>
-    internal class VectorTileSource(MapData data) : TileSource
+    /// <param name="overPhotos">Whether to only draw what goes over satellite photos: roads, trails and their names.</param>
+    internal class VectorTileSource(MapData data, bool overPhotos = false) : TileSource
     {
         internal const int DATA_MAX_ZOOM = 14;
         // Drawn at twice the size, so tiles are sharp on high resolution screens.
@@ -145,13 +146,21 @@ namespace Chronokeep.Maps
             return output!;
         }
 
-        private static Bitmap Draw(byte[] tile, int zoom, int scale, int subX, int subY)
+        private Bitmap Draw(byte[] tile, int zoom, int scale, int subX, int subY)
         {
             using SKBitmap bitmap = new(PIXELS, PIXELS);
             using (SKCanvas canvas = new(bitmap))
             {
                 canvas.Scale(PIXELS / TilePainter.SIZE);
-                new TilePainter(canvas, zoom, scale, subX, subY).Draw(VectorTile.Parse(tile));
+                TilePainter painter = new(canvas, zoom, scale, subX, subY);
+                if (overPhotos)
+                {
+                    painter.DrawOverPhoto(VectorTile.Parse(tile));
+                }
+                else
+                {
+                    painter.Draw(VectorTile.Parse(tile));
+                }
             }
             return ToBitmap(bitmap);
         }

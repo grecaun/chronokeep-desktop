@@ -70,13 +70,22 @@ public partial class CourseWindow : ChronokeepWindow
     private static readonly TimeSpan HEIGHTS_WAIT = TimeSpan.FromSeconds(10);
     internal static readonly IBrush COURSE_COLOR = new SolidColorBrush(Color.FromRgb(0xdc, 0x28, 0x28));
 
+    // About as dark as a forest in the photos.
+    private static readonly IBrush PHOTO_BACKGROUND = new SolidColorBrush(Color.FromRgb(0x24, 0x33, 0x2a));
+
     private readonly IdbInterface database;
     private readonly Distance distance;
     private readonly CourseRoute route;
     // Whether the distance is how long a lap is. With a loop, that's one time through it.
     private readonly bool laps;
     private readonly int scoringType;
+    private readonly MapTileLayer mapTiles;
     private readonly MapTileLayer shading;
+    private readonly MapTileLayer photos;
+    // What's behind the map without photos.
+    private readonly IBrush? mapBackground;
+    // Roads and trails over the photos.
+    private readonly MapTileLayer photoRoads;
     private readonly Elevation elevation;
     private readonly CoursePictures pictures;
     // How high the course is, and the line that's for. The course can have changed since.
@@ -169,8 +178,12 @@ public partial class CourseWindow : ChronokeepWindow
         CourseTitle.Text = distance.Name;
 
         VectorTileSource tiles = new(data);
-        CourseMap.MapLayer = new MapTileLayer { TileSource = tiles, MaxZoomLevel = (int)MapView.MAX_ZOOM };
+        mapTiles = new MapTileLayer { TileSource = tiles, MaxZoomLevel = (int)MapView.MAX_ZOOM };
+        CourseMap.MapLayer = mapTiles;
+        mapBackground = CourseMap.Background;
         shading = new MapTileLayer { TileSource = new HillShadingSource(data), MaxZoomLevel = HillShadingSource.MAX_ZOOM, IsHitTestVisible = false };
+        photos = new MapTileLayer { TileSource = new SatelliteSource(data, tiles), MaxZoomLevel = (int)MapView.MAX_ZOOM, IsHitTestVisible = false };
+        photoRoads = new MapTileLayer { TileSource = new VectorTileSource(data, true), MaxZoomLevel = (int)MapView.MAX_ZOOM, IsHitTestVisible = false };
         Labels.Attach(CourseMap, tiles);
         CourseMap.Tapped += Map_Tapped;
         // The map zooms in on a double-click, which moves it under quick clicks while drawing.
@@ -1427,14 +1440,34 @@ public partial class CourseWindow : ChronokeepWindow
         ShowStatus();
     }
 
+    private void Satellite_Changed(object? sender, RoutedEventArgs e)
+    {
+        bool satellite = true == SatelliteToggle.IsChecked;
+        PhotoCredit.IsVisible = satellite;
+        // The map is light and photos are dark, so it would show as thin lines between them.
+        mapTiles.IsVisible = !satellite;
+        CourseMap.Background = satellite ? PHOTO_BACKGROUND : mapBackground;
+        if (satellite && !CourseMap.Children.Contains(photos))
+        {
+            // Under everything else.
+            CourseMap.Children.Insert(CourseMap.Children.IndexOf(mapTiles) + 1, photos);
+            CourseMap.Children.Insert(CourseMap.Children.IndexOf(Labels), photoRoads);
+        }
+        else if (!satellite)
+        {
+            CourseMap.Children.Remove(photos);
+            CourseMap.Children.Remove(photoRoads);
+        }
+    }
+
     private void Shading_Changed(object? sender, RoutedEventArgs e)
     {
         bool shaded = true == ShadingBox.IsChecked;
         ShowShadingCredit();
         if (shaded && !CourseMap.Children.Contains(shading))
         {
-            // Over the map, and under the names and the course.
-            CourseMap.Children.Insert(CourseMap.Children.IndexOf(Labels), shading);
+            // Over the map or photos, and under the roads on them, the names and the course.
+            CourseMap.Children.Insert(CourseMap.Children.IndexOf(CourseMap.Children.Contains(photos) ? photos : mapTiles) + 1, shading);
         }
         else if (!shaded)
         {

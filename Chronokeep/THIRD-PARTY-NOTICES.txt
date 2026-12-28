@@ -199,6 +199,11 @@ Terrain Tiles
     * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain
       data courtesy of the U.S. Geological Survey.
 
+The National Map
+    The satellite and aerial photos, in the public domain. Map services and data
+    available from U.S. Geological Survey, National Geospatial Program.
+    https://www.usgs.gov/programs/national-geospatial-program/national-map
+
 
 ==============================================================================
 A. MIT License

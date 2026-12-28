@@ -44,6 +44,15 @@ namespace Chronokeep.Maps
         private static readonly SKColor TRACK = new(0x99, 0x66, 0x00);
         private static readonly SKColor LABEL = new(0x33, 0x33, 0x33);
         private static readonly SKColor WATER_LABEL = new(0x2a, 0x6c, 0xa3);
+        private static readonly SKColor HALO = SKColors.White.WithAlpha(220);
+        // Brighter colors for over satellite photos, which are mostly dark, each with a dark edge.
+        private static readonly SKColor PHOTO_TRAIL = new(0xff, 0xbe, 0x28);
+        private static readonly SKColor PHOTO_TRACK = new(0xff, 0xeb, 0xaa);
+        private static readonly SKColor PHOTO_CYCLEWAY = new(0x8c, 0xd2, 0xff);
+        private static readonly SKColor PHOTO_EDGE = new(0x1e, 0x14, 0x0a, 0xaa);
+        private static readonly SKColor PHOTO_HALO = new(0x14, 0x14, 0x14, 0xdc);
+        // How well roads show over photos. The road in the photo should still be seen.
+        private const byte PHOTO_ROAD_ALPHA = 150;
         private static readonly SKTypeface REGULAR = SKTypeface.FromFamilyName(null, SKFontStyle.Normal);
         private static readonly SKTypeface BOLD = SKTypeface.FromFamilyName(null, SKFontStyle.Bold);
         private static readonly SKTypeface ITALIC = SKTypeface.FromFamilyName(null, SKFontStyle.Italic);
@@ -93,8 +102,19 @@ namespace Chronokeep.Maps
             OutlineParks(Find("park"));
             DrawRoads(Find("transportation"));
             // place, peak and water names are drawn over the map by LabelLayer, at the same size at every zoom
-            DrawLineNames(Find("waterway"), WATER_LABEL, ITALIC, 11);
-            DrawLineNames(Find("transportation_name"), LABEL, REGULAR, 11);
+            DrawLineNames(Find("waterway"), WATER_LABEL, HALO, ITALIC, 11);
+            DrawLineNames(Find("transportation_name"), LABEL, HALO, REGULAR, 11);
+        }
+
+        /// <summary>
+        /// Draws only what satellite photos don't show well, on a clear background: roads, trails and their names.
+        /// </summary>
+        public void DrawOverPhoto(List<VectorTile.Layer> layers)
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.ClipRect(new SKRect(0, 0, SIZE, SIZE));
+            DrawRoadsOverPhoto(layers.Find(l => "transportation" == l.Name));
+            DrawLineNames(layers.Find(l => "transportation_name" == l.Name), SKColors.White, PHOTO_HALO, REGULAR, 11);
         }
 
         private SKPoint Pixel(long x, long y)
@@ -282,10 +302,10 @@ namespace Chronokeep.Maps
                     using SKPath path = PathOf(feature);
                     canvas.DrawPath(path, rail);
                 }
-                else if (0 <= Rank(kind) && 2 == feature.Type && (8 <= zoom || Rank(kind) >= Rank("primary")))
+                else if (IsRoad(feature, kind))
                 {
                     // sidewalks, crossings and steps: left out unless close, then thin grey dots
-                    if ("path" == kind && feature.Text("subclass") is "footway" or "steps" or "pedestrian")
+                    if (IsSidewalk(feature, kind))
                     {
                         if (16 <= zoom)
                         {
@@ -332,7 +352,7 @@ namespace Chronokeep.Maps
                             float w = Math.Min(2.5f, Width(width));
                             paint.StrokeWidth = Math.Max(1, w);
                             paint.Color = color;
-                            paint.PathEffect = SKPathEffect.CreateDash([Math.Max(2, w * 2.5f), Math.Max(1.5f, w * 1.5f)], 0);
+                            paint.PathEffect = Dashes(w);
                             canvas.DrawPath(path, paint);
                             paint.PathEffect = null;
                         }
@@ -347,10 +367,79 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
+        /// Thin white lines for roads, and bright dashes for trails. Sidewalks and railways are left to the photo.
+        /// </summary>
+        private void DrawRoadsOverPhoto(VectorTile.Layer? layer)
+        {
+            if (null == layer || 7 > zoom)
+            {
+                return;
+            }
+            extent = layer.Extent;
+            List<VectorTile.Feature> trails = [];
+            using SKPaint paint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+            // Roads are made see-through all together, so they aren't brighter where they cross.
+            using SKPaint seeThrough = new() { Color = SKColors.White.WithAlpha(PHOTO_ROAD_ALPHA) };
+            canvas.SaveLayer(seeThrough);
+            paint.Color = SKColors.White;
+            foreach (VectorTile.Feature feature in layer.Features)
+            {
+                string kind = feature.Text("class");
+                if (!IsRoad(feature, kind) || IsSidewalk(feature, kind))
+                {
+                    continue;
+                }
+                if (kind is "path" or "track")
+                {
+                    trails.Add(feature);
+                    continue;
+                }
+                paint.StrokeWidth = Math.Min(5, Width(Rank(kind) >= Rank("primary") ? 1.8 : "service" == kind ? 0.7 : 1.2));
+                using SKPath path = PathOf(feature);
+                canvas.DrawPath(path, paint);
+            }
+            canvas.Restore();
+            float width = Math.Clamp(Width(1), 1, 2.5f);
+            foreach (bool edge in new[] { true, false })
+            {
+                foreach (VectorTile.Feature feature in trails)
+                {
+                    using SKPath path = PathOf(feature);
+                    paint.StrokeWidth = edge ? width + 2 : width;
+                    paint.Color = edge ? PHOTO_EDGE
+                        : "cycleway" == feature.Text("subclass") ? PHOTO_CYCLEWAY
+                        : "track" == feature.Text("class") ? PHOTO_TRACK : PHOTO_TRAIL;
+                    using SKPathEffect? dashes = edge ? null : Dashes(width);
+                    paint.PathEffect = dashes;
+                    canvas.DrawPath(path, paint);
+                    paint.PathEffect = null;
+                }
+            }
+        }
+
+        private static SKPathEffect Dashes(float width)
+        {
+            return SKPathEffect.CreateDash([Math.Max(2, width * 2.5f), Math.Max(1.5f, width * 1.5f)], 0);
+        }
+
+        /// <summary>
+        /// Whether something in the roads layer is a road or trail that shows at this zoom.
+        /// </summary>
+        private bool IsRoad(VectorTile.Feature feature, string kind)
+        {
+            return 0 <= Rank(kind) && 2 == feature.Type && (8 <= zoom || Rank(kind) >= Rank("primary"));
+        }
+
+        private static bool IsSidewalk(VectorTile.Feature feature, string kind)
+        {
+            return "path" == kind && feature.Text("subclass") is "footway" or "steps" or "pedestrian";
+        }
+
+        /// <summary>
         /// Writes names along their lines. A name is only placed where all of it fits inside this tile and the
         /// line doesn't bend much under it, since the tile next door can't finish a name that runs off the edge.
         /// </summary>
-        private void DrawLineNames(VectorTile.Layer? layer, SKColor color, SKTypeface face, float size)
+        private void DrawLineNames(VectorTile.Layer? layer, SKColor color, SKColor edge, SKTypeface face, float size)
         {
             if (null == layer || 13 > zoom)
             {
@@ -358,7 +447,7 @@ namespace Chronokeep.Maps
             }
             extent = layer.Extent;
             using SKFont font = new(face, size);
-            using SKPaint halo = new() { Style = SKPaintStyle.Stroke, StrokeWidth = 3, Color = SKColors.White.WithAlpha(220), IsAntialias = true, StrokeJoin = SKStrokeJoin.Round };
+            using SKPaint halo = new() { Style = SKPaintStyle.Stroke, StrokeWidth = 3, Color = edge, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round };
             using SKPaint fill = new() { Style = SKPaintStyle.Fill, Color = color, IsAntialias = true };
             foreach (VectorTile.Feature feature in layer.Features)
             {

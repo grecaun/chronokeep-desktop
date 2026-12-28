@@ -126,6 +126,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                       IsCheckedChanged="Segments_Changed"
                                       ToolTip.ShowOnDisabled="True"
                                       ToolTip.Tip="Show the segments on the course. Drag one to move it, and right-click it to set its distance."/>
+                        <ToggleSwitch Name="SatelliteToggle"
+                                      OnContent="Satellite"
+                                      OffContent="Satellite"
+                                      IsCheckedChanged="Satellite_Changed"
+                                      ToolTip.Tip="Show satellite photos with roads and trails drawn over them."/>
                         <ToggleSwitch Name="ShadingBox"
                                       OnContent="Hill Shading"
                                       OffContent="Hill Shading"
@@ -162,6 +167,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <HyperlinkButton Classes="credit" Content="© OpenFreeMap" NavigateUri="https://openfreemap.org/"/>
                     <HyperlinkButton Classes="credit" Content="© OpenMapTiles" NavigateUri="https://www.openmaptiles.org/"/>
                     <HyperlinkButton Classes="credit" Content="Data from OpenStreetMap" NavigateUri="https://www.openstreetmap.org/copyright"/>
+                    <HyperlinkButton Name="PhotoCredit"
+                                     Classes="credit"
+                                     Content="USGS The National Map"
+                                     NavigateUri="https://www.usgs.gov/programs/national-geospatial-program/national-map"
+                                     IsVisible="False"/>
                     <HyperlinkButton Name="ShadingCredit"
                                      Classes="credit"
                                      Content="Terrain Tiles"

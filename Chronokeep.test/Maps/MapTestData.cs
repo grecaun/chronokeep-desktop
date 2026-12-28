@@ -12,12 +12,19 @@ namespace Chronokeep.Test.Maps
     {
         internal const string DATA_URL = "https://map.test/data";
         internal const string SHADING_URL = "https://map.test/shading/{z}/{x}/{y}.png";
+        // Photos always come from the same place, so requests for them are the ones that start with this.
+        internal static readonly string PHOTOS = MapData.PHOTO_URL.Split('{')[0];
 
         internal List<string> Requests { get; } = [];
         internal bool Offline { get; set; }
         internal string Version { get; set; } = "v1";
         /// <summary>The height in meters of each spot on the elevation tiles, by how many pixels across and down the world it is. Without it there aren't any tiles.</summary>
         internal Func<int, int, double>? Ground { get; set; }
+
+        /// <summary>The closest zoom there are photos for. Each is red, green, blue and white, from the top left across.</summary>
+        internal int PhotoZoom { get; set; } = 16;
+        /// <summary>Whether photos closer than that are sent as clear pictures instead of not being found.</summary>
+        internal bool ClearPhotos { get; set; }
 
         internal MapData Data(string? folder = null) => new(new HttpClient(this), DATA_URL, SHADING_URL, folder);
 
@@ -29,10 +36,34 @@ namespace Chronokeep.Test.Maps
             HttpContent? content = url == DATA_URL
                 ? new StringContent("{\"tiles\":[\"https://map.test/" + Version + "/{z}/{x}/{y}.pbf\"]}")
                 : url.EndsWith(".pbf") ? new ByteArrayContent(StreetGrid())
-                : url.EndsWith(".png") && null != Ground ? new ByteArrayContent(HeightTile(url)) : null;
+                : url.EndsWith(".png") && null != Ground ? new ByteArrayContent(HeightTile(url))
+                : url.StartsWith(PHOTOS) && int.Parse(url.Split('/')[^3]) <= PhotoZoom ? new ByteArrayContent(PhotoTile())
+                : url.StartsWith(PHOTOS) && ClearPhotos ? new ByteArrayContent(ClearTile()) : null;
             return Task.FromResult(content == null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+
+        private static byte[] ClearTile()
+        {
+            using SkiaSharp.SKBitmap tile = new(256, 256);
+            tile.Erase(SkiaSharp.SKColors.Transparent);
+            using SkiaSharp.SKData png = tile.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
+
+        private static byte[] PhotoTile()
+        {
+            using SkiaSharp.SKBitmap tile = new(256, 256);
+            using SkiaSharp.SKCanvas canvas = new(tile);
+            SkiaSharp.SKColor[] colors = [SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Lime, SkiaSharp.SKColors.Blue, SkiaSharp.SKColors.White];
+            for (int i = 0; i < 4; i++)
+            {
+                using SkiaSharp.SKPaint paint = new() { Color = colors[i] };
+                canvas.DrawRect(i % 2 * 128, i / 2 * 128, 128, 128, paint);
+            }
+            using SkiaSharp.SKData jpeg = tile.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 100);
+            return jpeg.ToArray();
         }
 
         private byte[] HeightTile(string url)

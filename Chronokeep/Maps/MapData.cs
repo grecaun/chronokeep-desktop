@@ -21,6 +21,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
@@ -44,15 +45,20 @@ namespace Chronokeep.Maps
         internal const string DEFAULT_DATA_URL = "https://tiles.openfreemap.org/planet";
         /// <summary>Terrain Tiles, from the Registry of Open Data on AWS.</summary>
         internal const string DEFAULT_SHADING_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+        /// <summary>Satellite photos. The National Map from the U.S. Geological Survey: public domain, with no key, and only sharp in the United States.</summary>
+        internal const string PHOTO_URL = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
 
         private const string CACHE_DIR = "mapcache";
         private const string VECTOR_DIR = "vector";
         private const string SHADING_DIR = "shading";
+        private const string PHOTO_DIR = "photos";
         private const string ADDRESS_FILE = "address.txt";
         // How many tiles are kept in memory.
         private const int MAX_IN_MEMORY = 300;
         // Map data from an older version is removed once it hasn't been used for this long.
         private static readonly TimeSpan KEEP_OLD_DATA = TimeSpan.FromDays(30);
+        // Photos are taken again every year or two, so ones older than this are replaced when there's a connection.
+        private static readonly TimeSpan KEEP_PHOTOS = TimeSpan.FromDays(180);
         // How long before a tile that couldn't be downloaded can be asked for again.
         private static readonly TimeSpan RETRY_AFTER = TimeSpan.FromSeconds(5);
 
@@ -74,6 +80,8 @@ namespace Chronokeep.Maps
 
         private readonly ConcurrentDictionary<(int, int, int), Task<byte[]>> tiles = new();
         private readonly ConcurrentQueue<(int, int, int)> inMemory = new();
+        // Photos being read or downloaded right now, by where they're kept.
+        private readonly Dictionary<string, Task<byte[]>> loadingPhotos = [];
         private readonly object addressLock = new();
         private Task<string>? address = null;
 
@@ -160,6 +168,38 @@ namespace Chronokeep.Maps
             return Cached(path, Fill(shadingUrl, zoom, x, y));
         }
 
+        /// <summary>
+        /// One satellite photo tile. Several map tiles can be parts of the same photo, so it's only downloaded once.
+        /// </summary>
+        internal Task<byte[]> PhotoTile(int zoom, int x, int y)
+        {
+            string path = Path.Combine(PHOTO_DIR, FolderFor(PHOTO_URL), zoom.ToString(), x.ToString(), $"{y}.jpg");
+            lock (loadingPhotos)
+            {
+                if (!loadingPhotos.TryGetValue(path, out Task<byte[]>? output))
+                {
+                    output = Task.Run(() => LoadPhoto(path, Fill(PHOTO_URL, zoom, x, y)));
+                    loadingPhotos[path] = output;
+                }
+                return output;
+            }
+        }
+
+        private async Task<byte[]> LoadPhoto(string path, string url)
+        {
+            try
+            {
+                return await Cached(path, url, KEEP_PHOTOS);
+            }
+            finally
+            {
+                lock (loadingPhotos)
+                {
+                    loadingPhotos.Remove(path);
+                }
+            }
+        }
+
         private static string Fill(string url, int zoom, int x, int y)
         {
             return url.Replace("{z}", zoom.ToString()).Replace("{x}", x.ToString()).Replace("{y}", y.ToString());
@@ -237,20 +277,30 @@ namespace Chronokeep.Maps
         /// A file from the cache folder, or downloaded and kept there.
         /// </summary>
         /// <param name="relativePath">Where it's kept, inside the cache folder.</param>
-        private async Task<byte[]> Cached(string relativePath, string url)
+        /// <param name="keepFor">How old it can get before it's downloaded again, or null to keep it for good.</param>
+        private async Task<byte[]> Cached(string relativePath, string url, TimeSpan? keepFor = null)
         {
             string? path = null == cacheDirectory ? null : Path.Combine(cacheDirectory, relativePath);
             byte[] output;
-            if (null != path && File.Exists(path))
+            bool kept = null != path && File.Exists(path);
+            if (kept && (null == keepFor || File.GetLastWriteTimeUtc(path!) > DateTime.UtcNow - keepFor))
             {
-                output = await File.ReadAllBytesAsync(path);
+                output = await File.ReadAllBytesAsync(path!);
             }
             else
             {
-                output = await client.GetByteArrayAsync(url);
-                if (null != path)
+                try
                 {
-                    Keep(path, output);
+                    output = await client.GetByteArrayAsync(url);
+                    if (null != path)
+                    {
+                        Keep(path, output);
+                    }
+                }
+                catch (Exception e) when (kept)
+                {
+                    Log.D("Maps.MapData", $"Unable to replace {path}, using the old one. {e.Message}");
+                    output = await File.ReadAllBytesAsync(path!);
                 }
             }
             return output;

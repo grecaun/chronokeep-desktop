@@ -438,6 +438,48 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Satellite_photos_go_right_over_the_map_and_say_who_theyre_from()
+        {
+            CourseWindow window = OpenCourse(SeedEvent().Distance);
+            HyperlinkButton credit = window.FindControl<HyperlinkButton>("PhotoCredit")!;
+            ToggleSwitch satellite = window.FindControl<ToggleSwitch>("SatelliteToggle")!;
+            ToggleSwitch shading = window.FindControl<ToggleSwitch>("ShadingBox")!;
+            MapControl.Map map = window.FindControl<MapControl.Map>("CourseMap")!;
+            Control[] before = [.. map.Children];
+            Type[] Under() => [.. map.Children.Except(before).Cast<MapControl.MapTileLayer>().Select(x => x.TileSource!.GetType())];
+            Assert.Equal((false, false), (satellite.IsChecked!.Value, credit.IsVisible));
+
+            // They're in the same order whichever is turned on first.
+            shading.IsChecked = true;
+            satellite.IsChecked = true;
+            Assert.Equal([typeof(SatelliteSource), typeof(HillShadingSource), typeof(VectorTileSource)], Under());
+            shading.IsChecked = false;
+            shading.IsChecked = true;
+            Assert.Equal([typeof(SatelliteSource), typeof(HillShadingSource), typeof(VectorTileSource)], Under());
+            // The map is first, and everything else is over the photos.
+            Assert.Same(map.MapLayer, map.Children[0]);
+            Assert.Equal(before.Skip(1), map.Children.Skip(4));
+            Assert.Equal((true, "USGS The National Map"), (credit.IsVisible, credit.Content));
+            Assert.False(before[0].IsVisible);
+
+            shading.IsChecked = false;
+            satellite.IsChecked = false;
+            Assert.Equal(before, map.Children);
+            Assert.Equal((false, true), (credit.IsVisible, before[0].IsVisible));
+        }
+
+        [AvaloniaFact]
+        public async Task Places_without_a_photo_show_the_map()
+        {
+            service.PhotoZoom = 0;
+            MapData data = service.Data();
+            SatelliteSource source = new(data, new VectorTileSource(data));
+
+            Assert.NotNull(await source.LoadImageAsync(14, 100, 50));
+            Assert.Contains("https://map.test/v1/14/100/50.pbf", service.Requests);
+        }
+
+        [AvaloniaFact]
         public void A_course_that_cant_be_read_says_so()
         {
             (Event e, Distance d) = SeedEvent();
