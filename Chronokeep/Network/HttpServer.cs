@@ -110,7 +110,7 @@ namespace Chronokeep.Network
         private volatile bool keepAlive = true;
 
         // host is "*" in the app (any address, which needs a URL reservation on Windows);
-        // tests use "localhost", which doesn't. mapData is where course maps come from, or null for the ones in the settings.
+        // tests use "localhost", which doesn't. mapData is where course maps come from, or null for the usual services.
         public HttpServer(IdbInterface database, int port, string host = "*", MapData? mapData = null)
         {
             this.host = host;
@@ -227,7 +227,7 @@ namespace Chronokeep.Network
                     courses[distance.Name] = new CourseInfo(file, length.DistanceValue, length.DistanceUnit, Event.ApiType(theEvent.ScoringType(distance)),
                         sent.Segments.FindAll(s => s.DistanceName == course.DistanceName));
                     // Drawn now, so it's ready when someone opens a page.
-                    pictures ??= new CoursePictures(mapData ?? MapData.FromSettings(database!));
+                    pictures ??= new CoursePictures(mapData ?? MapData.Create());
                     pictures.Prepare(file.Track);
                 }
                 catch (Exception ex)

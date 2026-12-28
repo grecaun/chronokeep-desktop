@@ -132,10 +132,6 @@ public partial class SettingsPage : UserControl, IMainPage
             AlarmSoundBox.SelectedIndex = alarm;
         }
         RegistrationServerNameBox.Text = database.GetAppSetting(Constants.Settings.SERVER_NAME)!.Value;
-        MapDataBox.PlaceholderText = Maps.MapData.DEFAULT_DATA_URL;
-        MapDataBox.Text = database.GetAppSetting(Constants.Settings.MAP_DATA_URL)?.Value ?? "";
-        MapShadingBox.PlaceholderText = Maps.MapData.DEFAULT_SHADING_URL;
-        MapShadingBox.Text = database.GetAppSetting(Constants.Settings.MAP_SHADING_URL)?.Value ?? "";
         UniqueProgramId.Text = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!.Value;
     }
 
@@ -162,38 +158,6 @@ public partial class SettingsPage : UserControl, IMainPage
         Globals.SeenWindow = Convert.ToInt32(AnnRepSlider.Value);
         database.SetAppSetting(Constants.Settings.ALARM_SOUND, AlarmSoundBox.SelectedIndex.ToString());
         database.SetAppSetting(Constants.Settings.SERVER_NAME, RegistrationServerNameBox.Text!.Trim());
-
-        SaveMapAddresses();
-    }
-
-    /// <summary>
-    /// Saves where the course map comes from. An address that can't be used isn't saved, and the user is told.
-    /// </summary>
-    private void SaveMapAddresses()
-    {
-        string data = MapDataBox.Text?.Trim() ?? "";
-        string shading = MapShadingBox.Text?.Trim() ?? "";
-        List<string> problems = [];
-        if (Maps.MapData.IsDataAddress(data))
-        {
-            database.SetAppSetting(Constants.Settings.MAP_DATA_URL, data);
-        }
-        else
-        {
-            problems.Add("The map data address wasn't saved. It needs to be a web address.");
-        }
-        if (Maps.MapData.IsShadingAddress(shading))
-        {
-            database.SetAppSetting(Constants.Settings.MAP_SHADING_URL, shading);
-        }
-        else
-        {
-            problems.Add("The hill shading address wasn't saved. It needs to be a web address with {z}, {x} and {y} in it.");
-        }
-        if (0 < problems.Count)
-        {
-            DialogBox.AsyncShow(string.Join("\n\n", problems));
-        }
     }
 
     public static void UpdateDatabase() { }

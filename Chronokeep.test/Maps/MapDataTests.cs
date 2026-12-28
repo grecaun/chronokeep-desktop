@@ -59,17 +59,6 @@ namespace Chronokeep.Test.Maps
         }
 
         [Theory]
-        [InlineData("", true, true)]
-        [InlineData("https://maps.example.com/{z}/{x}/{y}.png", true, true)]
-        [InlineData("https://maps.example.com/planet", true, false)]
-        [InlineData("maps.example.com", false, false)]
-        [InlineData("file:///etc/{z}/{x}/{y}", false, false)]
-        public void Addresses_are_checked(string address, bool data, bool shading)
-        {
-            Assert.Equal((data, shading), (MapData.IsDataAddress(address), MapData.IsShadingAddress(address)));
-        }
-
-        [Theory]
         [InlineData("47.49570,-121.78680,13.50", true)]
         [InlineData("47.4957,-121.7868", false)]
         [InlineData("95,0,5", false)]

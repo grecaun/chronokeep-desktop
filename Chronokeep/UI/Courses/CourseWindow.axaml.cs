@@ -222,7 +222,7 @@ public partial class CourseWindow : ChronokeepWindow
     internal static CourseWindow Open(Control from, IdbInterface database, Distance distance, List<Segment> segments, Action<Dictionary<Segment, double>> saveDistances,
         IReadOnlyDictionary<Segment, Segment?> startsAt, Action lengthSaved, Action courseSaved)
     {
-        CourseWindow output = new(database, distance, MapData.FromSettings(database), segments, saveDistances, startsAt) { LengthSaved = lengthSaved, CourseSaved = courseSaved };
+        CourseWindow output = new(database, distance, MapData.Create(), segments, saveDistances, startsAt) { LengthSaved = lengthSaved, CourseSaved = courseSaved };
         if (TopLevel.GetTopLevel(from) is Window owner)
         {
             _ = output.ShowDialog(owner);

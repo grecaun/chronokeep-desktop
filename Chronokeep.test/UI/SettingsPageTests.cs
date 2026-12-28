@@ -320,7 +320,7 @@ namespace Chronokeep.Test.UI
             Db.SetAppSetting(AI_AGENTS, SETTING_TRUE);
             SettingsPage page = Open();
             Control[] controls = [(Control)Find<ToggleSwitch>(page, "AiAgents").Parent!, Find<Button>(page, "AgentSetup"),
-                Find<Button>(page, "SaveToFile"), Find<Button>(page, "LoadFromFile"), Find<TextBox>(page, "MapDataBox"), Find<TextBox>(page, "MapShadingBox")];
+                Find<Button>(page, "SaveToFile"), Find<Button>(page, "LoadFromFile")];
 
             Assert.All(controls, x => Assert.True(AreaOfTip(x).Top >= AreaOf(x).Bottom, $"The tooltip for {x.Name ?? "AiAgents"} isn't below it."));
         }

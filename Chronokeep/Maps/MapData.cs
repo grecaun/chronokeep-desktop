@@ -42,9 +42,9 @@ namespace Chronokeep.Maps
     internal class MapData(HttpClient client, string dataUrl, string shadingUrl, string? cacheDirectory)
     {
         /// <summary>OpenFreeMap: free to use, with no key and no limit on how much is looked at.</summary>
-        internal const string DEFAULT_DATA_URL = "https://tiles.openfreemap.org/planet";
+        internal const string DATA_URL = "https://tiles.openfreemap.org/planet";
         /// <summary>Terrain Tiles, from the Registry of Open Data on AWS.</summary>
-        internal const string DEFAULT_SHADING_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+        internal const string SHADING_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
         /// <summary>Satellite photos. The National Map from the U.S. Geological Survey: public domain, with no key, and only sharp in the United States.</summary>
         internal const string PHOTO_URL = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
 
@@ -86,43 +86,9 @@ namespace Chronokeep.Maps
         private Task<string>? address = null;
 
         /// <summary>
-        /// The map data with the addresses from the settings, kept in the program's data folder.
+        /// Makes the map data the program uses, kept in its data folder. Tests replace this so they don't need the internet.
         /// </summary>
-        internal static MapData FromSettings(IdbInterface database)
-        {
-            return new MapData(
-                SHARED_CLIENT.Value,
-                AddressOr(database.GetAppSetting(Constants.Settings.MAP_DATA_URL), DEFAULT_DATA_URL),
-                AddressOr(database.GetAppSetting(Constants.Settings.MAP_SHADING_URL), DEFAULT_SHADING_URL),
-                Path.Combine(ProgramFolders.Data, CACHE_DIR)
-                );
-        }
-
-        /// <summary>
-        /// Whether the map data setting can be used. Blank is the usual service.
-        /// </summary>
-        internal static bool IsDataAddress(string address)
-        {
-            return 0 == address.Length || (Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https");
-        }
-
-        /// <summary>
-        /// Whether the hill shading setting can be used. Blank is the usual service.
-        /// </summary>
-        internal static bool IsShadingAddress(string address)
-        {
-            return 0 == address.Length || (IsDataAddress(address) && address.Contains("{z}") && address.Contains("{x}") && address.Contains("{y}"));
-        }
-
-        private static string AddressOr(AppSetting? setting, string standard)
-        {
-            string output = setting?.Value.Trim() ?? "";
-            if (0 == output.Length)
-            {
-                output = standard;
-            }
-            return output;
-        }
+        internal static Func<MapData> Create { get; set; } = () => new(SHARED_CLIENT.Value, DATA_URL, SHADING_URL, Path.Combine(ProgramFolders.Data, CACHE_DIR));
 
         /// <summary>
         /// One vector tile, unzipped.

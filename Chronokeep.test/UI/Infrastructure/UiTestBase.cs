@@ -8,7 +8,9 @@ using Avalonia.Threading;
 using Chronokeep.Database;
 using Chronokeep.Objects;
 using Chronokeep.Helpers;
+using Chronokeep.Maps;
 using Chronokeep.Test.Database;
+using Chronokeep.Test.Maps;
 using Chronokeep.Test.MemStore;
 using Chronokeep.UI.Util;
 using MemStoreType = Chronokeep.MemStore.MemStore;
@@ -45,6 +47,8 @@ namespace Chronokeep.Test.UI.Infrastructure
             Db = MemStoreTestBase.CreateStore(base.Db);
             // Pages are recorded instead of opened in the browser.
             HelpPages.Open = OpenedPages.Add;
+            // Maps come from a pretend service instead of the internet.
+            MapData.Create = () => new MapTestData().Data();
             // MainWindow writes the default app settings at startup; pages read them unguarded.
             Constants.Settings.SetupSettings(Db);
         }

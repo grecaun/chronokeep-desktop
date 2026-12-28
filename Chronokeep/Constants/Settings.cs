@@ -69,8 +69,6 @@ namespace Chronokeep.Constants
         // Whether AI agents on this computer can read events and results (see Agents.AgentDatabase), off unless it's turned on
         public const string AI_AGENTS                   = "SETTING_AI_AGENTS";
         // Where the course map comes from, blank for the usual services (see Maps.MapData)
-        public const string MAP_DATA_URL                = "SETTING_MAP_DATA_URL";
-        public const string MAP_SHADING_URL             = "SETTING_MAP_SHADING_URL";
         // The part of the course map that was last looked at, default is not set
         public const string MAP_VIEW                    = "SETTING_MAP_VIEW";
 
@@ -123,8 +121,6 @@ namespace Chronokeep.Constants
                 (MINIMUM_COMPATIBLE_DATABASE, () => SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString()),
                 (PROGRAM_UNIQUE_MODIFIER, () => AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3]),
                 (AI_AGENTS, () => SETTING_FALSE),
-                (MAP_DATA_URL, () => ""),
-                (MAP_SHADING_URL, () => ""),
             ];
             List<Objects.AppSetting> missing = [];
             foreach ((string name, Func<string> value) in defaults)

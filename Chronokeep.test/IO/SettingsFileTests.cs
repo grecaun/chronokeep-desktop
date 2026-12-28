@@ -33,7 +33,7 @@ namespace Chronokeep.Test.IO
                 { RESULTS_COLUMNS, "{}" }, { RAW_READS_COLUMNS, "{\"a\":1}" },
                 { PARTICIPANTS_COLUMNS, "{\"b\":1}" }, { CONFLICTS_COLUMNS, "{}" }, { STATS_ACTIVE_COLUMNS, "{}" }, { STATS_PEOPLE_COLUMNS, "{}" },
                 { CHIP_READER_COLUMNS, "{}" },
-                { MAP_DATA_URL, "https://maps.example.com/planet" }, { MAP_SHADING_URL, "https://maps.example.com/{z}/{x}/{y}.png" }, { MAP_VIEW, "47.5,-121.8,12" },
+                { MAP_VIEW, "47.5,-121.8,12" },
             };
             Assert.Equal(SettingsFile.Saved.Keys.Order(), values.Keys.Order());
             foreach ((string name, string value) in values) Db.SetAppSetting(name, value);

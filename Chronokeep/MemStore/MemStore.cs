@@ -314,8 +314,6 @@ namespace Chronokeep.MemStore
             // AI agents
             settings[Constants.Settings.AI_AGENTS] = database.GetAppSetting(Constants.Settings.AI_AGENTS)!;
             // Course map
-            settings[Constants.Settings.MAP_DATA_URL] = database.GetAppSetting(Constants.Settings.MAP_DATA_URL)!;
-            settings[Constants.Settings.MAP_SHADING_URL] = database.GetAppSetting(Constants.Settings.MAP_SHADING_URL)!;
             settings[Constants.Settings.MAP_VIEW] = database.GetAppSetting(Constants.Settings.MAP_VIEW)!;
             // Load apis
             foreach (ApiObject api in database.GetAllApi())

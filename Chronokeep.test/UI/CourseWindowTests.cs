@@ -498,7 +498,6 @@ namespace Chronokeep.Test.UI
         [AvaloniaFact]
         public async Task Segments_put_on_the_map_save_their_distances_and_leave_the_rest_of_the_page_alone()
         {
-            Db.SetAppSetting(Constants.Settings.MAP_DATA_URL, "http://127.0.0.1:1/");
             (Event e, Distance d) = SeedEvent();
             int first = AddSegment(e, d, "First", 1, 0);
             int second = AddSegment(e, d, "Second", 2, 0);
@@ -621,7 +620,6 @@ namespace Chronokeep.Test.UI
         [AvaloniaFact]
         public async Task A_loop_is_put_on_the_map_once_and_saves_its_length_and_where_it_starts()
         {
-            Db.SetAppSetting(Constants.Settings.MAP_DATA_URL, "http://127.0.0.1:1/");
             (Event e, Distance d) = SeedEvent();
             e.FinishMaxOccurrences = 6;
             Db.UpdateEvent(e);
@@ -1010,8 +1008,6 @@ namespace Chronokeep.Test.UI
         [AvaloniaFact]
         public void The_segments_page_opens_it_for_a_distance()
         {
-            // No map service to reach, so nothing's downloaded.
-            Db.SetAppSetting(Constants.Settings.MAP_DATA_URL, "http://127.0.0.1:1/");
             SeedEvent();
             SegmentsPage page = new(MainWindow, Db);
             Host(page);

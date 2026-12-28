@@ -80,8 +80,6 @@ internal static class SettingsFile
         { Constants.Settings.STATS_ACTIVE_COLUMNS, _ => true },
         { Constants.Settings.STATS_PEOPLE_COLUMNS, _ => true },
         { Constants.Settings.CHIP_READER_COLUMNS, _ => true },
-        { Constants.Settings.MAP_DATA_URL, Maps.MapData.IsDataAddress },
-        { Constants.Settings.MAP_SHADING_URL, Maps.MapData.IsShadingAddress },
         { Constants.Settings.MAP_VIEW, x => Maps.MapView.Parse(x) != null },
     };
 

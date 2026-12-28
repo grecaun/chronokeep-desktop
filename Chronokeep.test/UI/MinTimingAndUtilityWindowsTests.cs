@@ -145,6 +145,28 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Buttons_and_links_line_up()
+        {
+            AboutPage page = SmallPage();
+            Rect Area(Control x) => new(x.TranslatePoint(new Point(0, 0), page)!.Value, x.Bounds.Size);
+            Rect[] buttons = [.. new[] { "License", "Notices", "Update", "Changelog" }.Select(x => Area(Find<Button>(page, x)))];
+            Assert.Equal((buttons[0].Y, buttons[2].Y, buttons[0].X, buttons[1].X), (buttons[1].Y, buttons[3].Y, buttons[2].X, buttons[3].X));
+            Assert.True(buttons[0].Right < buttons[1].X && buttons[0].Bottom < buttons[2].Y);
+
+            Rect links = Area(Find<HyperlinkButton>(page, "ProjectGithubBtn")), folders = Area(Find<StackPanel>(page, "FoldersPanel"));
+            Assert.True(folders.X > links.Right && folders.Y < links.Y && folders.Bottom > links.Y);
+
+            Rect[] opens = [.. Find<StackPanel>(page, "FoldersPanel").GetVisualDescendants().OfType<Button>().Select(Area)];
+            Assert.Equal(3, opens.Length);
+            Assert.Equal((links.Y, links.Y, Area(Find<HyperlinkButton>(page, "LatestReleaseBtn")).Y), (opens[0].Y, opens[1].Y, opens[2].Y));
+            Assert.Equal(opens[0].X, opens[2].X);
+
+            Rect[] libraries = [.. Find<WrapPanel>(page, "LibraryLinks").Children.Select(Area)];
+            Assert.All(libraries.GroupBy(x => x.Y), row => Assert.Equal(4, row.Count()));
+            Assert.Equal(4, libraries.Select(x => x.X).Distinct().Count());
+        }
+
+        [AvaloniaFact]
         public void Help_link_points_at_the_bundled_help()
         {
             AboutPage page = Open();
@@ -186,7 +208,7 @@ namespace Chronokeep.Test.UI
         private AboutPage SmallPage()
         {
             AboutPage page = new(MainWindow, Db);
-            Show(new Window { Width = 640, Height = 500, Content = page });
+            Show(new Window { Width = 640, Height = 400, Content = page });
             return page;
         }
 
@@ -194,13 +216,13 @@ namespace Chronokeep.Test.UI
         public void The_bottom_of_the_page_can_be_scrolled_to()
         {
             AboutPage page = SmallPage();
-            Button help = Find<Button>(page, "HelpDocsButton");
-            Assert.True(BottomOf(help, page) > page.Bounds.Height);
+            Control last = Find<WrapPanel>(page, "LibraryLinks").Children[^1];
+            Assert.True(BottomOf(last, page) > page.Bounds.Height);
 
             Find<ScrollViewer>(page, "PageScroll").ScrollToEnd();
             Pump();
 
-            Assert.True(BottomOf(help, page) <= page.Bounds.Height);
+            Assert.True(BottomOf(last, page) <= page.Bounds.Height);
         }
 
         [AvaloniaFact]
