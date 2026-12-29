@@ -25,6 +25,8 @@ namespace Chronokeep.Test.Maps
         internal int PhotoZoom { get; set; } = 16;
         /// <summary>Whether photos closer than that are sent as clear pictures instead of not being found.</summary>
         internal bool ClearPhotos { get; set; }
+        /// <summary>Whether a web page is sent instead of each tile and photo.</summary>
+        internal bool Broken { get; set; }
 
         internal MapData Data(string? folder = null) => new(new HttpClient(this), DATA_URL, SHADING_URL, folder);
 
@@ -35,6 +37,7 @@ namespace Chronokeep.Test.Maps
             if (Offline) throw new HttpRequestException("No connection.");
             HttpContent? content = url == DATA_URL
                 ? new StringContent("{\"tiles\":[\"https://map.test/" + Version + "/{z}/{x}/{y}.pbf\"]}")
+                : Broken ? new StringContent("<html>Sign in</html>")
                 : url.EndsWith(".pbf") ? new ByteArrayContent(StreetGrid())
                 : url.EndsWith(".png") && null != Ground ? new ByteArrayContent(HeightTile(url))
                 : url.StartsWith(PHOTOS) && int.Parse(url.Split('/')[^3]) <= PhotoZoom ? new ByteArrayContent(PhotoTile())

@@ -27,6 +27,9 @@ namespace Chronokeep.Maps
     /// </summary>
     internal static class VectorTile
     {
+        // Tiles can have other things added to them, in fields from this one on.
+        private const int FIRST_EXTENSION = 16;
+
         internal class Layer
         {
             public string Name { get; set; } = "";
@@ -68,6 +71,32 @@ namespace Chronokeep.Maps
             {
                 return Tags.TryGetValue(key, out object? value) && value is IConvertible number ? Convert.ToDouble(number) : 0;
             }
+        }
+
+        /// <summary>
+        /// Whether something looks like a tile, without reading all of it. One with nothing in it is a tile too.
+        /// </summary>
+        internal static bool IsTile(byte[] tile)
+        {
+            Proto reader = new(tile, 0, tile.Length);
+            bool output = true;
+            try
+            {
+                while (output && reader.Next(out int field))
+                {
+                    // Only layers and extensions can be in one, and each has to end inside of it.
+                    int start = reader.Position;
+                    output = (3 == field && reader.IsMessage) || FIRST_EXTENSION <= field;
+                    reader.Skip();
+                    output = output && start < reader.Position && reader.Position <= tile.Length;
+                }
+            }
+            catch (IndexOutOfRangeException)
+            {
+                // It stops partway through a number.
+                output = false;
+            }
+            return output;
         }
 
         internal static List<Layer> Parse(byte[] tile)
@@ -197,6 +226,9 @@ namespace Chronokeep.Maps
             private int position = start;
             private int wireType = 0;
 
+            public int Position => position;
+            public bool IsMessage => 2 == wireType;
+
             public bool Next(out int field)
             {
                 bool output = position < end;
@@ -277,7 +309,9 @@ namespace Chronokeep.Maps
                         position += 8;
                         break;
                     case 2:
-                        position += (int)Varint();
+                        // Read first, since reading the length moves too.
+                        int length = (int)Varint();
+                        position += length;
                         break;
                     case 5:
                         position += 4;

@@ -38,6 +38,8 @@ public partial class LocationsPage : UserControl, IMainPage
     private readonly Event? theEvent;
     private int locationCount = 1;
     private bool updateTimingWorker;
+    // A new name was saved, and the web pages haven't been told.
+    private bool renamedSinceUpdate;
 
     public LocationsPage(IMainWindow mWindow, IdbInterface database)
     {
@@ -157,6 +159,7 @@ public partial class LocationsPage : UserControl, IMainPage
         if (renamed.Count > 0)
         {
             Rescore.LocationsRenamed(theEvent!, database, renamed);
+            renamedSinceUpdate = true;
         }
         if (notRenamed.Count > 0)
         {
@@ -173,6 +176,7 @@ public partial class LocationsPage : UserControl, IMainPage
     {
         UpdateDatabase();
         UpdateView();
+        ShowRenamed();
     }
 
     public void KeyboardCtrlZ()
@@ -187,11 +191,23 @@ public partial class LocationsPage : UserControl, IMainPage
         {
             UpdateDatabase();
         }
-        if (!updateTimingWorker) return;
+        if (!updateTimingWorker)
+        {
+            ShowRenamed();
+            return;
+        }
         Log.D("UI.MainPages.LocationsPage", "Resetting results.");
         database.ResetTimingResultsEvent(theEvent!.Identifier);
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
+    }
+
+    // Shows new names on the web pages.
+    private void ShowRenamed()
+    {
+        if (!renamedSinceUpdate) return;
+        renamedSinceUpdate = false;
+        mWindow.NetworkUpdateResults();
     }
 
     private void Add_Click(object? sender, RoutedEventArgs? e)
@@ -211,6 +227,7 @@ public partial class LocationsPage : UserControl, IMainPage
         Log.D("UI.MainPages.LocationsPage", "Update all clicked.");
         UpdateDatabase();
         UpdateView();
+        ShowRenamed();
     }
 
     private void ResetBtn_Click(object? sender, RoutedEventArgs e)

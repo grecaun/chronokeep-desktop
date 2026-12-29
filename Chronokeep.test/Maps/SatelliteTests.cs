@@ -107,6 +107,45 @@ namespace Chronokeep.Test.Maps
         }
 
         [Fact]
+        public async Task Something_that_isnt_a_picture_isnt_shown_or_kept()
+        {
+            service.Broken = true;
+
+            // Without a photo, the map shows there instead.
+            Assert.Null(await Source(folder).Photo(16, 100, 50));
+            Assert.False(Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any());
+            service.Broken = false;
+            Assert.NotNull(await Source(folder).Photo(16, 100, 50));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("not a picture")]
+        public async Task A_kept_photo_that_cant_be_read_is_downloaded_again(string contents)
+        {
+            await Source(folder).Photo(16, 100, 50);
+            string kept = Assert.Single(Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+            File.WriteAllText(kept, contents);
+            service.Offline = true;
+            Assert.Null(await Source(folder).Photo(16, 100, 50));
+            service.Offline = false;
+
+            AssertClose(SKColors.Lime, Middle(await Source(folder).Photo(17, 201, 100)));
+            Assert.NotEqual(contents.Length, new FileInfo(kept).Length);
+        }
+
+        [Fact]
+        public async Task An_old_photo_is_used_when_its_replacement_isnt_a_picture()
+        {
+            await Source(folder).Photo(16, 100, 50);
+            string kept = Assert.Single(Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+            File.SetLastWriteTimeUtc(kept, DateTime.UtcNow.AddDays(-200));
+            service.Broken = true;
+
+            Assert.NotNull(await Source(folder).Photo(16, 100, 50));
+        }
+
+        [Fact]
         public void Only_roads_are_drawn_over_photos()
         {
             using SKBitmap tile = new(256, 256);

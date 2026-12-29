@@ -671,7 +671,7 @@ public partial class SegmentsPage : UserControl, IMainPage
     /// Saves the distances worked out on the course map. Only the distances are saved, so anything else that's been typed
     /// is still waiting to be saved.
     /// </summary>
-    private void SaveMapDistances(Dictionary<Segment, double> changed)
+    internal void SaveMapDistances(Dictionary<Segment, double> changed)
     {
         Log.D("UI.MainPages.SegmentsPage", "Saving segment distances from the course map.");
         Dictionary<int, Segment> saved = database.GetSegments(theEvent!.Identifier).ToDictionary(x => x.Identifier);
@@ -764,9 +764,9 @@ public partial class SegmentsPage : UserControl, IMainPage
                 UploadButton.Content = "Error";
                 return;
             }
-            // Save segments displayed
+            // Save segments displayed. Ones that couldn't be saved stay on the page.
             UpdateDatabase();
-            UpdateSegments();
+            UpdateView();
             // Distances and courses go up with them
             try
             {

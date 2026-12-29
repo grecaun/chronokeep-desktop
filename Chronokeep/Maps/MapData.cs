@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Objects;
+using SkiaSharp;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -114,7 +115,7 @@ namespace Chronokeep.Maps
                 string tileUrl = await Address();
                 // The address has the data's version in it, so a new version gets a new folder and nothing goes stale.
                 string path = Path.Combine(VECTOR_DIR, FolderFor(tileUrl), zoom.ToString(), x.ToString(), $"{y}.pbf");
-                return Unzip(await Cached(path, Fill(tileUrl, zoom, x, y)));
+                return Unzip(await Cached(path, Fill(tileUrl, zoom, x, y), isGood: IsMapTile));
             }
             catch (Exception e)
             {
@@ -131,7 +132,7 @@ namespace Chronokeep.Maps
         {
             // Heights don't change, so these are kept for good.
             string path = Path.Combine(SHADING_DIR, FolderFor(shadingUrl), zoom.ToString(), x.ToString(), $"{y}.png");
-            return Cached(path, Fill(shadingUrl, zoom, x, y));
+            return Cached(path, Fill(shadingUrl, zoom, x, y), isGood: IsPicture);
         }
 
         /// <summary>
@@ -155,7 +156,7 @@ namespace Chronokeep.Maps
         {
             try
             {
-                return await Cached(path, url, KEEP_PHOTOS);
+                return await Cached(path, url, KEEP_PHOTOS, IsPicture);
             }
             finally
             {
@@ -244,32 +245,62 @@ namespace Chronokeep.Maps
         /// </summary>
         /// <param name="relativePath">Where it's kept, inside the cache folder.</param>
         /// <param name="keepFor">How old it can get before it's downloaded again, or null to keep it for good.</param>
-        private async Task<byte[]> Cached(string relativePath, string url, TimeSpan? keepFor = null)
+        /// <param name="isGood">Checks that it's what it should be. One that isn't is downloaded again, and never kept.</param>
+        private async Task<byte[]> Cached(string relativePath, string url, TimeSpan? keepFor = null, Func<byte[], bool>? isGood = null)
         {
             string? path = null == cacheDirectory ? null : Path.Combine(cacheDirectory, relativePath);
             byte[] output;
-            bool kept = null != path && File.Exists(path);
-            if (kept && (null == keepFor || File.GetLastWriteTimeUtc(path!) > DateTime.UtcNow - keepFor))
+            byte[]? kept = null != path && File.Exists(path) ? await File.ReadAllBytesAsync(path) : null;
+            if (null != kept && false == isGood?.Invoke(kept))
             {
-                output = await File.ReadAllBytesAsync(path!);
+                kept = null;
+            }
+            if (null != kept && (null == keepFor || File.GetLastWriteTimeUtc(path!) > DateTime.UtcNow - keepFor))
+            {
+                output = kept;
             }
             else
             {
                 try
                 {
                     output = await client.GetByteArrayAsync(url);
+                    if (false == isGood?.Invoke(output))
+                    {
+                        throw new InvalidDataException($"What came from {url} isn't right.");
+                    }
                     if (null != path)
                     {
                         Keep(path, output);
                     }
                 }
-                catch (Exception e) when (kept)
+                catch (Exception e) when (null != kept)
                 {
                     Log.D("Maps.MapData", $"Unable to replace {path}, using the old one. {e.Message}");
-                    output = await File.ReadAllBytesAsync(path!);
+                    output = kept;
                 }
             }
             return output;
+        }
+
+        private static bool IsMapTile(byte[] contents)
+        {
+            bool output = false;
+            try
+            {
+                output = VectorTile.IsTile(Unzip(contents));
+            }
+            catch (InvalidDataException e)
+            {
+                Log.D("Maps.MapData", $"Unable to unzip a map tile. {e.Message}");
+            }
+            return output;
+        }
+
+        private static bool IsPicture(byte[] contents)
+        {
+            using MemoryStream stream = new(contents);
+            using SKCodec? codec = SKCodec.Create(stream);
+            return null != codec;
         }
 
         private static void Keep(string path, byte[] contents)

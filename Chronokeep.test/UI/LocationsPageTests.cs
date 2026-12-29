@@ -53,6 +53,31 @@ namespace Chronokeep.Test.UI
             Assert.True(Find<Button>(rows[2], "Remove").IsVisible);
         }
 
+        [AvaloniaTheory]
+        [InlineData("leave")]
+        [InlineData("save")]
+        [InlineData("update")]
+        public void Renaming_a_location_shows_on_the_web_pages(string how)
+        {
+            SeedEventWithLocation();
+            LocationsPage page = Open();
+            Find<TextBox>(Row(page, "Mile 6"), "LocationName").Text = "River";
+
+            switch (how)
+            {
+                case "save":
+                    page.KeyboardCtrlS();
+                    break;
+                case "update":
+                    Click(Find<Button>(page, "UpdateBtn"));
+                    break;
+            }
+            page.Closing();
+
+            Assert.Equal("River", Assert.Single(SavedDb.GetTimingLocations(Db.GetCurrentEvent()!.Identifier)).Name);
+            Assert.Equal(1, MainWindow.NetworkUpdateResultsCalls);
+        }
+
         [AvaloniaFact]
         public void Start_row_is_labelled_start_window()
         {

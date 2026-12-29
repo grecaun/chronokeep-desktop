@@ -4,6 +4,7 @@ using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.Timing.API;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Parts;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using System.Net;
@@ -210,6 +211,81 @@ namespace Chronokeep.Test.Network
             Click(delete);
             await WaitUntil(() => server.Requests.Count > 1 && ContentText(delete) == "Delete Uploaded", because: "the delete to finish");
             Assert.Equal("courses/delete", server.Requests[1].Path);
+        }
+
+        private async Task<SegmentsPage> UploadFromSegments(Action<SegmentsPage>? first = null)
+        {
+            Setup();
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+            first?.Invoke(page);
+            Button upload = Find<Button>(page, "UploadButton");
+            Click(upload);
+            await WaitUntil(() => server.Requests.Count > 0 && ContentText(upload) == "Upload", because: "the upload to finish");
+            return page;
+        }
+
+        private static List<SegmentPart> Rows(SegmentsPage page) => [.. Find<ListBox>(page, "SegmentsBox").Items.OfType<SegmentPart>()];
+
+        private static SegmentPart Row(SegmentsPage page, string name) => Rows(page).Single(x => x.MySegment.Name == name);
+
+        private Segment SavedSegment(string name) => SavedDb.GetSegments(theEvent.Identifier).Single(x => x.Name == name);
+
+        [AvaloniaTheory]
+        [InlineData("segment")]
+        [InlineData("loop")]
+        [InlineData("remove")]
+        public async Task Changes_typed_after_uploading_segments_are_kept(string then)
+        {
+            SegmentsPage page = await UploadFromSegments();
+            Find<TextBox>(Row(page, "Aid Station"), "SegName").Text = "River";
+
+            switch (then)
+            {
+                case "segment":
+                    page.AddSegment(marathon.Identifier);
+                    break;
+                case "loop":
+                    page.AddLoop(marathon.Identifier);
+                    break;
+                default:
+                    page.RemoveSegment(Row(page, "No distance").MySegment);
+                    break;
+            }
+
+            Assert.Contains(Rows(page), x => Find<TextBox>(x, "SegName").Text == "River");
+            page.Closing();
+            Assert.Equal(7, SavedSegment("River").CumulativeDistance);
+        }
+
+        [AvaloniaFact]
+        public async Task Distances_from_the_map_after_uploading_segments_are_kept()
+        {
+            SegmentsPage page = await UploadFromSegments();
+            Segment aid = page.ShownSegments().Single(x => x.Name == "Aid Station");
+
+            page.SaveMapDistances(new Dictionary<Segment, double>(ReferenceEqualityComparer.Instance) { [aid] = 9.5 });
+            page.Closing();
+
+            Assert.Equal(9.5, SavedSegment("Aid Station").CumulativeDistance);
+        }
+
+        [AvaloniaFact]
+        public async Task New_segments_can_be_changed_after_uploading_them()
+        {
+            SegmentsPage page = await UploadFromSegments(page =>
+            {
+                page.AddSegment(marathon.Identifier);
+                SegmentPart added = Rows(page).Single(x => x.MySegment.Identifier < 1);
+                Find<TextBox>(added, "SegName").Text = "Half";
+            });
+            Assert.True(SavedSegment("Half").Identifier > 0);
+
+            Find<TextBox>(Row(page, "Half"), "SegName").Text = "Halfway";
+            page.Closing();
+
+            Assert.Equal(3, SavedDb.GetSegments(theEvent.Identifier).Count);
+            Assert.NotNull(SavedSegment("Halfway"));
         }
     }
 }

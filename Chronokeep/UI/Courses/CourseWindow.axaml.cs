@@ -1432,6 +1432,11 @@ public partial class CourseWindow : ChronokeepWindow
 
     private void Clear_Click(object? sender, RoutedEventArgs e)
     {
+        if (busy)
+        {
+            // It could be being saved, and there's no undo after that.
+            return;
+        }
         // Undo brings it back, so it doesn't ask first.
         route.Clear();
         unsaved = true;

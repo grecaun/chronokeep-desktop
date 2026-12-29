@@ -95,6 +95,36 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task A_course_cant_be_cleared_while_its_being_saved()
+        {
+            (Event e, Distance d) = SeedEvent();
+            using ManualResetEventSlim gate = new(false);
+            // One wait is enough, this is asked for every spot on a tile.
+            bool waited = false;
+            MapTestData slow = new() { Ground = (_, _) => { waited = waited || gate.Wait(5000) || true; return 10; } };
+            CourseWindow window = Show(new CourseWindow(Db, d, slow.Data()));
+            await window.AddPoint(CourseRouteTests.At(0, 1000), false);
+            // Heights are looked up once there's a line, and saving waits for them.
+            Task adding = window.AddPoint(CourseRouteTests.At(3000, 1000), false);
+            Settle(window);
+            window.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            Assert.False(window.Heights.IsCompleted);
+
+            window.FindControl<Button>("ClearButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, window.Route.Points.Count);
+            gate.Set();
+            await WaitUntil(() =>
+            {
+                window.OwnedWindows.OfType<DialogBox>().FirstOrDefault()?.FindControl<Button>("RightButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                return !window.IsVisible;
+            }, because: "the course to be saved");
+            await adding;
+
+            Assert.Single(SavedDb.GetCourses(e.Identifier));
+        }
+
+        [AvaloniaFact]
         public async Task A_point_of_interest_is_added_changed_and_deleted_with_a_right_click()
         {
             (Event e, Distance d) = SeedEvent();
