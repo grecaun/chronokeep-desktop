@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Chronokeep.Helpers;
+using Chronokeep.Objects;
 using MapControl;
 using System;
 using System.Collections.Generic;
@@ -44,7 +45,7 @@ namespace Chronokeep.Maps
         // The points being moved, and the ends of loops that are at them. Null when nothing is.
         private List<int>? moving;
         private List<(CoursePin Pin, int Point)> riding = [];
-        private readonly List<(List<CoursePoint> Points, CoursePins Pins)> undo = [];
+        private readonly List<(List<CoursePoint> Points, CoursePins Pins, List<PointOfInterest> Places)> undo = [];
 
         /// <summary>
         /// A clicked point and the line that leads to it.
@@ -67,6 +68,9 @@ namespace Chronokeep.Maps
 
         /// <summary>The segments on the course. They move with the line when it's changed.</summary>
         public CoursePins Pins { get; private set; } = new(officialMeters, laps);
+
+        /// <summary>Places on or near the course that aren't timing points. They stay where they are when the line's changed.</summary>
+        public List<PointOfInterest> Places { get; private set; } = [];
 
         public bool CanUndo => 0 < undo.Count;
 
@@ -367,6 +371,28 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
+        /// Adds, changes or takes out points of interest.
+        /// </summary>
+        public void ChangePlaces(Action<List<PointOfInterest>> change)
+        {
+            Remember();
+            change(Places);
+        }
+
+        /// <summary>
+        /// Adds a segment that isn't one of the distance's yet, and puts it on the course.
+        /// </summary>
+        /// <param name="inLoop">The loop it's a point in, or null if it isn't in one.</param>
+        /// <param name="along">How many meters along the line it goes.</param>
+        public void AddSegment(Segment segment, Segment? inLoop, double along)
+        {
+            Remember();
+            CoursePin pin = new(segment) { InLoop = inLoop };
+            Pins.Pins.Add(pin);
+            Pins.Put(pin, along);
+        }
+
+        /// <summary>
         /// Finishes moving a point.
         /// </summary>
         public async Task Drop(int index, Location place, MapArea? view)
@@ -437,6 +463,7 @@ namespace Chronokeep.Maps
         {
             Remember();
             points.Clear();
+            Places.Clear();
             Pins.FollowLine([]);
         }
 
@@ -448,7 +475,7 @@ namespace Chronokeep.Maps
             Problem = "";
             if (CanUndo)
             {
-                (points, Pins) = undo[^1];
+                (points, Pins, Places) = undo[^1];
                 undo.RemoveAt(undo.Count - 1);
             }
         }
@@ -457,7 +484,7 @@ namespace Chronokeep.Maps
         private void Remember()
         {
             Problem = "";
-            undo.Add((points.ConvertAll(point => point.Copy()), Pins.Copy()));
+            undo.Add((points.ConvertAll(point => point.Copy()), Pins.Copy(), [.. Places]));
             if (MAX_UNDO < undo.Count)
             {
                 undo.RemoveAt(0);
@@ -624,6 +651,7 @@ namespace Chronokeep.Maps
                 output.Points.Add(new CourseFile.ClickedPoint(output.Track.Count - 1, point.Snapped));
             }
             output.Pins.AddRange(Pins.ToSave());
+            output.Places.AddRange(Places);
             return output;
         }
 
@@ -637,10 +665,12 @@ namespace Chronokeep.Maps
             SetPoints(file);
             Pins.FollowLine(Line());
             Pins.Load(file.Pins);
+            Places = [.. file.Places];
         }
 
         /// <summary>
         /// Replaces the course with one from a file. It can be undone. If the file has segments, they're put where it has them.
+        /// Its points of interest replace the ones here, unless it doesn't have any.
         /// </summary>
         public void Import(CourseFile file)
         {
@@ -648,6 +678,10 @@ namespace Chronokeep.Maps
             SetPoints(file);
             Pins.FollowLine(Line());
             Pins.TakeOffFar();
+            if (0 < file.Places.Count)
+            {
+                Places = [.. file.Places];
+            }
             if (0 < file.Pins.Count)
             {
                 Pins.TakeOff();

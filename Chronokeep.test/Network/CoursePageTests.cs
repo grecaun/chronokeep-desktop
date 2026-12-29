@@ -80,7 +80,7 @@ namespace Chronokeep.Test.Network
         }
 
         /// <summary>A course that's 3 km drawn: 1 km out, a 1 km loop that's run 3 times, and 1 km to the finish.</summary>
-        private void AddCourse()
+        private void AddCourse(params PointOfInterest[] places)
         {
             CourseFile file = new() { Name = "Course", Profile = new ElevationProfile([10, 20, 60, 20, 10], 750) };
             for (int i = 0; i <= 3; i++)
@@ -89,6 +89,7 @@ namespace Chronokeep.Test.Network
             }
             file.Pins.Add(new CourseFile.SavedPin("Intro", aid, 1, file.Track[1], 1000, 1000, false));
             file.Pins.Add(new CourseFile.SavedPin("Loop", aid, 1, file.Track[2], 2000, 1000, false) { Loop = 1, Start = 1000, Times = 3 });
+            file.Places.AddRange(places);
             Db.SaveCourse(new Course(theEvent.Identifier, distance.Identifier, file.ToGpx()));
         }
 
@@ -185,6 +186,33 @@ namespace Chronokeep.Test.Network
             Assert.DoesNotContain("next timing point", engine.Evaluate("found.course.textContent").AsString());
             // Halfway through the loop, which is halfway along the line.
             Assert.InRange(double.Parse(engine.Evaluate("all('course-runner')[0].style.left").AsString().TrimEnd('%')), 49, 51.5);
+        }
+
+        [Fact]
+        public async Task Page_shows_points_of_interest_and_whats_there()
+        {
+            AddCourse(new PointOfInterest("", PlaceTypes.Water | PlaceTypes.Aid | PlaceTypes.Restroom, new Location(0.001, 0.005)),
+                new PointOfInterest("Lot <B>", PlaceTypes.Parking, new Location(0, 0.01)),
+                // Too far away for the map.
+                new PointOfInterest("Hotel", PlaceTypes.Other, new Location(1, 1)));
+            AddRunner("12", 100);
+            Engine engine = await LoadPage();
+            string[] Labels() => JsonSerializer.Deserialize<string[]>(engine.Evaluate("JSON.stringify(all('course-place').map(x => x.attributes['aria-label']))").AsString())!;
+            Assert.Equal(["Aid Station, Water, Restroom", "Lot <B>, Parking"], Labels());
+            Assert.Equal(PointOfInterest.KINDS[0].Icon, engine.Evaluate("all('course-place')[0].children[0].children[0].attributes.d").AsString());
+            // They aren't timing points.
+            Assert.Equal(4, Texts(engine, "course-label").Length);
+
+            void Click(string name, int index) => engine.Execute($"all('{name}')[{index}].listeners.click({{ stopPropagation() {{}} }})");
+            Click("course-place", 1);
+            Assert.Equal(["Lot <B>Parking"], Texts(engine, "course-popup").Append(Texts(engine, "course-popup-above").FirstOrDefault()).Where(x => x != null).Distinct());
+            // Another one's opened instead.
+            Click("course-place", 0);
+            Assert.Equal("Aid StationWater, Restroom", Assert.Single(Texts(engine, "course-popup")));
+            Click("course-place", 0);
+            Assert.Empty(Texts(engine, "course-popup"));
+            Click("course-pin", 0);
+            Assert.Single(Texts(engine, "course-popup"));
         }
 
         [Fact]

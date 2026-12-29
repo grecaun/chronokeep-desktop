@@ -314,6 +314,15 @@ namespace Chronokeep.Network
                             start = x.Start,
                             times = x.Times,
                         }),
+                        places = course.File.Places.Select(x => new
+                        {
+                            name = x.Title,
+                            also = x.Also,
+                            color = x.Main.Color,
+                            icon = x.Main.Icon,
+                            longitude = x.Place.Longitude,
+                            latitude = x.Place.Latitude,
+                        }),
                         heights = course.File.Profile?.Heights,
                         length = course.Length,
                         unit = course.Unit,

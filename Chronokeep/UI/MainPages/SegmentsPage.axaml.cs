@@ -636,7 +636,35 @@ public partial class SegmentsPage : UserControl, IMainPage
     {
         List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
         mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance),
+            new NewSegments(theEvent!, distance, theEvent!.ScoringType(distance, id => distances.Find(x => x.Identifier == id)), locations!, maxOccurrences, AddMapSegments),
             () => updateTimingWorker = true, mWindow.NetworkUpdateResults));
+    }
+
+    /// <summary>
+    /// Adds and saves segments made on the course map. Anything else that's been typed is still waiting to be saved.
+    /// </summary>
+    private void AddMapSegments(List<Segment> added)
+    {
+        Log.D("UI.MainPages.SegmentsPage", "Adding segments from the course map.");
+        ShownSegments(typing: true);
+        HashSet<int> used = [.. database.GetSegments(theEvent!.Identifier).Select(x => x.Identifier)];
+        // Points in a loop that isn't saved yet are saved with it.
+        List<Segment> ready = added.FindAll(x => !x.IsSubSegment || used.Contains(x.ParentId));
+        if (0 < ready.Count)
+        {
+            database.AddSegments(ready);
+            updateTimingWorker = true;
+            // One where another is saved now is given that one's identifier. It's saved with the page, once that one's moved.
+            foreach (Segment segment in ready.Where(x => !used.Add(x.Identifier)))
+            {
+                segment.Identifier = -1;
+            }
+        }
+        foreach (Segment segment in added)
+        {
+            allSegments[segment.DistanceId].Add(segment);
+        }
+        UpdateView();
     }
 
     /// <summary>

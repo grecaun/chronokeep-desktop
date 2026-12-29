@@ -202,10 +202,12 @@ public partial class CourseWindow : ChronokeepWindow
             }
         }, RoutingStrategies.Tunnel);
         RouteLine.ContextMenu = LineMenu();
+        CourseMap.ContextMenu = MapMenu();
         // Segments can cover the points and line, so holding Shift goes past them.
         CourseMap.AddHandler(PointerPressedEvent, (_, e) => pastSegments = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? e : null, RoutingStrategies.Tunnel, true);
         CourseMap.AddHandler(ContextRequestedEvent, (_, e) =>
         {
+            menuSpot = e.TryGetPosition(CourseMap, out Point clicked) ? CourseMap.ViewToLocation(clicked) : null;
             if (null != pastSegments && (e.Source as Visual)?.FindAncestorOfType<SegmentMarker>(true) is not null && e.TryGetPosition(CourseMap, out Point at))
             {
                 e.Handled = true;
@@ -220,9 +222,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// Opens the course editor for a distance over the window a page is in.
     /// </summary>
     internal static CourseWindow Open(Control from, IdbInterface database, Distance distance, List<Segment> segments, Action<Dictionary<Segment, double>> saveDistances,
-        IReadOnlyDictionary<Segment, Segment?> startsAt, Action lengthSaved, Action courseSaved)
+        IReadOnlyDictionary<Segment, Segment?> startsAt, NewSegments newSegments, Action lengthSaved, Action courseSaved)
     {
-        CourseWindow output = new(database, distance, MapData.Create(), segments, saveDistances, startsAt) { LengthSaved = lengthSaved, CourseSaved = courseSaved };
+        CourseWindow output = new(database, distance, MapData.Create(), segments, saveDistances, startsAt) { NewSegments = newSegments, LengthSaved = lengthSaved, CourseSaved = courseSaved };
         if (TopLevel.GetTopLevel(from) is Window owner)
         {
             _ = output.ShowDialog(owner);
@@ -237,12 +239,6 @@ public partial class CourseWindow : ChronokeepWindow
     // Gets the segments ready to go on the course.
     private void AddSegments(List<Segment> segments, IReadOnlyDictionary<Segment, Segment?>? startsAt)
     {
-        if (0 == segments.Count)
-        {
-            SegmentsToggle.IsEnabled = false;
-            ToolTip.SetTip(SegmentsToggle, "Add segments to this distance on the Segments page to put them on the course.");
-            return;
-        }
         foreach (Segment segment in segments)
         {
             Segment? inLoop = segment is { IsSubSegment: true, IsLoop: false } ? segments.Find(x => x.IsLoop && x.Identifier == segment.ParentId) : null;
@@ -265,13 +261,7 @@ public partial class CourseWindow : ChronokeepWindow
             }
             bool startsLoop = null != startsAt && startsAt.Values.Any(x => ReferenceEquals(x, segment));
             // One that's both the end of a loop and the start of another is a whole pin.
-            SegmentMarker marker = new(SegmentName(segment), segment.IsLoop == startsLoop ? SegmentMarker.Shape.Whole
-                : startsLoop ? SegmentMarker.Shape.LoopStart : SegmentMarker.Shape.LoopFinish) { IsVisible = false };
-            marker.ContextMenu = SegmentMenu(marker);
-            marker.PointerPressed += Segment_PointerPressed;
-            marker.PointerMoved += Segment_PointerMoved;
-            marker.PointerReleased += Segment_PointerReleased;
-            segmentMarkers.Add(marker);
+            AddMarker(segment, segment.IsLoop == startsLoop ? SegmentMarker.Shape.Whole : startsLoop ? SegmentMarker.Shape.LoopStart : SegmentMarker.Shape.LoopFinish);
         }
     }
 
@@ -412,6 +402,7 @@ public partial class CourseWindow : ChronokeepWindow
     /// </summary>
     private void ShowCourse()
     {
+        MatchMarkers();
         ShowLine();
         foreach (Ellipse marker in markers)
         {
@@ -443,6 +434,7 @@ public partial class CourseWindow : ChronokeepWindow
             markers.Add(marker);
             CourseMap.Children.Add(marker);
         }
+        ShowPlaces();
         // They go over the points.
         foreach (SegmentMarker marker in loopStarts.Values.Prepend(courseFinish).Prepend(courseStart).Concat(segmentMarkers))
         {
@@ -454,7 +446,7 @@ public partial class CourseWindow : ChronokeepWindow
         FindHeights();
         ShowSegments();
         UndoButton.IsEnabled = route.CanUndo;
-        ClearButton.IsEnabled = 0 < route.Points.Count;
+        ClearButton.IsEnabled = 0 < route.Points.Count + route.Places.Count;
         ExportButton.IsEnabled = 1 < route.Points.Count;
         ShowStatus();
     }
@@ -843,8 +835,9 @@ public partial class CourseWindow : ChronokeepWindow
 
     private void Map_Tapped(object? sender, TappedEventArgs e)
     {
-        if (true != DrawToggle.IsChecked || busy || -1 != dragging || -1 != draggingSegment || e.Source is Ellipse
-            || (e.Source as Visual)?.FindAncestorOfType<SegmentMarker>(true) is not null)
+        if (true != DrawToggle.IsChecked || busy || -1 != dragging || -1 != draggingSegment || -1 != draggingPlace || e.Source is Ellipse
+            || (e.Source as Visual)?.FindAncestorOfType<SegmentMarker>(true) is not null
+            || (e.Source as Visual)?.FindAncestorOfType<PlaceMarker>(true) is not null)
         {
             return;
         }
@@ -1011,8 +1004,8 @@ public partial class CourseWindow : ChronokeepWindow
                 map.Click += (_, _) => ChangeSegment(index, (_, pin) => pin.ByHand = null);
                 output.Items.Add(map);
             }
-            MenuItem remove = Item("Take Off the Course", "delete_16_regular");
-            remove.Click += (_, _) => ChangeSegment(index, (pins, pin) => pins.Remove(pin));
+            MenuItem remove = Item(added.Contains(route.Pins.Pins[index].Segment) ? "Delete Segment" : "Take Off the Course", "delete_16_regular");
+            remove.Click += (_, _) => TakeOff(index);
             output.Items.Add(remove);
         };
         return output;
@@ -1196,7 +1189,9 @@ public partial class CourseWindow : ChronokeepWindow
             }
             output.Items.Add(Item("Delete Point", "delete_16_regular", () => route.Delete(index, Shown())));
             AddSegmentItems(output, route.AlongsAt(index));
+            AddNewSegmentItems(output, route.AlongsAt(index));
             AddTakeOffItems(output, route.Points[index].Place);
+            AddPlaceItem(output, route.Points[index].Place);
         };
         return output;
     }
@@ -1220,8 +1215,10 @@ public partial class CourseWindow : ChronokeepWindow
                 () => route.SetSnapped(index, !snapped, Shown())));
             List<double> passes = route.Pins.Passes(spot);
             AddSegmentItems(output, passes);
+            AddNewSegmentItems(output, passes);
             AddTakeOffItems(output, spot);
             AddLapItems(output, passes);
+            AddPlaceItem(output, spot);
         };
         return output;
     }
@@ -1237,7 +1234,7 @@ public partial class CourseWindow : ChronokeepWindow
         {
             int index = route.Pins.Pins.IndexOf(pin);
             MenuItem item = Item($"Take {SegmentName(pin.Segment)}{(pin.Segment.IsLoop ? " Finish" : "")} Off the Course", "delete_16_regular");
-            item.Click += (_, _) => ChangeSegment(index, (pins, changed) => pins.Remove(changed));
+            item.Click += (_, _) => TakeOff(index);
             menu.Items.Add(item);
         }
     }
@@ -1328,6 +1325,13 @@ public partial class CourseWindow : ChronokeepWindow
             ShowMessage("That file couldn't be read. Courses can be imported from GPX files.");
             return;
         }
+        if (2 > file.Track.Count && 0 < file.Places.Count)
+        {
+            // Points of interest can be in a file of their own.
+            ChangePlaces(places => places.AddRange(file.Places));
+            ShowMessage($"Added {file.Places.Count} {(1 == file.Places.Count ? "point" : "points")} of interest. That file doesn't have a course in it.");
+            return;
+        }
         if (2 > file.Track.Count)
         {
             ShowMessage("That file doesn't have a course in it.");
@@ -1345,7 +1349,7 @@ public partial class CourseWindow : ChronokeepWindow
     private void UseImported(CourseFile file)
     {
         // The map can still be used while the file's being picked and read.
-        if (busy || -1 != dragging || -1 != draggingSegment)
+        if (busy || -1 != dragging || -1 != draggingSegment || -1 != draggingPlace)
         {
             return;
         }
@@ -1417,7 +1421,7 @@ public partial class CourseWindow : ChronokeepWindow
 
     private void Undo()
     {
-        if (busy || -1 != dragging || -1 != draggingSegment || !route.CanUndo)
+        if (busy || -1 != dragging || -1 != draggingSegment || -1 != draggingPlace || !route.CanUndo)
         {
             return;
         }
@@ -1500,6 +1504,12 @@ public partial class CourseWindow : ChronokeepWindow
     {
         if (busy)
         {
+            return;
+        }
+        if (0 == route.Points.Count && 0 < route.Places.Count)
+        {
+            // They're saved in the course.
+            ShowMessage("Draw the course before saving, or delete the points of interest.");
             return;
         }
         if (0 < route.Pins.Problem().Length)
@@ -1594,8 +1604,9 @@ public partial class CourseWindow : ChronokeepWindow
             // The web server's pages can show it at the race without a connection.
             pictures.Prepare(route.Line());
         }
+        SaveNewSegments();
         Dictionary<Segment, double> changed = new(ReferenceEqualityComparer.Instance);
-        foreach (CoursePin pin in route.Pins.Pins)
+        foreach (CoursePin pin in route.Pins.Pins.Where(x => !added.Contains(x.Segment)))
         {
             double value = route.Pins.SegmentDistance(pin);
             if (!value.Equals(pin.Saved))

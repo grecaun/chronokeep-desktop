@@ -50,6 +50,8 @@ namespace Chronokeep.Maps
         public int Tracks { get; private set; } = 0;
         /// <summary>The segments that were put on the course.</summary>
         public List<SavedPin> Pins { get; } = [];
+        /// <summary>Places that aren't timing points, such as aid stations.</summary>
+        public List<PointOfInterest> Places { get; } = [];
 
         /// <summary>How high the course is along the track, or null if that isn't known.</summary>
         public ElevationProfile? Profile { get; set; }
@@ -147,6 +149,15 @@ namespace Chronokeep.Maps
                         0 < pin.Loop ? new XElement(CK + "times", pin.Times) : null,
                         0 < pin.InLoop ? new XElement(CK + "inLoop", pin.InLoop) : null)));
             }
+            foreach (PointOfInterest place in Places)
+            {
+                // Other programs only have one type for each, so the rest are in the description too.
+                pins.Add(Point("wpt", place.Place,
+                    new XElement(GPX + "name", place.Title),
+                    new XElement(GPX + "desc", place.About),
+                    new XElement(GPX + "type", place.Main.Name),
+                    new XElement(GPX + "extensions", new XElement(CK + "types", string.Join(' ', place.Kinds.Select(x => x.Key))))));
+            }
             XElement gpx = new(GPX + "gpx",
                 new XAttribute("version", "1.1"),
                 new XAttribute("creator", "Chronokeep"),
@@ -178,10 +189,10 @@ namespace Chronokeep.Maps
                 output.Tracks = tracks.Count;
                 output.Track.AddRange(tracks.MaxBy(Length) ?? []);
                 output.Profile = SavedHeights(gpx, Length(output.Track));
-                foreach (XElement point in gpx.Elements(GPX + "wpt"))
+                foreach (XElement point in gpx.Elements().Where(x => "wpt" == x.Name.LocalName))
                 {
                     XElement? extensions = point.Element(GPX + "extensions");
-                    // Waypoints that aren't ours don't have these.
+                    // Waypoints that aren't segments don't have these.
                     if (SEGMENT_TYPE == point.Element(GPX + "type")?.Value
                         && int.TryParse(extensions?.Element(CK + "location")?.Value, out int location)
                         && int.TryParse(extensions?.Element(CK + "occurrence")?.Value, out int occurrence)
@@ -197,6 +208,10 @@ namespace Chronokeep.Maps
                             Start = double.TryParse(extensions?.Element(CK + "start")?.Value, CultureInfo.InvariantCulture, out double start) ? start : 0,
                             Times = Whole(extensions, "times"),
                         });
+                    }
+                    else if (ReadPlace(point, extensions) is PointOfInterest place)
+                    {
+                        output.Places.Add(place);
                     }
                 }
                 int previous = -1;
@@ -241,6 +256,26 @@ namespace Chronokeep.Maps
                 }
             }
             return output;
+        }
+
+        // A waypoint that isn't a segment, or null if it isn't anywhere. Ones from other programs only say what's there in words.
+        private static PointOfInterest? ReadPlace(XElement point, XElement? extensions)
+        {
+            if (!double.TryParse(point.Attribute("lat")?.Value, CultureInfo.InvariantCulture, out double latitude) || !(90 >= Math.Abs(latitude))
+                || !double.TryParse(point.Attribute("lon")?.Value, CultureInfo.InvariantCulture, out double longitude) || !(180 >= Math.Abs(longitude)))
+            {
+                return null;
+            }
+            string Text(string name) => point.Elements().FirstOrDefault(x => name == x.Name.LocalName)?.Value.Trim() ?? "";
+            string name = Text("name");
+            PlaceTypes types = PointOfInterest.FromKeys(extensions?.Element(CK + "types")?.Value ?? "");
+            if (PlaceTypes.None == types)
+            {
+                types = PointOfInterest.Guess(Text("type"), Text("sym"), name);
+            }
+            PointOfInterest output = new(name, types, new Location(latitude, longitude));
+            // One without a name is saved with its main type's, which can change.
+            return output.Main.Name == name ? output with { Name = "" } : output;
         }
 
         // The heights we put in a file, or null if there aren't any or they're for a different line.

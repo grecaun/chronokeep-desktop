@@ -459,6 +459,8 @@
         run: null,
         reads: [],
         markers: [],
+        // points of interest, such as aid stations
+        places: [],
         // The parts of the page that change without the rest of it being drawn again.
         parts: null,
         // The picture of the map that's shown, kept so it isn't loaded again each time the results change.
@@ -535,6 +537,7 @@
         page.run = runCourse(page.course, official, isLaps(data.type));
         page.reads = readsOf(data.results, data.segments, page.run, data.type);
         page.markers = markersOf(page.course, page.run, data.segments, page.reads, data.type);
+        page.places = data.places;
     }
 
     function estimate() {
@@ -585,6 +588,17 @@
         ].filter(x => x.length > 0).join(' - '));
     }
 
+    /** What a point of interest is called, and what else is there. */
+    function describePlace(place) {
+        return [place.name, place.also].filter(x => x.length > 0);
+    }
+
+    /** Whether a place is on the picture, which only covers what's around the course. */
+    function isOnMap(spot) {
+        const { x, y } = onMap(spot);
+        return x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    }
+
     function drawMap() {
         const { course, markers } = page;
         const output = element('div', 'course-map');
@@ -602,6 +616,27 @@
             lines.appendChild(drawLine(loop, 'course-line course-line-loop'));
         }
         output.appendChild(lines);
+
+        // under the timing points
+        page.places.forEach((place, i) => {
+            if (!isOnMap([place.longitude, place.latitude])) {
+                return;
+            }
+            const button = element('button', 'course-place');
+            button.type = 'button';
+            button.style.background = place.color;
+            button.setAttribute('aria-label', describePlace(place).join(', '));
+            const icon = drawing('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+            icon.appendChild(drawing('path', { d: place.icon }));
+            button.appendChild(icon);
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                page.opened = page.opened === i ? null : i;
+                showPopup();
+            });
+            putOnMap(button, [place.longitude, place.latitude]);
+            output.appendChild(button);
+        });
 
         const labels = [];
         for (const marker of markers) {
@@ -656,23 +691,26 @@
         }
     }
 
-    /** Shows the times at the segment that was picked. */
+    /** Shows the times at the segment that was picked, or what's at the point of interest that was. */
     function showPopup() {
         if (page.parts.popup) {
             page.parts.popup.remove();
             page.parts.popup = null;
         }
+        // segments are opened by their label, and points of interest by their number
         const marker = page.markers.find(x => x.label === page.opened);
-        if (!marker) {
+        const place = page.places[page.opened];
+        if (!marker && !place) {
             return;
         }
-        const { x, y } = onMap(marker.place);
+        const spot = marker ? marker.place : [place.longitude, place.latitude];
+        const { x, y } = onMap(spot);
         const popup = element('div', `course-popup ${y > 0.5 ? 'course-popup-above' : ''}`);
-        for (const line of describeMarker(marker)) {
+        for (const line of marker ? describeMarker(marker) : describePlace(place)) {
             popup.appendChild(element('div', '', line));
         }
         popup.addEventListener('click', event => event.stopPropagation());
-        putOnMap(popup, marker.place);
+        putOnMap(popup, spot);
         page.parts.map.appendChild(popup);
         page.parts.popup = popup;
         // kept on the map when the segment is near its side

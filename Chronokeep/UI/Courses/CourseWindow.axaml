@@ -126,6 +126,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                       IsCheckedChanged="Segments_Changed"
                                       ToolTip.ShowOnDisabled="True"
                                       ToolTip.Tip="Show the segments on the course. Drag one to move it, and right-click it to set its distance."/>
+                        <ToggleSwitch Name="PlacesToggle"
+                                      OnContent="Points of Interest"
+                                      OffContent="Points of Interest"
+                                      IsChecked="True"
+                                      IsCheckedChanged="Places_Changed"
+                                      ToolTip.Tip="Show places like aid stations and parking. Right-click the map to add one."/>
                         <ToggleSwitch Name="SatelliteToggle"
                                       OnContent="Satellite"
                                       OffContent="Satellite"
@@ -203,9 +209,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                 <TextBlock Text="Click the map to add to the end of the course."/>
                                 <TextBlock Text="Hold Shift while clicking to go straight to a point instead of following roads."/>
                                 <TextBlock Text="Drag a point or a segment to move it."/>
-                                <TextBlock Text="Right-click a point or the line to add, delete, or change parts of the course, or to put a segment there."/>
+                                <TextBlock Text="Right-click a point or the line to add, delete, or change parts of the course, or to put a segment there or add a new one."/>
                                 <TextBlock Text="Right-click a segment to set its distance or take it off the course. Hold Shift to right-click what's under it."/>
                                 <TextBlock Text="Draw each loop once, back to where it starts. Its finish is put there for you, and every time through it is counted."/>
+                                <TextBlock Text="Right-click anywhere on the map to add a point of interest, like an aid station. Drag it to move it, or right-click it to change it."/>
                                 <TextBlock Text="Turn off Draw to look around without adding points."/>
                                 <Button Name="HelpPageButton"
                                         Content="Open Help Page"
