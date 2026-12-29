@@ -17,7 +17,6 @@ namespace Chronokeep.Test.Timing
     {
         private readonly AnnouncerWorker worker;
         private readonly Event theEvent;
-        private readonly Dictionary<string, Participant> byBib = [];
         private readonly int previousSeenWindow = Globals.SeenWindow;
 
         public AnnouncerWorkerTests()
@@ -32,7 +31,7 @@ namespace Chronokeep.Test.Timing
             var d = AddDistance(theEvent.Identifier);
             foreach (string bib in new[] { "1", "2" })
             {
-                byBib[bib] = AddParticipant(theEvent.Identifier, d, bib, first: $"Runner{bib}");
+                AddParticipant(theEvent.Identifier, d, bib, first: $"Runner{bib}");
                 Db.AddBibChipAssociation(theEvent.Identifier, [new BibChipAssociation { EventId = theEvent.Identifier, Bib = bib, Chip = $"C{bib}" }]);
             }
         }
@@ -63,7 +62,7 @@ namespace Chronokeep.Test.Timing
             }
             var reads = Db.GetAnnouncerChipReads(theEvent.Identifier);
             return (bool)typeof(AnnouncerWorker).GetMethod("ProcessReads", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(worker, [reads, byBib, false])!;
+                .Invoke(worker, [reads, false])!;
         }
 
         private List<ChipRead> Reads() => Db.GetChipReadsSafemode(theEvent.Identifier);

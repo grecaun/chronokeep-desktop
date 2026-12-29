@@ -88,6 +88,25 @@ namespace Chronokeep.Test.UI
             Assert.Contains(("2", "100"), Stored(e.Identifier));
         }
 
+        [AvaloniaTheory]
+        [InlineData("DEC", "058003700123", "58003700123")]
+        [InlineData("DEC", "058003700123", "058003700123")]
+        [InlineData("HEX", "0580037ab123", "580037ab123")]
+        [InlineData("HEX", "0580037ab123", "0580037AB123")]
+        public async Task A_chip_typed_on_the_page_is_found_however_the_reader_sends_it(string kind, string typed, string sent)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Db.SetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE, kind);
+            ChipAssignmentPage page = await OpenChips();
+            Find<TextBox>(page, "SingleBibBox").Text = "2";
+            Find<TextBox>(page, "SingleChipBox").Text = typed;
+
+            Click(Find<Button>(page, "SaveSingleButton"));
+            Db.AddChipRead(new ChipRead(e.Identifier, Constants.Timing.LOCATION_FINISH, sent, DateTime.Parse(e.Date).AddHours(9)));
+
+            Assert.Equal("2", Assert.Single(Db.GetChipReads(e.Identifier)).Bib);
+        }
+
         [AvaloniaFact]
         public async Task A_range_links_each_bib_to_the_next_chip()
         {
@@ -244,6 +263,21 @@ namespace Chronokeep.Test.UI
             Assert.Equal("", saved.Single(a => a.Bib == "42").Chip);
             Assert.Contains(saved, a => a.Chip == "7777");
             Assert.NotNull(Alarm.GetAlarmByBib("42"));
+        }
+
+        [AvaloniaFact]
+        public void The_same_chip_written_two_ways_is_a_duplicate_alarm()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AlarmsPage page = OpenAlarms(out _);
+            Click(Find<Button>(page, "AddButton"));
+            Click(Find<Button>(page, "AddButton"));
+            SetAlarm(AlarmRows(page)[0], "", "0ab1");
+            SetAlarm(AlarmRows(page)[1], "", "AB1");
+
+            Click(Find<Button>(page, "SaveButton"));
+
+            Assert.Empty(Db.GetAlarms(e.Identifier));
         }
 
         [AvaloniaFact]

@@ -372,7 +372,7 @@ namespace Chronokeep.Timing.Remote
         /// </summary>
         public static List<ChipRead> RemoveIgnored(List<ChipRead> reads, IdbInterface database)
         {
-            HashSet<string> ignoredChips = [.. database.GetBibChips(-1).Select(x => x.Chip)];
+            HashSet<string> ignoredChips = new(database.GetBibChips(-1).Select(x => x.Chip), ChipMatch.Comparer);
             return [.. reads.Where(x => !ignoredChips.Contains(x.ChipNumber))];
         }
 

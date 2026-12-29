@@ -100,7 +100,7 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => !window.IsVisible, because: "the import to finish");
 
             ChipRead read = Assert.Single(Db.GetChipReads(e.Identifier));
-            Assert.Equal("000000001234", read.ChipNumber);
+            Assert.Equal("1234", read.ChipNumber);
             Assert.Equal(new DateTime(2026, 6, 15, 8, 0, 1, 500), read.Time);
         }
 

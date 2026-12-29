@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using System;
 using System.Collections.Generic;
@@ -220,8 +221,9 @@ namespace Chronokeep.Agents
             }
             else if (!string.IsNullOrWhiteSpace(chip))
             {
-                chip = chip.Trim();
-                key = race.Chips.Find(c => c.Chip == chip) is { } assigned ? TimeResult.BibToIdentifier(assigned.Bib) : TimeResult.ChipToIdentifier(chip);
+                // Results are found by the chip the way it was read.
+                chip = race.Reads.Find(r => ChipMatch.Comparer.Equals(r.ChipNumber, chip.Trim()))?.ChipNumber ?? chip.Trim();
+                key = race.Chips.Find(c => ChipMatch.Comparer.Equals(c.Chip, chip)) is { } assigned ? TimeResult.BibToIdentifier(assigned.Bib) : TimeResult.ChipToIdentifier(chip);
             }
             else if (!string.IsNullOrWhiteSpace(name))
             {
@@ -441,7 +443,7 @@ namespace Chronokeep.Agents
             DateTime? first = Time(race, from), last = Time(race, to);
             List<ChipRead> found = race.Reads.FindAll(r =>
                 (string.IsNullOrWhiteSpace(bib) || r.Bib == bib.Trim())
-                && (string.IsNullOrWhiteSpace(chip) || r.ChipNumber == chip.Trim())
+                && (string.IsNullOrWhiteSpace(chip) || ChipMatch.Comparer.Equals(r.ChipNumber, chip.Trim()))
                 && (locations == null || locations.Contains(r.LocationId))
                 && (string.IsNullOrWhiteSpace(status) || r.StatusName.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase))
                 && (first == null || r.Time >= first) && (last == null || r.Time <= last)

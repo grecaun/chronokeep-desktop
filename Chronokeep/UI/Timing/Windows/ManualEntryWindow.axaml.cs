@@ -40,6 +40,8 @@ public partial class ManualEntryWindow : ChronokeepWindow
     private readonly HashSet<string> bibsAdded = [];
 
     private readonly bool dnf;
+    // True while asking what to do about someone who's already marked DNF.
+    private bool asking;
 
     private ManualEntryWindow(IMainWindow window, IdbInterface database, List<TimingLocation> locations)
     {
@@ -167,6 +169,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     private void AddDnf()
     {
         Log.D("UI.Timing.ManualEntryWindow", "DNF entry detected.");
+        if (asking) return;
         string bib = MatchBib(BibBox.Text?.Trim() ?? "");
         if (string.IsNullOrEmpty(bib))
         {
@@ -214,9 +217,67 @@ public partial class ManualEntryWindow : ChronokeepWindow
         }
         ChipRead newEntry = new(theEvent!.Identifier, locationId, bib, time, Constants.Timing.CHIPREAD_STATUS_DNF);
         Log.D("UI.Timing.ManualEntryWindow", $"Bib {BibBox} LocationId {locationId} Time {newEntry.TimeString}");
+        if (GetDnfs(bib).LastOrDefault() is { } earlier)
+        {
+            AskToReplace(earlier, newEntry);
+            return;
+        }
         database.AddChipRead(newEntry);
         bibsAdded.Add(bib);
         ClearBib();
+    }
+
+    /// <summary>Gets the entries that mark a bib as DNF, in the order they happened.</summary>
+    private List<ChipRead> GetDnfs(string bib) =>
+        [.. database.GetChipReads(theEvent!.Identifier)
+            .Where(x => x.Bib == bib && Constants.Timing.CHIPREAD_STATUS_DNF == x.Status)
+            .OrderBy(x => x.Time)];
+
+    /// <summary>
+    /// Asks what to do about a DNF for someone who already has one, since only one of them counts.
+    /// </summary>
+    private void AskToReplace(ChipRead earlier, ChipRead newEntry)
+    {
+        asking = true;
+        string marked = Constants.Timing.EVENT_TYPE_TIME == theEvent!.EventType ? "finished" : "DNF";
+        string place = earlier.LocationName.Length > 0 ? $" at {earlier.LocationName}" : "";
+        DialogBox.AsyncShow(
+            $"Bib {newEntry.Bib} was already marked {marked}{place} at {earlier.Time:HH:mm:ss}. Do you want to replace that with this new entry at {newEntry.Time:HH:mm:ss}?",
+            "Replace",
+            "Keep Old Entry",
+            () =>
+            {
+                asking = false;
+                ReplaceDnf(newEntry);
+                ClearBib();
+            },
+            () =>
+            {
+                asking = false;
+                ClearBib();
+            });
+    }
+
+    /// <summary>
+    /// Ignores someone's earlier DNF entries, adds the new one, and scores everything again right away, since what was
+    /// scored used the earlier ones.
+    /// </summary>
+    private void ReplaceDnf(ChipRead newEntry)
+    {
+        List<ChipRead> earlier = GetDnfs(newEntry.Bib);
+        foreach (ChipRead read in earlier)
+        {
+            read.Status = Constants.Timing.CHIPREAD_STATUS_DNF_IGNORE;
+        }
+        database.SetChipReadStatuses(earlier);
+        database.AddChipRead(newEntry);
+        Recalculate();
+    }
+
+    private void Recalculate()
+    {
+        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        window.NotifyTimingWorker();
     }
 
     private void AddEntry()
@@ -276,8 +337,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     {
         window.WindowFinalize();
         if (bibsAdded.Count <= 0) return;
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
-        window.NotifyTimingWorker();
+        Recalculate();
     }
 
     private void Enter_KeyDown(object sender, KeyEventArgs e)

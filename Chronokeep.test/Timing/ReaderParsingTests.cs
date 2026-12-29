@@ -50,7 +50,7 @@ namespace Chronokeep.Test.Timing
 
             Assert.True(output.ContainsKey(MessageType.CHIPREAD));
             var read = Assert.Single(SavedReads());
-            Assert.Equal("058000123456", read.ChipNumber);
+            Assert.Equal("58000123456", read.ChipNumber);
             Assert.Equal(new DateTime(2026, 6, 15, 8, 0, 0, 100), read.Time);   // 0x0a hundredths = 100ms
             Assert.Equal(1, read.Antenna);
             Assert.Equal(Location, read.LocationId);

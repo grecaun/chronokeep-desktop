@@ -190,7 +190,7 @@ namespace Chronokeep.Test.UI
             await WaitUntil(() => Find<TextBlock>(info, "Unknown").IsVisible || !string.IsNullOrEmpty(Find<TextBlock>(info, "PersonName").Text), because: "the read to show");
 
             Assert.Equal("Ada Lovelace", Find<TextBlock>(info, "PersonName").Text);
-            Assert.Equal($"Chip: {chip}", Find<TextBlock>(info, "Chip").Text);
+            Assert.Equal("Chip: 3E9", Find<TextBlock>(info, "Chip").Text);
             info.Close();
         }
     }

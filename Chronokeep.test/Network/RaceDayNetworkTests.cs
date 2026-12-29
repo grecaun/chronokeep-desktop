@@ -80,7 +80,7 @@ namespace Chronokeep.Test.Network
             reader.ParseMessages("\naa0005800000000101999999999999" + "000000\n", socket);
             reader.ParseMessages("aa0005800000000201012606150800000000\r\n", socket);
 
-            Assert.Equal("058000000002", Assert.Single(Store.GetChipReads(ev.Identifier)).ChipNumber);
+            Assert.Equal("58000000002", Assert.Single(Store.GetChipReads(ev.Identifier)).ChipNumber);
         }
 
         // Uploads

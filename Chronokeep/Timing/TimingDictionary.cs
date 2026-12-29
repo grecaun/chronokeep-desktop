@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using System.Collections.Generic;
 
@@ -39,7 +40,7 @@ namespace Chronokeep.Timing
         // Link bibs and chip reads for adding occurrence to bib based dnf entry.
         // We changed the database to allow multiple chips per bib.
         public readonly Dictionary<string, List<string>> BibToChipDictionary = [];
-        public readonly Dictionary<string, string> ChipToBibDictionary = [];
+        public readonly Dictionary<string, string> ChipToBibDictionary = new(ChipMatch.Comparer);
 
         // Linked distance dictionaries
         public readonly Dictionary<string, (Distance, int)> LinkedDistanceDictionary = [];
@@ -59,7 +60,7 @@ namespace Chronokeep.Timing
             => distance != null && Layouts.TryGetValue(distance.Identifier, out CourseLayout? layout) ? layout : UnknownLayout;
 
         // HashSet to keep track of chips & bibs of DNS entries.
-        public readonly HashSet<string> DnsChips = [];
+        public readonly HashSet<string> DnsChips = new(ChipMatch.Comparer);
         public readonly HashSet<string> DnsBibs = [];
         public int DnsEntryCount = 0;
 

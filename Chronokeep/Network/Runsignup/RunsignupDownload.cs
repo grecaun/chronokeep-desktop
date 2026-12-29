@@ -304,7 +304,7 @@ namespace Chronokeep.Network.Runsignup
             if (toDelete.Count > 0) database.RemoveParticipantEntries(toDelete);
 
             // Chips from Runsignup, only where both the bib and the chip are set. Chips the event already has are left alone.
-            HashSet<string> chips = [.. database.GetBibChips(theEvent.Identifier).Select(bc => bc.Chip)];
+            HashSet<string> chips = new(database.GetBibChips(theEvent.Identifier).Select(bc => bc.Chip), ChipMatch.Comparer);
             List<BibChipAssociation> newChips = [];
             foreach (RsuParticipant p in incoming.Where(p => p.Bib.Length > 0 && p.Chip.Length > 0))
             {

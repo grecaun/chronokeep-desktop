@@ -32,6 +32,17 @@ namespace Chronokeep.Test.Agents
             Tools.GetPerson(bib: "1"), Tools.GetPerson(bib: "2"), Tools.GetPerson(name: "a"));
 
         [Fact]
+        public void A_chip_is_found_however_its_written()
+        {
+            Race();
+            Db.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = "2", Chip = "00AB7" }]);
+            ReadAt("ab7", 1700);
+
+            Assert.Equal(["2"], Values(Read(Tools.ListReads(chip: "0Ab7")).GetProperty("reads"), "bib"));
+            Assert.Empty(Problems("unknown_chip"));
+        }
+
+        [Fact]
         public void Events_are_listed_with_the_open_one_marked()
         {
             Race();

@@ -198,10 +198,21 @@ namespace Chronokeep.Network
             finishResults.RemoveAll(r => r.DistanceName.Length < 1);
             DateTime raceStart = DateTime.SpecifyKind(started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : DateTime.Today, DateTimeKind.Local);
             resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
-            foreach (Participant p in database!.GetParticipants(theEvent.Identifier).OrderBy(x => x.EventSpecific.IsRemoved))
+            foreach ((string bib, Participant person) in GetPeopleByBib(theEvent.Identifier))
             {
-                participantBibDictionary.TryAdd(p.Bib, p);
+                participantBibDictionary[bib] = person;
             }
+        }
+
+        /// <summary>Gets who has each bib. Someone removed is only used if nobody else has their bib.</summary>
+        private Dictionary<string, Participant> GetPeopleByBib(int eventId)
+        {
+            Dictionary<string, Participant> output = [];
+            foreach (Participant person in database!.GetParticipants(eventId).OrderBy(x => x.EventSpecific.IsRemoved))
+            {
+                output.TryAdd(person.Bib, person);
+            }
+            return output;
         }
 
         // Loads the courses of the event's distances. Caller must hold infoLock.
@@ -773,7 +784,6 @@ namespace Chronokeep.Network
         private string AnnouncerJson(bool includeUnknown)
         {
             Event? ev;
-            Dictionary<string, Participant>? byBib = null;
             List<object> clocks = [];
             List<object>? runners = null;
             long generation;
@@ -793,17 +803,13 @@ namespace Chronokeep.Network
                 {
                     runners = cached.Runners;
                 }
-                else
-                {
-                    byBib = new(participantBibDictionary);
-                }
             }
             if (runners == null)
             {
                 runners = [];
                 if (ev != null)
                 {
-                    runners.AddRange(BuildAnnouncerList(ev, byBib!, includeUnknown));
+                    runners.AddRange(BuildAnnouncerList(ev, includeUnknown));
                 }
                 lock (infoLock)
                 {
@@ -824,8 +830,10 @@ namespace Chronokeep.Network
             });
         }
 
-        private IEnumerable<object> BuildAnnouncerList(Event ev, Dictionary<string, Participant> byBib, bool includeUnknown)
+        private IEnumerable<object> BuildAnnouncerList(Event ev, bool includeUnknown)
         {
+            // Looked up each time, since a bib can be given to someone else without the results changing.
+            Dictionary<string, Participant> byBib = GetPeopleByBib(ev.Identifier);
             return AnnouncerParticipant.Merge(
                     AnnouncerWorker.GetList(),
                     database!.GetTimingResults(ev.Identifier),

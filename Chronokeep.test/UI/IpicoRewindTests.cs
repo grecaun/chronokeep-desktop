@@ -82,9 +82,27 @@ namespace Chronokeep.Test.UI
 
             ipico.GetRewind();
 
-            Assert.Equal(["058000123456", "058000654321"], Reads().Select(r => r.ChipNumber).Order());
+            Assert.Equal(["58000123456", "58000654321"], Reads().Select(r => r.ChipNumber).Order());
             Assert.All(Reads(), r => Assert.Equal(TimingConstants.LOCATION_FINISH, r.LocationId));
             Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
+        }
+
+        [AvaloniaFact]
+        public void Reads_of_an_ignored_chip_arent_saved_however_it_was_typed()
+        {
+            using FakeIpicoReplay replay = new(Read("0580001234ab"), Read("058000654321"));
+            (_, IpicoInterface ipico) = Ipico(replay.Port);
+            Db.AddBibChipAssociation(-1, [new BibChipAssociation { EventId = -1, Bib = "-1", Chip = "580001234AB" }]);
+            try
+            {
+                ipico.GetRewind();
+
+                Assert.Equal(["58000654321"], Reads().Select(r => r.ChipNumber));
+            }
+            finally
+            {
+                Db.RemoveBibChipAssociations(Db.GetBibChips(-1));
+            }
         }
 
         [AvaloniaFact]
@@ -148,7 +166,7 @@ namespace Chronokeep.Test.UI
             Answer(await WaitForDialog("can take up to 3 minutes"), true);
             await WaitUntil(() => !window.IsVisible, because: "the window to close once the rewind is done");
 
-            Assert.Equal(["058000123456"], Reads().Select(r => r.ChipNumber));
+            Assert.Equal(["58000123456"], Reads().Select(r => r.ChipNumber));
         }
 
         [AvaloniaFact]

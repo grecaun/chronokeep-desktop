@@ -81,7 +81,8 @@ namespace Chronokeep.Objects
                     .Select(r => new AnnouncerParticipant(r.Bib, null, Constants.Timing.RfidDateToEpoch(r.SystemTime)) { finish = r }))
                 .GroupBy(x => x.Bib))
             {
-                Participant? person = sightings.Select(x => x.person).FirstOrDefault(p => p != null);
+                // Whoever has the bib now, since it may have been given to someone else since the read.
+                Participant? person = findParticipant(sightings.Key);
                 AnnouncerParticipant? pass = null;
                 foreach (AnnouncerParticipant seen in sightings.OrderBy(x => x.seconds))
                 {
@@ -92,7 +93,6 @@ namespace Chronokeep.Objects
                         continue;
                     }
                     bool recent = Math.Max(seen.seconds, seen.shown) >= cutoffSeconds;
-                    if (recent) person ??= findParticipant(sightings.Key);
                     pass = new AnnouncerParticipant(sightings.Key, person, seen.seconds) { finish = seen.finish };
                     if (recent && (includeUnknown || person != null))
                     {

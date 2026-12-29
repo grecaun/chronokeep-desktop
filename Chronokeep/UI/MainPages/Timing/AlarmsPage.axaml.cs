@@ -108,7 +108,7 @@ public partial class AlarmsPage : UserControl, ISubPage
 
     /// <summary>Gets the bibs and chips that are in more than one row.</summary>
     private static HashSet<(string Bib, string Chip)> Repeated(List<AlarmPart> rows) =>
-        [.. rows.Select(Watched).Where(x => !IsBlank(x)).GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key)];
+        [.. rows.Select(Watched).Where(x => !IsBlank(x)).GroupBy(x => (x.Bib, ChipMatch.WithoutLeadingZeros(x.Chip).ToUpperInvariant())).Where(x => x.Count() > 1).SelectMany(x => x)];
 
     private static string Names(IEnumerable<(string Bib, string Chip)> watched) =>
         string.Join(", ", watched.Select(x => x.Bib.Length > 0 ? $"bib {x.Bib}" : $"chip {x.Chip}"));

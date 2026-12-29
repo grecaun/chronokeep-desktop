@@ -182,6 +182,38 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void A_closed_connection_does_not_hold_up_other_readers()
+        {
+            FakeUltra quiet = NewReader(), busy = NewReader();
+            Connect(quiet);
+            Connect(busy);
+            // What the loop sees when a connection is closed just before it waits on them all.
+            Socket gone = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            gone.Close();
+            const global::System.Reflection.BindingFlags HIDDEN = global::System.Reflection.BindingFlags.NonPublic | global::System.Reflection.BindingFlags.Instance;
+            List<Socket> sockets = (List<Socket>)typeof(TimingController).GetField("timingSystemSockets", HIDDEN)!.GetValue(controller)!;
+            object socketLock = typeof(TimingController).GetField("TimingLock", HIDDEN | global::System.Reflection.BindingFlags.Static)!.GetValue(controller)!;
+            void Change(Action change)
+            {
+                using (((Lock)socketLock).EnterScope()) change();
+            }
+            Change(() => sockets.Add(gone));
+
+            try
+            {
+                controller.Start();
+                Thread.Sleep(500);
+                busy.Send(ChipLine());
+
+                Assert.True(WaitFor(() => Db.GetChipReads(TheEvent.Identifier).Count > 0, 6000), "The read never arrived.");
+            }
+            finally
+            {
+                Change(() => sockets.Remove(gone));
+            }
+        }
+
+        [Fact]
         public void Connect_NothingListening_IsDisconnected()
         {
             int port;

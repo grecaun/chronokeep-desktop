@@ -147,7 +147,7 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                 List<BibChipAssociation> invalid = [];
                 await Task.Run(() =>
                 {
-                    Dictionary<string, string> currentAssociations = database.GetBibChips(eventId).ToDictionary(x => x.Chip, x => x.Bib);
+                    Dictionary<string, string> currentAssociations = database.GetBibChips(eventId).ToDictionary(x => x.Chip, x => x.Bib, ChipMatch.Comparer);
                     List<BibChipAssociation> items = [];
                     ImportData data = importer.Data!;
                     int numEntries = data.Data.Count;

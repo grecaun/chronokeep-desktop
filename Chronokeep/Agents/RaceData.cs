@@ -83,8 +83,18 @@ namespace Chronokeep.Agents
             }
             Chips = BibChips.GetBibChips(id, connection);
             ChipsByBib = Chips.ToLookup(c => c.Bib, c => c.Chip);
-            IgnoredChips = [.. BibChips.GetBibChips(-1, connection).Select(c => c.Chip)];
+            IgnoredChips = new(BibChips.GetBibChips(-1, connection).Select(c => c.Chip), ChipMatch.Comparer);
             Reads = [.. ChipReads.GetChipReads(id, theEvent, connection).Where(r => r.LocationId != Constants.Timing.LOCATION_ANNOUNCER).OrderBy(r => r.Time).ThenBy(r => r.ReadId)];
+            // The database only finds the bibs of chips written exactly the same.
+            Dictionary<string, string> bibOfChip = new(ChipMatch.Comparer);
+            foreach (BibChipAssociation chip in Chips)
+            {
+                bibOfChip[chip.Chip] = chip.Bib;
+            }
+            foreach (ChipRead read in Reads)
+            {
+                read.ChipBib = bibOfChip.GetValueOrDefault(read.ChipNumber, Constants.Timing.CHIPREAD_DUMMYBIB);
+            }
             ReadById = Reads.ToDictionary(r => r.ReadId);
             ReadsOf = Reads.ToLookup(Key);
             Results = [.. Database.SQLite.Results.GetTimingResults(id, connection).OrderBy(r => r.SystemTime)];

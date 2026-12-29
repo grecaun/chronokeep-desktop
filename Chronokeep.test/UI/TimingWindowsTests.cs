@@ -5,6 +5,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -222,6 +223,41 @@ namespace Chronokeep.Test.UI
 
             await WaitForDialog("Invalid bib");
             Assert.Empty(Db.GetChipReads(e.Identifier));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task A_second_dnf_asks_before_it_replaces_the_first(bool replace)
+        {
+            (Event e, Distance fiveK, _) = SeedRace();
+            AddParticipant(e.Identifier, fiveK, "12");
+            AddParticipant(e.Identifier, fiveK, "13");
+            AllowDialogs();
+            ManualEntryWindow window = OpenManualEntry(e, dnf: true);
+            Enter(window, "13", "00:20:00.000");
+            Enter(window, "12", "00:30:00.000");
+            Assert.Empty(OpenDialogs());
+
+            Enter(window, "12", "00:45:00.000");
+            Click(Find<Button>(window, "Add"));
+
+            DialogBox dialog = await WaitForDialog("Bib 12 was already marked DNF at Start/Finish at 08:30:00");
+            Assert.Single(OpenDialogs());
+            Assert.Equal(2, Db.GetChipReads(e.Identifier).Count);
+            Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
+
+            Answer(dialog, replace);
+
+            List<(string, int, int)> entries = [.. Db.GetChipReads(e.Identifier).OrderBy(r => r.Time).Select(r => (r.Bib, r.Time.Minute, r.Status))];
+            Assert.Equal(replace
+                ? [("13", 20, Constants.Timing.CHIPREAD_STATUS_DNF), ("12", 30, Constants.Timing.CHIPREAD_STATUS_DNF_IGNORE), ("12", 45, Constants.Timing.CHIPREAD_STATUS_DNF)]
+                : [("13", 20, Constants.Timing.CHIPREAD_STATUS_DNF), ("12", 30, Constants.Timing.CHIPREAD_STATUS_DNF)], entries);
+            Assert.Equal(replace ? 1 : 0, MainWindow.NotifyTimingWorkerCalls);
+            Assert.Equal("", Find<TextBox>(window, "BibBox").Text);
+            // The next person can be added.
+            Enter(window, "14", "00:50:00.000");
+            Assert.Contains(Db.GetChipReads(e.Identifier), r => r.Bib == "14");
         }
 
         [AvaloniaFact]

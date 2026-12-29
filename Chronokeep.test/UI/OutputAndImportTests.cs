@@ -316,6 +316,21 @@ namespace Chronokeep.Test.UI
             Assert.Equal(TC.CHIPREAD_STATUS_NONE, saved["USED"]);
         }
 
+        [AvaloniaTheory]
+        [InlineData(TC.CHIPREAD_STATUS_DNF, true)]
+        [InlineData(TC.CHIPREAD_STATUS_NONE, false)]
+        public async Task Importing_a_dnf_scores_everything_again(int status, bool again)
+        {
+            Seed();
+            Participant p = AddParticipant(Ev.Identifier, Dist, "1");
+            AddResult(p, 1, 1500);
+            await ImportLog("c.csv", LogImporter.Type.CHRONOKEEP, SavedDb.GetChipReads(Ev.Identifier).Count + 1,
+                "status,chip_number,seconds,milliseconds,time_seconds,time_milliseconds,antenna,reader,box,log_index,rssi,is_rewind,reader_time,start_time,read_bib,type",
+                $"{status},,1465977600,0,1465977600,0,1,R,B,0,,0,,0,{p.Bib},1");
+
+            Assert.Equal(again, SavedDb.GetTimingResults(Ev.Identifier).Count == 0);
+        }
+
         private string[] Export(params string[] columns)
         {
             ExportResults window = Show(new ExportResults(MainWindow, Db));

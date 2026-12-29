@@ -106,6 +106,22 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public async Task Data_ShowsWhoHasABibNowWithoutBeingToldAnythingChanged()
+        {
+            Participant before = Runner("1", "Before");
+            await Data();
+            before.EventSpecific.Bib = "";
+            Db.UpdateParticipant(before);
+            Runner("1", "After");
+            Seen("1", before, 5);
+            await Task.Delay(1100, TestContext.Current.CancellationToken);
+
+            JsonElement data = await Data(refresh: false);
+
+            Assert.Equal("After Runner", Assert.Single(data.GetProperty("runners").EnumerateArray()).GetProperty("name").GetString());
+        }
+
+        [Fact]
         public async Task Data_ListsAnnouncerReadsAndFinishersOnceEachNewestFirst()
         {
             Participant passing = Runner("1", "Passing");

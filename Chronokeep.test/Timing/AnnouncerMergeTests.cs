@@ -129,6 +129,23 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void BibGivenToSomeoneElseAfterTheRead_ShowsWhoHasItNow()
+        {
+            AnnouncerParticipant row = Assert.Single(Merge([Seen("1", 10, Person("9"))], []));
+
+            Assert.Equal("Runner1 Last", row.ParticipantName);
+        }
+
+        [Fact]
+        public void BibNobodyHasAnymore_IsUnknown()
+        {
+            List<AnnouncerParticipant> announced = [Seen("98", 10, Person("98"))];
+
+            Assert.Empty(Merge(announced, []));
+            Assert.Equal("", Assert.Single(Merge(announced, [], includeUnknown: true)).ParticipantName);
+        }
+
+        [Fact]
         public void AnnouncerReadWithoutParticipant_IsFilledInFromRegistration()
         {
             // The worker didn't know bib 3 yet, but someone has registered with it since.

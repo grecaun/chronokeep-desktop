@@ -126,7 +126,7 @@ namespace Chronokeep.Timing.Readers
             Dictionary<MessageType, List<string>> output = [];
             buffer.Append(inMessage);
             Match m = Msg().Match(buffer.ToString());
-            HashSet<string> ignoredChips = [];
+            HashSet<string> ignoredChips = new(ChipMatch.Comparer);
             foreach (BibChipAssociation ignore in database.GetBibChips(-1))
             {
                 ignoredChips.Add(ignore.Chip);

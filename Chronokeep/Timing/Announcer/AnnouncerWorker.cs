@@ -153,7 +153,7 @@ namespace Chronokeep.Timing.Announcer
         /// Adds the runners in the given reads to the list, and marks the reads so they're only processed once.
         /// </summary>
         /// <param name="alreadyUsed">True if the reads were announced before the worker started.</param>
-        private bool ProcessReads(List<ChipRead> announcerReads, Dictionary<string, Participant> participantBibDictionary, bool alreadyUsed)
+        private bool ProcessReads(List<ChipRead> announcerReads, bool alreadyUsed)
         {
             Log.D("Timing.Announcer.AnnouncerWorker", "Processing chip reads.");
             List<AnnouncerParticipant> found = [];
@@ -179,7 +179,7 @@ namespace Chronokeep.Timing.Announcer
                         BibSeen[read.Bib] = seen;
                     }
                     long shown = !alreadyUsed && seen >= delayed ? Constants.Timing.RfidDateToEpoch(timeRightNow) : 0;
-                    found.Add(new AnnouncerParticipant(read.Bib, participantBibDictionary.GetValueOrDefault(read.Bib), read.Seconds, shown));
+                    found.Add(new AnnouncerParticipant(read.Bib, null, read.Seconds, shown));
                     // Mark this chipread as USED
                     read.Status = Constants.Timing.CHIPREAD_STATUS_ANNOUNCER_USED;
                 }
@@ -199,19 +199,6 @@ namespace Chronokeep.Timing.Announcer
             return found.Count > 0;
         }
 
-        /// <summary>
-        /// Gets the current holder of every bib. Someone removed is only used if nobody else has their bib.
-        /// </summary>
-        private Dictionary<string, Participant> GetParticipantsByBib(int eventId)
-        {
-            Dictionary<string, Participant> output = [];
-            foreach (Participant part in database.GetParticipants(eventId).OrderByDescending(x => x.EventSpecific.IsRemoved))
-            {
-                output[part.Bib] = part;
-            }
-            return output;
-        }
-
         public void Run()
         {
             // Get the event we're looking at.
@@ -229,7 +216,7 @@ namespace Chronokeep.Timing.Announcer
                 // Process any announcer reads that we've already used so we don't announce them later.
                 if (theEvent != null)
                 {
-                    ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), true);
+                    ProcessReads(database.GetAnnouncerUsedChipReads(theEvent.Identifier), true);
                 }
             }
             catch (Exception e)
@@ -278,7 +265,7 @@ namespace Chronokeep.Timing.Announcer
                     // Ensure the event exists.
                     if (theEvent.Identifier == -1) continue;
                     // The announcer page asks for the list itself, so there's nothing to tell once the reads are processed.
-                    ProcessReads(database.GetAnnouncerChipReads(theEvent.Identifier), GetParticipantsByBib(theEvent.Identifier), false);
+                    ProcessReads(database.GetAnnouncerChipReads(theEvent.Identifier), false);
                 }
                 catch (Exception e)
                 {

@@ -169,7 +169,7 @@ namespace Chronokeep.Timing.Readers
             buff.Append(inMessage);
             Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- new message is '{inMessage}' with a length of {inMessage.Length}");
             Match m = Msg().Match(buff.ToString());
-            HashSet<string> ignoredChips = [];
+            HashSet<string> ignoredChips = new(ChipMatch.Comparer);
             foreach (BibChipAssociation ignore in database.GetBibChips(-1))
             {
                 ignoredChips.Add(ignore.Chip);
@@ -192,7 +192,7 @@ namespace Chronokeep.Timing.Readers
                     if (ChipRead().IsMatch(message))
                     {
                         // Only add the chip if it isn't in the ignored list.
-                        string chip = message.Substring(4, 12).Trim();
+                        string chip = ChipMatch.WithoutLeadingZeros(message.Substring(4, 12).Trim());
                         if (!ignoredChips.Contains(chip))
                         {
                             Log.D("Timing.Readers.IpicoInterface", "IpicoInterface -- chipread found");

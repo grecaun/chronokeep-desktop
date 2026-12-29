@@ -236,7 +236,7 @@ namespace Chronokeep.Test.UI
             Click(Find<Button>((Control)Find<UserControl>(window, "Frame").Content!, "NextButton"));
             await WaitUntil(() => !window.IsVisible, because: "the import to finish");
 
-            Assert.Equal(["000000001234", "000000001235"], Db.GetChipReads(e.Identifier).Select(x => x.ChipNumber).Order());
+            Assert.Equal(["1234", "1235"], Db.GetChipReads(e.Identifier).Select(x => x.ChipNumber).Order());
             if (message != null) await WaitForDialog(message);
             else Assert.Empty(OpenDialogs());
         }

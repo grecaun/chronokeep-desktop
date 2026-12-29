@@ -63,10 +63,10 @@ namespace Chronokeep.MemStore
         // key == event specific id
         private static readonly Dictionary<int, Participant> participants = [];
         // key == chip
-        private static readonly Dictionary<string, BibChipAssociation> chipToBibAssociations = [];
+        private static readonly Dictionary<string, BibChipAssociation> chipToBibAssociations = new(ChipMatch.Comparer);
         private static readonly Dictionary<string, Dictionary<string, BibChipAssociation>> bibToChipAssociations = [];
         // ignored chips
-        private static readonly Dictionary<string, BibChipAssociation> ignoredChips = [];
+        private static readonly Dictionary<string, BibChipAssociation> ignoredChips = new(ChipMatch.Comparer);
         // key == distanceId
         private static readonly Dictionary<int, List<AgeGroup>> ageGroups = [];
         private static readonly Dictionary<(int, int), AgeGroup> currentAgeGroups = [];
@@ -173,7 +173,7 @@ namespace Chronokeep.MemStore
                 chipToBibAssociations[assoc.Chip] = assoc;
                 if (!bibToChipAssociations.TryGetValue(assoc.Bib, out Dictionary<string, BibChipAssociation>? chipDict))
                 {
-                    chipDict = [];
+                    chipDict = new(ChipMatch.Comparer);
                     bibToChipAssociations[assoc.Bib] = chipDict;
                 }
                 chipDict[assoc.Chip] = assoc;
@@ -203,6 +203,8 @@ namespace Chronokeep.MemStore
             {
                 chipReads[read.ReadId] = read;
             }
+            // The database only finds the bibs of chips written exactly the same.
+            UpdateReadBibs();
         }
 
         /**

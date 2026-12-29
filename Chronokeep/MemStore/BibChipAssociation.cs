@@ -46,6 +46,21 @@ namespace Chronokeep.MemStore
             }
         }
 
+        /// <summary>
+        /// Removes chips from the database that were just saved again written another way. It keeps both, and the old one
+        /// could be used the next time the event is opened. Caller must hold memStoreLock.
+        /// </summary>
+        /// <param name="old">What was saved for the chips before.</param>
+        /// <param name="current">What's saved for them now.</param>
+        private void RemoveOldSpellings(List<BibChipAssociation> old, Dictionary<string, BibChipAssociation> current)
+        {
+            List<BibChipAssociation> replaced = old.FindAll(x => current[x.Chip].Chip != x.Chip);
+            if (replaced.Count > 0)
+            {
+                database.RemoveBibChipAssociations(replaced);
+            }
+        }
+
         public void AddBibChipAssociation(int eventId, List<BibChipAssociation> assoc)
         {
             Log.D("MemStore", "AddBibChipAssociation");
@@ -61,26 +76,38 @@ namespace Chronokeep.MemStore
                 {
                     if (theEvent != null && theEvent.Identifier == eventId)
                     {
+                        List<BibChipAssociation> old = [];
                         foreach (BibChipAssociation item in assoc)
                         {
                             // Where it's saved is decided by the event id given, not the one the chip came with.
                             BibChipAssociation bc = new() { EventId = eventId, Bib = item.Bib, Chip = item.Chip };
+                            if (chipToBibAssociations.TryGetValue(bc.Chip, out BibChipAssociation? known))
+                            {
+                                old.Add(known);
+                            }
                             RemoveCachedChip(bc.Chip);
                             chipToBibAssociations[bc.Chip] = bc;
                             if (!bibToChipAssociations.TryGetValue(bc.Bib, out Dictionary<string, BibChipAssociation>? _))
                             {
-                                bibToChipAssociations[bc.Bib] = [];
+                                bibToChipAssociations[bc.Bib] = new(ChipMatch.Comparer);
                             }
                             bibToChipAssociations[bc.Bib][bc.Chip] = bc;
                         }
+                        RemoveOldSpellings(old, chipToBibAssociations);
                         UpdateReadBibs();
                     }
                     else if (eventId == -1)
                     {
+                        List<BibChipAssociation> old = [];
                         foreach (BibChipAssociation soc in assoc)
                         {
+                            if (ignoredChips.TryGetValue(soc.Chip, out BibChipAssociation? known))
+                            {
+                                old.Add(known);
+                            }
                             ignoredChips[soc.Chip] = new BibChipAssociation { EventId = eventId, Bib = soc.Bib, Chip = soc.Chip };
                         }
+                        RemoveOldSpellings(old, ignoredChips);
                     }
                 }
                 finally

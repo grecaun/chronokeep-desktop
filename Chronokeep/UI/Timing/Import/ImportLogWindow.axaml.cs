@@ -132,7 +132,7 @@ public partial class ImportLogWindow : ChronokeepWindow
         return new ChipRead(
             theEvent.Identifier,
             locationId,
-            line.Substring(4, 12),
+            ChipMatch.WithoutLeadingZeros(line.Substring(4, 12)),
             date.AddMilliseconds(hundredths * 10),
             antenna,
             line.Length == 36 ? 0 : 1
@@ -259,7 +259,13 @@ public partial class ImportLogWindow : ChronokeepWindow
                         break;
                     }
                 }
+                // Someone may already have been scored with an earlier DNF.
+                bool hasDnf = chipReads.Exists(x => Constants.Timing.CHIPREAD_STATUS_DNF == x.Status);
                 database.AddChipReads(chipReads);
+                if (hasDnf)
+                {
+                    database.ResetTimingResultsEvent(theEvent.Identifier);
+                }
             });
             window.NotifyTimingWorker();
             window.UpdateTiming();

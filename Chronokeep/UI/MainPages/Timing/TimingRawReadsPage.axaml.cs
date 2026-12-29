@@ -501,7 +501,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
         if (UpdateListView.SelectedItems == null || UpdateListView.SelectedItems.Count < 1) return;
         // Only reads from a chip can be ignored by chip; manual entries have no chip number.
         // Skip chips that are already ignored so the list doesn't fill with repeats.
-        HashSet<string> alreadyIgnored = [.. Globals.GetIgnoredChips().Select(c => c.Chip)];
+        HashSet<string> alreadyIgnored = new(Globals.GetIgnoredChips().Select(c => c.Chip), ChipMatch.Comparer);
         List<BibChipAssociation> bibChips = [.. UpdateListView.SelectedItems.Cast<ChipRead>()
             .Where(read => read.Type == Constants.Timing.CHIPREAD_TYPE_CHIP && read.ChipNumber.Trim().Length > 0)
             .Select(read => read.ChipNumber.Trim())

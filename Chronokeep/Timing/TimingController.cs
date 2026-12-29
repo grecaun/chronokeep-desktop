@@ -314,6 +314,20 @@ namespace Chronokeep.Timing
             Loop();
         }
 
+        /// <summary>Checks if a connection has something to read, or is closed and has to be cleaned up.</summary>
+        private static bool NeedsReading(Socket sock)
+        {
+            try
+            {
+                return sock.Poll(0, SelectMode.SelectRead);
+            }
+            catch (Exception e) when (e is SocketException or ObjectDisposedException)
+            {
+                // Reading from it finds out it's gone.
+                return true;
+            }
+        }
+
         private void Loop()
         {
             while (true)
@@ -335,9 +349,12 @@ namespace Chronokeep.Timing
                 {
                     Socket.Select(readList, null, null, 3000000);
                 }
-                catch
+                catch (Exception e)
                 {
-                    Log.D("Timing.TimingController", "Socket select not working.");
+                    Log.D("Timing.TimingController", $"Exception raised while using select. {e.Message}");
+                    // Waiting on one that isn't ready would hold up the other readers.
+                    readList.RemoveAll(x => !NeedsReading(x));
+                    Thread.Sleep(100);
                 }
                 foreach (Socket sock in readList)
                 {

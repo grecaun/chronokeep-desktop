@@ -28,7 +28,7 @@ namespace Chronokeep.Objects
     {
         private static readonly List<Alarm> Alarms = [];
         private static readonly Dictionary<string, Alarm> BibAlarms = [];
-        private static readonly Dictionary<string, Alarm> ChipAlarms = [];
+        private static readonly Dictionary<string, Alarm> ChipAlarms = new(ChipMatch.Comparer);
 
         public int Identifier { get; set; } = identifier;
         public string Bib { get; set; } = bib;
@@ -93,12 +93,12 @@ namespace Chronokeep.Objects
         public static (Dictionary<string, Alarm>, Dictionary<string, Alarm>) GetAlarmDictionaries()
         {
             Dictionary<string, Alarm> outBib = [];
-            Dictionary<string, Alarm> outChip = [];
+            Dictionary<string, Alarm> outChip = new(ChipMatch.Comparer);
             if (!ListMtx.TryEnter(3000)) return (outBib, outChip);
             try
             {
                 outBib = new Dictionary<string, Alarm>(BibAlarms);
-                outChip = new Dictionary<string, Alarm>(ChipAlarms);
+                outChip = new Dictionary<string, Alarm>(ChipAlarms, ChipMatch.Comparer);
             }
             finally
             {
