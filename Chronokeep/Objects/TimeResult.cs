@@ -211,7 +211,11 @@ namespace Chronokeep.Objects
         public string RealDistanceName { get; internal set; } = "";
         public string Bib { get; set; }
         public int AgeGroupId { get; private set; }
-        public string UnknownId { get; set; }
+        public string UnknownId
+        {
+            get;
+            set => field = value.StartsWith(BIB_IDENTIFIER, StringComparison.OrdinalIgnoreCase) ? BibToIdentifier(value[BIB_IDENTIFIER.Length..]) : value;
+        }
         public int ReadId { get; set; }
         public int Place { get; set; }
         public string PlaceStr => theEvent is { DisplayPlacements: true } ? Place < 1 ? "" : Place.ToString() : "";
@@ -314,9 +318,11 @@ namespace Chronokeep.Objects
             return topAge >= 99 ? $"Over {agSplit[0]}" : ageGroupName;
         }
 
+        private const string BIB_IDENTIFIER = "Bib:";
+
         public static string BibToIdentifier(string iBib)
         {
-            return $"Bib:{iBib}";
+            return $"{BIB_IDENTIFIER}{Bibs.Normalize(iBib)}";
         }
         public static string ChipToIdentifier(string iChip)
         {

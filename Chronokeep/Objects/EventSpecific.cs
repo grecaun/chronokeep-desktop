@@ -16,6 +16,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Helpers;
+
 namespace Chronokeep.Objects
 {
     public class EventSpecific
@@ -111,7 +113,7 @@ namespace Chronokeep.Objects
         public int Identifier { get; set; }
         public int EventIdentifier { get; set; }
         public int DistanceIdentifier { get; set; }
-        public string Bib { get; set; }
+        public string Bib { get; set => field = Bibs.Normalize(value); }
         public int CheckedIn { get; private set; }
 
         /// <summary>Marks them checked in, such as when results or Runsignup says they've checked in.</summary>

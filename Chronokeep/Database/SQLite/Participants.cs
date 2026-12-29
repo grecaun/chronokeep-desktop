@@ -26,71 +26,23 @@ namespace Chronokeep.Database.SQLite
 {
     internal static class Participants
     {
+        /// <summary>
+        /// Adds someone's entry in an event. Two people can't be saved with the same name, address, and birthdate, so someone
+        /// already saved, such as for another event, has their other details updated.
+        /// </summary>
         internal static Participant AddParticipant(Participant person, SQLiteConnection connection)
         {
-            //person.FormatData();
-            SQLiteCommand command = connection.CreateCommand();
-            command.CommandType = System.Data.CommandType.Text;
-            command.CommandText = "INSERT INTO participants " +
-                "(" +
-                "participant_first, " +
-                "participant_last, " +
-                "participant_street, " +
-                "participant_city, " +
-                "participant_state, " +
-                "participant_zip, " +
-                "participant_birthday, " +
-                "participant_email, " +
-                "participant_phone, " +
-                "participant_mobile, " +
-                "participant_parent, " +
-                "participant_country, " +
-                "participant_street2, " +
-                "participant_gender, " +
-                "emergencycontact_name, " +
-                "emergencycontact_phone" +
-                ")" +
-                " VALUES " +
-                "(" +
-                "@first," +
-                "@last," +
-                "@street," +
-                "@city," +
-                "@state," +
-                "@zip," +
-                "@birthdate," +
-                "@email," +
-                "@phone," +
-                "@mobile," +
-                "@parent," +
-                "@country," +
-                "@street2," +
-                "@gender," +
-                "@ecname," +
-                "@ecphone" +
-                "); SELECT participant_id FROM participants WHERE participant_first=@first " +
-                "AND participant_last=@last AND participant_street=@street AND participant_city=@city AND " +
-                "participant_state=@state AND participant_zip=@zip;";
-            command.Parameters.AddRange([
-                new SQLiteParameter("@first", person.FirstName),
-                new SQLiteParameter("@last", person.LastName),
-                new SQLiteParameter("@street", person.Street),
-                new SQLiteParameter("@city", person.City),
-                new SQLiteParameter("@state", person.State),
-                new SQLiteParameter("@zip", person.Zip),
-                new SQLiteParameter("@birthdate", person.Birthdate),
-                new SQLiteParameter("@email", person.Email),
-                new SQLiteParameter("@phone", person.Phone),
-                new SQLiteParameter("@mobile", person.Mobile),
-                new SQLiteParameter("@parent", person.Parent),
-                new SQLiteParameter("@country", person.Country),
-                new SQLiteParameter("@street2", person.Street2),
-                new SQLiteParameter("@ecname", person.EcName),
-                new SQLiteParameter("@ecphone", person.EcPhone),
-                new SQLiteParameter("@gender", person.Gender) ]);
-            command.ExecuteNonQuery();
             person.Identifier = GetParticipantId(person, connection);
-            command = connection.CreateCommand();
+            if (person.Identifier > 0)
+            {
+                KeepUnlessGiven(person, connection);
+                SavePerson(person, connection);
+            }
+            else
+            {
+                InsertPerson(person, connection);
+            }
+            SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "INSERT INTO eventspecific " +
                 "(" +
@@ -160,6 +112,148 @@ namespace Chronokeep.Database.SQLite
             return person;
         }
 
+        private static void InsertPerson(Participant person, SQLiteConnection connection)
+        {
+            SQLiteCommand command = connection.CreateCommand();
+            command.CommandType = System.Data.CommandType.Text;
+            command.CommandText = "INSERT INTO participants " +
+                "(" +
+                "participant_first, " +
+                "participant_last, " +
+                "participant_street, " +
+                "participant_city, " +
+                "participant_state, " +
+                "participant_zip, " +
+                "participant_birthday, " +
+                "participant_email, " +
+                "participant_phone, " +
+                "participant_mobile, " +
+                "participant_parent, " +
+                "participant_country, " +
+                "participant_street2, " +
+                "participant_gender, " +
+                "emergencycontact_name, " +
+                "emergencycontact_phone" +
+                ")" +
+                " VALUES " +
+                "(" +
+                "@first," +
+                "@last," +
+                "@street," +
+                "@city," +
+                "@state," +
+                "@zip," +
+                "@birthdate," +
+                "@email," +
+                "@phone," +
+                "@mobile," +
+                "@parent," +
+                "@country," +
+                "@street2," +
+                "@gender," +
+                "@ecname," +
+                "@ecphone" +
+                "); SELECT participant_id FROM participants WHERE participant_first=@first " +
+                "AND participant_last=@last AND participant_street=@street AND participant_city=@city AND " +
+                "participant_state=@state AND participant_zip=@zip;";
+            command.Parameters.AddRange([
+                new SQLiteParameter("@first", person.FirstName),
+                new SQLiteParameter("@last", person.LastName),
+                new SQLiteParameter("@street", person.Street),
+                new SQLiteParameter("@city", person.City),
+                new SQLiteParameter("@state", person.State),
+                new SQLiteParameter("@zip", person.Zip),
+                new SQLiteParameter("@birthdate", person.Birthdate),
+                new SQLiteParameter("@email", person.Email),
+                new SQLiteParameter("@phone", person.Phone),
+                new SQLiteParameter("@mobile", person.Mobile),
+                new SQLiteParameter("@parent", person.Parent),
+                new SQLiteParameter("@country", person.Country),
+                new SQLiteParameter("@street2", person.Street2),
+                new SQLiteParameter("@ecname", person.EcName),
+                new SQLiteParameter("@ecphone", person.EcPhone),
+                new SQLiteParameter("@gender", person.Gender) ]);
+            command.ExecuteNonQuery();
+            person.Identifier = GetParticipantId(person, connection);
+        }
+
+        /// <summary>Saves everything about a person that isn't about one event. They need to have an id.</summary>
+        private static void SavePerson(Participant person, SQLiteConnection connection)
+        {
+            SQLiteCommand command = connection.CreateCommand();
+            command.CommandType = System.Data.CommandType.Text;
+            command.CommandText = "UPDATE participants SET " +
+                "participant_first=@first, " +
+                "participant_last=@last, " +
+                "participant_street=@street, " +
+                "participant_city=@city, " +
+                "participant_state=@state, " +
+                "participant_zip=@zip, " +
+                "participant_birthday=@birthdate, " +
+                "emergencycontact_name=@ecname, " +
+                "emergencycontact_phone=@ecphone, " +
+                "participant_email=@email, " +
+                "participant_phone=@phone, " +
+                "participant_mobile=@mobile, " +
+                "participant_parent=@parent, " +
+                "participant_country=@country, " +
+                "participant_street2=@street2, " +
+                "participant_gender=@gender " +
+                "WHERE participant_id=@participantid";
+            command.Parameters.AddRange([
+                    new SQLiteParameter("@first", person.FirstName),
+                    new SQLiteParameter("@last", person.LastName),
+                    new SQLiteParameter("@street", person.Street),
+                    new SQLiteParameter("@city", person.City),
+                    new SQLiteParameter("@state", person.State),
+                    new SQLiteParameter("@zip", person.Zip),
+                    new SQLiteParameter("@birthdate", person.Birthdate),
+                    new SQLiteParameter("@ecname", person.EcName),
+                    new SQLiteParameter("@ecphone", person.EcPhone),
+                    new SQLiteParameter("@email", person.Email),
+                    new SQLiteParameter("@participantid", person.Identifier),
+                    new SQLiteParameter("@phone", person.Phone),
+                    new SQLiteParameter("@mobile", person.Mobile),
+                    new SQLiteParameter("@parent", person.Parent),
+                    new SQLiteParameter("@country", person.Country),
+                    new SQLiteParameter("@street2", person.Street2),
+                    new SQLiteParameter("@gender", person.Gender) ]);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>
+        /// Gives someone who's already saved the details they had for anything that's blank now, so adding them again doesn't
+        /// lose any.
+        /// </summary>
+        private static void KeepUnlessGiven(Participant person, SQLiteConnection connection)
+        {
+            using SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM participants WHERE participant_id=@participant;";
+            command.Parameters.Add(new SQLiteParameter("@participant", person.Identifier));
+            using SQLiteDataReader reader = command.ExecuteReader();
+            if (!reader.Read()) return;
+            person.FillBlanks(new Participant(
+                person.Identifier,
+                person.FirstName,
+                person.LastName,
+                person.Street,
+                reader["participant_city"].ToString()!,
+                reader["participant_state"].ToString()!,
+                person.Zip,
+                person.Birthdate,
+                null,
+                reader["participant_email"].ToString()!,
+                reader["participant_phone"].ToString()!,
+                reader["participant_mobile"].ToString()!,
+                reader["participant_parent"].ToString()!,
+                reader["participant_country"].ToString()!,
+                reader["participant_street2"].ToString()!,
+                reader["participant_gender"].ToString()!,
+                reader["emergencycontact_name"].ToString()!,
+                reader["emergencycontact_phone"].ToString()!
+                ));
+        }
+
         internal static void RemoveParticipant(int identifier, SQLiteConnection connection)
         {
             SQLiteCommand command = connection.CreateCommand();
@@ -187,7 +281,7 @@ namespace Chronokeep.Database.SQLite
         {
             using SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM eventspecific WHERE participant_id=@participant AND event_id=@event " +
-                "AND distance_id=@distance AND eventspecific_bib=@bib AND eventspecific_id<>@eventspecific;";
+                "AND distance_id=@distance AND eventspecific_bib=@bib COLLATE NOCASE AND eventspecific_id<>@eventspecific;";
             command.Parameters.AddRange([
                 new SQLiteParameter("@participant", participantId),
                 new SQLiteParameter("@event", person.EventSpecific.EventIdentifier),
@@ -270,46 +364,8 @@ namespace Chronokeep.Database.SQLite
         internal static void UpdateParticipant(Participant person, SQLiteConnection connection)
         {
             UsePersonWithDetails(person, connection);
+            SavePerson(person, connection);
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandType = System.Data.CommandType.Text;
-            command.CommandText = "UPDATE participants SET " +
-                "participant_first=@first, " +
-                "participant_last=@last, " +
-                "participant_street=@street, " +
-                "participant_city=@city, " +
-                "participant_state=@state, " +
-                "participant_zip=@zip, " +
-                "participant_birthday=@birthdate, " +
-                "emergencycontact_name=@ecname, " +
-                "emergencycontact_phone=@ecphone, " +
-                "participant_email=@email, " +
-                "participant_phone=@phone, " +
-                "participant_mobile=@mobile, " +
-                "participant_parent=@parent, " +
-                "participant_country=@country, " +
-                "participant_street2=@street2, " +
-                "participant_gender=@gender " +
-                "WHERE participant_id=@participantid";
-            command.Parameters.AddRange([
-                    new SQLiteParameter("@first", person.FirstName),
-                    new SQLiteParameter("@last", person.LastName),
-                    new SQLiteParameter("@street", person.Street),
-                    new SQLiteParameter("@city", person.City),
-                    new SQLiteParameter("@state", person.State),
-                    new SQLiteParameter("@zip", person.Zip),
-                    new SQLiteParameter("@birthdate", person.Birthdate),
-                    new SQLiteParameter("@ecname", person.EcName),
-                    new SQLiteParameter("@ecphone", person.EcPhone),
-                    new SQLiteParameter("@email", person.Email),
-                    new SQLiteParameter("@participantid", person.Identifier),
-                    new SQLiteParameter("@phone", person.Phone),
-                    new SQLiteParameter("@mobile", person.Mobile),
-                    new SQLiteParameter("@parent", person.Parent),
-                    new SQLiteParameter("@country", person.Country),
-                    new SQLiteParameter("@street2", person.Street2),
-                    new SQLiteParameter("@gender", person.Gender) ]);
-            command.ExecuteNonQuery();
-            command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE eventspecific SET " +
                 "participant_id=@participantid, " +
@@ -427,7 +483,7 @@ namespace Chronokeep.Database.SQLite
             Log.D("SQLite.Participants", "Getting all participants for all events.");
             return GetParticipantsWorker("SELECT MAX(s.eventspecific_id) AS max_id, * FROM participants p " +
                 "JOIN eventspecific s ON p.participant_id = s.participant_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib AND c.event_id=s.event_id " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE AND c.event_id=s.event_id " +
                 "JOIN distances d ON s.distance_id = d.distance_id " +
                 "GROUP BY s.eventspecific_id " +
                 "ORDER BY p.participant_last ASC, p.participant_first ASC;",
@@ -440,7 +496,7 @@ namespace Chronokeep.Database.SQLite
             return GetParticipantsWorker("SELECT MAX(s.eventspecific_id) AS max_id, * FROM participants p " +
                 "JOIN eventspecific s ON p.participant_id = s.participant_id " +
                 "JOIN distances d ON s.distance_id = d.distance_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib AND c.event_id=s.event_id " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE AND c.event_id=s.event_id " +
                 "WHERE s.event_id=@event " +
                 "GROUP BY s.eventspecific_id " +
                 "ORDER BY p.participant_last ASC, p.participant_first ASC;",
@@ -453,7 +509,7 @@ namespace Chronokeep.Database.SQLite
             return GetParticipantsWorker("SELECT MAX(s.eventspecific_id) AS max_id, * FROM participants p " +
                 "JOIN eventspecific s ON p.participant_id = s.participant_id " +
                 "JOIN distances d ON s.distance_id = d.distance_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib AND c.event_id=s.event_id " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE AND c.event_id=s.event_id " +
                 "WHERE s.event_id=@event AND d.distance_id=@distance " +
                 "GROUP BY s.eventspecific_id " +
                 "ORDER BY p.participant_last ASC, p.participant_first ASC;",
@@ -561,7 +617,7 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "SELECT * FROM participants AS p " +
                 "JOIN eventspecific AS s ON p.participant_id=s.participant_id " +
                 "JOIN distances AS d ON s.distance_id=d.distance_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE " +
                 "WHERE s.event_id=@eventid " +
                 "AND s.eventspecific_id=@eventSpecId";
             command.Parameters.Add(new SQLiteParameter("@eventid", eventIdentifier));
@@ -578,9 +634,9 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "SELECT * FROM participants AS p " +
                 "JOIN eventspecific AS s ON p.participant_id=s.participant_id " +
                 "JOIN distances AS d ON s.distance_id=d.distance_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE " +
                 "WHERE s.event_id=@eventid " +
-                "AND s.eventspecific_bib=@bib";
+                "AND s.eventspecific_bib=@bib COLLATE NOCASE";
             command.Parameters.Add(new SQLiteParameter("@eventid", eventIdentifier));
             command.Parameters.Add(new SQLiteParameter("@bib", bib));
             SQLiteDataReader reader = command.ExecuteReader();
@@ -595,7 +651,7 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "SELECT * FROM participants AS p, eventspecific AS s, distances AS d, " +
                     "bib_chip_assoc as b WHERE p.participant_id=s.participant_id AND s.event_id=@eventid " +
                     "AND d.distance_id=s.distance_id AND " +
-                    "s.eventspecific_bib=b.bib AND b.chip=@chip AND b.event_id=s.event_id;";
+                    "s.eventspecific_bib=b.bib COLLATE NOCASE AND b.chip=@chip AND b.event_id=s.event_id;";
             command.Parameters.AddRange([
                 new SQLiteParameter("@eventid", eventIdentifier),
                 new SQLiteParameter("@chip", chip)
@@ -612,7 +668,7 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "SELECT * FROM participants AS p " +
                 "JOIN eventspecific AS s ON p.participant_id=s.participant_id " +
                 "JOIN distances AS d ON s.distance_id=d.distance_id " +
-                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib " +
+                "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE " +
                 "WHERE s.event_id=@eventid AND p.participant_id=@partId";
             command.Parameters.Add(new SQLiteParameter("@eventid", eventId));
             command.Parameters.Add(new SQLiteParameter("@partId", identifier));
@@ -628,7 +684,7 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "SELECT * FROM participants AS p " +
                     "JOIN eventspecific AS s ON p.participant_id=s.participant_id " +
                     "JOIN distances AS d ON s.distance_id=d.distance_id " +
-                    "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib " +
+                    "LEFT JOIN bib_chip_assoc c ON c.bib = s.eventspecific_bib COLLATE NOCASE " +
                     "WHERE s.event_id=@eventid " +
                     "AND p.participant_first=@first AND p.participant_last=@last AND p.participant_street=@street " +
                     "AND p.participant_city=@city AND p.participant_state=@state AND p.participant_zip=@zip " +

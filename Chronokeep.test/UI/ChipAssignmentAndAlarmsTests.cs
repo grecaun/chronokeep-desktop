@@ -281,14 +281,26 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
-        public void Duplicate_bibs_are_not_saved()
+        public void An_alarm_goes_off_for_a_bib_with_other_capitals()
+        {
+            Alarm.ClearAlarms();
+            Alarm.AddAlarm(new Alarm(-1, "a12", "", true, 3));
+
+            Assert.NotNull(Alarm.GetAlarmByBib("A12"));
+            Assert.True(Alarm.GetAlarmDictionaries().Item1.ContainsKey("A12"));
+        }
+
+        [AvaloniaTheory]
+        [InlineData("42", "42")]
+        [InlineData("a12", "A12")]
+        public void Duplicate_bibs_are_not_saved(string first, string second)
         {
             Event e = AddEvent(makeCurrent: true);
             AlarmsPage page = OpenAlarms(out _);
             Click(Find<Button>(page, "AddButton"));
             Click(Find<Button>(page, "AddButton"));
-            SetAlarm(AlarmRows(page)[0], "42");
-            SetAlarm(AlarmRows(page)[1], "42");
+            SetAlarm(AlarmRows(page)[0], first);
+            SetAlarm(AlarmRows(page)[1], second);
 
             Click(Find<Button>(page, "SaveButton"));
 

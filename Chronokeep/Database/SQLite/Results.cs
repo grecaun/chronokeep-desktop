@@ -86,7 +86,10 @@ namespace Chronokeep.Database.SQLite
         {
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = CommandType.Text;
-            command.CommandText = "INSERT INTO time_results (event_id, eventspecific_id, location_id, segment_id, " +
+            // One saved with its bib in other capitals is the same result.
+            command.CommandText = "DELETE FROM time_results WHERE event_id=@event AND eventspecific_id=@specific AND location_id=@location " +
+                "AND timeresult_occurance=@occ AND timeresult_unknown_id=@unknown COLLATE NOCASE; " +
+                "INSERT INTO time_results (event_id, eventspecific_id, location_id, segment_id, " +
                 "timeresult_occurance, timeresult_time, timeresult_unknown_id, read_id, timeresult_chiptime," +
                 "timeresult_place, timeresult_age_place, timeresult_gender_place," +
                 "timeresult_status, timeresult_splittime, timeresult_uploaded, timeresult_division_place, timeresult_loop)" +
@@ -120,7 +123,7 @@ namespace Chronokeep.Database.SQLite
             command.CommandType = CommandType.Text;
             // Unknown runners share an eventspecific id, so the unknown id says which one it is.
             command.CommandText = "DELETE FROM time_results WHERE event_id=@eventId AND eventspecific_id=@event AND location_id=@location AND " +
-                "segment_id=@segment AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown";
+                "segment_id=@segment AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown COLLATE NOCASE";
             command.Parameters.AddRange([
                 new SQLiteParameter("@eventId", tr.EventIdentifier),
                 new SQLiteParameter("@unknown", tr.UnknownId),
@@ -274,7 +277,7 @@ namespace Chronokeep.Database.SQLite
         {
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = CommandType.Text;
-            command.CommandText = "UPDATE time_results SET timeresult_time=@time WHERE event_id=@event AND eventspecific_id=@eventspecific AND location_id=@location AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown";
+            command.CommandText = "UPDATE time_results SET timeresult_time=@time WHERE event_id=@event AND eventspecific_id=@eventspecific AND location_id=@location AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown COLLATE NOCASE";
             command.Parameters.AddRange([
                 new SQLiteParameter("@time", newTime),
                 new SQLiteParameter("@unknown", oldResult.UnknownId),
@@ -292,7 +295,7 @@ namespace Chronokeep.Database.SQLite
             {
                 SQLiteCommand command = connection.CreateCommand();
                 command.CommandType = CommandType.Text;
-                command.CommandText = "UPDATE time_results SET timeresult_uploaded=@uploaded WHERE event_id=@event AND eventspecific_id=@eventspecific AND location_id=@location AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown";
+                command.CommandText = "UPDATE time_results SET timeresult_uploaded=@uploaded WHERE event_id=@event AND eventspecific_id=@eventspecific AND location_id=@location AND timeresult_occurance=@occurance AND timeresult_unknown_id=@unknown COLLATE NOCASE";
                 command.Parameters.AddRange([
                     new SQLiteParameter("@uploaded", result.Uploaded),
                     new SQLiteParameter("@unknown", result.UnknownId),

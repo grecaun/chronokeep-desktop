@@ -276,9 +276,7 @@ namespace Chronokeep.Network.Registration
                                                     DistanceWarning warning = new();
                                                     if ((FindDistance(addReq.Participant.Distance) ?? AddDistance(theEvent, addReq.Participant.Distance, warning)) is { } oDist)
                                                     {
-                                                        Objects.Participant newPart = NewPerson(theEvent, addReq.Participant, oDist);
-                                                        database.AddParticipant(newPart);
-                                                        ParticipantsChanged(theEvent, [newPart.Bib]);
+                                                        ParticipantsChanged(theEvent, AddPerson(theEvent, addReq.Participant, oDist));
                                                         Warn(warning);
                                                     }
                                                     else
@@ -598,7 +596,7 @@ namespace Chronokeep.Network.Registration
             List<Objects.Participant> same = [.. people.Where(x => x.FirstName.Equals(sent.FirstName.Trim(), StringComparison.OrdinalIgnoreCase)
                 && x.LastName.Equals(sent.LastName.Trim(), StringComparison.OrdinalIgnoreCase)
                 && x.Birthdate == sent.Birthdate)];
-            string bib = sent.Bib.Trim();
+            string bib = Bibs.Normalize(sent.Bib.Trim());
             output = same.Find(x => x.EventSpecific.DistanceIdentifier == distance?.Identifier)
                 ?? same.Find(x => bib.Length > 0 && x.Bib == bib);
             // There's no telling which of them it is by a distance that isn't here.
@@ -607,6 +605,50 @@ namespace Chronokeep.Network.Registration
                 output = same[0];
             }
             return output;
+        }
+
+        /// <summary>
+        /// Saves someone an app added. If they're already in the race, their entry gets what the app sent, and keeps what it
+        /// didn't, instead of being replaced.
+        /// </summary>
+        /// <returns>The bibs whose results could be different now.</returns>
+        private HashSet<string> AddPerson(Event theEvent, Participant sent, Distance distance)
+        {
+            Objects.Participant added = NewPerson(theEvent, sent, distance);
+            Objects.Participant? person = FindEntry(added, database.GetParticipants(theEvent.Identifier));
+            if (person == null)
+            {
+                database.AddParticipant(added);
+                return [added.Bib];
+            }
+            string oldBib = person.Bib;
+            Participant details = new()
+            {
+                FirstName = person.FirstName,
+                LastName = person.LastName,
+                Birthdate = person.Birthdate,
+                Gender = added.HasGender ? added.Gender : person.Gender,
+                Bib = added.Bib.Length > 0 ? added.Bib : person.Bib,
+                Mobile = added.Mobile.Length > 0 ? added.Mobile : person.Mobile,
+                CheckedIn = sent.CheckedIn,
+            };
+            bool changed = Change(person, details, distance);
+            database.UpdateParticipant(person);
+            return changed ? [oldBib, person.Bib] : [];
+        }
+
+        /// <summary>
+        /// Finds the entry of someone being added again: the same name, birthdate and distance, and the same bib unless one of
+        /// them doesn't have one. With two different bibs they could be a parent and child.
+        /// </summary>
+        private static Objects.Participant? FindEntry(Objects.Participant added, List<Objects.Participant> people)
+        {
+            List<Objects.Participant> same = [.. people.Where(x => !x.EventSpecific.IsRemoved
+                && x.FirstName.Equals(added.FirstName, StringComparison.OrdinalIgnoreCase)
+                && x.LastName.Equals(added.LastName, StringComparison.OrdinalIgnoreCase)
+                && x.Birthdate == added.Birthdate
+                && x.EventSpecific.DistanceIdentifier == added.EventSpecific.DistanceIdentifier)];
+            return same.Find(x => x.Bib == added.Bib) ?? same.Find(x => x.Bib.Length < 1 || added.Bib.Length < 1);
         }
 
         /// <summary>Someone an app sent who isn't here yet.</summary>

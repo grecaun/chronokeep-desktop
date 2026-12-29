@@ -192,15 +192,14 @@ namespace Chronokeep.Test.UI
         [AvaloniaTheory]
         [InlineData("a12", "A12")]
         [InlineData("A12", "A12")]
-        [InlineData("b7", "b7")]
+        [InlineData("b7", "B7")]
         [InlineData("B7", "B7")]
-        [InlineData("zz9", "zz9")]
+        [InlineData("zz9", "ZZ9")]
         public void Bibs_are_matched_however_they_are_typed(string typed, string expected)
         {
             (Event e, Distance fiveK, _) = SeedRace();
             AddParticipant(e.Identifier, fiveK, "A12", first: "Letters");
             AddParticipant(e.Identifier, fiveK, "B7", first: "Upper");
-            AddParticipant(e.Identifier, fiveK, "b7", first: "Lower");
             foreach (bool dnf in new[] { false, true })
             {
                 ManualEntryWindow window = OpenManualEntry(e, dnf);

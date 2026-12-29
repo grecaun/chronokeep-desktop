@@ -182,7 +182,7 @@ namespace Chronokeep.Agents
         {
             RaceData race = database.Race(eventId);
             List<Problem> all = race.Problems;
-            List<Problem> matching = all.FindAll(p => (kind == null || p.Kind.Equals(kind.Trim(), StringComparison.OrdinalIgnoreCase)) && (bib == null || p.Bibs.Contains(bib.Trim())));
+            List<Problem> matching = all.FindAll(p => (kind == null || p.Kind.Equals(kind.Trim(), StringComparison.OrdinalIgnoreCase)) && (bib == null || p.Bibs.Contains(Bibs.Normalize(bib.Trim()))));
             return new
             {
                 Event = race.Event.Name,
@@ -378,7 +378,7 @@ namespace Chronokeep.Agents
                 throw new AgentException($"There's no status {status}. Use {string.Join(", ", Constants.Timing.EVENTSPECIFIC_STATUS_NAMES.Values)}.");
             }
             List<Participant> found = [.. race.People
-                .Where(p => string.IsNullOrWhiteSpace(search) || p.Bib == search.Trim() || Matches(p, search))
+                .Where(p => string.IsNullOrWhiteSpace(search) || p.Bib == Bibs.Normalize(search.Trim()) || Matches(p, search))
                 .Where(p => distances == null || distances.Contains(p.EventSpecific.DistanceIdentifier))
                 .Where(p => string.IsNullOrWhiteSpace(status) || p.EventSpecific.StatusStr.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase))
                 .Order(Comparer<Participant>.Create(Participant.CompareByBib))];
@@ -442,7 +442,7 @@ namespace Chronokeep.Agents
             }
             DateTime? first = Time(race, from), last = Time(race, to);
             List<ChipRead> found = race.Reads.FindAll(r =>
-                (string.IsNullOrWhiteSpace(bib) || r.Bib == bib.Trim())
+                (string.IsNullOrWhiteSpace(bib) || r.Bib == Bibs.Normalize(bib.Trim()))
                 && (string.IsNullOrWhiteSpace(chip) || ChipMatch.Comparer.Equals(r.ChipNumber, chip.Trim()))
                 && (locations == null || locations.Contains(r.LocationId))
                 && (string.IsNullOrWhiteSpace(status) || r.StatusName.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase))

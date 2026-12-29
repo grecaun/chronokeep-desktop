@@ -44,8 +44,8 @@ namespace Chronokeep.Objects
         public int IsRewind { get; }
         public string ReaderTime { get; }
         public long StartTime { get; }
-        public string ReadBib { get; set; }
-        public string ChipBib { get; set; } = "";
+        public string ReadBib { get; set => field = Bibs.Normalize(value); }
+        public string ChipBib { get; set => field = Bibs.Normalize(value); } = "";
         public string Name { get; set; } = "";
         public int Type { get; }
 

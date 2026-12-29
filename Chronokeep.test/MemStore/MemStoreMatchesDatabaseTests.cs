@@ -390,6 +390,19 @@ namespace Chronokeep.Test.MemStore
         }
 
         [Fact]
+        public void A_bib_change_doesnt_put_back_details_that_changed_with_it()
+        {
+            Setup();
+            Store.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "X");
+            Participant p = Person("10", "Ann");
+
+            ChronokeepParticipantSource.Download(Store, ev, [new ApiPerson { Identifier = $"X-{p.EventSpecific.Identifier}", Bib = "20", First = "Ann", Last = p.LastName, Birthdate = p.Birthdate, Distance = distance.Name, Gender = "Non-Binary", Mobile = "555-0177" }]);
+
+            Assert.Equal(People(Db.GetParticipants(ev.Identifier)), People(Store.GetParticipants(ev.Identifier)));
+            Assert.All(Db.GetParticipants(ev.Identifier), x => Assert.Equal(("Non-Binary", "555-0177"), (x.Gender, x.Mobile)));
+        }
+
+        [Fact]
         public void The_same_person_twice_without_a_bib_is_one_entry_in_both()
         {
             Setup();

@@ -38,7 +38,7 @@ namespace Chronokeep.Database.SQLite
             {
                 SQLiteCommand command = connection.CreateCommand();
                 command.CommandText = "SELECT location_id, read_status FROM chipreads WHERE event_id=@event AND read_chipnumber=@chip " +
-                    "AND read_bib=@bib AND read_seconds=@sec AND read_milliseconds=@milli;";
+                    "AND read_bib=@bib COLLATE NOCASE AND read_seconds=@sec AND read_milliseconds=@milli;";
                 command.Parameters.AddRange(
                 [
                     new SQLiteParameter("@event", read.EventId),
@@ -66,12 +66,33 @@ namespace Chronokeep.Database.SQLite
             return status is Constants.Timing.CHIPREAD_STATUS_DNF or Constants.Timing.CHIPREAD_STATUS_DNS ? status : Constants.Timing.CHIPREAD_STATUS_NONE;
         }
 
+        /// <summary>
+        /// The bib the way it's saved if the same read was saved with it in other capitals, so it isn't added twice.
+        /// </summary>
+        private static string SavedBib(ChipRead read, SQLiteConnection connection)
+        {
+            if (!Bibs.HasLetters(read.ReadBib)) return read.ReadBib;
+            using SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT read_bib FROM chipreads WHERE event_id=@event AND read_chipnumber=@chip " +
+                "AND read_bib=@bib COLLATE NOCASE AND read_seconds=@sec AND read_milliseconds=@milli;";
+            command.Parameters.AddRange(
+            [
+                new SQLiteParameter("@event", read.EventId),
+                new SQLiteParameter("@chip", read.ChipNumber),
+                new SQLiteParameter("@bib", read.ReadBib),
+                new SQLiteParameter("@sec", read.Seconds),
+                new SQLiteParameter("@milli", read.Milliseconds)
+            ]);
+            return command.ExecuteScalar()?.ToString() ?? read.ReadBib;
+        }
+
         internal static int AddChipRead(ChipRead read, SQLiteConnection connection)
         {
             if (read.IsEntered)
             {
                 SeparateManualEntry(read, connection);
             }
+            string bib = SavedBib(read, connection);
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "INSERT INTO chipreads (event_id, read_status, location_id, read_chipnumber, read_seconds, " +
                 "read_milliseconds, read_antenna, read_reader, read_box, read_logindex, read_rssi, read_isrewind, read_readertime, " +
@@ -96,7 +117,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@starttime", read.StartTime),
                 new SQLiteParameter("@timesec", read.TimeSeconds),
                 new SQLiteParameter("@timemill", read.TimeMilliseconds),
-                new SQLiteParameter("@bib", read.ReadBib),
+                new SQLiteParameter("@bib", bib),
                 new SQLiteParameter("@type", read.Type)
             ]);
             command.ExecuteNonQuery();
@@ -112,7 +133,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@chip", read.ChipNumber),
                 new SQLiteParameter("@sec", read.Seconds),
                 new SQLiteParameter("@milli", read.Milliseconds),
-                new SQLiteParameter("@bib", read.ReadBib)
+                new SQLiteParameter("@bib", bib)
             ]);
             SQLiteDataReader reader = command.ExecuteReader();
             int outVal = -1;

@@ -469,7 +469,7 @@ namespace Chronokeep.Network
             if (filename.StartsWith("part/", StringComparison.OrdinalIgnoreCase))
             {
                 filename = filename[5..];
-                partBib = filename;
+                partBib = Bibs.Normalize(filename);
             }
 
             byte[] message = Encoding.Default.GetBytes("");

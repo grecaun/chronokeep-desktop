@@ -127,19 +127,6 @@ public partial class ManualEntryWindow : ChronokeepWindow
     }
 
     /// <summary>
-    /// Finds the bib someone is registered with, since it might have been typed in a different case.
-    /// </summary>
-    /// <param name="typed">The bib that was typed.</param>
-    /// <returns>The bib as it was registered, or the bib that was typed if nobody has it.</returns>
-    private string MatchBib(string typed)
-    {
-        List<string> bibs = [.. database.GetParticipants(theEvent!.Identifier).Select(x => x.Bib)];
-        return bibs.Find(x => x == typed)
-            ?? bibs.Find(x => x.Equals(typed, StringComparison.OrdinalIgnoreCase))
-            ?? typed;
-    }
-
-    /// <summary>
     /// Finds how long after the event someone's distance started.
     /// </summary>
     /// <param name="bib">The bib of the person.</param>
@@ -170,7 +157,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     {
         Log.D("UI.Timing.ManualEntryWindow", "DNF entry detected.");
         if (asking) return;
-        string bib = MatchBib(BibBox.Text?.Trim() ?? "");
+        string bib = Bibs.Normalize(BibBox.Text?.Trim());
         if (string.IsNullOrEmpty(bib))
         {
             DialogBox.AsyncShow("Invalid bib value given.");
@@ -283,7 +270,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
     private void AddEntry()
     {
         Log.D("UI.Timing.ManualEntryWindow", "Manual entry detected.");
-        string bib = MatchBib(BibBox.Text?.Trim() ?? "");
+        string bib = Bibs.Normalize(BibBox.Text?.Trim());
         if (bib.Length < 1)
         {
             DialogBox.AsyncShow("Invalid bib value given.");

@@ -299,6 +299,47 @@ namespace Chronokeep.Test.Network
             Assert.True(WaitFor(() => CallCount("UpdateParticipantsFromRegistration") >= 1));
         }
 
+        private Participant Entered(string bib, string street = "") => Assert.IsType<Participant>(Db.AddParticipant(new(
+            "Sam", "Runner", street, "", "", "", "1990/01/02",
+            new EventSpecific(theEvent.Identifier, fiveK.Identifier, "5K", bib, 0, "Needs a ride", "", "", false, "", ""),
+            "sam@example.com", "", "555-0100", "", "", "", "Man", "", "")));
+
+        [Theory]
+        [InlineData("", "", "")]
+        [InlineData("", "a9", "A9")]
+        [InlineData("A9", "", "A9")]
+        [InlineData("A9", "a9", "A9")]
+        public void AddParticipant_AlreadyEntered_UpdatesTheirEntry(string bib, string sent, string expected)
+        {
+            Participant first = Entered(bib, "1 Main St");
+            App app = Connect();
+
+            app.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc", sent, "sam", checkedIn: true, gender: "")}}}");
+            app.Read("registration_participants");
+
+            Participant saved = Assert.Single(Db.GetParticipants(theEvent.Identifier));
+            Assert.Equal((first.EventSpecific.Identifier, expected, "Needs a ride", "sam@example.com", "555-0100", "Man", true),
+                (saved.EventSpecific.Identifier, saved.Bib, saved.Comments, saved.Email, saved.Mobile, saved.Gender, saved.IsCheckedIn));
+            Assert.Equal(bib != expected, saved.EventSpecific.UploadedVersion < saved.EventSpecific.Version);
+        }
+
+        [Theory]
+        [InlineData("10", "5K", "01/02/1990")]
+        [InlineData("9", "10K", "01/02/1990")]
+        [InlineData("", "5K", "01/02/2015")]
+        public void AddParticipant_SomeoneElse_IsAdded(string bib, string distance, string birthdate)
+        {
+            Participant first = Entered("9");
+            App app = Connect();
+
+            app.Send($"{{\"command\":\"participant_add\",\"participant\":{Part("abc", bib, "Sam", distance: distance, birthdate: birthdate)}}}");
+            app.Read("registration_participants");
+
+            List<Participant> saved = Db.GetParticipants(theEvent.Identifier);
+            Assert.Equal(2, saved.Count);
+            Assert.Contains(saved, x => x.EventSpecific.Identifier == first.EventSpecific.Identifier && x.Bib == "9" && x.Comments == "Needs a ride");
+        }
+
         [Fact]
         public void GetParticipants_SaysWhoIsCheckedIn()
         {

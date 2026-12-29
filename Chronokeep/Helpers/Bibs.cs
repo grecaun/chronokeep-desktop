@@ -16,11 +16,20 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 using System;
+using System.Linq;
 
 namespace Chronokeep.Helpers
 {
     internal static class Bibs
     {
+        /// <summary>
+        /// The way every bib is written: in capitals, so one that's typed or imported as a12 is the same as A12. Anything that
+        /// holds a bib uses this, including for bibs saved before they were always in capitals.
+        /// </summary>
+        internal static string Normalize(string? bib) => bib?.ToUpperInvariant() ?? "";
+
+        internal static bool HasLetters(string bib) => bib.Any(char.IsLetter);
+
         /// <summary>
         /// The order bibs are listed in: blank ones, then numbers from low to high, then ones with anything else in
         /// them by their text. Comparing numbers as numbers and the rest as text, with nothing to say which of the two is

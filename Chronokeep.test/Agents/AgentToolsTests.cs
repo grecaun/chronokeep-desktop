@@ -32,6 +32,20 @@ namespace Chronokeep.Test.Agents
             Tools.GetPerson(bib: "1"), Tools.GetPerson(bib: "2"), Tools.GetPerson(name: "a"));
 
         [Fact]
+        public void A_bib_is_found_however_its_written()
+        {
+            SetupEvent(configure: e => e.CommonStartFinish = false);
+            fiveK = AddRaceDistance();
+            AddRunner(fiveK, "A1", "Ann");
+            ReadAt(Chip("A1"), 1500);
+            ProcessDistance();
+
+            Assert.Equal(1, Read(Tools.ListReads(bib: "a1")).GetProperty("total").GetInt32());
+            Assert.Equal(["A1"], Values(Read(Tools.ListPeople(search: "a1")).GetProperty("people"), "bib"));
+            Assert.Equal(1, Read(Tools.GetPerson(bib: "a1")).GetProperty("results").GetArrayLength());
+        }
+
+        [Fact]
         public void A_chip_is_found_however_its_written()
         {
             Race();

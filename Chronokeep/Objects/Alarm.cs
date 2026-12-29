@@ -31,7 +31,7 @@ namespace Chronokeep.Objects
         private static readonly Dictionary<string, Alarm> ChipAlarms = new(ChipMatch.Comparer);
 
         public int Identifier { get; set; } = identifier;
-        public string Bib { get; set; } = bib;
+        public string Bib { get; set => field = Bibs.Normalize(value); } = Bibs.Normalize(bib);
         public string Chip { get; set; } = chip;
         public bool Enabled { get; set; } = enabled;
         // Any number not assigned to a sound (1-5 currently) is assumed to be the default.
@@ -211,7 +211,7 @@ namespace Chronokeep.Objects
             if (!ListMtx.TryEnter(3000)) return output;
             try
             {
-                if (BibAlarms.TryGetValue(bib, out Alarm? alarm))
+                if (BibAlarms.TryGetValue(Bibs.Normalize(bib), out Alarm? alarm))
                 {
                     output = alarm;
                 }

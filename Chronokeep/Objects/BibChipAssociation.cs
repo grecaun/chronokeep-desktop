@@ -24,7 +24,7 @@ namespace Chronokeep.Objects
     public class BibChipAssociation : IEquatable<BibChipAssociation>, IComparable<BibChipAssociation>
     {
         public int EventId { get; init; } = -1;
-        public string Bib { get; set; } = Constants.Timing.CHIPREAD_DUMMYBIB;
+        public string Bib { get; set => field = Bibs.Normalize(value); } = Constants.Timing.CHIPREAD_DUMMYBIB;
         public string Chip { get; set; } = Constants.Timing.CHIPREAD_DUMMYCHIP;
 
         public int CompareTo(BibChipAssociation? other)

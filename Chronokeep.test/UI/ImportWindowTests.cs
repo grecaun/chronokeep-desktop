@@ -73,6 +73,18 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Someone_whose_bib_has_other_capitals_in_the_file_isnt_added_again()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AddDistance(e.Identifier, "5K");
+            await FinishImport(OpenParticipantImport(WriteCsv("one.csv", "First,Last,Birthday,Bib,Distance", "Ann,Alpha,1990-01-02,A12,5K")));
+
+            await FinishImport(OpenParticipantImport(WriteCsv("two.csv", "First,Last,Birthday,Bib,Distance", "Ann,Alpha,1990-01-02,a12,5K", "Ben,Bravo,1985-03-04,b7,5K")));
+
+            Assert.Equal(["A12", "B7"], Db.GetParticipants(e.Identifier).Select(x => x.Bib).Order());
+        }
+
+        [AvaloniaFact]
         public async Task A_quote_thats_never_closed_imports_nobody_and_says_where()
         {
             AllowDialogs();

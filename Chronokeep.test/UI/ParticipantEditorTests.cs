@@ -322,5 +322,31 @@ namespace Chronokeep.Test.UI
             Assert.True(window.IsVisible);
             Assert.Equal("", Find<TextBox>(window, "BibBox").Text);
         }
+
+        [AvaloniaTheory]
+        [InlineData("")]
+        [InlineData("77")]
+        public async Task Adding_someone_whos_already_entered_keeps_the_first_entry(string bib)
+        {
+            AllowDialogs();
+            (Event e, _, _) = Seed();
+            ModifyParticipantWindow window = Show(ModifyParticipantWindow.NewWindow(MainWindow, Db));
+            void Add(string comments)
+            {
+                Find<TextBox>(window, "BibBox").Text = bib;
+                Find<TextBox>(window, "FirstBox").Text = "New";
+                Find<TextBox>(window, "CommentsBox").Text = comments;
+                Click(Find<Button>(window, "Add"));
+            }
+            Add("Needs a ride");
+            Participant first = Db.GetParticipants(e.Identifier).Single(x => x.FirstName == "New");
+
+            Add("");
+
+            Answer(await WaitForDialog($"There's already an entry for New with the same details, the same distance, and {(bib.Length > 0 ? "bib 77" : "no bib")}, so they weren't added again."), true);
+            Participant saved = SavedDb.GetParticipants(e.Identifier).Single(x => x.FirstName == "New");
+            Assert.Equal((first.EventSpecific.Identifier, "Needs a ride", bib), (saved.EventSpecific.Identifier, saved.Comments, saved.Bib));
+            Assert.Equal("New", Find<TextBox>(window, "FirstBox").Text);
+        }
     }
 }

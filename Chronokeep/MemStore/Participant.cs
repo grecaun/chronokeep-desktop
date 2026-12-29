@@ -94,6 +94,25 @@ namespace Chronokeep.MemStore
             }
         }
 
+        // Adding someone updates the details saved for them, which their other entries in the event share.
+        // Returns the ids of the entries added and changed. Caller must hold memStoreLock.
+        private static HashSet<int> ShareDetails(List<Participant> added)
+        {
+            HashSet<int> output = [.. added.Select(x => x.EventSpecific.Identifier)];
+            Dictionary<int, Participant> latest = [];
+            foreach (Participant person in added)
+            {
+                latest[person.Identifier] = person;
+            }
+            foreach (Participant entry in participants.Values)
+            {
+                if (!latest.TryGetValue(entry.Identifier, out Participant? person) || ReferenceEquals(entry, person)) continue;
+                entry.CopyPersonFrom(person);
+                output.Add(entry.EventSpecific.Identifier);
+            }
+            return output;
+        }
+
         // Someone deleted while a change to them was waiting to be saved stays deleted, the same as in the database.
         // Caller must hold memStoreLock.
         private static void UpdateCachedParticipant(Participant person)
@@ -133,7 +152,7 @@ namespace Chronokeep.MemStore
                         CacheParticipant(output);
                     }
                     UpdateReadBibs();
-                    RefreshResults(output != null ? [output.EventSpecific.Identifier] : []);
+                    RefreshResults(ShareDetails(output != null ? [output] : []));
                 }
                 finally
                 {
@@ -168,7 +187,7 @@ namespace Chronokeep.MemStore
                         CacheParticipant(person);
                     }
                     UpdateReadBibs();
-                    RefreshResults([.. output.Select(x => x.EventSpecific.Identifier)]);
+                    RefreshResults(ShareDetails(output));
                 }
                 finally
                 {

@@ -350,7 +350,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where results that were removed, such as by ignoring a read or removing someone, stayed on the website. They're cleared at the next upload, and everything is uploaded again.</li>
                             <li>Fixed an issue where a repeat read at an aid station in a backyard ultra counted as another crossing, which could leave the next one without a segment.</li>
                             <li>Fixed an issue where reads stayed without a name when a Runsignup download only added someone's chip.</li>
-                            <li>Fixed an issue where changing someone without a bib to match another person without one in the same distance removed the other.</li>
+                            <li>Fixed an issue where changing someone without a bib to match another person without one in the same distance, or adding them again, removed the other.</li>
                             <li>Fixed an issue where adding someone for an unknown bib on the Timing page left the window open, and the next person added didn't get a bib.</li>
                             <li>Fixed an issue where editing an event's year on the website could move its date back a day if it was added in another time zone.</li>
                             <li>Fixed an issue where clicking Next or Finish twice while linking an event could add it to the website twice.</li>
@@ -404,6 +404,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a reader's connection closing could hold up reads from the other readers.</li>
                             <li>Adding a DNF for someone who already has one now asks whether to replace it, and results are worked out again if you do.</li>
                             <li>Fixed an issue where the announcer kept showing the old person after their bib was given to someone else.</li>
+                            <li>Bibs with letters are always in capitals now, however they're typed or imported. This fixes a chip, alarm or entry not counting for someone, or someone being added twice, when the same bib was written as both a12 and A12.</li>
+                            <li>Fixed an issue where adding someone from the registration app who was already entered could replace their entry or add them twice. Their entry is updated instead.</li>
+                            <li>Fixed an issue where adding or importing someone who was already in another event, or had been deleted, went back to their old gender, email, phone and other details after Chronokeep was reopened. Anything left blank keeps what was saved before.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

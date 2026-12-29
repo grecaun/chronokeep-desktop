@@ -74,6 +74,7 @@ namespace Chronokeep.Test.Network
             server.UpdateInformation();
 
             Assert.Contains("Zelda", (await Get($"part/{Uri.EscapeDataString(bib)}")).Body);
+            Assert.Contains("Zelda", (await Get($"part/{Uri.EscapeDataString(bib.ToLowerInvariant())}")).Body);
         }
 
         [Fact]

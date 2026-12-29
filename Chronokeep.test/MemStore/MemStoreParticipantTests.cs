@@ -40,6 +40,91 @@ namespace Chronokeep.Test.MemStore
             Assert.Empty(Store.GetParticipants(e.Identifier));
         }
 
+        private static Participant Returning(int eventId, Distance d, string bib, string gender, string email, string city = "", string state = "") => new(
+            "Jane", "Runner", "123 Main St", city, state, "97477", "01/02/1990",
+            new EventSpecific(eventId, d.Identifier, d.Name, bib, 0, "", "", "", false, "", ""),
+            email, "", "", "", "", "", gender, "", "");
+
+        private static (string, string, string, string, string, string, string) Details(Participant p) =>
+            (p.Gender, p.Email, p.Phone, p.City, p.State, p.Country, p.EcName);
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Adding_someone_from_another_event_saves_their_new_details_and_keeps_the_rest(bool severalAtOnce)
+        {
+            Event last = AddCurrentEvent("Last Year");
+            Participant before = AddStoreParticipant(last.Identifier, AddStoreDistance(last.Identifier), "1");
+            Event now = AddCurrentEvent("This Year");
+            Distance d = AddStoreDistance(now.Identifier);
+            Participant person = Returning(now.Identifier, d, "2", "Non-Binary", "new@example.com");
+
+            if (severalAtOnce)
+            {
+                Store.AddParticipants([person]);
+            }
+            else
+            {
+                Store.AddParticipant(person);
+            }
+
+            var expected = ("Non-Binary", "new@example.com", before.Phone, before.City, before.State, before.Country, before.EcName);
+            Assert.Equal(expected, Details(Assert.Single(Store.GetParticipants(now.Identifier))));
+            Reload();
+            Assert.Equal(expected, Details(Assert.Single(Store.GetParticipants(now.Identifier))));
+            Assert.Equal(expected, Details(Assert.Single(Db.GetParticipants(last.Identifier))));
+        }
+
+        [Fact]
+        public void Adding_someone_without_a_gender_keeps_the_one_they_had()
+        {
+            Event last = AddCurrentEvent("Last Year");
+            string gender = AddStoreParticipant(last.Identifier, AddStoreDistance(last.Identifier), "1").Gender;
+            Event now = AddCurrentEvent("This Year");
+
+            Store.AddParticipant(Returning(now.Identifier, AddStoreDistance(now.Identifier), "2", "Not Specified", ""));
+
+            Assert.Equal(gender, Assert.Single(Db.GetParticipants(now.Identifier)).Gender);
+        }
+
+        [Fact]
+        public void A_new_city_isnt_mixed_with_the_old_state()
+        {
+            Event last = AddCurrentEvent("Last Year");
+            AddStoreParticipant(last.Identifier, AddStoreDistance(last.Identifier), "1");
+            Event now = AddCurrentEvent("This Year");
+
+            Store.AddParticipant(Returning(now.Identifier, AddStoreDistance(now.Identifier), "2", "F", "", city: "Vancouver"));
+
+            Participant saved = Assert.Single(Db.GetParticipants(now.Identifier));
+            Assert.Equal(("Vancouver", "", ""), (saved.City, saved.State, saved.Country));
+        }
+
+        [Fact]
+        public void Someone_deleted_and_added_again_has_the_details_they_were_added_with()
+        {
+            Event e = AddCurrentEvent();
+            Distance d = AddStoreDistance(e.Identifier);
+            Store.RemoveParticipantEntries([AddStoreParticipant(e.Identifier, d, "1")]);
+
+            Store.AddParticipant(Returning(e.Identifier, d, "1", "Man", "new@example.com"));
+
+            Participant saved = Assert.Single(Db.GetParticipants(e.Identifier));
+            Assert.Equal(("Man", "new@example.com"), (saved.Gender, saved.Email));
+        }
+
+        [Fact]
+        public void Someones_other_entry_shows_their_new_details_right_away()
+        {
+            Event e = AddCurrentEvent();
+            Participant first = AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier), "1");
+
+            Store.AddParticipant(Returning(e.Identifier, AddStoreDistance(e.Identifier, "10K"), "2", "F", "new@example.com"));
+
+            Assert.Equal("new@example.com", Store.GetParticipantEventSpecific(e.Identifier, first.EventSpecific.Identifier)!.Email);
+            Assert.All(Db.GetParticipants(e.Identifier), x => Assert.Equal("new@example.com", x.Email));
+        }
+
         [Fact]
         public void AddParticipant_AssignsCommonAgeGroup()
         {

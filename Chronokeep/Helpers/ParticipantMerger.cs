@@ -173,6 +173,11 @@ namespace Chronokeep.Helpers
                 if (old.Bib.Length > 0 && !old.Bib.Equals(updated.Bib, StringComparison.OrdinalIgnoreCase)
                     && source.OldBibRow(old) is Participant oldRow)
                 {
+                    // The same person is only saved once, so adding this row mustn't put back their old details.
+                    if (oldRow.PersonKey() == updated.PersonKey())
+                    {
+                        oldRow.CopyPersonFrom(updated);
+                    }
                     result.ToAdd.Add(oldRow);
                 }
                 result.ToUpdate.Add(updated);

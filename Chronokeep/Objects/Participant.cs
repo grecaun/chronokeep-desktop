@@ -107,9 +107,52 @@ namespace Chronokeep.Objects
             birthdate = birthday;
         }
 
+        /// <summary>The details that make someone a different person.</summary>
+        internal (string, string, string, string, string) PersonKey() => (FirstName, LastName, Street, Zip, Birthdate);
+
         /// <summary>The details, distance, and bib that only one entry in an event can have.</summary>
         internal (string, string, string, string, string, int, string) EntryKey() =>
             (FirstName, LastName, Street, Zip, Birthdate, EventSpecific.DistanceIdentifier, Bib);
+
+        /// <summary>Takes everything about a person that isn't about one event, or part of what makes them a different person.</summary>
+        internal void CopyPersonFrom(Participant other)
+        {
+            City = other.City;
+            State = other.State;
+            Country = other.Country;
+            Street2 = other.Street2;
+            Email = other.Email;
+            Phone = other.Phone;
+            Mobile = other.Mobile;
+            Parent = other.Parent;
+            Gender = other.Gender;
+            EcName = other.EcName;
+            EcPhone = other.EcPhone;
+        }
+
+        /// <summary>Takes the details someone was saved with before for any that are blank.</summary>
+        internal void FillBlanks(Participant saved)
+        {
+            static string Known(string now, string before) => string.IsNullOrWhiteSpace(now) ? before : now;
+            // Parts of two different addresses aren't put together.
+            if (string.IsNullOrWhiteSpace(City + State + Country))
+            {
+                City = saved.City;
+                State = saved.State;
+                Country = saved.Country;
+            }
+            Street2 = Known(Street2, saved.Street2);
+            Email = Known(Email, saved.Email);
+            Phone = Known(Phone, saved.Phone);
+            Mobile = Known(Mobile, saved.Mobile);
+            Parent = Known(Parent, saved.Parent);
+            EcName = Known(EcName, saved.EcName);
+            EcPhone = Known(EcPhone, saved.EcPhone);
+            if (!HasGender && saved.HasGender)
+            {
+                Gender = saved.Gender;
+            }
+        }
 
         internal void Trim()
         {

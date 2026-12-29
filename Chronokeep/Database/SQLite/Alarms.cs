@@ -30,7 +30,9 @@ namespace Chronokeep.Database.SQLite
             List<Alarm> output = [];
             using SQLiteTransaction transaction = connection.BeginTransaction();
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO alarms (event_id, alarm_bib, alarm_chip, alarm_enabled, alarm_sound) VALUES (@eventId, @bib, @chip, @enabled, @sound);";
+            // One saved with its bib in other capitals is the same alarm.
+            command.CommandText = "DELETE FROM alarms WHERE event_id=@eventId AND alarm_bib=@bib COLLATE NOCASE AND alarm_chip=@chip; " +
+                "INSERT INTO alarms (event_id, alarm_bib, alarm_chip, alarm_enabled, alarm_sound) VALUES (@eventId, @bib, @chip, @enabled, @sound);";
             foreach (Alarm item in alarms)
             {
                 command.Parameters.AddRange(
@@ -53,7 +55,9 @@ namespace Chronokeep.Database.SQLite
         {
             using SQLiteTransaction transaction = connection.BeginTransaction();
             SQLiteCommand command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO alarms (event_id, alarm_bib, alarm_chip, alarm_enabled, alarm_sound) VALUES (@eventId, @bib, @chip, @enabled, @sound);";
+            // One saved with its bib in other capitals is the same alarm.
+            command.CommandText = "DELETE FROM alarms WHERE event_id=@eventId AND alarm_bib=@bib COLLATE NOCASE AND alarm_chip=@chip; " +
+                "INSERT INTO alarms (event_id, alarm_bib, alarm_chip, alarm_enabled, alarm_sound) VALUES (@eventId, @bib, @chip, @enabled, @sound);";
             command.Parameters.AddRange(
             [
                 new SQLiteParameter("@eventId", eventId),

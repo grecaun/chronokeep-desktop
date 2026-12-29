@@ -566,11 +566,17 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
             // Two entries that are the same in every way can't both be saved.
             if (entered != newPart.EntryKey())
             {
-                string bib = entered.Item7.Length > 0 && entered.Item7 != Constants.Timing.CHIPREAD_DUMMYBIB ? $"bib {entered.Item7}" : "no bib";
-                DialogBox.AsyncShow($"There's already an entry for {name} with the same details, the same distance, and {bib}, so the name, birthdate, address, distance, and bib weren't changed. Give one of them a different bib, or remove one.");
+                DialogBox.AsyncShow($"{AlreadyEntered(name, entered.Item7)}, so the name, birthdate, address, distance, and bib weren't changed. Give one of them a different bib, or remove one.");
             }
             Close();
         }
+    }
+
+    /// <summary>The start of a message about an entry that's the same as one that's already saved.</summary>
+    private static string AlreadyEntered(string name, string bib)
+    {
+        string bibText = bib.Length > 0 && bib != Constants.Timing.CHIPREAD_DUMMYBIB ? $"bib {bib}" : "no bib";
+        return $"There's already an entry for {name} with the same details, the same distance, and {bibText}";
     }
 
     private void Add_Click(object? sender, RoutedEventArgs e)
@@ -582,6 +588,12 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         }
         Participant? newPart = FromFields();
         if (newPart == null) return;
+        // Two entries that are the same in every way can't both be saved, so adding this one would delete the other.
+        if (database.GetParticipants(theEvent!.Identifier).Exists(x => x.EntryKey() == newPart.EntryKey()))
+        {
+            DialogBox.AsyncShow($"{AlreadyEntered($"{newPart.FirstName} {newPart.LastName}".Trim(), newPart.Bib)}, so they weren't added again. Give one of them a different bib, or change the entry that's there.");
+            return;
+        }
         Participant? offendingBib = null;
         // If bib isn't empty and isn't the dummy bib, offer to remove bib from old participant.
         if (newPart.Bib.Length > 0 && newPart.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)
