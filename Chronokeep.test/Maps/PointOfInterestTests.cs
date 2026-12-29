@@ -22,12 +22,13 @@ namespace Chronokeep.Test.Maps
         [Fact]
         public void The_type_that_matters_most_is_the_one_its_shown_as()
         {
-            Assert.Equal(["Aid Station", "Medical", "Water", "Restroom", "Parking", "Spectator Spot", "No Spectators", "Other"], PointOfInterest.KINDS.Select(x => x.Name));
+            Assert.Equal(["Aid Station", "Check-In", "Medical", "Water", "Restroom", "Parking", "Spectator Spot", "No Spectators", "Other"], PointOfInterest.KINDS.Select(x => x.Name));
             PointOfInterest place = new("", PlaceTypes.Spectator | PlaceTypes.Restroom | PlaceTypes.Aid | PlaceTypes.Medical, SPOT);
             Assert.Equal(("Aid Station", "Aid Station, Medical, Restroom, Spectator Spot"), (place.Title, place.About));
             Assert.Equal("Medical, Restroom, Spectator Spot", place.Also);
             Assert.Equal("", new PointOfInterest("water", PlaceTypes.Water, SPOT).Also);
             Assert.Equal("Restroom", (place with { Types = PlaceTypes.Parking | PlaceTypes.Restroom }).Title);
+            Assert.Equal("Check-In", (place with { Types = PlaceTypes.Parking | PlaceTypes.CheckIn | PlaceTypes.Restroom }).Title);
             Assert.Equal("Rest Area", (place with { Name = " Rest Area " }).Title);
             Assert.Equal("Other", (place with { Types = PlaceTypes.None }).Title);
         }
@@ -35,7 +36,7 @@ namespace Chronokeep.Test.Maps
         [Fact]
         public void They_come_back_from_a_file_the_same()
         {
-            PointOfInterest named = new("Mile 5 & More", PlaceTypes.Water | PlaceTypes.Parking, SPOT);
+            PointOfInterest named = new("Mile 5 & More", PlaceTypes.CheckIn | PlaceTypes.Parking, SPOT);
             PointOfInterest unnamed = new("", PlaceTypes.NoSpectators | PlaceTypes.Parking, SPOT);
 
             CourseFile file = Saved(named, unnamed);
@@ -66,6 +67,8 @@ namespace Chronokeep.Test.Maps
         [InlineData("", "", "Water Street", (int)PlaceTypes.Other)]
         [InlineData("", "", "Spectator parking", (int)(PlaceTypes.Parking | PlaceTypes.Spectator))]
         [InlineData("", "", "No Spectators Past Here", (int)PlaceTypes.NoSpectators)]
+        [InlineData("", "", "Check-In Tent", (int)PlaceTypes.CheckIn)]
+        [InlineData("", "", "Packet Pickup", (int)PlaceTypes.CheckIn)]
         [InlineData("", "Summit", "Said Peak", (int)PlaceTypes.Other)]
         public void Ones_from_other_programs_keep_their_name_and_get_a_type(string type, string symbol, string name, int expected)
         {

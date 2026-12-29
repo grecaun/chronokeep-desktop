@@ -30,13 +30,14 @@ namespace Chronokeep.Maps
     {
         None = 0,
         Aid = 1,
-        Medical = 2,
-        Water = 4,
-        Restroom = 8,
-        Parking = 16,
-        Spectator = 32,
-        NoSpectators = 64,
-        Other = 128,
+        CheckIn = 2,
+        Medical = 4,
+        Water = 8,
+        Restroom = 16,
+        Parking = 32,
+        Spectator = 64,
+        NoSpectators = 128,
+        Other = 256,
     }
 
     /// <summary>
@@ -56,6 +57,7 @@ namespace Chronokeep.Maps
         internal static readonly IReadOnlyList<Kind> KINDS =
         [
             new(PlaceTypes.Aid, "aid", "Aid Station", "#b45309", "M12 3L22 9V12H2V9ZM4 13H6V21H4ZM18 13H20V21H18ZM7 15H17V17H7Z"),
+            new(PlaceTypes.CheckIn, "checkin", "Check-In", "#15803d", "M5 4H8.5V2H15.5V4H19V22H5ZM7.2 13.2L11 17L17 11L15.3 9.3L11 13.6L8.9 11.5Z"),
             new(PlaceTypes.Medical, "medical", "Medical", "#c01c28", "M9 3H15V9H21V15H15V21H9V15H3V9H9Z"),
             new(PlaceTypes.Water, "water", "Water", "#0369a1", "M12 2C12 2 5 10 5 15A7 7 0 0 0 19 15C19 10 12 2 12 2Z"),
             new(PlaceTypes.Restroom, "restroom", "Restroom", "#4338ca",
@@ -125,6 +127,7 @@ namespace Chronokeep.Maps
             text = text.Replace('_', ' ').Replace('-', ' ');
             PlaceTypes output = PlaceTypes.None;
             output |= AidWords().IsMatch(text) ? PlaceTypes.Aid : PlaceTypes.None;
+            output |= CheckInWords().IsMatch(text) ? PlaceTypes.CheckIn : PlaceTypes.None;
             output |= MedicalWords().IsMatch(text) ? PlaceTypes.Medical : PlaceTypes.None;
             output |= WaterWords().IsMatch(text) ? PlaceTypes.Water : PlaceTypes.None;
             output |= RestroomWords().IsMatch(text) ? PlaceTypes.Restroom : PlaceTypes.None;
@@ -137,6 +140,9 @@ namespace Chronokeep.Maps
         // First aid is medical.
         [GeneratedRegex(@"(?<!first )\baid\b", RegexOptions.IgnoreCase)]
         private static partial Regex AidWords();
+
+        [GeneratedRegex(@"\b(check ?in|(packet|bib) pick ?up|registration)\b", RegexOptions.IgnoreCase)]
+        private static partial Regex CheckInWords();
 
         [GeneratedRegex(@"\b(first aid|medical|medic|hospital)\b", RegexOptions.IgnoreCase)]
         private static partial Regex MedicalWords();
