@@ -1,4 +1,6 @@
+using Chronokeep.Network.API;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronokeepAPI;
 
 namespace Chronokeep.Test.MemStore
 {
@@ -315,6 +317,99 @@ namespace Chronokeep.Test.MemStore
 
             Assert.Single(byStatus[Constants.Timing.EVENTSPECIFIC_FINISHED]);
             Assert.Single(byStatus[Constants.Timing.EVENTSPECIFIC_UNKNOWN]);
+        }
+
+        /// <summary>A copy of an entry with another first name and email, the way the participant window makes one.</summary>
+        private static Participant Edited(Participant p, string first, string email) => new(p.Identifier, first, p.LastName,
+            p.Street, p.City, p.State, p.Zip, p.Birthdate, p.EventSpecific, email, p.Phone, p.Mobile, p.Parent, p.Country,
+            p.Street2, p.Gender, p.EcName, p.EcPhone);
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Editing_someone_changes_their_other_entry_too(bool severalAtOnce)
+        {
+            Event e = AddCurrentEvent();
+            Participant five = AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier), "1");
+            Participant ten = AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier, "10K"), "2");
+            Assert.Equal(five.Identifier, ten.Identifier);
+
+            Participant edited = Edited(five, five.FirstName, "new@example.com");
+            if (severalAtOnce) Store.UpdateParticipants([edited]);
+            else Store.UpdateParticipant(edited);
+
+            Participant other = Store.GetParticipantBib(e.Identifier, "2")!;
+            Assert.Equal("new@example.com", other.Email);
+            // Saving the other entry, such as when it's scored, doesn't undo the edit.
+            Store.UpdateParticipants([other]);
+            Assert.All(Db.GetParticipants(e.Identifier), x => Assert.Equal("new@example.com", x.Email));
+        }
+
+        /// <summary>Which of someone's entries are marked as edited, checking that the database has the same.</summary>
+        private Dictionary<string, bool> Edits(Event e)
+        {
+            Dictionary<string, int> saved = Db.GetParticipants(e.Identifier).ToDictionary(x => x.Bib, x => x.EventSpecific.Version);
+            Assert.Equal(saved, Store.GetParticipants(e.Identifier).ToDictionary(x => x.Bib, x => x.EventSpecific.Version));
+            return Store.GetParticipants(e.Identifier).ToDictionary(x => x.Bib, x => x.EventSpecific.WasEdited);
+        }
+
+        [Fact]
+        public void Downloading_doesnt_undo_an_edit_to_someone_with_two_entries()
+        {
+            Event e = AddCurrentEvent();
+            Distance fiveK = AddStoreDistance(e.Identifier);
+            Participant five = AddStoreParticipant(e.Identifier, fiveK, "1");
+            Participant ten = AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier, "10K"), "2");
+            AddStoreParticipant(e.Identifier, fiveK, "3", first: "Someone", last: "Else");
+            Store.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "X");
+            List<ApiPerson> website = [new(five, "X"), new(ten, "X")];
+            Participant edited = five.Clone();
+            edited.Update(five.FirstName, five.LastName, "Non-Binary", five.Birthdate, fiveK, "1", "555-0100");
+            edited.EventSpecific.Version += 1;
+
+            Store.UpdateParticipant(edited);
+            Assert.Equal(new() { ["1"] = true, ["2"] = true, ["3"] = false }, Edits(e));
+            ChronokeepParticipantSource.Download(Store, e, website);
+
+            foreach (Participant entry in Db.GetParticipants(e.Identifier).Where(x => x.Bib != "3"))
+            {
+                Assert.Equal("Non-Binary", entry.Gender);
+                Assert.Equal("555-0100", entry.Mobile);
+            }
+        }
+
+        [Fact]
+        public void Only_changing_details_here_marks_the_other_entry()
+        {
+            Event e = AddCurrentEvent();
+            Participant five = AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier), "1");
+            AddStoreParticipant(e.Identifier, AddStoreDistance(e.Identifier, "10K"), "2");
+
+            // Downloaded details aren't an edit.
+            Store.UpdateParticipant(Edited(five, five.FirstName, "downloaded@example.com"));
+            Assert.Equal(new() { ["1"] = false, ["2"] = false }, Edits(e));
+
+            // Neither is changing something that's only about one entry.
+            Participant changed = five.Clone();
+            changed.EventSpecific.Bib = "4";
+            changed.EventSpecific.Version += 1;
+            Store.UpdateParticipants([changed]);
+            Assert.Equal(new() { ["4"] = true, ["2"] = false }, Edits(e));
+        }
+
+        [Fact]
+        public void Fixing_a_name_to_match_someone_saved_keeps_their_details()
+        {
+            Event lastYear = AddCurrentEvent("Last Year");
+            AddStoreParticipant(lastYear.Identifier, AddStoreDistance(lastYear.Identifier), "9");
+            Event thisYear = AddCurrentEvent("This Year");
+            Participant typo = NewParticipant(thisYear.Identifier, AddStoreDistance(thisYear.Identifier), "1", first: "Jnae");
+            typo = Store.AddParticipant(Edited(typo, "Jnae", ""))!;
+
+            Store.UpdateParticipant(Edited(typo, "Jane", ""));
+
+            Assert.Equal("jane@example.com", Assert.Single(Db.GetParticipants(lastYear.Identifier)).Email);
+            Assert.Equal("jane@example.com", Assert.Single(Store.GetParticipants(thisYear.Identifier)).Email);
         }
     }
 

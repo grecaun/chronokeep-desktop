@@ -1,8 +1,10 @@
 using Chronokeep.Database;
+using Chronokeep.Interfaces.Timing;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 
 namespace Chronokeep.Test.Timing
@@ -86,6 +88,27 @@ namespace Chronokeep.Test.Timing
         {
             try { client?.Close(); } catch { }
             try { listener.Stop(); } catch { }
+        }
+    }
+
+    /// <summary>Passes everything on to a real reader, but does something first when asked if a connection can be opened again.</summary>
+    public class WhenAskedToReopen : DispatchProxy
+    {
+        private ITimingSystemInterface reader = null!;
+        private Action first = null!;
+
+        internal static ITimingSystemInterface Wrap(ITimingSystemInterface reader, Action first)
+        {
+            ITimingSystemInterface output = Create<ITimingSystemInterface, WhenAskedToReopen>();
+            ((WhenAskedToReopen)output).reader = reader;
+            ((WhenAskedToReopen)output).first = first;
+            return output;
+        }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (nameof(ITimingSystemInterface.CanReopen) == method!.Name) first();
+            return method.Invoke(reader, args);
         }
     }
 
@@ -443,6 +466,26 @@ namespace Chronokeep.Test.Timing
             {
                 TimingController.ReopenEvery = before;
             }
+        }
+
+        [Fact]
+        public void Disconnecting_while_the_settings_connection_is_being_lost_isnt_losing_the_reader()
+        {
+            (FakeUltra control, _) = NewIpico();
+            TimingSystem sys = ConnectIpico();
+            bool disconnected = false;
+            sys.SystemInterface = WhenAskedToReopen.Wrap(sys.SystemInterface!, () =>
+            {
+                controller.DisconnectTimingSystem(sys);
+                disconnected = true;
+            });
+            StartRun();
+
+            control.Close();
+
+            Assert.True(StopRun());
+            Assert.True(disconnected);
+            Assert.Equal(0, CallCount("TimingSystemDisconnected"));
         }
 
         [Fact]

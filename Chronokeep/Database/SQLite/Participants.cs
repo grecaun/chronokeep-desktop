@@ -177,9 +177,50 @@ namespace Chronokeep.Database.SQLite
             person.Identifier = GetParticipantId(person, connection);
         }
 
+        /// <summary>
+        /// Marks someone's other entries in the event as edited when their details were changed here. The entries share those
+        /// details, so downloading one that isn't marked would put the old ones back. Call this before saving the new details.
+        /// </summary>
+        private static void MarkOtherEntries(Participant person, SQLiteConnection connection)
+        {
+            if (!person.EventSpecific.WasEdited) return;
+            using SQLiteCommand command = connection.CreateCommand();
+            command.CommandText = "UPDATE eventspecific SET eventspecific_version=eventspecific_version+1 " +
+                "WHERE participant_id=@participant AND event_id=@event AND eventspecific_id<>@eventspecific " +
+                "AND EXISTS (SELECT 1 FROM participants WHERE participant_id=@participant AND (" +
+                "COALESCE(participant_city, '')<>@city OR " +
+                "COALESCE(participant_state, '')<>@state OR " +
+                "COALESCE(participant_country, '')<>@country OR " +
+                "COALESCE(participant_street2, '')<>@street2 OR " +
+                "COALESCE(participant_email, '')<>@email OR " +
+                "COALESCE(participant_phone, '')<>@phone OR " +
+                "COALESCE(participant_mobile, '')<>@mobile OR " +
+                "COALESCE(participant_parent, '')<>@parent OR " +
+                "COALESCE(participant_gender, '')<>@gender OR " +
+                "emergencycontact_name<>@ecname OR " +
+                "COALESCE(emergencycontact_phone, '')<>@ecphone));";
+            command.Parameters.AddRange([
+                new SQLiteParameter("@participant", person.Identifier),
+                new SQLiteParameter("@event", person.EventSpecific.EventIdentifier),
+                new SQLiteParameter("@eventspecific", person.EventSpecific.Identifier),
+                new SQLiteParameter("@city", person.City),
+                new SQLiteParameter("@state", person.State),
+                new SQLiteParameter("@country", person.Country),
+                new SQLiteParameter("@street2", person.Street2),
+                new SQLiteParameter("@email", person.Email),
+                new SQLiteParameter("@phone", person.Phone),
+                new SQLiteParameter("@mobile", person.Mobile),
+                new SQLiteParameter("@parent", person.Parent),
+                new SQLiteParameter("@gender", person.Gender),
+                new SQLiteParameter("@ecname", person.EcName),
+                new SQLiteParameter("@ecphone", person.EcPhone) ]);
+            command.ExecuteNonQuery();
+        }
+
         /// <summary>Saves everything about a person that isn't about one event. They need to have an id.</summary>
         private static void SavePerson(Participant person, SQLiteConnection connection)
         {
+            MarkOtherEntries(person, connection);
             SQLiteCommand command = connection.CreateCommand();
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE participants SET " +
@@ -222,8 +263,8 @@ namespace Chronokeep.Database.SQLite
         }
 
         /// <summary>
-        /// Gives someone who's already saved the details they had for anything that's blank now, so adding them again doesn't
-        /// lose any.
+        /// Gives someone who's already saved the details they had for anything that's blank now, so adding them again, or
+        /// changing another entry to match them, doesn't lose any.
         /// </summary>
         private static void KeepUnlessGiven(Participant person, SQLiteConnection connection)
         {
@@ -335,6 +376,7 @@ namespace Chronokeep.Database.SQLite
             if (known > 0)
             {
                 person.Identifier = known;
+                KeepUnlessGiven(person, connection);
                 return;
             }
             if (person.Identifier > 0)

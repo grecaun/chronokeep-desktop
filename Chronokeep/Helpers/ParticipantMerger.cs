@@ -78,7 +78,7 @@ namespace Chronokeep.Helpers
 
         /// <summary>Edited in Chronokeep since it was last uploaded or downloaded.</summary>
         public static bool WasEditedLocally(Participant local) =>
-            local.EventSpecific.UploadedVersion < local.EventSpecific.Version;
+            local.EventSpecific.WasEdited;
     }
 
     internal class MergeResult
@@ -99,6 +99,10 @@ namespace Chronokeep.Helpers
     /// </summary>
     internal static class ParticipantMerger
     {
+        // People type their own names, so capitals don't matter.
+        private static (string, string, string, string) NameKey(string first, string last, string birthdate, string distance)
+            => (first.ToLowerInvariant(), last.ToLowerInvariant(), birthdate, distance.ToLowerInvariant());
+
         public static MergeResult Merge<T>(List<Participant> existing, IEnumerable<T> incoming, MergeSource<T> source)
         {
             MergeResult result = new();
@@ -108,7 +112,7 @@ namespace Chronokeep.Helpers
             {
                 if (source.CanMatchByName(p))
                 {
-                    byName[(p.FirstName, p.LastName, p.Birthdate, p.Distance.ToLower())] = p;
+                    byName[NameKey(p.FirstName, p.LastName, p.Birthdate, p.Distance)] = p;
                 }
                 string key = source.LocalKey(p);
                 if (key.Length > 0)
@@ -137,7 +141,7 @@ namespace Chronokeep.Helpers
                 T item = people[i];
                 string key = source.Key(item);
                 (string first, string last, string birthdate, string distance) = source.BasicKey(item);
-                (string, string, string, string) name = (first, last, birthdate, distance.ToLower());
+                (string, string, string, string) name = NameKey(first, last, birthdate, distance);
                 Participant? old = byId.GetValueOrDefault(i) ?? source.FindSame(item, known) ?? byName.GetValueOrDefault(name);
                 if (old != null && merged.TryGetValue(old, out Participant? matched))
                 {

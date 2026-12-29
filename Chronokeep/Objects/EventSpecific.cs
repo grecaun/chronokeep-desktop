@@ -131,6 +131,9 @@ namespace Chronokeep.Objects
         public string Division { get; private set; }
         public int Version { get; set; }
         public int UploadedVersion { get; set; }
+
+        /// <summary>Whether this was changed here since it was last uploaded, so a download doesn't replace it.</summary>
+        internal bool WasEdited => UploadedVersion < Version;
         /// <summary>The day they registered as yyyy/MM/dd, or as it was in the file if it isn't a date. Empty when it isn't known.</summary>
         public string RegistrationDate { get; set; } = "";
         /// <summary>The registration system's id for this entry, such as rsu-{registration_id}. Empty when entered locally.</summary>

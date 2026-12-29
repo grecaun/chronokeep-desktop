@@ -22,6 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing.Remote;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -259,6 +260,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                         break;
                     }
                 }
+                chipReads = RemoteReadsController.RemoveIgnored(chipReads, database);
                 // Someone may already have been scored with an earlier DNF.
                 bool hasDnf = chipReads.Exists(x => Constants.Timing.CHIPREAD_STATUS_DNF == x.Status);
                 database.AddChipReads(chipReads);

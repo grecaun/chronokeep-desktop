@@ -242,6 +242,24 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task Ignored_chips_in_a_log_arent_imported()
+        {
+            AllowDialogs();
+            var (e, _) = EmptyEvent();
+            Db.AddBibChipAssociation(-1, [new BibChipAssociation { EventId = -1, Bib = "Ignore", Chip = "1234" }]);
+            string path = Path.Combine(Path.GetDirectoryName(DbPath)!, $"{Guid.NewGuid()}.txt");
+            File.WriteAllText(path, FirstRead + "\n" + SecondRead + "\n");
+            LogImporter importer = new(path);
+            importer.FindType();
+            ImportLogWindow window = Show(ImportLogWindow.NewWindow(MainWindow, importer, Db));
+
+            Click(Find<Button>((Control)Find<UserControl>(window, "Frame").Content!, "NextButton"));
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+
+            Assert.Equal("1235", Assert.Single(Db.GetChipReads(e.Identifier)).ChipNumber);
+        }
+
+        [AvaloniaFact]
         public void Conflicts_are_the_same_as_comparing_everyone()
         {
             var (e, d) = EmptyEvent();

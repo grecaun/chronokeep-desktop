@@ -236,14 +236,21 @@ namespace Chronokeep.Timing
         /// </summary>
         private void LostConnection(Socket sock)
         {
-            TimingSystem? system = RemoveSocket(sock);
+            TimingSystem? system;
+            bool stillConnected;
+            // Checked together, so disconnecting the reader right after isn't taken as losing it.
+            lock (TimingLock)
+            {
+                system = RemoveSocket(sock);
+                stillConnected = system != null && StillConnected(system);
+            }
             if (system == null)
             {
                 Log.D("Timing.TimingController", "Successful disconnect.");
                 return;
             }
             sock.Close();
-            if (system.SystemInterface!.CanReopen(sock) && StillConnected(system))
+            if (system.SystemInterface!.CanReopen(sock) && stillConnected)
             {
                 Log.D("Timing.TimingController", $"Lost a connection to {system.IpAddress} that isn't used for reads.");
                 new Thread(() => Reopen(system, sock)) { IsBackground = true }.Start();

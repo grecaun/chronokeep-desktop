@@ -130,6 +130,20 @@ namespace Chronokeep.Objects
             EcPhone = other.EcPhone;
         }
 
+        /// <summary>Whether everything <see cref="CopyPersonFrom"/> takes is already the same.</summary>
+        internal bool HasDetailsOf(Participant other) =>
+            City == other.City
+            && State == other.State
+            && Country == other.Country
+            && Street2 == other.Street2
+            && Email == other.Email
+            && Phone == other.Phone
+            && Mobile == other.Mobile
+            && Parent == other.Parent
+            && Gender == other.Gender
+            && EcName == other.EcName
+            && EcPhone == other.EcPhone;
+
         /// <summary>Takes the details someone was saved with before for any that are blank.</summary>
         internal void FillBlanks(Participant saved)
         {

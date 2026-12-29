@@ -292,6 +292,20 @@ namespace Chronokeep.Test.Network
 
         private Participant One(string reg) => People().Single(p => p.EventSpecific.ExternalId == "rsu-" + reg);
 
+        [Theory]
+        [InlineData("")]
+        [InlineData("5")]
+        public void Someone_entered_with_other_capitals_isnt_added_again(string bib)
+        {
+            AddParticipant(theEvent.Identifier, fiveK, "", first: "ann", last: "LEE", birthday: "01/02/1990");
+            RsuParticipant ann = Person("1", bib: bib);
+            ann.Birthdate = "1990-01-02";
+
+            Download(ann);
+
+            Assert.Equal(bib, Assert.Single(Db.GetParticipants(theEvent.Identifier)).Bib);
+        }
+
         [Fact]
         public void Runsignup_check_ins_check_people_in_and_stay_when_it_stops_listing_them()
         {
@@ -979,6 +993,20 @@ namespace Chronokeep.Test.Network
             Assert.False(new ApiPerson(ann, "X-").CheckedIn);
             ann.EventSpecific.CheckIn();
             Assert.True(new ApiPerson(ann, "X-").CheckedIn);
+        }
+
+        [Fact]
+        public void Someone_on_the_website_with_other_capitals_isnt_added_again()
+        {
+            Participant ann = AddParticipant(theEvent.Identifier, fiveK, "", first: "ann");
+
+            ChronokeepParticipantSource.Download(Db, theEvent, [new ApiPerson
+            {
+                Identifier = "website-1", Bib = "20", First = "Ann", Last = ann.LastName, Birthdate = ann.Birthdate,
+                Distance = fiveK.Name, Gender = ann.Gender,
+            }]);
+
+            Assert.Equal("20", Assert.Single(Db.GetParticipants(theEvent.Identifier)).Bib);
         }
     }
 }

@@ -94,19 +94,24 @@ namespace Chronokeep.MemStore
             }
         }
 
-        // Adding someone updates the details saved for them, which their other entries in the event share.
-        // Returns the ids of the entries added and changed. Caller must hold memStoreLock.
-        private static HashSet<int> ShareDetails(List<Participant> added)
+        // Saving someone updates the details saved for them, which their other entries in the event share.
+        // Returns the ids of the entries saved and changed. Caller must hold memStoreLock.
+        private static HashSet<int> ShareDetails(List<Participant> saved)
         {
-            HashSet<int> output = [.. added.Select(x => x.EventSpecific.Identifier)];
+            HashSet<int> output = [.. saved.Select(x => x.EventSpecific.Identifier)];
             Dictionary<int, Participant> latest = [];
-            foreach (Participant person in added)
+            foreach (Participant person in saved)
             {
                 latest[person.Identifier] = person;
             }
             foreach (Participant entry in participants.Values)
             {
                 if (!latest.TryGetValue(entry.Identifier, out Participant? person) || ReferenceEquals(entry, person)) continue;
+                // The database marks these as edited too, so a download doesn't put their old details back.
+                if (person.EventSpecific.WasEdited && !entry.HasDetailsOf(person))
+                {
+                    entry.EventSpecific.Version += 1;
+                }
                 entry.CopyPersonFrom(person);
                 output.Add(entry.EventSpecific.Identifier);
             }
@@ -586,7 +591,7 @@ namespace Chronokeep.MemStore
                     database.UpdateParticipant(person);
                     UpdateCachedParticipant(person);
                     UpdateReadBibs();
-                    RefreshResults([person.EventSpecific.Identifier]);
+                    RefreshResults(ShareDetails([person]));
                 }
                 finally
                 {
@@ -620,7 +625,7 @@ namespace Chronokeep.MemStore
                         UpdateCachedParticipant(person);
                     }
                     UpdateReadBibs();
-                    RefreshResults([.. parts.Select(x => x.EventSpecific.Identifier)]);
+                    RefreshResults(ShareDetails(parts));
                 }
                 finally
                 {
