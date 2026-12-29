@@ -424,6 +424,14 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void A_refused_shutdown_makes_a_later_disconnect_unexpected()
+        {
+            portal.SendUpdate();
+            portal.ParseMessages("{\"command\":\"error\",\"error\":{\"type\":\"SERVER_ERROR\",\"message\":\"error updating\"}}\n", pair.Client);
+            Assert.False(portal.WasShutdown());
+        }
+
+        [Fact]
         public void Rewind_ByTime_SendsUnixSeconds()
         {
             var start = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Local);
@@ -433,6 +441,27 @@ namespace Chronokeep.Test.Timing
             Assert.Equal("reads_get", json.GetProperty("command").GetString());
             Assert.Equal(new DateTimeOffset(start).ToUnixTimeSeconds(), json.GetProperty("start_seconds").GetInt64());
             Assert.Equal(new DateTimeOffset(end).ToUnixTimeSeconds(), json.GetProperty("end_seconds").GetInt64());
+        }
+
+        [Fact]
+        public void Rewind_ByTime_UsesTheRacesTimeAfterTheClocksChange()
+        {
+            // Where the clocks go back on November 1st, that's during this race.
+            DateTime raceStart = new(2026, 10, 31, 18, 0, 0);
+            Chronokeep.Helpers.RaceClock.Set(new Chronokeep.Objects.Event { Date = "2026/10/31", StartSeconds = 18 * 3600 });
+            try
+            {
+                portal.Rewind(raceStart.AddHours(11), raceStart.AddHours(12));
+            }
+            finally
+            {
+                Chronokeep.Helpers.RaceClock.Set(null);
+            }
+
+            JsonElement json = Sent();
+            long startSeconds = new DateTimeOffset(raceStart).ToUnixTimeSeconds();
+            Assert.Equal(startSeconds + 11 * 3600, json.GetProperty("start_seconds").GetInt64());
+            Assert.Equal(startSeconds + 12 * 3600, json.GetProperty("end_seconds").GetInt64());
         }
 
         private static string ExpectedPortalTime(DateTime local)

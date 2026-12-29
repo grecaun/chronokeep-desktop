@@ -6,6 +6,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -83,6 +84,31 @@ namespace Chronokeep.Test.UI
 
             Assert.Empty(Db.GetChipReads(e.Identifier));
             Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("REMOTE1", true)]
+        [InlineData("1001", false)]
+        // From a connected reader that happens to be named Remote.
+        [InlineData("NAMED1", false)]
+        public async Task Deleting_only_warns_about_reads_coming_back_when_one_is_from_a_remote_reader(string chip, bool warns)
+        {
+            Event e = SeedReads();
+            Db.AddChipReads([
+                new ChipRead(e.Identifier, Constants.Timing.LOCATION_FINISH, "REMOTE1", Constants.Timing.CHIPREAD_DUMMYBIB,
+                    1781535600, 0, 1, "Finish", "", Constants.Timing.CHIPREAD_TYPE_CHIP),
+                new ChipRead(e.Identifier, Constants.Timing.LOCATION_FINISH, true, "NAMED1", 60, 0, 1, "", "Finish",
+                    Constants.Timing.CHIPREAD_TYPE_CHIP, "2026/06/15 08:01:00.000", "Remote"),
+            ]);
+            AllowDialogs();
+            TimingRawReadsPage page = OpenRawReads(out _);
+
+            Select(page, r => r.ChipNumber == chip);
+            Click(Find<Button>(page, "DeleteButton"));
+            DialogBox dialog = await WaitForDialog("delete these records");
+
+            Assert.Equal(warns, DialogText(dialog).Contains("remote reader"));
+            Answer(dialog, false);
         }
 
         [AvaloniaTheory]

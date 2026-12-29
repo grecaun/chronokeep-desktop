@@ -35,12 +35,7 @@ public partial class ApiPart : UserControl
         this.api = api;
         this.reader = reader;
         NameBox.Text = api.Nickname;
-        KindBox.SelectedIndex = api.Kind switch
-        {
-            PortalApi.API_TYPE_CHRONOKEEP_REMOTE => 0,
-            PortalApi.API_TYPE_CHRONOKEEP_REMOTE_SELF => 1,
-            _ => 0,
-        };
+        KindBox.SelectedIndex = KindIndex(api.Kind);
         TokenBox.Text = api.Token;
         UriBox.Text = api.Uri;
         HeartbeatSwitch.IsChecked = api.Heartbeat;
@@ -49,22 +44,27 @@ public partial class ApiPart : UserControl
         PrivateUpdateUri();
     }
 
+    private static int KindIndex(string kind) => PortalApi.API_TYPE_CHRONOKEEP_REMOTE_SELF == kind ? 1 : 0;
+
+    /// <summary>Shows what the portal sent, except for anything changed here that hasn't been saved.</summary>
     public void UpdateApi(PortalApi iApi)
     {
+        PortalApi old = api;
         api = iApi;
-        NameBox.Text = iApi.Nickname;
-        KindBox.SelectedIndex = iApi.Kind switch
-        {
-            PortalApi.API_TYPE_CHRONOKEEP_REMOTE => 0,
-            PortalApi.API_TYPE_CHRONOKEEP_REMOTE_SELF => 1,
-            _ => 0,
-        };
-        TokenBox.Text = iApi.Token;
-        UriBox.Text = iApi.Uri;
-        HeartbeatSwitch.IsChecked = iApi.Heartbeat;
-        EnabledSwitch.IsChecked = iApi.Enabled;
-        DevNameBox.Text = iApi.DeviceName;
+        // The address is only typed when it's showing, and changing the kind replaces it.
+        string uri = UriBox.Text ?? "";
+        bool uriTyped = UriBox.IsVisible && uri != old.Uri;
+        KindBox.SelectedIndex = ChronokeepSettings.KeepUnsaved(KindBox.SelectedIndex, KindIndex(old.Kind), KindIndex(iApi.Kind));
         PrivateUpdateUri();
+        if (uriTyped && UriBox.IsVisible)
+        {
+            UriBox.Text = uri;
+        }
+        NameBox.Text = ChronokeepSettings.KeepUnsaved(NameBox.Text ?? "", old.Nickname, iApi.Nickname);
+        TokenBox.Text = ChronokeepSettings.KeepUnsaved(TokenBox.Text ?? "", old.Token, iApi.Token);
+        DevNameBox.Text = ChronokeepSettings.KeepUnsaved(DevNameBox.Text ?? "", old.DeviceName, iApi.DeviceName);
+        HeartbeatSwitch.IsChecked = ChronokeepSettings.KeepUnsaved(HeartbeatSwitch.IsChecked == true, old.Heartbeat, iApi.Heartbeat);
+        EnabledSwitch.IsChecked = ChronokeepSettings.KeepUnsaved(EnabledSwitch.IsChecked == true, old.Enabled, iApi.Enabled);
     }
 
     private void PrivateUpdateUri()
@@ -103,6 +103,11 @@ public partial class ApiPart : UserControl
         api.Heartbeat = HeartbeatSwitch.IsChecked ?? false;
         api.Enabled = EnabledSwitch.IsChecked ?? true;
         api.DeviceName = DevNameBox.Text?.Trim() ?? "";
+        // Show exactly what's saved, so these don't look like unsaved changes afterwards.
+        NameBox.Text = api.Nickname;
+        TokenBox.Text = api.Token;
+        UriBox.Text = api.Uri;
+        DevNameBox.Text = api.DeviceName;
         reader.SendSaveApi(api);
     }
 }

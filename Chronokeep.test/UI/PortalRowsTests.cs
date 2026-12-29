@@ -110,6 +110,58 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Reader_updates_keep_what_hasnt_been_saved()
+        {
+            Open();
+            ReaderSubPart row = ShowReader(ReaderJson(1, "Zebra A"));
+            Find<Expander>(window, "ReaderExpander").IsExpanded = true;
+            Pump();
+            TextBox ip = Find<TextBox>(row, "IpBox");
+            Assert.True(ip.Focus());
+            ip.Text = "192.168.1.30";
+            Find<TextBox>(row, "PortBox").Text = "5090";
+            Find<ToggleSwitch>(row, "AutoConnectSwitch").IsChecked = false;
+
+            ShowReader(ReaderJson(1, "Zebra Renamed", connected: true));
+
+            Assert.Equal("192.168.1.30", ip.Text);
+            Assert.True(ip.IsFocused);
+            Assert.Equal("5090", Find<TextBox>(row, "PortBox").Text);
+            Assert.False(Find<ToggleSwitch>(row, "AutoConnectSwitch").IsChecked);
+            Assert.Equal("Zebra Renamed", Find<TextBox>(row, "NameBox").Text);
+            Assert.True(Find<ToggleSwitch>(row, "ConnectedSwitch").IsChecked);
+        }
+
+        [AvaloniaFact]
+        public void Reader_updates_show_again_after_saving()
+        {
+            Open();
+            ReaderSubPart row = ShowReader(ReaderJson(1, "Zebra A"));
+            Find<TextBox>(row, "NameBox").Text = " Finish ";
+            Find<TextBox>(row, "PortBox").Text = "05090";
+            Click(Find<Button>(row, "SaveReaderButton"));
+
+            ShowReader(ReaderJson(1, "Changed Elsewhere", port: 5091));
+
+            Assert.Equal("Changed Elsewhere", Find<TextBox>(row, "NameBox").Text);
+            Assert.Equal("5091", Find<TextBox>(row, "PortBox").Text);
+        }
+
+        [AvaloniaFact]
+        public void A_reader_that_couldnt_be_saved_keeps_what_was_typed()
+        {
+            Open();
+            ReaderSubPart row = ShowReader(ReaderJson(1, "Zebra A"));
+            Find<TextBox>(row, "NameBox").Text = "Finish";
+            Find<TextBox>(row, "IpBox").Text = "192.168.1";
+            Click(Find<Button>(row, "SaveReaderButton"));
+
+            ShowReader(ReaderJson(1, "Zebra A"));
+
+            Assert.Equal("Finish", Find<TextBox>(row, "NameBox").Text);
+        }
+
+        [AvaloniaFact]
         public void Save_reader_sends_the_edited_reader()
         {
             Open();
@@ -249,6 +301,49 @@ namespace Chronokeep.Test.UI
             Assert.Equal("line", sent.GetProperty("device_name").GetString());
             Assert.True(sent.GetProperty("heartbeat").GetBoolean());
             Assert.False(sent.GetProperty("enabled").GetBoolean());
+        }
+
+        [AvaloniaFact]
+        public void Api_updates_keep_what_hasnt_been_saved()
+        {
+            Open();
+            ApiPart row = ShowApi();
+            Find<TextBox>(row, "TokenBox").Text = "typed";
+            Find<TextBox>(row, "UriBox").Text = "https://typed.example/";
+            Find<ToggleSwitch>(row, "HeartbeatSwitch").IsChecked = true;
+
+            ShowApi(uri: "https://changed.example/");
+
+            Assert.Equal("typed", Find<TextBox>(row, "TokenBox").Text);
+            Assert.Equal("https://typed.example/", Find<TextBox>(row, "UriBox").Text);
+            Assert.True(Find<ToggleSwitch>(row, "HeartbeatSwitch").IsChecked);
+            Assert.Equal("Results", Find<TextBox>(row, "NameBox").Text);
+        }
+
+        [AvaloniaFact]
+        public void Api_updates_keep_a_type_that_hasnt_been_saved()
+        {
+            Open();
+            ApiPart row = ShowApi();
+            Find<ComboBox>(row, "KindBox").SelectedIndex = 0;
+
+            ShowApi();
+
+            Assert.Equal(0, Find<ComboBox>(row, "KindBox").SelectedIndex);
+            Assert.False(Find<TextBox>(row, "UriBox").IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void Api_updates_show_when_nothing_was_changed()
+        {
+            Open();
+            ApiPart row = ShowApi();
+
+            ShowApi(uri: "https://changed.example/");
+            Assert.Equal("https://changed.example/", Find<TextBox>(row, "UriBox").Text);
+
+            ShowApi(kind: "CHRONOKEEP_REMOTE", uri: "https://remote.chronokeep.com/");
+            Assert.False(Find<TextBox>(row, "UriBox").IsVisible);
         }
 
         [AvaloniaFact]

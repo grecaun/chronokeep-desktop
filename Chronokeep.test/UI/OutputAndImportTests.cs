@@ -255,7 +255,9 @@ namespace Chronokeep.Test.UI
             importer.FindType();
             ImportLogWindow window = Show(ImportLogWindow.NewWindow(MainWindow, importer, Db));
             window.Import(type, TC.LOCATION_FINISH, 0, 0);
-            await WaitUntil(() => SavedDb.GetChipReads(Ev.Identifier).Count == count, because: $"{count} reads");
+            // It closes when it's done. The reads are saved before that, but results may not be cleared yet.
+            await WaitUntil(() => !window.IsVisible, because: "the import to finish");
+            Assert.Equal(count, SavedDb.GetChipReads(Ev.Identifier).Count);
         }
 
         [AvaloniaFact]

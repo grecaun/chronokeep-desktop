@@ -126,11 +126,7 @@ public partial class ChronokeepSettings : ChronokeepWindow
                 }
                 Dictionary<long, ReaderSubPart> newDictionary = readerDict.Where(pair => found.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
                 readerDict = newDictionary;
-                ReaderListView.Items.Clear();
-                foreach (ReaderSubPart item in readerDict.Values)
-                {
-                    ReaderListView.Items.Add(item);
-                }
+                ShowRows(ReaderListView, readerDict.Values);
             }
             if (allSettings.Changes.Contains(PortalSettingsHolder.ChangeType.APIS))
             {
@@ -151,11 +147,7 @@ public partial class ChronokeepSettings : ChronokeepWindow
                 }
                 Dictionary<long, ApiPart> newDictionary = apiDict.Where(pair => found.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
                 apiDict = newDictionary;
-                ApiListView.Items.Clear();
-                foreach (ApiPart item in apiDict.Values)
-                {
-                    ApiListView.Items.Add(item);
-                }
+                ShowRows(ApiListView, apiDict.Values);
             }
             if (allSettings.Changes.Contains(PortalSettingsHolder.ChangeType.ANTENNAS))
             {
@@ -186,6 +178,24 @@ public partial class ChronokeepSettings : ChronokeepWindow
             }
         });
     }
+
+    /// <summary>Lists the rows. The same rows are left alone, so the box being typed in stays selected.</summary>
+    private static void ShowRows(ListBox list, IReadOnlyCollection<Control> rows)
+    {
+        if (list.Items.SequenceEqual(rows)) return;
+        list.Items.Clear();
+        foreach (Control row in rows)
+        {
+            list.Items.Add(row);
+        }
+    }
+
+    /// <summary>
+    /// What a setting should show after the portal sends it again: what's there if it was changed here and not
+    /// saved yet, or else what the portal sent.
+    /// </summary>
+    internal static T KeepUnsaved<T>(T shown, T previous, T sent) =>
+        EqualityComparer<T>.Default.Equals(shown, previous) ? sent : shown;
 
     /// <summary>Keeps the window open after the portal answers with an error, so what was entered can be fixed.</summary>
     internal void SaveFailed()

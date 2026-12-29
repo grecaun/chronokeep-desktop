@@ -145,7 +145,8 @@ public partial class ReaderListItem : UserControl
                 }
                 reader.EventId = theEvent.Identifier;
                 reader.LocationId = LocationBox.SelectedItem == null ? Constants.Timing.LOCATION_FINISH : Convert.ToInt32(((ComboBoxItem)LocationBox.SelectedItem).Tag);
-                (List<ChipRead> reads, RemoteNotification? _) = await api.GetReads(reader, startDate, endDate);
+                // These are typed as race times, which don't change if the clocks do during the race.
+                (List<ChipRead> reads, RemoteNotification? _) = await api.GetReads(reader, RaceClock.ToUtc(startDate), RaceClock.ToUtc(endDate));
                 database.AddChipReads(RemoteReadsController.RemoveIgnored(reads, database));
                 if (Constants.Timing.LOCATION_ANNOUNCER == reader.LocationId)
                 {
@@ -199,7 +200,8 @@ public partial class ReaderListItem : UserControl
             }
             try
             {
-                long count = await api.DeleteReads(reader, startDate, endDate);
+                // These are typed as race times, which don't change if the clocks do during the race.
+                long count = await api.DeleteReads(reader, RaceClock.ToUtc(startDate), RaceClock.ToUtc(endDate));
                 mWindow.UpdateTimingFromController();
                 DialogBox.AsyncShow($"Successfully deleted\n\n{count}\n\nreads.");
             }

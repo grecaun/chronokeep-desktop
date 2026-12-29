@@ -51,10 +51,7 @@ public partial class ReaderSubPart : UserControl
         this.reader = reader;
         this.readerInterface = readerInterface;
         NameBox.Text = reader.Name;
-        KindBox.SelectedIndex = reader.Kind.Equals(PortalReader.READER_KIND_ZEBRA) ? 0
-                    //: reader.Kind.Equals(PortalReader.READER_KIND_IMPINJ) ? 1 
-                    //: reader.Kind.Equals(PortalReader.READER_KIND_RFID) ? 2 
-                    : -1;
+        KindBox.SelectedIndex = KindIndex(reader.Kind);
         IpBox.Text = reader.IpAddress;
         PortBox.Text = reader.Port.ToString();
         AutoConnectSwitch.IsChecked = reader.AutoConnect;
@@ -99,22 +96,23 @@ public partial class ReaderSubPart : UserControl
         ShowAntennas();
     }
 
+    // Zebra is the only kind in the list.
+    private static int KindIndex(string kind) => PortalReader.READER_KIND_ZEBRA == kind ? 0 : -1;
+
+    /// <summary>Shows what the portal sent, except for anything changed here that hasn't been saved.</summary>
     public void UpdateReader(PortalReader iReader)
     {
         if (!loaded) return;
         Log.D("UI.Timing.ReaderSettings.ChronokeepSettings", $"Updating reader {iReader.Id}");
+        PortalReader old = reader;
         reader = iReader;
-        NameBox.Text = iReader.Name;
-        KindBox.SelectedIndex = iReader.Kind switch
-        {
-            PortalReader.READER_KIND_ZEBRA => 0,
-            PortalReader.READER_KIND_IMPINJ => 1,
-            PortalReader.READER_KIND_RFID => 2,
-            _ => -1,
-        };
-        IpBox.Text = iReader.IpAddress;
-        PortBox.Text = iReader.Port.ToString();
-        AutoConnectSwitch.IsChecked = iReader.AutoConnect;
+        // Changing the kind fills in its usual port, so the port is worked out before and set after.
+        string port = ChronokeepSettings.KeepUnsaved(PortBox.Text ?? "", old.Port.ToString(), iReader.Port.ToString());
+        KindBox.SelectedIndex = ChronokeepSettings.KeepUnsaved(KindBox.SelectedIndex, KindIndex(old.Kind), KindIndex(iReader.Kind));
+        PortBox.Text = port;
+        NameBox.Text = ChronokeepSettings.KeepUnsaved(NameBox.Text ?? "", old.Name, iReader.Name);
+        IpBox.Text = ChronokeepSettings.KeepUnsaved(IpBox.Text ?? "", old.IpAddress, iReader.IpAddress);
+        AutoConnectSwitch.IsChecked = ChronokeepSettings.KeepUnsaved(AutoConnectSwitch.IsChecked == true, old.AutoConnect, iReader.AutoConnect);
         ConnectedSwitch.IsChecked = iReader.Connected;
         ConnectedSwitch.IsEnabled = true;
         ShowAntennas();
@@ -164,21 +162,10 @@ public partial class ReaderSubPart : UserControl
     {
         if (!loaded) return;
         Log.D("UI.Timing.ReaderSettings.ChronokeepSettings", $"Saving reader {reader.Id}");
-        reader.Name = NameBox.Text!.Trim();
-        switch (KindBox.SelectedIndex)
+        if (KindBox.SelectedIndex != KindIndex(PortalReader.READER_KIND_ZEBRA))
         {
-            case 0:
-                reader.Kind = PortalReader.READER_KIND_ZEBRA;
-                break;
-            /*case 1:
-                reader.Kind = PortalReader.READER_KIND_IMPINJ;
-                break;
-            case 2:
-                reader.Kind = PortalReader.READER_KIND_RFID;
-                break;//*/
-            default:
-                DialogBox.AsyncShow("Unknown kind specified. Unable to save.");
-                return;
+            DialogBox.AsyncShow("Unknown kind specified. Unable to save.");
+            return;
         }
         // Refuse an address or port the portal can't connect to rather than saving it blank.
         string ip = IpBox.Text?.Trim() ?? "";
@@ -192,8 +179,14 @@ public partial class ReaderSubPart : UserControl
             DialogBox.AsyncShow("Port given not valid.");
             return;
         }
+        reader.Name = NameBox.Text!.Trim();
+        reader.Kind = PortalReader.READER_KIND_ZEBRA;
         reader.IpAddress = ip;
         reader.Port = portNo;
+        // Show exactly what's saved, so these don't look like unsaved changes afterwards.
+        NameBox.Text = reader.Name;
+        IpBox.Text = ip;
+        PortBox.Text = portNo.ToString();
         reader.AutoConnect = AutoConnectSwitch.IsChecked == true;
 
         readerInterface.SendSaveReader(reader);

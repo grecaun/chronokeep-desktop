@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Chronokeep.Helpers;
 using Chronokeep.Interfaces.Timing;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepRemote;
@@ -95,6 +96,44 @@ namespace Chronokeep.Test.UI
         {
             ComboBox box = Find<ComboBox>(item, "LocationBox");
             box.SelectedItem = box.Items.Cast<ComboBoxItem>().Single(i => i.Content!.ToString() == name);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false, "reads")]
+        [InlineData(true, "reads/delete")]
+        public async Task Reads_are_asked_for_by_the_races_time_after_the_clocks_change(bool delete, string path)
+        {
+            // Where the clocks go back on November 1st, that's during this race.
+            DateTime raceStart = new(2026, 10, 31, 18, 0, 0);
+            AllowDialogs();
+            AddRemoteApi(server);
+            ReaderListItem a = Reader(await Open(), "Finish A");
+            Find<CalendarDatePicker>(a, "StartDatePicker").SelectedDate = new DateTime(2026, 11, 1);
+            Find<CalendarDatePicker>(a, "EndDatePicker").SelectedDate = new DateTime(2026, 11, 1);
+            Find<MaskedTextBox>(a, "StartTimeBox").Text = "05:00:00";
+            Find<MaskedTextBox>(a, "EndTimeBox").Text = "06:00:00";
+            RaceClock.Set(new Event { Date = "2026/10/31", StartSeconds = 18 * 3600 });
+            try
+            {
+                if (delete)
+                {
+                    await a.DeleteRemoteReads();
+                }
+                else
+                {
+                    Click(Find<Button>(a, "RewindButton"));
+                    await WaitUntil(() => ServerRequests.Of(server).Any(r => r.Path == path), because: "the request");
+                }
+            }
+            finally
+            {
+                RaceClock.Set(null);
+            }
+
+            JsonElement body = JsonDocument.Parse(ServerRequests.Of(server).Single(r => r.Path == path).Body).RootElement;
+            long startSeconds = new DateTimeOffset(raceStart).ToUnixTimeSeconds();
+            Assert.Equal(startSeconds + 11 * 3600, body.GetProperty("start").GetInt64());
+            Assert.Equal(startSeconds + 12 * 3600, body.GetProperty("end").GetInt64());
         }
 
         [AvaloniaFact]

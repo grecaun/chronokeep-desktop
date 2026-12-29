@@ -372,8 +372,13 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
     private void DeleteButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.Timing.TimingRawReadsPage", "Delete clicked.");
+        string message = "Are you sure you wish to delete these records? They cannot be recovered if you have no other record of them.";
+        if (UpdateListView.SelectedItems?.Cast<ChipRead>().Any(read => read.IsRemote) == true)
+        {
+            message += "\n\nSome are from a remote reader, and can come back the next time remote reads are turned on. To keep them out of the results, use Set Ignored instead.";
+        }
         DialogBox.AsyncShow(
-            "Are you sure you wish to delete these records? They cannot be recovered if you have no other record of them.",
+            message,
             "Yes",
             "No",
             () =>

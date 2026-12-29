@@ -969,7 +969,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         }
         Log.D("UI.MainPages.TimingPage", "Start Time Box return key found.");
         // Save the start like leaving the box does, not just start the clock on screen.
-        StartTimeChanged();
+        SaveTypedStart();
     }
 
     private async void StartRaceClick(object? sender, RoutedEventArgs e)
@@ -1592,6 +1592,12 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private void StartTime_LostFocus(object? sender, FocusChangedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", $"Start Time Box has lost focus. {StartTime.Text}");
+        SaveTypedStart();
+    }
+
+    /// <summary>Saves the start time in the box. An empty box isn't midnight, so it's left alone.</summary>
+    private void SaveTypedStart()
+    {
         if (StartTime.Text!.Any(char.IsDigit))
         {
             StartTimeChanged();

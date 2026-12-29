@@ -229,6 +229,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where lowering the finish's Max Occurrences could change a distance to finish on the first crossing the next time the Distances page was saved.</li>
                             <li>Fixed an issue where a deleted participant could come back until the program was restarted.</li>
                             <li>Fixed an issue where the web server kept showing old results after every read was deleted or ignored on the Raw Data page.</li>
+                            <li>Fixed an issue where pressing Enter in an empty Start Time box started the race at midnight.</li>
+                            <li>Fixed an issue where there was no warning when a Portal disconnected if it had refused to update, restart or shut down earlier.</li>
+                            <li>Fixed an issue where changes to a Portal's readers or API keys were lost before they were saved if the Portal sent an update, such as when a reader connected.</li>
+                            <li>Deleting reads that came from a remote reader now warns that they can come back, and suggests Set Ignored.</li>
                             <li>Fixed an issue where exporting every distance failed if a distance had a slash in its name. Characters that can't be in a file name are replaced with underscores, also in the names suggested for other files.</li>
                             <li>Fixed an issue where an age group could be saved with an end age below its start age, and a reader could be rewound, or its remote reads deleted, with an end before the start.</li>
                             <li>Fixed an issue where searching or sorting on the participants page showed every distance even when one was selected.</li>

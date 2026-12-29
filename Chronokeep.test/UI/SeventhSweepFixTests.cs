@@ -218,6 +218,22 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void Enter_in_an_empty_start_time_doesnt_start_the_race()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            e.StartSeconds = -1;
+            Db.UpdateEvent(e);
+            AddDistance(e.Identifier, "5K");
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+
+            PressKey(Find<MaskedTextBox>(page, "StartTime"), Avalonia.Input.PhysicalKey.Enter);
+
+            Assert.Equal(-1, Db.GetCurrentEvent()!.StartSeconds);
+            Assert.Equal(0, MainWindow.NetworkClearResultsCalls);
+        }
+
+        [AvaloniaFact]
         public void The_wave_the_clock_is_for_can_be_picked_after_the_start_is_cleared_and_typed_again()
         {
             Event e = AddEvent(makeCurrent: true);

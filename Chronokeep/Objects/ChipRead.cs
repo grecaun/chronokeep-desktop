@@ -23,6 +23,8 @@ namespace Chronokeep.Objects
 {
     public class ChipRead : IComparable<ChipRead>
     {
+        private const string REMOTE_BOX = "Remote";
+
         public int ReadId { get; set; }
         public int EventId { get; set; }
         public int Status { get; set; }
@@ -50,6 +52,10 @@ namespace Chronokeep.Objects
         // RawReads window functions
         internal DateTime Start { get; set; }
         public string LocationName { get; set; } = "";
+        /// <summary>
+        /// Downloaded from Chronokeep Remote. A reader could be named Remote too, but its reads have a reader time.
+        /// </summary>
+        public bool IsRemote => REMOTE_BOX == Box && string.IsNullOrEmpty(ReaderTime);
         public string Bib => Constants.Timing.CHIPREAD_TYPE_CHIP == Type ? ChipBib : ReadBib;
 
         // This constructor is used when receiving a read from a RFID Ultra 8
@@ -386,7 +392,7 @@ namespace Chronokeep.Objects
             Rssi = rssi;
             Type = type;
             IsRewind = 0;
-            Box = "Remote";
+            Box = REMOTE_BOX;
             ReaderTime = "";
             StartTime = 0;
             LogId = 0;

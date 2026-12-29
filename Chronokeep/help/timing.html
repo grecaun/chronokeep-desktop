@@ -206,7 +206,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <h3 class="text-center">Reader Settings</h3>
                         <ul class="px-5">
                             <li>RFID Ultra - Ultra ID, chip type, gating mode and interval, beeper, time zone, setting the time from GPS, and starting or stopping reading. Each setting has its own save button.</li>
-                            <li>Chronokeep Portal - Name, read window, chip type, sounds and voice, screen type, the Portal's own readers, its API keys for uploading reads, and Ntfy notifications. Click Save Settings to keep changes. This is also where you clear the reads stored on the Portal, or update, restart, stop or shut down the Portal.</li>
+                            <li>Chronokeep Portal - Name, read window, chip type, sounds and voice, screen type, the Portal's own readers, its API keys for uploading reads, and Ntfy notifications. Click Save Settings to keep changes. Each reader and API key has its own save button. This is also where you clear the reads stored on the Portal, or update, restart, stop or shut down the Portal.</li>
                         </ul>
                         <p>Clear Reads deletes every read on the Portal and can't be undone.</p>
                         <hr>
@@ -331,7 +331,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>New reads show up by themselves. The reads you've selected stay selected, and the list stays where it is while you work on them. With nothing selected at the end of the list, it follows the newest reads.</p>
                         <ul class="px-5">
                             <li>Ignored / Manual - Switches that show only ignored reads or only manual entries.</li>
-                            <li>Delete - Deletes the reads.</li>
+                            <li>Delete - Deletes the reads. Reads from a remote reader can come back the next time remote reads are turned on, so you'll be told if any are selected. Use Set Ignored to keep those out of the results.</li>
                             <li>Set Ignored - Leaves the reads out of the results, or puts ignored ones back.</li>
                             <li>Set DNS / Set DNF - Marks the reads as Did Not Start or Did Not Finish. Click again to undo it. To mark a bib that hasn't been read as DNS, add a manual entry for it first.</li>
                             <li>Edit - Adds or subtracts time from the reads. Use this when a reader's clock was wrong.</li>

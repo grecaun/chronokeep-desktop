@@ -225,6 +225,8 @@ namespace Chronokeep.Timing.Readers
                             try
                             {
                                 settingsWindow?.SaveFailed();
+                                // It may have refused to stop, so losing the connection later is unexpected.
+                                wasShutdown = false;
                                 ErrorResponse err = JsonSerializer.Deserialize<ErrorResponse>(message)!;
                                 if (!output.TryGetValue(MessageType.ERROR, out List<string>? errorList))
                                 {
@@ -645,8 +647,8 @@ namespace Chronokeep.Timing.Readers
         {
             SendMessage(JsonSerializer.Serialize(new ReadsGetRequest()
             {
-                StartSeconds = Constants.Timing.UnixDateToEpoch(start.ToUniversalTime()),
-                EndSeconds = Constants.Timing.UnixDateToEpoch(end.ToUniversalTime())
+                StartSeconds = Constants.Timing.UnixDateToEpoch(RaceClock.ToUtc(start)),
+                EndSeconds = Constants.Timing.UnixDateToEpoch(RaceClock.ToUtc(end))
             }));
         }
 
@@ -685,26 +687,30 @@ namespace Chronokeep.Timing.Readers
 
         public void SendQuit()
         {
-            SendMessage(JsonSerializer.Serialize(new QuitRequest()));
+            // Set first, since the answer can arrive before sending returns.
             wasShutdown = true;
+            SendMessage(JsonSerializer.Serialize(new QuitRequest()));
         }
 
         public void SendRestart()
         {
-            SendMessage(JsonSerializer.Serialize(new RestartRequest()));
+            // Set first, since the answer can arrive before sending returns.
             wasShutdown = true;
+            SendMessage(JsonSerializer.Serialize(new RestartRequest()));
         }
 
         public void SendUpdate()
         {
-            SendMessage(JsonSerializer.Serialize(new UpdateRequest()));
+            // Set first, since the answer can arrive before sending returns.
             wasShutdown = true;
+            SendMessage(JsonSerializer.Serialize(new UpdateRequest()));
         }
 
         public void SendShutdown()
         {
-            SendMessage(JsonSerializer.Serialize(new ShutdownRequest()));
+            // Set first, since the answer can arrive before sending returns.
             wasShutdown = true;
+            SendMessage(JsonSerializer.Serialize(new ShutdownRequest()));
         }
 
         public void SendGetSettings()
