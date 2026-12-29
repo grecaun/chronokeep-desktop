@@ -27,8 +27,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 <!doctype html>
 <html lang="en">
 	<head>
-		<link rel='stylesheet' href='css/bootstrap.min.css'>
-		<link rel='stylesheet' href='css/style.min.css'>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<style>
+<#= Styles #>
+		</style>
 		<title><#= System.Net.WebUtility.HtmlEncode(theEvent.Name) #> Results</title>
 	</head>
 	<body>
@@ -99,7 +102,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 																<td class="overflow-hidden-lg text-center"><#= System.Net.WebUtility.HtmlEncode(r.PrettyGender) #></td>
 																<td class="overflow-hidden-lg text-center"><#= r is { Finish: true,PrettyGender.Length: > 0 } ? r.AgePlaceStr : "" #></td>
 																<td class="overflow-hidden-lg text-center"><#= r.AgeStr(theEvent.Date) #></td>
-																<td class="overflow-hidden-lg text-center"><#= r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
+																<td class="text-center"><#= r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] #></td>
 																<td class="text-center"><#= System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName) #></td>
 															</tr>
 														<# } #>
@@ -160,7 +163,5 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 				<# } #>
 			</div>
 		</div>
-		<script type="text/javascript" src='js/jquery.min.js'></script>
-		<script type="text/javascript" src='js/bootstrap.min.js'></script>
 	</body>
 </html>

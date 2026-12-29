@@ -46,19 +46,31 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 27 "HtmlResultsTemplate.tt"
-            this.Write("<!doctype html>\n<html lang=\"en\">\n\t<head>\n\t\t<link rel=\'stylesheet\' href=\'css/boots" +
-                    "trap.min.css\'>\n\t\t<link rel=\'stylesheet\' href=\'css/style.min.css\'>\n\t\t<title>");
+            this.Write("<!doctype html>\n<html lang=\"en\">\n\t<head>\n\t\t<meta charset=\"UTF-8\">\n\t\t<meta name=\"v" +
+                    "iewport\" content=\"width=device-width, initial-scale=1.0\">\n\t\t<style>\n");
             
             #line default
             #line hidden
             
-            #line 32 "HtmlResultsTemplate.tt"
+            #line 33 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( Styles ));
+            
+            #line default
+            #line hidden
+            
+            #line 33 "HtmlResultsTemplate.tt"
+            this.Write("\n\t\t</style>\n\t\t<title>");
+            
+            #line default
+            #line hidden
+            
+            #line 35 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(theEvent.Name) ));
             
             #line default
             #line hidden
             
-            #line 32 "HtmlResultsTemplate.tt"
+            #line 35 "HtmlResultsTemplate.tt"
             this.Write(@" Results</title>
 	</head>
 	<body>
@@ -70,37 +82,37 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             
-            #line 38 "HtmlResultsTemplate.tt"
+            #line 41 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(theEvent.YearCode) ));
             
             #line default
             #line hidden
             
-            #line 38 "HtmlResultsTemplate.tt"
+            #line 41 "HtmlResultsTemplate.tt"
             this.Write(" ");
             
             #line default
             #line hidden
             
-            #line 38 "HtmlResultsTemplate.tt"
+            #line 41 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(theEvent.Name) ));
             
             #line default
             #line hidden
             
-            #line 38 "HtmlResultsTemplate.tt"
+            #line 41 "HtmlResultsTemplate.tt"
             this.Write("</p>\n                </div>\n\t\t\t</div>\n\t\t\t<div>\n\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 42 "HtmlResultsTemplate.tt"
+            #line 45 "HtmlResultsTemplate.tt"
  if (distanceResults.Keys.Count < 1) { 
             
             #line default
             #line hidden
             
-            #line 43 "HtmlResultsTemplate.tt"
+            #line 46 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t<div class=\"container-lg lg-max-width shadow-sm p-5 mb-3 border border-light" +
                     "\">\n\t\t\t\t\t\t<div class=\"text-center\">\n\t\t\t\t\t\t\t<h2>No results to display.</h2>\n\t\t\t\t\t\t" +
                     "</div>\n\t\t\t\t\t</div>\n\t\t\t\t");
@@ -108,13 +120,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             
-            #line 48 "HtmlResultsTemplate.tt"
+            #line 51 "HtmlResultsTemplate.tt"
  } else { 
             
             #line default
             #line hidden
             
-            #line 49 "HtmlResultsTemplate.tt"
+            #line 52 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t<div>\n\t\t\t\t\t\t<div class=\"row container-lg lg-max-width mx-auto d-flex align-i" +
                     "tems-stretch shadow-sm p-0 mb-3 border border-light\">\n\t\t\t\t\t\t\t<div class=\"p-0\">\n\t" +
                     "\t\t\t\t\t\t\t");
@@ -122,170 +134,170 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             
-            #line 52 "HtmlResultsTemplate.tt"
+            #line 55 "HtmlResultsTemplate.tt"
  if (distanceResults.Keys.Count > 1) { 
             
             #line default
             #line hidden
             
-            #line 53 "HtmlResultsTemplate.tt"
+            #line 56 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t<ul class=\"nav nav-tabs nav-fill\">\n\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 54 "HtmlResultsTemplate.tt"
+            #line 57 "HtmlResultsTemplate.tt"
  foreach (string d in distanceResults.Keys ) { 
             
             #line default
             #line hidden
             
-            #line 55 "HtmlResultsTemplate.tt"
+            #line 58 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t<li class=\"nav-item\" key=\"distance-");
             
             #line default
             #line hidden
             
-            #line 55 "HtmlResultsTemplate.tt"
+            #line 58 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
-            
-            #line default
-            #line hidden
-            
-            #line 55 "HtmlResultsTemplate.tt"
-            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link text-important h5 text-secondary\" href=\"#");
-            
-            #line default
-            #line hidden
-            
-            #line 56 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
-            
-            #line default
-            #line hidden
-            
-            #line 56 "HtmlResultsTemplate.tt"
-            this.Write("\" role=\"button\">");
-            
-            #line default
-            #line hidden
-            
-            #line 56 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
-            
-            #line default
-            #line hidden
-            
-            #line 56 "HtmlResultsTemplate.tt"
-            this.Write("</a>\n\t\t\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 58 "HtmlResultsTemplate.tt"
- } 
+            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link text-important h5 text-secondary\" href=\"#");
             
             #line default
             #line hidden
             
             #line 59 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t</ul>\n\t\t\t\t\t\t\t\t");
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
             
             #line default
             #line hidden
             
-            #line 60 "HtmlResultsTemplate.tt"
- } 
+            #line 59 "HtmlResultsTemplate.tt"
+            this.Write("\" role=\"button\">");
+            
+            #line default
+            #line hidden
+            
+            #line 59 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
+            
+            #line default
+            #line hidden
+            
+            #line 59 "HtmlResultsTemplate.tt"
+            this.Write("</a>\n\t\t\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 61 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t<div id=\"results-parent\">\n\t\t\t\t\t\t\t\t\t");
+ } 
             
             #line default
             #line hidden
             
             #line 62 "HtmlResultsTemplate.tt"
- foreach (string d in distanceResults.Keys) { 
+            this.Write("\t\t\t\t\t\t\t\t\t</ul>\n\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 63 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t<div class=\"table-responsive-sm m-3\" key=\"");
+ } 
             
             #line default
             #line hidden
             
-            #line 63 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
-            
-            #line default
-            #line hidden
-            
-            #line 63 "HtmlResultsTemplate.tt"
-            this.Write("\" id=\"");
-            
-            #line default
-            #line hidden
-            
-            #line 63 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
-            
-            #line default
-            #line hidden
-            
-            #line 63 "HtmlResultsTemplate.tt"
-            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t<table class=\"table table-sm\">\n\t\t\t\t\t\t\t\t\t\t\t\t");
+            #line 64 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t<div id=\"results-parent\">\n\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 65 "HtmlResultsTemplate.tt"
- if (distanceResults[d].Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { 
+ foreach (string d in distanceResults.Keys) { 
             
             #line default
             #line hidden
             
             #line 66 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t<thead>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            this.Write("\t\t\t\t\t\t\t\t\t\t<div class=\"table-responsive-sm m-3\" key=\"");
             
             #line default
             #line hidden
             
-            #line 67 "HtmlResultsTemplate.tt"
- if (distanceResults.Keys.Count > 1) { 
+            #line 66 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
+            
+            #line default
+            #line hidden
+            
+            #line 66 "HtmlResultsTemplate.tt"
+            this.Write("\" id=\"");
+            
+            #line default
+            #line hidden
+            
+            #line 66 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
+            
+            #line default
+            #line hidden
+            
+            #line 66 "HtmlResultsTemplate.tt"
+            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t<table class=\"table table-sm\">\n\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 68 "HtmlResultsTemplate.tt"
+ if (distanceResults[d].Exists(r => Constants.Timing.EVENT_TYPE_TIME == r.ScoringType)) { 
+            
+            #line default
+            #line hidden
+            
+            #line 69 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t<thead>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 70 "HtmlResultsTemplate.tt"
+ if (distanceResults.Keys.Count > 1) { 
+            
+            #line default
+            #line hidden
+            
+            #line 71 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"table-distance-header text-importa" +
                     "nt text-center\" colSpan=\"10\">");
             
             #line default
             #line hidden
             
-            #line 69 "HtmlResultsTemplate.tt"
+            #line 72 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
             
             #line default
             #line hidden
             
-            #line 69 "HtmlResultsTemplate.tt"
+            #line 72 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 71 "HtmlResultsTemplate.tt"
+            #line 74 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
-            #line 72 "HtmlResultsTemplate.tt"
+            #line 75 "HtmlResultsTemplate.tt"
             this.Write(@"														<tr>
 															<th class=""overflow-hidden-sm col-md text-center"">Bib</th>
 															<th class=""col-sm text-center"">Place</th>
@@ -304,255 +316,255 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             
-            #line 85 "HtmlResultsTemplate.tt"
+            #line 88 "HtmlResultsTemplate.tt"
  foreach (TimeResult r in distanceResults[d]) { 
             
             #line default
             #line hidden
             
-            #line 86 "HtmlResultsTemplate.tt"
+            #line 89 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr key=\"");
             
             #line default
             #line hidden
             
-            #line 86 "HtmlResultsTemplate.tt"
+            #line 89 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
             
             #line default
             #line hidden
             
-            #line 86 "HtmlResultsTemplate.tt"
+            #line 89 "HtmlResultsTemplate.tt"
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-sm text-center\">");
             
             #line default
             #line hidden
             
-            #line 87 "HtmlResultsTemplate.tt"
+            #line 90 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
-            
-            #line default
-            #line hidden
-            
-            #line 87 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
-            
-            #line default
-            #line hidden
-            
-            #line 88 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.PrettyPlaceStr ));
-            
-            #line default
-            #line hidden
-            
-            #line 88 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 90 "HtmlResultsTemplate.tt"
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
+            
+            #line default
+            #line hidden
+            
+            #line 91 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( r.PrettyPlaceStr ));
+            
+            #line default
+            #line hidden
+            
+            #line 91 "HtmlResultsTemplate.tt"
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 93 "HtmlResultsTemplate.tt"
  if (linkPart) { 
-            
-            #line default
-            #line hidden
-            
-            #line 91 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
-            
-            #line default
-            #line hidden
-            
-            #line 91 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
-            
-            #line default
-            #line hidden
-            
-            #line 91 "HtmlResultsTemplate.tt"
-            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 92 "HtmlResultsTemplate.tt"
- } 
-            
-            #line default
-            #line hidden
-            
-            #line 93 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 93 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) ));
-            
-            #line default
-            #line hidden
-            
-            #line 93 "HtmlResultsTemplate.tt"
-            this.Write("\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 94 "HtmlResultsTemplate.tt"
- if (linkPart) { 
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
+            
+            #line default
+            #line hidden
+            
+            #line 94 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
+            
+            #line default
+            #line hidden
+            
+            #line 94 "HtmlResultsTemplate.tt"
+            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 95 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 96 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
+            #line 96 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 96 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) ));
+            
+            #line default
+            #line hidden
+            
+            #line 96 "HtmlResultsTemplate.tt"
+            this.Write("\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
             #line 97 "HtmlResultsTemplate.tt"
+ if (linkPart) { 
+            
+            #line default
+            #line hidden
+            
+            #line 98 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 99 "HtmlResultsTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
+            
+            #line 100 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">" +
                     "");
             
             #line default
             #line hidden
             
-            #line 98 "HtmlResultsTemplate.tt"
+            #line 101 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r is { Finish: true,PrettyGender.Length: > 0 }  ? r.GenderPlaceStr : "" ));
             
             #line default
             #line hidden
             
-            #line 98 "HtmlResultsTemplate.tt"
+            #line 101 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 99 "HtmlResultsTemplate.tt"
+            #line 102 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyGender) ));
             
             #line default
             #line hidden
             
-            #line 99 "HtmlResultsTemplate.tt"
+            #line 102 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 100 "HtmlResultsTemplate.tt"
+            #line 103 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r is { Finish: true,PrettyGender.Length: > 0 } ? r.AgePlaceStr : "" ));
             
             #line default
             #line hidden
             
-            #line 100 "HtmlResultsTemplate.tt"
+            #line 103 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 101 "HtmlResultsTemplate.tt"
+            #line 104 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r.AgeStr(theEvent.Date) ));
             
             #line default
             #line hidden
             
-            #line 101 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
-            
-            #line default
-            #line hidden
-            
-            #line 102 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] ));
-            
-            #line default
-            #line hidden
-            
-            #line 102 "HtmlResultsTemplate.tt"
+            #line 104 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
             
             #line default
             #line hidden
             
-            #line 103 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName) ));
-            
-            #line default
-            #line hidden
-            
-            #line 103 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            #line 105 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] ));
             
             #line default
             #line hidden
             
             #line 105 "HtmlResultsTemplate.tt"
- } 
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
             
             #line default
             #line hidden
             
             #line 106 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t</tbody>\n\t\t\t\t\t\t\t\t\t\t\t\t");
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.SegmentName == "Finish" ? $"Lap {r.Occurrence}" : r.SegmentName) ));
             
             #line default
             #line hidden
             
-            #line 107 "HtmlResultsTemplate.tt"
- } else { 
+            #line 106 "HtmlResultsTemplate.tt"
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 108 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t<thead>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+ } 
             
             #line default
             #line hidden
             
             #line 109 "HtmlResultsTemplate.tt"
- if (distanceResults.Keys.Count > 1) { 
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t</tbody>\n\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 110 "HtmlResultsTemplate.tt"
+ } else { 
+            
+            #line default
+            #line hidden
+            
+            #line 111 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t<thead>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 112 "HtmlResultsTemplate.tt"
+ if (distanceResults.Keys.Count > 1) { 
+            
+            #line default
+            #line hidden
+            
+            #line 113 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"table-distance-header text-importa" +
                     "nt text-center\" colSpan=\"10\">");
             
             #line default
             #line hidden
             
-            #line 111 "HtmlResultsTemplate.tt"
+            #line 114 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(d) ));
             
             #line default
             #line hidden
             
-            #line 111 "HtmlResultsTemplate.tt"
+            #line 114 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 113 "HtmlResultsTemplate.tt"
+            #line 116 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
-            #line 114 "HtmlResultsTemplate.tt"
+            #line 117 "HtmlResultsTemplate.tt"
             this.Write(@"														<tr>
 															<th class=""overflow-hidden-sm col-md text-center"">Bib</th>
 															<th class=""col-sm text-center"">Place</th>
@@ -571,219 +583,207 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line default
             #line hidden
             
-            #line 127 "HtmlResultsTemplate.tt"
+            #line 130 "HtmlResultsTemplate.tt"
  foreach (TimeResult r in distanceResults[d]) { 
             
             #line default
             #line hidden
             
-            #line 128 "HtmlResultsTemplate.tt"
+            #line 131 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<tr key=\"");
             
             #line default
             #line hidden
             
-            #line 128 "HtmlResultsTemplate.tt"
+            #line 131 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
             
             #line default
             #line hidden
             
-            #line 128 "HtmlResultsTemplate.tt"
+            #line 131 "HtmlResultsTemplate.tt"
             this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-sm text-center\">");
             
             #line default
             #line hidden
             
-            #line 129 "HtmlResultsTemplate.tt"
+            #line 132 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
-            
-            #line default
-            #line hidden
-            
-            #line 129 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
-            
-            #line default
-            #line hidden
-            
-            #line 130 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( r.PrettyPlaceStr ));
-            
-            #line default
-            #line hidden
-            
-            #line 130 "HtmlResultsTemplate.tt"
-            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 132 "HtmlResultsTemplate.tt"
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
+            
+            #line default
+            #line hidden
+            
+            #line 133 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( r.PrettyPlaceStr ));
+            
+            #line default
+            #line hidden
+            
+            #line 133 "HtmlResultsTemplate.tt"
+            this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 135 "HtmlResultsTemplate.tt"
  if (linkPart) { 
-            
-            #line default
-            #line hidden
-            
-            #line 133 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
-            
-            #line default
-            #line hidden
-            
-            #line 133 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
-            
-            #line default
-            #line hidden
-            
-            #line 133 "HtmlResultsTemplate.tt"
-            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 134 "HtmlResultsTemplate.tt"
- } 
-            
-            #line default
-            #line hidden
-            
-            #line 135 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 135 "HtmlResultsTemplate.tt"
-            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) ));
-            
-            #line default
-            #line hidden
-            
-            #line 135 "HtmlResultsTemplate.tt"
-            this.Write("\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 136 "HtmlResultsTemplate.tt"
- if (linkPart) { 
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<a class=\"nav-link m-0 p-0\" href=\"part/");
+            
+            #line default
+            #line hidden
+            
+            #line 136 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.Bib) ));
+            
+            #line default
+            #line hidden
+            
+            #line 136 "HtmlResultsTemplate.tt"
+            this.Write("\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
             #line 137 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 138 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
+            #line 138 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 138 "HtmlResultsTemplate.tt"
+            this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyParticipantName) ));
+            
+            #line default
+            #line hidden
+            
+            #line 138 "HtmlResultsTemplate.tt"
+            this.Write("\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
             #line 139 "HtmlResultsTemplate.tt"
+ if (linkPart) { 
+            
+            #line default
+            #line hidden
+            
+            #line 140 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 141 "HtmlResultsTemplate.tt"
+ } 
+            
+            #line default
+            #line hidden
+            
+            #line 142 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">" +
                     "");
             
             #line default
             #line hidden
             
-            #line 140 "HtmlResultsTemplate.tt"
+            #line 143 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r is { Finish: true,PrettyGender.Length: > 0 } ? r.GenderPlaceStr : "" ));
             
             #line default
             #line hidden
             
-            #line 140 "HtmlResultsTemplate.tt"
+            #line 143 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 141 "HtmlResultsTemplate.tt"
+            #line 144 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( System.Net.WebUtility.HtmlEncode(r.PrettyGender) ));
             
             #line default
             #line hidden
             
-            #line 141 "HtmlResultsTemplate.tt"
+            #line 144 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 142 "HtmlResultsTemplate.tt"
+            #line 145 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r is { Finish: true,PrettyGender.Length: > 0 } ? r.AgePlaceStr : "" ));
             
             #line default
             #line hidden
             
-            #line 142 "HtmlResultsTemplate.tt"
+            #line 145 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 143 "HtmlResultsTemplate.tt"
+            #line 146 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r.AgeStr(theEvent.Date) ));
             
             #line default
             #line hidden
             
-            #line 143 "HtmlResultsTemplate.tt"
+            #line 146 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"overflow-hidden-lg text-center\">");
             
             #line default
             #line hidden
             
-            #line 144 "HtmlResultsTemplate.tt"
+            #line 147 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r.ChipLapTime ));
             
             #line default
             #line hidden
             
-            #line 144 "HtmlResultsTemplate.tt"
+            #line 147 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<td class=\"text-center\">");
             
             #line default
             #line hidden
             
-            #line 145 "HtmlResultsTemplate.tt"
+            #line 148 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( r.Time[..(r.Time.Length > 3 ? r.Time.Length -2 : r.Time.Length)] ));
             
             #line default
             #line hidden
             
-            #line 145 "HtmlResultsTemplate.tt"
+            #line 148 "HtmlResultsTemplate.tt"
             this.Write("</td>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</tr>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 147 "HtmlResultsTemplate.tt"
- } 
-            
-            #line default
-            #line hidden
-            
-            #line 148 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t</tbody>\n\t\t\t\t\t\t\t\t\t\t\t\t");
-            
-            #line default
-            #line hidden
-            
-            #line 149 "HtmlResultsTemplate.tt"
- } 
-            
-            #line default
-            #line hidden
-            
             #line 150 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t\t\t\t</table>\n\t\t\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t\t");
+ } 
+            
+            #line default
+            #line hidden
+            
+            #line 151 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t\t\t</tbody>\n\t\t\t\t\t\t\t\t\t\t\t\t");
             
             #line default
             #line hidden
@@ -795,58 +795,68 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             #line hidden
             
             #line 153 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</div>\n\t\t\t\t\t\t");
+            this.Write("\t\t\t\t\t\t\t\t\t\t\t</table>\n\t\t\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 155 "HtmlResultsTemplate.tt"
+ } 
             
             #line default
             #line hidden
             
             #line 156 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</div>\n\t\t\t\t\t\t");
+            
+            #line default
+            #line hidden
+            
+            #line 159 "HtmlResultsTemplate.tt"
  if (theEvent.Scores(Constants.Timing.EVENT_TYPE_DISTANCE)) { 
             
             #line default
             #line hidden
             
-            #line 157 "HtmlResultsTemplate.tt"
+            #line 160 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t\t\t<div id=\'disclaimer\' class=\'container-lg lg-max-width shadow-sm text-cente" +
                     "r p-3 mb-3 border border-light overflow-hidden-lg\'>");
             
             #line default
             #line hidden
             
-            #line 157 "HtmlResultsTemplate.tt"
+            #line 160 "HtmlResultsTemplate.tt"
             this.Write(this.ToStringHelper.ToStringWithCulture( RankedByNote ));
             
             #line default
             #line hidden
             
-            #line 157 "HtmlResultsTemplate.tt"
+            #line 160 "HtmlResultsTemplate.tt"
             this.Write("</div>\n\t\t\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 158 "HtmlResultsTemplate.tt"
+            #line 161 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
-            #line 159 "HtmlResultsTemplate.tt"
+            #line 162 "HtmlResultsTemplate.tt"
             this.Write("\t\t\t\t\t</div>\n\t\t\t\t");
             
             #line default
             #line hidden
             
-            #line 160 "HtmlResultsTemplate.tt"
+            #line 163 "HtmlResultsTemplate.tt"
  } 
             
             #line default
             #line hidden
             
-            #line 161 "HtmlResultsTemplate.tt"
-            this.Write("\t\t\t</div>\n\t\t</div>\n\t\t<script type=\"text/javascript\" src=\'js/jquery.min.js\'></scri" +
-                    "pt>\n\t\t<script type=\"text/javascript\" src=\'js/bootstrap.min.js\'></script>\n\t</body" +
-                    ">\n</html>");
+            #line 164 "HtmlResultsTemplate.tt"
+            this.Write("\t\t\t</div>\n\t\t</div>\n\t</body>\n</html>");
             
             #line default
             #line hidden

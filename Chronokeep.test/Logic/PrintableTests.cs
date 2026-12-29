@@ -505,6 +505,21 @@ namespace Chronokeep.Test.Logic
         }
 
         [Theory]
+        [InlineData(TimingConstants.DISTANCE_TYPE_EARLY, "7e")]
+        [InlineData(TimingConstants.DISTANCE_TYPE_LATE, "7l")]
+        [InlineData(TimingConstants.DISTANCE_TYPE_UNOFFICIAL, "7u")]
+        [InlineData(TimingConstants.DISTANCE_TYPE_NORMAL, "7")]
+        public void Age_groups_mark_the_type_of_an_overall_place(int type, string expected)
+        {
+            Event e = PrintableData.TheEvent();
+            TimeResult result = PrintableData.R("1", "Ann First", place: 7);
+            result.SetResultType(type);
+            var (results, dnf) = PrintableResults.ByAgeGroup([result], e, []);
+
+            Assert.Contains(expected, Texts(ResultsPdf.ByAgeGroup(e, results, dnf, new() { [3] = new AgeGroup(1, 1, 30, 39) { GroupId = 3 } })));
+        }
+
+        [Theory]
         [InlineData(0, 19, false, "Women Under 20")]
         [InlineData(80, 99, false, "Women Over 80")]
         [InlineData(60, 69, true, "Women Over 60")]

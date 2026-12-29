@@ -20,7 +20,9 @@ using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using DocumentFormat.OpenXml.Wordprocessing;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 
 namespace Chronokeep.IO.HtmlTemplates
 {
@@ -29,6 +31,16 @@ namespace Chronokeep.IO.HtmlTemplates
         private readonly Event theEvent;
         private readonly Dictionary<string, List<TimeResult>> distanceResults = [];
         private readonly bool linkPart;
+
+        // The page is saved as one file, so its styles are in it.
+        private static string Styles => $"{Style("bootstrap.min.css")}\n{Style("style.min.css")}";
+
+        private static string Style(string fileName)
+        {
+            using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"Chronokeep.IO.HtmlTemplates.css.{fileName}")!;
+            using StreamReader reader = new(stream);
+            return reader.ReadToEnd();
+        }
 
         // The same wording as the results website, with this page's names for the times.
         private string RankedByNote => theEvent.RankedBy switch
@@ -128,14 +140,14 @@ namespace Chronokeep.IO.HtmlTemplates
                 bib = runner.Bib;
             }
             FindPaces(distance);
+            // The start is shown above the table.
+            resultList.RemoveAll(r => r.SegmentId == Constants.Timing.SEGMENT_START);
             if (finish != null)
             {
                 // The finish is shown above the table. In a race of laps it's the latest lap, which is listed with the others.
+                // Someone who hasn't finished can have a split there instead, which is only in the table.
                 bool laps = Constants.Timing.EVENT_TYPE_DISTANCE != finish.ScoringType;
-                resultList.RemoveAll(r =>
-                    (!laps && r.Occurrence == finish.Occurrence && r.LocationId == Constants.Timing.LOCATION_FINISH)
-                    || (r.SegmentId == Constants.Timing.SEGMENT_START)
-                    );
+                resultList.RemoveAll(r => !laps && finish.Finish && r.Occurrence == finish.Occurrence && r.LocationId == Constants.Timing.LOCATION_FINISH);
                 rankingGender = finish.Gender.ToUpper();
                 rankingGender = rankingGender switch
                 {

@@ -149,7 +149,7 @@ namespace Chronokeep.IO.Pdf
                     AddLabelRow(table, ["Pl", "Bib", "Name", "Overall", ClockLabel(scoringType), ChipLabel(scoringType)]);
                     foreach (TimeResult r in distanceResults[distance][(ageGroupId, gender)])
                     {
-                        AddRow(table, [r.AgePlaceStr, r.Bib, r.PrettyParticipantName, r.PlaceStr, ClockValue(scoringType, r), ChipValue(scoringType, r)]);
+                        AddRow(table, [r.AgePlaceStr, r.Bib, r.PrettyParticipantName, r.PrettyPlaceStr, ClockValue(scoringType, r), ChipValue(scoringType, r)]);
                     }
                     if (dnfResults.TryGetValue(distance, out Dictionary<(int, string), List<TimeResult>>? dnfGroups)
                         && dnfGroups.TryGetValue((ageGroupId, gender), out List<TimeResult>? dnfs))
