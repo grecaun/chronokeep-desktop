@@ -784,32 +784,53 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         List<Event> haveEvents = database.GetEvents();
         List<Event> existing = [.. events.Where(ev => haveEvents.Any(have => have.Name == ev.Name && have.Date == ev.Date))];
+        List<string> messages = [];
         if (existing.Count < events.Count)
         {
-            ImportEvents(savedDatabase, [.. events.Except(existing)], copyPath);
+            messages.AddRange(ImportEvents(savedDatabase, [.. events.Except(existing)], copyPath));
         }
         else
         {
             DeleteTempFile(copyPath);
         }
-        if (0 == existing.Count) return;
-        string names = string.Join(", ", existing.Select(ev => $"{ev.Name} on {ev.LongDate}"));
-        DialogBox.AsyncShow(1 == existing.Count
-            ? $"There's already an event named {names}, so it wasn't imported."
-            : $"These events already exist, so they weren't imported: {names}.");
+        if (existing.Count > 0)
+        {
+            string names = string.Join(", ", existing.Select(ev => $"{ev.Name} on {ev.LongDate}"));
+            messages.Add(1 == existing.Count
+                ? $"There's already an event named {names}, so it wasn't imported."
+                : $"These events already exist, so they weren't imported: {names}.");
+        }
+        if (messages.Count > 0)
+        {
+            DialogBox.AsyncShow(string.Join("\n\n", messages));
+        }
     }
 
     /// <summary>
-    /// Copies the events from the copy of the event file, opens the last one, and deletes the copy.
+    /// Copies the events from the copy of the event file, opens the last one, and deletes the copy. An event that can't
+    /// all be copied is left out, and the others still are.
     /// </summary>
-    private void ImportEvents(SqLiteInterface savedDatabase, List<Event> events, string copyPath)
+    /// <returns>What to tell the user about the events that couldn't be imported.</returns>
+    private List<string> ImportEvents(SqLiteInterface savedDatabase, List<Event> events, string copyPath)
     {
+        List<string> output = [];
         try
         {
             int lastId = -1;
-            foreach (int tmp in events.Select(ev => Save_Event(ev, savedDatabase, database)).Where(tmp => tmp > 0))
+            HashSet<int> known = [.. database.GetEvents().Select(x => x.Identifier)];
+            foreach (Event ev in events)
             {
-                lastId = tmp;
+                try
+                {
+                    int id = Save_Event(ev, savedDatabase, database);
+                    if (id > 0) lastId = id;
+                }
+                catch (Exception ex)
+                {
+                    Log.E("UI.DashboardPage", $"Error importing {ev.Name}. {ex}");
+                    output.Add($"Event {ev.Name} failed to import because {ImportProblem(ex, copyPath)}.");
+                    RemovePartlyImported(ev, known);
+                }
             }
             if (lastId > 0)
             {
@@ -821,12 +842,56 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         catch (Exception ex)
         {
-            Log.E("UI.DashboardPage", $"Error importing. {ex.Message}");
-            DialogBox.AsyncShow("Unable to import the events.");
+            Log.E("UI.DashboardPage", $"Error opening the imported event. {ex.Message}");
+            output.Add("Unable to open the imported event.");
         }
         finally
         {
             DeleteTempFile(copyPath);
+        }
+        return output;
+    }
+
+    /// <summary>Takes out what was added of an event that couldn't all be imported, so it can be imported again.</summary>
+    /// <param name="ev">The event from the file.</param>
+    /// <param name="known">The events that were here before importing, which are never removed.</param>
+    private void RemovePartlyImported(Event ev, HashSet<int> known)
+    {
+        try
+        {
+            foreach (Event added in database.GetEvents().Where(x => x.Name == ev.Name && x.Date == ev.Date && !known.Contains(x.Identifier)))
+            {
+                database.RemoveEvent(added.Identifier);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.DashboardPage", $"Unable to remove what was imported of {ev.Name}. {ex.Message}");
+        }
+    }
+
+    /// <summary>Why an event couldn't be imported, to go after "because".</summary>
+    private static string ImportProblem(Exception ex, string copyPath)
+    {
+        if (IsDamaged(copyPath)) return "the file is damaged";
+        return ex is SQLiteException { ResultCode: SQLiteErrorCode.Full }
+            ? "there isn't enough space left on this computer"
+            : $"of an error: {ex.Message.ReplaceLineEndings(" ").Trim().TrimEnd('.')}";
+    }
+
+    /// <summary>Whether SQLite finds anything wrong with a database file.</summary>
+    private static bool IsDamaged(string path)
+    {
+        try
+        {
+            using SQLiteConnection connection = new($"Data Source={path};Version=3;FailIfMissing=True");
+            connection.Open();
+            using SQLiteCommand command = new("PRAGMA quick_check(1);", connection);
+            return !"ok".Equals(command.ExecuteScalar()?.ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (SQLiteException ex)
+        {
+            return ex.ResultCode is SQLiteErrorCode.Corrupt or SQLiteErrorCode.NotADb;
         }
     }
 

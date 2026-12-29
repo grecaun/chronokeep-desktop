@@ -87,7 +87,7 @@ public partial class AboutPage : UserControl, IMainPage
     private void Update_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.AboutPage", "Version clicked, checking for new version.");
-        Updates.Check.Do(mWindow, true);
+        Updates.Check.Do(mWindow, database, true);
     }
 
     private void Changelog_Click(object? sender, RoutedEventArgs e)

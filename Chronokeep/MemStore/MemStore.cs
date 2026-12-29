@@ -293,6 +293,7 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.DEFAULT_CHIP_TYPE] = database.GetAppSetting(Constants.Settings.DEFAULT_CHIP_TYPE)!;
             settings[Constants.Settings.LAST_USED_API_ID] = database.GetAppSetting(Constants.Settings.LAST_USED_API_ID)!;
             settings[Constants.Settings.CHECK_UPDATES] = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!;
+            settings[Constants.Settings.BACKUP_ON_UPDATE] = database.GetAppSetting(Constants.Settings.BACKUP_ON_UPDATE)!;
             settings[Constants.Settings.CURRENT_THEME] = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
             settings[Constants.Settings.SEEN_WINDOW] = database.GetAppSetting(Constants.Settings.SEEN_WINDOW)!;
             // Settings 4

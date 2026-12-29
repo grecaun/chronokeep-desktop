@@ -129,11 +129,27 @@ namespace Chronokeep.Test.IO
             Assert.Equal(["", "2", "6'", "John"], data.Data[1]);
         }
 
-        [Fact]
-        public void UnclosedQuote_KeepsTheRestOfTheFileInThatValue()
+        [Theory]
+        [InlineData("Bib,Name\n1,Ann\n2,\"Jane\n3,John\n", 3)]
+        [InlineData("Bib,\"Name\n1,Ann\n", 1)]
+        // The next quoted value closes it.
+        [InlineData("Bib,Name,City\n1,\"Jane,Town\n2,John,\"Town, ST\"\n3,Ann,Town\n", 2)]
+        // Lines are counted the way a text editor does.
+        [InlineData("Bib,Name\n1,\"Two\nLines\"\n\n2,\"Jane\n", 5)]
+        public void UnclosedQuote_ImportsNothingAndSaysWhere(string contents, int line)
         {
-            var data = Import("Bib,Name\n1,\"Jane\n2,John\n");
-            Assert.Equal(["", "1", "Jane\n2,John"], Assert.Single(data.Data));
+            InvalidDataException error = Assert.Throws<InvalidDataException>(() => Import(contents));
+            Assert.StartsWith($"Line {line} of the file has a quote", error.Message);
+            // The file isn't left open.
+            using FileStream file = new(Path.Combine(Dir, "people.csv"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+
+        [Fact]
+        public void TextAfterQuotesOnOneLine_IsStillRead()
+        {
+            var data = Import("Bib,Name\n1,\"Bob\" Smith\n2,John\n");
+            Assert.Equal(["", "1", "Bob Smith"], data.Data[0]);
+            Assert.Equal(["", "2", "John"], data.Data[1]);
         }
 
         [Fact]

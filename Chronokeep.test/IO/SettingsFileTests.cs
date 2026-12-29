@@ -28,7 +28,7 @@ namespace Chronokeep.Test.IO
                 { SERVER_NAME, "Front Desk" }, { AUTO_SHOW_CHANGELOG, SETTING_FALSE }, { DEFAULT_EXPORT_DIR, Path.GetTempPath() },
                 { DEFAULT_TIMING_SYSTEM, Constants.Readers.SYSTEM_IPICO }, { COMPANY_NAME, "Zoë's Timing" }, { CONTACT_EMAIL, "a@example.com" },
                 { UPDATE_ON_PAGE_CHANGE, SETTING_FALSE }, { EXIT_NO_PROMPT, SETTING_TRUE }, { DEFAULT_CHIP_TYPE, CHIP_TYPE_HEX },
-                { CHECK_UPDATES, SETTING_TRUE }, { CURRENT_THEME, THEME_SYSTEM }, { UPLOAD_INTERVAL, "12" }, { DOWNLOAD_INTERVAL, "13" },
+                { CHECK_UPDATES, SETTING_TRUE }, { BACKUP_ON_UPDATE, SETTING_TRUE }, { CURRENT_THEME, THEME_SYSTEM }, { UPLOAD_INTERVAL, "12" }, { DOWNLOAD_INTERVAL, "13" },
                 { ANNOUNCER_WINDOW, "90" }, { SEEN_WINDOW, "0" }, { ALARM_SOUND, "10" },
                 { RESULTS_COLUMNS, "{}" }, { RAW_READS_COLUMNS, "{\"a\":1}" },
                 { PARTICIPANTS_COLUMNS, "{\"b\":1}" }, { CONFLICTS_COLUMNS, "{}" }, { STATS_ACTIVE_COLUMNS, "{}" }, { STATS_PEOPLE_COLUMNS, "{}" },

@@ -376,6 +376,10 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
                     bibsChanged = true;
                 }
             }
+            catch (InvalidDataException ex)
+            {
+                DialogBox.AsyncShow(ex.Message);
+            }
             catch (Exception ex)
             {
                 Log.E("UI.MainPages.ChipAssignmentPage", $"Something went wrong when trying to read the CSV file. {ex.StackTrace}");

@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.UI;
@@ -108,7 +109,7 @@ namespace Chronokeep.Updates
         private const string RepoUrl = "https://api.github.com/repos/grecaun/chronokeep-desktop/releases";
         private const string ReleasesPageUrl = "https://github.com/grecaun/chronokeep-desktop/releases";
 
-        public static async void Do(IMainWindow mWindow, bool messageOnNoUpdate = false)
+        public static async void Do(IMainWindow mWindow, IdbInterface database, bool messageOnNoUpdate = false)
         {
             try
             {
@@ -138,7 +139,8 @@ namespace Chronokeep.Updates
                 if (latestVersion.Newer(current) && hasDownload)
                 {
                     Log.D("Updates.Check", "Newer version found.");
-                    DownloadWindow downloadWindow = new(latestRelease!, latestVersion, mWindow);
+                    bool backUp = database.GetAppSetting(Constants.Settings.BACKUP_ON_UPDATE)?.Value == Constants.Settings.SETTING_TRUE;
+                    DownloadWindow downloadWindow = new(latestRelease!, latestVersion, mWindow, backUp);
                     _ = downloadWindow.ShowDialog(MainWindow.MWindow!);
                 }
                 else if (latestVersion.Newer(current))

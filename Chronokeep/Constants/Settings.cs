@@ -47,6 +47,7 @@ namespace Chronokeep.Constants
         public const string DEFAULT_CHIP_TYPE           = "DEFAULT_CHIP_TYPE";
         public const string LAST_USED_API_ID            = "SETTING_LAST_USED_API_ID";   // default is not set
         public const string CHECK_UPDATES               = "SETTING_CHECK_UPDATES";
+        public const string BACKUP_ON_UPDATE            = "SETTING_BACKUP_ON_UPDATE";   // whether installing an update backs up the database first
         public const string CURRENT_THEME               = "SETTING_THEME";
         // Settings 4
         public const string UPLOAD_INTERVAL             = "SETTING_UPLOAD_INTERVAL";
@@ -112,6 +113,7 @@ namespace Chronokeep.Constants
                 (EXIT_NO_PROMPT, () => SETTING_FALSE),
                 (DEFAULT_CHIP_TYPE, () => CHIP_TYPE_DEC),
                 (CHECK_UPDATES, () => SETTING_FALSE),
+                (BACKUP_ON_UPDATE, () => SETTING_FALSE),
                 (CURRENT_THEME, () => THEME_LIGHT),
                 (UPLOAD_INTERVAL, () => DEFAULT_INTERVAL),
                 (DOWNLOAD_INTERVAL, () => DEFAULT_INTERVAL),

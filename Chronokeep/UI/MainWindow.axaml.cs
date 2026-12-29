@@ -142,7 +142,7 @@ namespace Chronokeep.UI
             // Check for updates.
             if (database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!.Value == Constants.Settings.SETTING_TRUE)
             {
-                Updates.Check.Do(this);
+                Updates.Check.Do(this, database);
             }
 
             DataContext = this;

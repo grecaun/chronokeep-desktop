@@ -32,6 +32,9 @@ namespace Chronokeep.Helpers
     /// </summary>
     internal static class ProgramDatabase
     {
+        // How many backups there can be before the user is told about them.
+        private const int MANY_BACKUPS = 5;
+
         /// <summary>The opened database, or why it couldn't be opened.</summary>
         internal sealed record Opened(MemStore.MemStore? Database, string? Error);
 
@@ -89,6 +92,60 @@ namespace Chronokeep.Helpers
             Constants.Settings.SetupSettings(database);
             Log.D("Helpers.ProgramDatabase", "Database loaded.");
             return new Opened(database, null);
+        }
+
+        /// <summary>
+        /// Backs up the database in a folder to a new file in the same folder. Timing can keep saving reads while it runs.
+        /// </summary>
+        /// <param name="dirPath">The folder the database is in.</param>
+        /// <returns>The backup's path, or null if there's no database to back up.</returns>
+        internal static string? BackUp(string dirPath)
+        {
+            string path = Path.Combine(dirPath, UI.MainWindow.DATABASE_FILE_NAME);
+            if (!File.Exists(path)) return null;
+            string output = BackupPath(dirPath, DateTime.Now);
+            bool taken = File.Exists(output);
+            try
+            {
+                // Timing may be saving reads, so SQLite makes the copy and waits for any save to finish.
+                DatabaseHelpers.Backup(path, output);
+            }
+            catch
+            {
+                // Half a backup looks like a good one, so it isn't kept.
+                if (!taken) DeleteBackup(output);
+                throw;
+            }
+            ProgramFolders.ShareFile(output);
+            return output;
+        }
+
+        /// <summary>The file a backup is saved to. The time is in its name so a day can have more than one.</summary>
+        internal static string BackupPath(string dirPath, DateTime now)
+        {
+            return Path.Combine(dirPath, $"{now:yyyy-MM-dd-HHmmss}-backup-{UI.MainWindow.DATABASE_FILE_NAME}");
+        }
+
+        /// <summary>What to tell the user after a backup when a folder has a lot of them.</summary>
+        /// <returns>The message, or null when there aren't many.</returns>
+        internal static string? ManyBackupsMessage(string dirPath)
+        {
+            // Versions before 2.0 named them like Chronokeep-2025-06-15-backup.sqlite.
+            int count = Directory.GetFiles(dirPath, $"*-backup-{UI.MainWindow.DATABASE_FILE_NAME}").Length
+                + Directory.GetFiles(dirPath, "Chronokeep-*-backup.sqlite").Length;
+            return count < MANY_BACKUPS ? null : $"There are {count} database backups in the Data folder. Delete any you don't need.";
+        }
+
+        private static void DeleteBackup(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception e)
+            {
+                Log.E("Helpers.ProgramDatabase", $"Unable to delete an unfinished backup. {e.Message}");
+            }
         }
     }
 }

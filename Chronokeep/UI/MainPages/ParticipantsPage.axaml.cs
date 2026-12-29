@@ -538,6 +538,10 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 mWindow.AddWindow(importWindow);
                 _ = importWindow.ShowDialog((Window)mWindow);
             }
+            catch (InvalidDataException ex)
+            {
+                DialogBox.AsyncShow(ex.Message);
+            }
             catch (Exception ex)
             {
                 DialogBox.AsyncShow("There was a problem importing the file.");

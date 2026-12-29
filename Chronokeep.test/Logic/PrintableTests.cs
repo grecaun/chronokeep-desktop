@@ -501,7 +501,22 @@ namespace Chronokeep.Test.Logic
             List<string> texts = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, groups));
             Assert.Contains("Age Group Results", texts);
             Assert.Contains("Ann First", texts);
-            Assert.Contains("Women 20 - 29", texts);
+            Assert.Contains("Women 20-29", texts);
+        }
+
+        [Theory]
+        [InlineData(0, 19, false, "Women Under 20")]
+        [InlineData(80, 99, false, "Women Over 80")]
+        [InlineData(60, 69, true, "Women Over 60")]
+        public void The_youngest_and_oldest_age_groups_are_named_for_who_is_in_them(int start, int end, bool last, string expected)
+        {
+            Event e = PrintableData.TheEvent();
+            AgeGroup group = new(1, 1, start, end) { GroupId = 2, LastGroup = last };
+            var (results, dnf) = PrintableResults.ByAgeGroup([PrintableData.R("1", "Ann First", ageGroupId: 2, ageGroupName: group.PrettyName())], e, []);
+
+            List<string> texts = Texts(ResultsPdf.ByAgeGroup(e, results, dnf, new() { [2] = group }));
+
+            Assert.Equal([expected], texts.Where(x => x.StartsWith("Women")));
         }
 
         [Fact]

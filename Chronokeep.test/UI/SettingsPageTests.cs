@@ -64,6 +64,7 @@ namespace Chronokeep.Test.UI
             Find<TextBox>(page, "RegistrationServerNameBox").Text = "Front Desk";
             SelectByTag(Find<ComboBox>(page, "DefaultTimingBox"), Constants.Readers.SYSTEM_CHRONOKEEP_PORTAL);
             Find<ToggleSwitch>(page, "CheckUpdates").IsChecked = false;
+            Find<ToggleSwitch>(page, "BackUpOnUpdate").IsChecked = true;
             Find<Slider>(page, "AnnouncerSlider").Value = 300;
             Find<Slider>(page, "AnnRepSlider").Value = 12;
 
@@ -74,6 +75,8 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Front Desk", Setting(SERVER_NAME));
             Assert.Equal(Constants.Readers.SYSTEM_CHRONOKEEP_PORTAL, Setting(DEFAULT_TIMING_SYSTEM));
             Assert.Equal(SETTING_FALSE, Setting(CHECK_UPDATES));
+            Assert.Equal(SETTING_TRUE, Setting(BACKUP_ON_UPDATE));
+            Assert.True(Find<ToggleSwitch>(Open(), "BackUpOnUpdate").IsChecked);
             Assert.Equal("300", Setting(ANNOUNCER_WINDOW));
             Assert.Equal("12", Setting(SEEN_WINDOW));
             Assert.Equal(300, Globals.AnnouncerWindow);
@@ -123,6 +126,45 @@ namespace Chronokeep.Test.UI
             Assert.NotEqual("AAA", id);
             Assert.Equal(id, Find<TextBox>(page, "UniqueProgramId").Text);
             Assert.Equal("Not saved yet", Find<TextBox>(page, "CompanyNameBox").Text);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true, 3)]
+        [InlineData(true, 4)]
+        [InlineData(false, 0)]
+        public async Task Backup_database_says_where_the_backup_is_or_that_it_failed(bool works, int earlier)
+        {
+            AllowDialogs();
+            string data = Directory.CreateTempSubdirectory("ck-settings-backup-").FullName;
+            ProgramFolders.DataOverride = data;
+            try
+            {
+                string database = Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
+                if (works) new global::Chronokeep.Database.SqLiteInterface(database).Initialize();
+                else File.WriteAllText(database, new string('x', 5000));
+                for (int day = 1; day <= earlier; day++)
+                {
+                    File.WriteAllText(ProgramDatabase.BackupPath(data, new DateTime(2020, 1, day)), "old");
+                }
+                SettingsPage page = Open();
+                Button button = Find<Button>(page, "BackupDatabase");
+
+                Click(button);
+                await WaitForDialog(works ? "The database was backed up to " : "Unable to back up the database.");
+
+                string[] backups = Directory.GetFiles(data, "*-backup-*");
+                Assert.Equal(works ? earlier + 1 : 0, backups.Length);
+                string message = DialogText(Assert.Single(OpenDialogs()));
+                if (works) Assert.Contains(backups.Max()!, message);
+                Assert.Equal(earlier == 4, message.Contains("There are 5 database backups in the Data folder."));
+                Assert.True(button.IsEnabled);
+            }
+            finally
+            {
+                ProgramFolders.DataOverride = null;
+                System.Data.SQLite.SQLiteConnection.ClearAllPools();
+                Directory.Delete(data, true);
+            }
         }
 
         [AvaloniaFact]

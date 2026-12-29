@@ -31,6 +31,8 @@ namespace Chronokeep.IO
         protected readonly StreamReader File;
         /// <summary>What's between the values in a row.</summary>
         protected char Separator = ',';
+        // How many lines have been read, to say where a problem is.
+        private int lineNumber;
 
         public CsvImporter(string filePath)
         {
@@ -60,7 +62,15 @@ namespace Chronokeep.IO
         public void FetchHeaders()
         {
             Log.D("IO.CSVImporter", "Getting headers from file.");
-            ProcessFirstLine(ReadRecord()!);
+            try
+            {
+                ProcessFirstLine(ReadRecord()!);
+            }
+            catch (InvalidDataException)
+            {
+                Finish();
+                throw;
+            }
         }
 
         protected void ProcessFirstLine(string line)
@@ -68,18 +78,27 @@ namespace Chronokeep.IO
             Data = new ImportData(ParseLine(line, Separator), filePath, ImportData.FileType.CSV);
         }
 
+        /// <summary>
+        /// Reads every row. Throws an InvalidDataException that says where if a quote is never closed, so nobody is left out unnoticed.
+        /// </summary>
         public void FetchData()
         {
             Log.D("IO.CSVImporter", "Getting data from file.");
-            while (ReadRow() is { } row)
+            try
             {
-                // Skip empty rows, which are common at the end of files saved from Excel.
-                if (!ImportData.IsBlank(row))
+                while (ReadRow() is { } row)
                 {
-                    Data!.AddData(row);
+                    // Skip empty rows, which are common at the end of files saved from Excel.
+                    if (!ImportData.IsBlank(row))
+                    {
+                        Data!.AddData(row);
+                    }
                 }
             }
-            Finish();
+            finally
+            {
+                Finish();
+            }
         }
 
         /// <summary>Reads the values in the next row of the file, or null at the end.</summary>
@@ -89,15 +108,35 @@ namespace Chronokeep.IO
         /// Reads one row of the file. A quoted value can hold line breaks, so a row carries on over as many lines
         /// as it takes to close its quotes; the line breaks inside it are kept as "\n". Returns null at the end.
         /// </summary>
-        protected string? ReadRecord()
+        private string? ReadRecord()
         {
-            if (File.ReadLine() is not { } line) return null;
+            if (ReadLine() is not { } line) return null;
+            int firstLine = lineNumber;
             StringBuilder record = new(line);
-            while (Parse(record.ToString(), Separator, out _) && File.ReadLine() is { } next)
+            bool open = Parse(line, Separator, out _, out bool textAfterQuotes);
+            while (open && ReadLine() is { } next)
             {
                 record.Append('\n').Append(next);
+                // A line without a quote can't close the value.
+                if (next.Contains('"'))
+                {
+                    open = Parse(record.ToString(), Separator, out _, out textAfterQuotes);
+                }
+            }
+            // A quote that's never closed takes in the rows after it, up to the end of the file or to the start of the
+            // next quoted value, which leaves that value's text outside of the quotes.
+            if (open || (textAfterQuotes && lineNumber > firstLine))
+            {
+                throw new InvalidDataException($"Line {firstLine} of the file has a quote (\") that's never closed, so nothing was imported. Remove the quote or add the one that's missing, and try again.");
             }
             return record.ToString();
+        }
+
+        private string? ReadLine()
+        {
+            string? line = File.ReadLine();
+            if (line != null) lineNumber++;
+            return line;
         }
 
         /// <summary>
@@ -114,9 +153,17 @@ namespace Chronokeep.IO
         }
 
         /// <summary>Splits a row into values, and says whether it ends inside a quoted value that isn't closed yet.</summary>
-        protected static bool Parse(string line, char separator, out List<string> values)
+        protected static bool Parse(string line, char separator, out List<string> values) => Parse(line, separator, out values, out _);
+
+        /// <param name="line">The row.</param>
+        /// <param name="separator">What's between the values.</param>
+        /// <param name="values">The values in the row.</param>
+        /// <param name="textAfterQuotes">Whether a quoted value has more text between its last quote and the separator.</param>
+        private static bool Parse(string line, char separator, out List<string> values, out bool textAfterQuotes)
         {
             values = [];
+            textAfterQuotes = false;
+            bool closed = false;
             StringBuilder current = new();
             bool inQuotes = false;
             // Whether the value so far is only whitespace, so a quote here starts a quoted value.
@@ -134,6 +181,7 @@ namespace Chronokeep.IO
                     else if (c == '"')
                     {
                         inQuotes = false;
+                        closed = true;
                     }
                     else
                     {
@@ -151,11 +199,14 @@ namespace Chronokeep.IO
                     values.Add(current.ToString().Trim());
                     current.Clear();
                     atValueStart = true;
+                    closed = false;
                 }
                 else
                 {
                     current.Append(c);
-                    if (!char.IsWhiteSpace(c)) atValueStart = false;
+                    if (char.IsWhiteSpace(c)) continue;
+                    atValueStart = false;
+                    if (closed) textAfterQuotes = true;
                 }
             }
             values.Add(current.ToString().Trim());

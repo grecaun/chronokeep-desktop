@@ -73,6 +73,20 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task A_quote_thats_never_closed_imports_nobody_and_says_where()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            ImportFileWindow window = OpenParticipantImport(WriteCsv("people.csv", "Bib,First,Last", "1,Ann,Alpha", "2,\"Ben,Bravo", "3,Cat,Charlie"));
+
+            Click(Find<Button>(window, "Done"));
+
+            await WaitForDialog("Line 3 of the file has a quote");
+            Assert.False(window.IsVisible);
+            Assert.Empty(Db.GetParticipants(e.Identifier));
+        }
+
+        [AvaloniaFact]
         public async Task A_file_distance_can_be_mapped_to_an_existing_distance()
         {
             Event e = AddEvent(makeCurrent: true);

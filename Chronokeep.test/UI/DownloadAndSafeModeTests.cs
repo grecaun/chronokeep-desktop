@@ -1,3 +1,4 @@
+using System.Data.SQLite;
 using Chronokeep.Database;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -61,7 +62,7 @@ namespace Chronokeep.Test.UI
             };
         }
 
-        private DownloadWindow Open()
+        private DownloadWindow Open(bool backUp = false)
         {
             GithubRelease release = new()
             {
@@ -71,7 +72,7 @@ namespace Chronokeep.Test.UI
                     new Assets { Name = "SHA256SUMS", BrowserDownloadUrl = server.Url + "files/SHA256SUMS" },
                 ],
             };
-            return Show(new DownloadWindow(release, new global::Chronokeep.Updates.Version { Major = 2, Minor = 1, Patch = 0 }, MainWindow, folder, server.Url + "attestations/sha256:"));
+            return Show(new DownloadWindow(release, new global::Chronokeep.Updates.Version { Major = 2, Minor = 1, Patch = 0 }, MainWindow, folder, server.Url + "attestations/sha256:", backUp));
         }
 
         private string Downloaded() => Directory.GetFiles(folder).SingleOrDefault() ?? "";
@@ -172,6 +173,162 @@ namespace Chronokeep.Test.UI
 
             Assert.False(window.IsVisible);
             Assert.Empty(ServerRequests.Of(server));
+        }
+
+        private string DataFolder()
+        {
+            string output = Path.Combine(folder, "data");
+            Directory.CreateDirectory(output);
+            ProgramFolders.DataOverride = output;
+            return output;
+        }
+
+        private static string[] Backups(string data) => Directory.GetFiles(data, "*-backup-*");
+
+        /// <summary>Downloads the update, with installing replaced by counting how many backups there were at the time.</summary>
+        private async Task<(DownloadWindow Window, List<int> Installs)> ReadyToInstall(string data, bool backUp)
+        {
+            Release();
+            DownloadWindow window = Open(backUp);
+            List<int> installs = [];
+            window.Install = () =>
+            {
+                installs.Add(Backups(data).Length);
+                return Task.CompletedTask;
+            };
+            Click(Find<Button>(window, "InstallButton"));
+            await WaitUntil(() => Find<TextBlock>(window, "DownloadLabel").Text == "Ready to install v2.1.0", because: "the download and check");
+            return (window, installs);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true, 1)]
+        [InlineData(false, 0)]
+        public async Task Installing_backs_up_the_database_first_only_when_its_turned_on(bool backUp, int backups)
+        {
+            string data = DataFolder();
+            new SqLiteInterface(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME)).Initialize();
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, backUp);
+
+            Click(Find<Button>(window, "InstallButton"));
+            await WaitUntil(() => installs.Count > 0, because: "the install");
+
+            Assert.Equal([backups], installs);
+            Assert.All(Backups(data), b =>
+            {
+                Assert.Matches(@"^\d{4}-\d\d-\d\d-\d{6}-backup-Chronokeep.*\.sqlite$", Path.GetFileName(b));
+                Assert.NotNull(new SqLiteInterface(b).GetAppSetting(Constants.Settings.DATABASE_VERSION));
+            });
+        }
+
+        /// <summary>Makes a database with some backups from other days.</summary>
+        private string DataFolderWithBackups(int count)
+        {
+            string data = DataFolder();
+            new SqLiteInterface(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME)).Initialize();
+            for (int day = 1; day <= count; day++)
+            {
+                File.WriteAllText(ProgramDatabase.BackupPath(data, new DateTime(2020, 1, day)), "old");
+            }
+            return data;
+        }
+
+        [AvaloniaFact]
+        public async Task Installing_with_five_backups_waits_for_ok()
+        {
+            string data = DataFolderWithBackups(4);
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, true);
+            Button install = Find<Button>(window, "InstallButton");
+
+            Click(install);
+            await WaitUntil(() => ContentText(install) == "OK", because: "the message about the backups");
+            await Settle();
+
+            Assert.Empty(installs);
+            Assert.True(install.IsEnabled);
+            Assert.True(Find<ScrollViewer>(window, "BackupPanel").IsVisible);
+            Assert.StartsWith("There are 5 database backups in the Data folder.", Find<TextBlock>(window, "BackupBlock").Text);
+
+            Click(install);
+            await WaitUntil(() => installs.Count > 0, because: "the install");
+            Assert.Equal([5], installs);
+        }
+
+        [AvaloniaFact]
+        public async Task Installing_with_four_backups_doesnt_wait()
+        {
+            string data = DataFolderWithBackups(3);
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, true);
+
+            Click(Find<Button>(window, "InstallButton"));
+            await WaitUntil(() => installs.Count > 0, because: "the install");
+
+            Assert.Equal([4], installs);
+        }
+
+        [AvaloniaFact]
+        public async Task Backing_up_by_hand_with_five_backups_needs_ok_before_installing()
+        {
+            string data = DataFolderWithBackups(4);
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, false);
+            Button install = Find<Button>(window, "InstallButton");
+
+            Click(Find<Button>(window, "BackupDatabaseButton"));
+            await WaitUntil(() => ContentText(install) == "OK" && install.IsEnabled, because: "the message about the backups");
+            Click(install);
+
+            Assert.Equal("Install", ContentText(install));
+            Assert.Equal("Ready to install v2.1.0", Find<TextBlock>(window, "DownloadLabel").Text);
+            Assert.Empty(installs);
+
+            Click(install);
+            await WaitUntil(() => installs.Count > 0, because: "the install");
+        }
+
+        [AvaloniaFact]
+        public async Task A_failed_backup_doesnt_install_until_told_to()
+        {
+            string data = DataFolder();
+            File.WriteAllText(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME), new string('x', 5000));
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, true);
+            Button install = Find<Button>(window, "InstallButton");
+
+            Click(install);
+            await WaitUntil(() => ContentText(install) == "Install Anyway", because: "the backup to fail");
+
+            Assert.Equal("Unable to back up the database", Find<TextBlock>(window, "DownloadLabel").Text);
+            Assert.Empty(installs);
+            Assert.Empty(Backups(data));
+
+            Click(install);
+            await WaitUntil(() => installs.Count > 0, because: "the install");
+            Assert.Equal([0], installs);
+        }
+
+        [AvaloniaFact]
+        public async Task Closing_while_its_backing_up_doesnt_install()
+        {
+            string data = DataFolder();
+            string database = Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
+            new SqLiteInterface(database).Initialize();
+            (DownloadWindow window, List<int> installs) = await ReadyToInstall(data, true);
+            // The backup waits for a save to finish.
+            using SQLiteConnection saving = new($"Data Source={database};Version=3");
+            saving.Open();
+            using SQLiteCommand command = new("BEGIN EXCLUSIVE;", saving);
+            command.ExecuteNonQuery();
+
+            Click(Find<Button>(window, "InstallButton"));
+            Assert.Equal("Backing up the database", Find<TextBlock>(window, "DownloadLabel").Text);
+            Assert.False(Find<Button>(window, "InstallButton").IsEnabled);
+            window.Close();
+            command.CommandText = "ROLLBACK;";
+            command.ExecuteNonQuery();
+
+            await WaitUntil(() => Find<Button>(window, "InstallButton").IsEnabled, because: "the backup to finish");
+            await Settle();
+            Assert.Single(Backups(data));
+            Assert.Empty(installs);
         }
 
         [AvaloniaFact]

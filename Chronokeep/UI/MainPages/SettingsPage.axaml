@@ -318,6 +318,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </StackPanel>
                     <StackPanel Orientation="Horizontal"
                                 Classes="toggle">
+                        <ToggleSwitch Name="BackUpOnUpdate"/>
+                        <Label VerticalAlignment="Center">Back Up Database Before Updating</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle">
                         <ToggleSwitch Name="AutoChangelog"/>
                         <Label VerticalAlignment="Center">Show What's New After Update</Label>
                     </StackPanel>
@@ -334,12 +339,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             IsVisible="{Binding #AiAgents.IsChecked}"
                             Classes="setting_two"
                             Margin="10,0,10,5"/>
+                    <Button Name="BackupDatabase"
+                            Content="Backup Database"
+                            ToolTip.Tip="Saves a copy of the database, with all of your events, in the Data folder."
+                            Click="BackupDatabase_Click"
+                            Classes="setting_two"
+                            Margin="10,10,10,5"/>
                     <Button Name="SaveToFile"
                             Content="Save Settings to a File"
                             ToolTip.Tip="Saves these settings and your API connections to a file with a password, to keep as a backup or load on another computer."
                             Click="SaveToFile_Click"
                             Classes="setting_two"
-                            Margin="10,10,10,5"/>
+                            Margin="10,0,10,5"/>
                     <Button Name="LoadFromFile"
                             Content="Load Settings from a File"
                             ToolTip.Tip="Replaces these settings with the ones in a file, and adds its API connections."

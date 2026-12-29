@@ -38,6 +38,10 @@ namespace Chronokeep.UI.Util
     /// </summary>
     public partial class DownloadWindow : ChronokeepWindow
     {
+        private const string INSTALL_ANYWAY = "Install Anyway";
+        private const int INSTALL_ANYWAY_WIDTH = 130;
+        private const string OK = "OK";
+
         private readonly string uri;
         private readonly string downloadUri;
         private readonly string version;
@@ -50,17 +54,30 @@ namespace Chronokeep.UI.Util
 
         private readonly IMainWindow mWindow;
         private readonly string attestationsUrl;
+        private readonly bool backUp;
+        // Whether clicking OK on the message about how many backups there are goes on to install the update.
+        private bool installAfterOk;
 
-        public DownloadWindow(GithubRelease r, Updates.Version v, IMainWindow mWindow)
-            : this(r, v, mWindow, null, UpdateVerifier.AttestationsUrl)
+        /// <summary>Installs the download. Tests replace it so nothing is really installed.</summary>
+        internal Func<Task> Install { get; set; }
+
+        /// <param name="r">The release.</param>
+        /// <param name="v">The release's version.</param>
+        /// <param name="mWindow">The main window, which closes when the update is installed.</param>
+        /// <param name="backUp">Whether to back up the database before installing.</param>
+        public DownloadWindow(GithubRelease r, Updates.Version v, IMainWindow mWindow, bool backUp)
+            : this(r, v, mWindow, null, UpdateVerifier.AttestationsUrl, backUp)
         {
         }
 
         /// <param name="downloadFolder">Where to save the download instead of the usual place, or null for the usual place.</param>
         /// <param name="attestationsUrl">Where to check the download was built by Chronokeep's release process.</param>
-        internal DownloadWindow(GithubRelease r, Updates.Version v, IMainWindow mWindow, string? downloadFolder, string attestationsUrl)
+        /// <param name="backUp">Whether to back up the database before installing.</param>
+        internal DownloadWindow(GithubRelease r, Updates.Version v, IMainWindow mWindow, string? downloadFolder, string attestationsUrl, bool backUp = false)
         {
             this.attestationsUrl = attestationsUrl;
+            this.backUp = backUp;
+            Install = RunInstaller;
             InitializeComponent();
             ChronokeepInitialize();
             Topmost = true;
@@ -194,27 +211,21 @@ namespace Chronokeep.UI.Util
                 else if (((string)InstallButton.Content).Equals("Install", StringComparison.OrdinalIgnoreCase))
                 {
                     Log.D("Updates.DownloadWindow", "Install clicked.");
-                    switch (kind)
-                    {
-                        case UpdateKind.WindowsInstaller:
-                            using (Process install = new())
-                            {
-                                install.StartInfo.FileName = downloadUri;
-                                install.Start();
-                            }
-                            Close();
-                            mWindow.Exit();
-                            break;
-                        case UpdateKind.MacDiskImage:
-                            InstallMac();
-                            break;
-                        case UpdateKind.LinuxDeb:
-                        case UpdateKind.LinuxRpm:
-                            await InstallLinux();
-                            break;
-                        default:
-                            break;
-                    }
+                    if (backUp && !await BackUpBeforeInstall()) return;
+                    await Install();
+                }
+                // The backup failed, and they chose to go on without one.
+                else if (INSTALL_ANYWAY.Equals((string)InstallButton.Content))
+                {
+                    Log.D("Updates.DownloadWindow", "Install Anyway clicked.");
+                    await Install();
+                }
+                // They've seen how many backups there are.
+                else if (OK.Equals((string)InstallButton.Content))
+                {
+                    Log.D("Updates.DownloadWindow", "OK clicked.");
+                    ShowReady();
+                    if (installAfterOk) await Install();
                 }
                 else
                 {
@@ -225,6 +236,87 @@ namespace Chronokeep.UI.Util
             {
                 Log.D("Updates.DownloadWindow", "Something went wrong installing.");
             }
+        }
+
+        private async Task RunInstaller()
+        {
+            switch (kind)
+            {
+                case UpdateKind.WindowsInstaller:
+                    using (Process install = new())
+                    {
+                        install.StartInfo.FileName = downloadUri;
+                        install.Start();
+                    }
+                    Close();
+                    mWindow.Exit();
+                    break;
+                case UpdateKind.MacDiskImage:
+                    InstallMac();
+                    break;
+                case UpdateKind.LinuxDeb:
+                case UpdateKind.LinuxRpm:
+                    await InstallLinux();
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Backs up the database before an update is installed. If that fails, the Install button changes to one that
+        /// installs without a backup. If there are a lot of backups, it waits for the user to click OK.
+        /// </summary>
+        /// <returns>Whether to go on and install the update.</returns>
+        private async Task<bool> BackUpBeforeInstall()
+        {
+            BackupPanel.IsVisible = false;
+            UpdatePanel.IsVisible = true;
+            DownloadLabel.Text = "Backing up the database";
+            InstallButton.IsEnabled = false;
+            BackupDatabaseButton.IsEnabled = false;
+            bool output = await BackupDatabase(ProgramFolders.Data);
+            InstallButton.IsEnabled = true;
+            BackupDatabaseButton.IsEnabled = true;
+            if (output)
+            {
+                DownloadLabel.Text = $"Ready to install {version}";
+                // Cancel was clicked or the window closed while it was backing up.
+                if (cancellationToken is { IsCancellationRequested: true }) return false;
+                return !WarnOfManyBackups(true);
+            }
+            DownloadLabel.Text = "Unable to back up the database";
+            InstallButton.Content = INSTALL_ANYWAY;
+            InstallButton.Width = INSTALL_ANYWAY_WIDTH;
+            return false;
+        }
+
+        /// <summary>
+        /// When there are a lot of backups, says so and changes the Install button to an OK button that has to be clicked first.
+        /// </summary>
+        /// <param name="install">Whether clicking OK installs the update.</param>
+        /// <returns>Whether there's a message to click OK on.</returns>
+        private bool WarnOfManyBackups(bool install)
+        {
+            if (ProgramDatabase.ManyBackupsMessage(ProgramFolders.Data) is not { } message) return false;
+            installAfterOk = install;
+            // First, so it's seen without scrolling.
+            BackupBlock.Text = $"{message}\n{BackupBlock.Text!.Trim()}";
+            UpdatePanel.IsVisible = false;
+            BackupDatabaseButton.IsVisible = false;
+            BackupPanel.IsVisible = true;
+            BackupPanel.Offset = default;
+            InstallButton.Content = OK;
+            return true;
+        }
+
+        private void ShowReady()
+        {
+            BackupPanel.IsVisible = false;
+            BackupBlock.Text = "";
+            UpdatePanel.IsVisible = true;
+            DownloadLabel.Text = $"Ready to install {version}";
+            InstallButton.Content = "Install";
         }
 
         private void DeleteDownload()
@@ -344,7 +436,7 @@ namespace Chronokeep.UI.Util
                 BackupPanel.IsVisible = true;
                 // Installing closes Chronokeep, so wait for the backup to finish first.
                 InstallButton.IsEnabled = false;
-                await BackupDatabase(ProgramFolders.Data);
+                if (await BackupDatabase(ProgramFolders.Data)) WarnOfManyBackups(false);
             }
             catch (Exception ex)
             {
@@ -360,30 +452,21 @@ namespace Chronokeep.UI.Util
         /// Backs up the database in a folder to a new file in the same folder, showing how it went.
         /// </summary>
         /// <param name="dirPath">The folder the database is in.</param>
-        internal async Task BackupDatabase(string dirPath)
+        /// <returns>False if there's a database and it couldn't be backed up.</returns>
+        internal async Task<bool> BackupDatabase(string dirPath)
         {
-            BackupBlock.Text = $"{BackupBlock.Text}\nChecking for old database files.";
-            string path = Path.Combine(dirPath, MainWindow.DATABASE_FILE_NAME);
-            Log.D("Updates.DownloadWindow", "Looking for database file.");
-            if (!File.Exists(path))
-            {
-                BackupBlock.Text = $"{BackupBlock.Text}\nThere's no database to back up.";
-                return;
-            }
-            // Include the time so a second backup on the same day doesn't fail on the first one's name.
-            string backup = Path.Combine(dirPath, $"{DateTime.Now:yyyy-MM-dd-HHmmss}-backup-{MainWindow.DATABASE_FILE_NAME}");
+            BackupBlock.Text = $"{BackupBlock.Text}\nBacking up database.";
             try
             {
-                BackupBlock.Text = $"{BackupBlock.Text}\nBacking up database.";
-                // Timing may be saving reads, so SQLite makes the copy and waits for any save to finish.
-                await Task.Run(() => Database.SQLite.DatabaseHelpers.Backup(path, backup));
-                ProgramFolders.ShareFile(backup);
-                BackupBlock.Text = $"{BackupBlock.Text}\n{backup}";
+                string? backup = await Task.Run(() => ProgramDatabase.BackUp(dirPath));
+                BackupBlock.Text = $"{BackupBlock.Text}\n{backup ?? "There's no database to back up."}";
+                return true;
             }
             catch (Exception ex)
             {
                 Log.E("Updates.DownloadWindow", $"Error backing up database. {ex.Message}");
                 BackupBlock.Text = $"{BackupBlock.Text}\nError backing up database.";
+                return false;
             }
         }
 

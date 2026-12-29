@@ -144,7 +144,7 @@ namespace Chronokeep.IO.Pdf
                 {
                     AgeGroup group = ageGroups[ageGroupId];
                     Table table = NewTable(section, [PlaceWidth, BibWidth, nameWidth, OverallWidth, TimeWidth, TimeWidth]);
-                    AddTitleRow(table, $"{GenderTitle(gender)} {group.StartAge} - {group.EndAge}");
+                    AddTitleRow(table, $"{GenderTitle(gender)} {group.PrettyName()}");
                     int scoringType = ScoringType(theEvent, distanceResults[distance][(ageGroupId, gender)]);
                     AddLabelRow(table, ["Pl", "Bib", "Name", "Overall", ClockLabel(scoringType), ChipLabel(scoringType)]);
                     foreach (TimeResult r in distanceResults[distance][(ageGroupId, gender)])

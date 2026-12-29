@@ -77,6 +77,76 @@ namespace Chronokeep.Test.UI
             Assert.Equal(copiesBefore, ImportCopiesLeft());
         }
 
+        /// <summary>Overwrites the start of a table, the way a bad disk or an interrupted copy can.</summary>
+        private static void Damage(string path, string table)
+        {
+            long page;
+            int size;
+            using (SQLiteConnection connection = new($"Data Source={path};Version=3"))
+            {
+                connection.Open();
+                using SQLiteCommand find = new($"SELECT rootpage FROM sqlite_master WHERE type='table' AND name='{table}';", connection);
+                page = Convert.ToInt64(find.ExecuteScalar());
+                using SQLiteCommand pageSize = new("PRAGMA page_size;", connection);
+                size = Convert.ToInt32(pageSize.ExecuteScalar());
+            }
+            ReleaseFiles();
+            using FileStream file = File.OpenWrite(path);
+            file.Position = (page - 1) * size;
+            file.Write(Enumerable.Repeat((byte)0xFF, size).ToArray());
+        }
+
+        [AvaloniaFact]
+        public async Task An_event_in_a_damaged_file_isnt_partly_imported_and_can_be_imported_again()
+        {
+            Event open = AddEvent("Open Race", date: "2025/05/05", makeCurrent: true);
+            string damaged = MakeEventFile("damaged.sqlite", "Race One");
+            Damage(damaged, "chipreads");
+            DashboardPage page = OpenDashboard();
+
+            page.ImportFromFile(damaged);
+
+            await WaitForDialog("Event Race One failed to import because the file is damaged.");
+            Assert.Equal(["Open Race"], Db.GetEvents().Select(e => e.Name));
+            Assert.Equal(["Open Race"], SavedDb.GetEvents().Select(e => e.Name));
+            Assert.Equal(0L, Count("eventspecific"));
+            Assert.Equal(open.Identifier, Db.GetCurrentEvent()!.Identifier);
+
+            page.ImportFromFile(MakeEventFile("good.sqlite", "Race One"));
+
+            Assert.Equal(2, SavedDb.GetChipReads(Imported("Race One").Identifier).Count);
+        }
+
+        [AvaloniaFact]
+        public async Task Removing_a_partly_imported_event_leaves_one_with_the_same_name_in_other_capitals()
+        {
+            Event kept = AddEvent("RACE ONE", date: "2026/06/15");
+            string damaged = MakeEventFile("damaged.sqlite", "Race One");
+            Damage(damaged, "chipreads");
+
+            OpenDashboard().ImportFromFile(damaged);
+
+            await WaitForDialog("Event Race One failed to import because the file is damaged.");
+            Assert.Equal(kept.Identifier, Assert.Single(SavedDb.GetEvents()).Identifier);
+        }
+
+        [AvaloniaFact]
+        public async Task Events_that_can_be_imported_still_are_and_everything_is_said_at_once()
+        {
+            AddEvent("Race Three", date: "2026/06/15");
+            string path = MakeEventFile("mixed.sqlite", "Race One", "Race Two", "Race Three");
+            // A wave too big to be a number the program can hold only stops the event it's in.
+            Exec(path, "UPDATE distances SET distance_wave=9999999999 WHERE event_id=1;");
+            ReleaseFiles();
+
+            OpenDashboard().ImportFromFile(path);
+
+            await WaitForDialog("Event Race One failed to import because of an error: ");
+            Assert.Contains("There's already an event named Race Three", DialogText(Assert.Single(OpenDialogs())));
+            Assert.Equal(["Race Three", "Race Two"], Db.GetEvents().Select(e => e.Name).Order());
+            Assert.Equal("Race Two", Db.GetCurrentEvent()!.Name);
+        }
+
         [AvaloniaFact]
         public void The_file_picked_can_be_moved_right_after_importing()
         {

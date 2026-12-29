@@ -2,6 +2,7 @@ using System.Data.SQLite;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Database.SQLite;
+using Chronokeep.Helpers;
 using Chronokeep.Test.Database;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.Util;
@@ -94,6 +95,30 @@ namespace Chronokeep.Test.UI
             string backup = Assert.Single(Directory.GetFiles(data, "*-backup-*"));
             Assert.Contains(backup, Find<TextBlock>(window, "BackupBlock").Text);
             Assert.DoesNotContain("Error backing up", Find<TextBlock>(window, "BackupBlock").Text);
+        }
+
+        [AvaloniaFact]
+        public void Backups_from_older_versions_are_counted_and_other_files_arent()
+        {
+            foreach (string name in new[] { "Chronokeep-2025-06-15-backup.sqlite", global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME, "race.sqlite" })
+            {
+                File.WriteAllText(Path.Combine(data, name), "");
+            }
+            for (int day = 1; day <= 4; day++)
+            {
+                Assert.Null(ProgramDatabase.ManyBackupsMessage(data));
+                File.WriteAllText(ProgramDatabase.BackupPath(data, new DateTime(2020, 1, day)), "");
+            }
+
+            Assert.StartsWith("There are 5 database backups", ProgramDatabase.ManyBackupsMessage(data));
+        }
+
+        [AvaloniaFact]
+        public void A_backup_has_the_date_and_time_in_its_name()
+        {
+            Assert.Equal(
+                Path.Combine(data, "2026-06-05-140309-backup-" + global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME),
+                ProgramDatabase.BackupPath(data, new DateTime(2026, 6, 5, 14, 3, 9)));
         }
     }
 

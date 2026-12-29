@@ -98,6 +98,7 @@ public partial class SettingsPage : UserControl, IMainPage
         UpdatePage.IsChecked = database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE;
         ExitNoPrompt.IsChecked = database.GetAppSetting(Constants.Settings.EXIT_NO_PROMPT)!.Value == Constants.Settings.SETTING_TRUE;
         CheckUpdates.IsChecked = database.GetAppSetting(Constants.Settings.CHECK_UPDATES)!.Value == Constants.Settings.SETTING_TRUE;
+        BackUpOnUpdate.IsChecked = database.GetAppSetting(Constants.Settings.BACKUP_ON_UPDATE)?.Value == Constants.Settings.SETTING_TRUE;
         AutoChangelog.IsChecked = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value == Constants.Settings.SETTING_TRUE;
         AiAgents.IsChecked = database.GetAppSetting(Constants.Settings.AI_AGENTS)?.Value == Constants.Settings.SETTING_TRUE;
         AppSetting themeSetting = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
@@ -146,6 +147,7 @@ public partial class SettingsPage : UserControl, IMainPage
         database.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, UpdatePage.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.EXIT_NO_PROMPT, ExitNoPrompt.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.CHECK_UPDATES, CheckUpdates.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+        database.SetAppSetting(Constants.Settings.BACKUP_ON_UPDATE, BackUpOnUpdate.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG, AutoChangelog.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.AI_AGENTS, AiAgents.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.UPLOAD_INTERVAL, Convert.ToInt32(UploadSlider.Value).ToString());
@@ -287,6 +289,32 @@ public partial class SettingsPage : UserControl, IMainPage
         catch (Exception)
         {
             Log.D("UI.MainPages.SettingsPage", "Error changing export directory.");
+        }
+    }
+
+    private async void BackupDatabase_Click(object? sender, RoutedEventArgs e)
+    {
+        Log.D("UI.MainPages.SettingsPage", "Backup database clicked.");
+        BackupDatabase.IsEnabled = false;
+        try
+        {
+            string? backup = await Task.Run(() => ProgramDatabase.BackUp(ProgramFolders.Data));
+            string message = "There's no database to back up.";
+            if (backup != null)
+            {
+                message = $"The database was backed up to {backup}";
+                if (ProgramDatabase.ManyBackupsMessage(ProgramFolders.Data) is { } many) message += $"\n\n{many}";
+            }
+            DialogBox.AsyncShow(message);
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.SettingsPage", $"Error backing up the database. {ex.Message}");
+            DialogBox.AsyncShow("Unable to back up the database.");
+        }
+        finally
+        {
+            BackupDatabase.IsEnabled = true;
         }
     }
 

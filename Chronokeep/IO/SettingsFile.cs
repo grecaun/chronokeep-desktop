@@ -66,6 +66,7 @@ internal static class SettingsFile
         { Constants.Settings.EXIT_NO_PROMPT, OnOrOff },
         { Constants.Settings.DEFAULT_CHIP_TYPE, x => x is Constants.Settings.CHIP_TYPE_DEC or Constants.Settings.CHIP_TYPE_HEX },
         { Constants.Settings.CHECK_UPDATES, OnOrOff },
+        { Constants.Settings.BACKUP_ON_UPDATE, OnOrOff },
         { Constants.Settings.CURRENT_THEME, x => x is Constants.Settings.THEME_SYSTEM or Constants.Settings.THEME_LIGHT or Constants.Settings.THEME_DARK },
         // The same limits as the Settings page.
         { Constants.Settings.UPLOAD_INTERVAL, x => Between(x, 1, 60) },
