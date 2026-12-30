@@ -16,6 +16,7 @@ namespace Chronokeep.Test.UI
         private readonly FakeApiServer server = new();
         private readonly List<ApiPerson> website = [];
         private bool canCheck = true;
+        private int uploadsLeft = int.MaxValue;
 
         public WebsiteBibTests() => server.Responder = r => Respond(r.Path, r.Body);
 
@@ -27,6 +28,7 @@ namespace Chronokeep.Test.UI
 
         private (HttpStatusCode, string) Respond(string path, string body)
         {
+            if (path == "participants/add" && uploadsLeft-- < 1) return (HttpStatusCode.InternalServerError, """{"message":"down"}""");
             if (path == "participants/add")
             {
                 List<ApiPerson> sent = JsonSerializer.Deserialize<List<ApiPerson>>(JsonDocument.Parse(body).RootElement.GetProperty("participants"))!;
@@ -74,6 +76,131 @@ namespace Chronokeep.Test.UI
 
         private string People() => string.Join(", ", SavedDb.GetParticipants(Ev.Identifier).OrderBy(x => x.FirstName).ThenBy(x => x.Bib)
             .Select(x => $"{x.FirstName} {x.Bib}{(x.EventSpecific.IsRemoved ? $" {x.RemovedReason}" : "")}"));
+
+        // Whether the website has someone, and whether they were edited here since.
+        private (bool OnWebsite, bool Edited) State(string name)
+        {
+            EventSpecific saved = SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == name && !x.EventSpecific.IsRemoved).EventSpecific;
+            return (saved.IsOnWebsite, saved.WasEdited);
+        }
+
+        [AvaloniaFact]
+        public async Task Everyone_uploaded_is_marked_until_theyre_deleted()
+        {
+            ParticipantsPage page = await Uploaded(("Ann", "301"), ("Bob", "302"));
+            Edit("Bob", _ => { });
+            AddParticipant(Ev.Identifier, Dist, "303", first: "Cat");
+            Assert.Equal([(true, false), (true, true), (false, false)], new[] { "Ann", "Bob", "Cat" }.Select(State));
+
+            // Uploading again only changes what's new.
+            int version = SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Ann").EventSpecific.Version;
+            await page.UploadParticipants();
+            Assert.Equal([(true, false), (true, false), (true, false)], new[] { "Ann", "Bob", "Cat" }.Select(State));
+            Assert.Equal(version, SavedDb.GetParticipants(Ev.Identifier).Single(x => x.FirstName == "Ann").EventSpecific.Version);
+
+            Edit("Bob", _ => { });
+            await page.DeleteUploaded();
+            Assert.Equal([(false, false), (false, true), (false, false)], new[] { "Ann", "Bob", "Cat" }.Select(State));
+        }
+
+        [AvaloniaFact]
+        public async Task People_stay_marked_when_the_website_cant_delete_them()
+        {
+            ParticipantsPage page = await Uploaded(("Ann", "301"));
+            server.Responder = _ => (HttpStatusCode.InternalServerError, """{"message":"down"}""");
+
+            await page.DeleteUploaded();
+
+            Assert.Equal((true, false), State("Ann"));
+        }
+
+        [AvaloniaFact]
+        public async Task Someone_edited_during_their_first_upload_still_counts_as_edited()
+        {
+            uploadsLeft = 0;
+            ParticipantsPage page = await Uploaded(("Ann", "301"));
+            Assert.Equal((false, false), State("Ann"));
+            uploadsLeft = 1;
+            TaskCompletionSource edited = new();
+            server.Responder = r =>
+            {
+                if (r.Path == "participants/add") edited.Task.Wait(5000);
+                return Respond(r.Path, r.Body);
+            };
+
+            Task upload = page.UploadParticipants();
+            Edit("Ann", _ => { });
+            edited.SetResult();
+            await upload;
+
+            Assert.Equal((true, true), State("Ann"));
+        }
+
+        [AvaloniaFact]
+        public async Task Only_people_sent_are_marked_when_an_upload_stops_partway()
+        {
+            int batch = Constants.Timing.API_LOOP_COUNT;
+            uploadsLeft = 0;
+            ParticipantsPage page = await Uploaded([.. Enumerable.Range(1, batch + 2).Select(x => ($"P{x}", $"{x}"))]);
+            Assert.DoesNotContain(SavedDb.GetParticipants(Ev.Identifier), x => x.EventSpecific.IsOnWebsite);
+
+            uploadsLeft = 1;
+            await page.UploadParticipants();
+
+            List<Participant> saved = SavedDb.GetParticipants(Ev.Identifier);
+            Assert.Equal(batch, saved.Count(x => x.EventSpecific.IsOnWebsite));
+            Assert.All(saved, x => Assert.Equal(website.Exists(y => y.First == x.FirstName), x.EventSpecific.IsOnWebsite));
+            Assert.DoesNotContain(saved, x => x.EventSpecific.WasEdited);
+        }
+
+        [AvaloniaFact]
+        public async Task Someone_whose_old_bib_the_website_kept_is_marked_and_still_edited()
+        {
+            // Uploaded before this was recorded.
+            ParticipantsPage page = await Uploaded(("Ann", "301"));
+            Participant ann = Db.GetParticipants(Ev.Identifier).Single();
+            ann.EventSpecific.MarkNotOnWebsite();
+            Db.UpdateParticipant(ann);
+            Edit("Ann", x => x.EventSpecific.Bib = "399");
+
+            await page.UploadParticipants();
+
+            Assert.Equal((true, true), State("Ann"));
+        }
+
+        [AvaloniaFact]
+        public async Task People_found_on_the_website_are_marked_when_downloading()
+        {
+            uploadsLeft = 0;
+            ParticipantsPage page = await Uploaded(("Ann", "301"), ("Bob", "302"), ("Dee", "304"));
+            Edit("Bob", x => x.EventSpecific.Status = Constants.Timing.EVENTSPECIFIC_UNKNOWN);
+            foreach ((string name, string bib) in new[] { ("Ann", "301"), ("Bob", "302"), ("Cat", "303") })
+            {
+                string birthdate = Db.GetParticipants(Ev.Identifier).Find(x => x.FirstName == name)?.Birthdate ?? "2/1/1990";
+                string last = Db.GetParticipants(Ev.Identifier).Find(x => x.FirstName == name)?.LastName ?? "Cole";
+                website.Add(new() { Identifier = $"new{name}", Bib = bib, First = name, Last = last, Birthdate = birthdate, Gender = "Woman", Distance = Dist.Name });
+            }
+
+            await page.DownloadParticipants();
+
+            Assert.Equal([(true, false), (true, true), (true, false), (false, false)], new[] { "Ann", "Bob", "Cat", "Dee" }.Select(State));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Linking_to_another_website_event_clears_the_marks(bool same)
+        {
+            await Uploaded(("Ann", "301"), ("Bob", "302"));
+            Edit("Bob", _ => { });
+            Event linked = Db.GetCurrentEvent()!;
+            Chronokeep.Timing.Rescore.Unlinking(linked);
+            if (!same) linked.ApiEventId = "race,2027";
+
+            Chronokeep.Timing.Rescore.Linked(linked, Db);
+
+            Assert.Equal([(same, false), (same, true)], new[] { "Ann", "Bob" }.Select(State));
+        }
 
         [AvaloniaTheory]
         [InlineData(true)]

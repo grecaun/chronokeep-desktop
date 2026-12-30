@@ -264,6 +264,46 @@ namespace Chronokeep.Test.UI
             Assert.Empty(Chips(e));
         }
 
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Chip_tool_asks_before_replacing_chips(bool replace)
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            // Capitals and zeros at the start don't matter, and one that already has the same bib isn't replaced.
+            Db.AddBibChipAssociation(e.Identifier, [new() { Bib = "50", Chip = "01001" }, new() { Bib = "2", Chip = "1002" }]);
+            ChipTool tool = OpenChipTool();
+            SetRange(Ranges(tool)[0], 1, 3, 1001);
+
+            Click(Find<Button>(tool, "SaveButton"));
+            DialogBox box = Assert.Single(OpenDialogs());
+            Assert.EndsWith("Replace it?\nChip 1001 - Bib 50 to Bib 1", DialogText(box));
+            Assert.Equal(2, Chips(e).Count);
+            Answer(box, replace);
+            Pump();
+
+            Assert.Equal(replace ? ["1", "2", "3"] : ["2", "50"], Chips(e).Select(x => x.Bib));
+            Assert.Equal(replace, tool.ImportComplete);
+            Assert.Equal(!replace, tool.IsVisible);
+        }
+
+        [AvaloniaFact]
+        public void Chip_tool_lists_only_some_of_the_chips_it_would_replace()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            Db.AddBibChipAssociation(e.Identifier, [.. Enumerable.Range(1, 12).Select(x => new BibChipAssociation { Bib = $"{x + 100}", Chip = $"{x}" })]);
+            ChipTool tool = OpenChipTool();
+            SetRange(Ranges(tool)[0], 1, 12, 1);
+
+            Click(Find<Button>(tool, "SaveButton"));
+
+            string text = DialogText(Assert.Single(OpenDialogs()));
+            Assert.Contains("Chip 10 - Bib 110 to Bib 10\nand 2 more", text);
+            Assert.DoesNotContain("Chip 11", text);
+        }
+
         [AvaloniaFact]
         public void Chip_tool_cancel_saves_nothing()
         {

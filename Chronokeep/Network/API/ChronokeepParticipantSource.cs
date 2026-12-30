@@ -95,6 +95,15 @@ namespace Chronokeep.Network.API
                     result.ToUpdate.Add(local);
                 }
             }
+            // The website has everyone who was downloaded, so remember that for people it wasn't known for.
+            foreach (Participant local in result.ByKey.Values.Where(x => !x.EventSpecific.IsOnWebsite).Distinct().ToList())
+            {
+                local.EventSpecific.MarkOnWebsite();
+                if (!result.ToAdd.Contains(local) && !result.ToUpdate.Contains(local))
+                {
+                    result.ToUpdate.Add(local);
+                }
+            }
             if (result.ToUpdate.Count > 0)
             {
                 database.UpdateParticipants(result.ToUpdate);
@@ -122,6 +131,15 @@ namespace Chronokeep.Network.API
                 old.EventSpecific.Bib = person.Bib;
                 result.ToAdd.Add(old);
             }
+        }
+
+        /// <summary>Records that the website doesn't have anyone in the event, since they were deleted or it's linked to another one.</summary>
+        public static void WebsiteEmptied(IdbInterface database, int eventId)
+        {
+            List<Participant> people = [.. database.GetParticipants(eventId).Where(x => x.EventSpecific.IsOnWebsite)];
+            if (people.Count < 1) return;
+            people.ForEach(x => x.EventSpecific.MarkNotOnWebsite());
+            database.UpdateParticipants(people);
         }
 
         /// <summary>Gets everyone the website has for an event.</summary>

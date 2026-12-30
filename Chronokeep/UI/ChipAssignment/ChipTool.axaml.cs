@@ -104,8 +104,14 @@ public partial class ChipTool : ChronokeepWindow
                 });
             }
         }
-        Event theEvent = database!.GetCurrentEvent()!;
-        database.AddBibChipAssociation(theEvent.Identifier, list);
+        int eventId = database!.GetCurrentEvent()!.Identifier;
+        // The window stays open if they say no, so the ranges can still be fixed.
+        ChipReplacement.Ask(database.GetBibChips(eventId), list, () => SaveChips(eventId, list));
+    }
+
+    private void SaveChips(int eventId, List<BibChipAssociation> list)
+    {
+        database!.AddBibChipAssociation(eventId, list);
         ImportComplete = true;
         Close();
     }

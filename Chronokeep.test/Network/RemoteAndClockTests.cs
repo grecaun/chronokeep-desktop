@@ -92,6 +92,25 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void A_notification_isnt_shown_again_when_the_readers_change()
+        {
+            int id = 7;
+            server.Responder = _ => (HttpStatusCode.OK, ReadsJson($"{{\"id\":{id},\"type\":\"BATTERY_LOW\",\"when\":\"x\"}}"));
+            int Shown() => window.Calls.Count(x => x == "ShowNotificationDialog");
+            Start();
+            Assert.True(WaitFor(() => Shown() == 1, 10));
+
+            RemoteReadersNotifier.GetRemoteReadersNotifier().Notify();
+            int requests = ReadRequests();
+            Assert.True(WaitFor(() => ReadRequests() >= requests + 3, 10));
+            Assert.Equal(1, Shown());
+
+            id = 8;
+            Assert.True(WaitFor(() => Shown() == 2, 10), "a new notification to be shown");
+            Stop();
+        }
+
+        [Fact]
         public void NextRequest_StartsFiveMinutesBeforeTheLastRead()
         {
             Start();

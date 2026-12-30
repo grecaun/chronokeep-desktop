@@ -147,7 +147,6 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                 List<BibChipAssociation> invalid = [];
                 await Task.Run(() =>
                 {
-                    Dictionary<string, string> currentAssociations = database.GetBibChips(eventId).ToDictionary(x => x.Chip, x => x.Bib, ChipMatch.Comparer);
                     List<BibChipAssociation> items = [];
                     ImportData data = importer.Data!;
                     int numEntries = data.Data.Count;
@@ -184,13 +183,7 @@ public partial class BibChipAssociationWindow : ChronokeepWindow
                     invalid.AddRange(items.Where(assoc => Constants.Settings.AlphaNum().IsMatch(assoc.Bib)));
                     items.RemoveAll(invalid.Contains);
                     // Chips already linked to a different bib need confirmation before they're replaced.
-                    foreach (BibChipAssociation assoc in items)
-                    {
-                        if (currentAssociations.TryGetValue(assoc.Chip, out string? oBib) && !oBib.Equals(assoc.Bib, StringComparison.OrdinalIgnoreCase))
-                        {
-                            conflicts.Add(assoc);
-                        }
-                    }
+                    conflicts.AddRange(ChipMatch.Replacing(database.GetBibChips(eventId), items).Select(x => x.Link));
                     // Associations are equal when their bibs are, and a bib's other chips are still added.
                     HashSet<BibChipAssociation> held = new(conflicts, ReferenceEqualityComparer.Instance);
                     items.RemoveAll(held.Contains);

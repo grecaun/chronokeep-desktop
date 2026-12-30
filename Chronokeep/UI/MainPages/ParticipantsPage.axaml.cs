@@ -399,6 +399,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 }
                 catch (ApiException ex)
                 {
+                    SaveOnWebsite(participants.GetRange(0, i * Constants.Timing.API_LOOP_COUNT));
                     DialogBox.AsyncShow(ex.Message);
                     Upload.Content = "Upload";
                     return;
@@ -416,6 +417,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
                 }
                 catch (ApiException ex)
                 {
+                    SaveOnWebsite(participants.GetRange(0, loops * Constants.Timing.API_LOOP_COUNT));
                     DialogBox.AsyncShow(ex.Message);
                     Upload.Content = "Upload";
                     return;
@@ -426,10 +428,16 @@ public partial class ParticipantsPage : UserControl, IMainPage
             }
             // Someone whose bib the website didn't change still counts as edited, so downloading doesn't bring their old bib back.
             HashSet<string> oldBibs = await FindOldBibs(api, eventIds, upParticipants, uniqueId, sent);
-            foreach ((Participant part, int version) in sent.Where(x => !oldBibs.Contains($"{uniqueId}{x.Person.EventSpecific.Identifier}")))
+            foreach ((Participant part, int version) in sent)
             {
-                // record the version number that we uploaded, should default to 0 for anything we haven't touched
-                part.EventSpecific.UploadedVersion = version;
+                if (oldBibs.Contains($"{uniqueId}{part.EventSpecific.Identifier}"))
+                {
+                    part.EventSpecific.MarkOnWebsite();
+                }
+                else
+                {
+                    part.EventSpecific.MarkUploaded(version);
+                }
             }
             database.UpdateParticipants(participants);
             Log.D("UI.MainPages.ParticipantsPage", $"Attempting to upload {upBibChips.Count} BibChips.");
@@ -477,6 +485,15 @@ public partial class ParticipantsPage : UserControl, IMainPage
         {
             Log.D("UI.MainPages.ParticipantsPage", "Error uploading participants.");
         }
+    }
+
+    // Records who went up when an upload stops partway. Anyone edited still counts as edited, since their bibs weren't checked.
+    private void SaveOnWebsite(List<Participant> people)
+    {
+        List<Participant> added = [.. people.Where(x => !x.EventSpecific.IsOnWebsite)];
+        if (added.Count < 1) return;
+        added.ForEach(x => x.EventSpecific.MarkOnWebsite());
+        database.UpdateParticipants(added);
     }
 
     /// <summary>Finds who was edited before an upload and still has a different bib on the website after it.</summary>
@@ -728,6 +745,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
             if (eventIds.Length == 2 && api != null)
             {
                 await ApiHandlers.DeleteParticipants(api, eventIds[0], eventIds[1]);
+                ChronokeepParticipantSource.WebsiteEmptied(database, theEvent.Identifier);
                 await ApiHandlers.DeleteBibChips(api, eventIds[0], eventIds[1]);
             }
         }

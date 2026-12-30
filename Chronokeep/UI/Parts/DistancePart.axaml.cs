@@ -501,6 +501,14 @@ public partial class DistancePart : UserControl
         if (CopyFromBox.SelectedItem == null
             || !int.TryParse((string)((ComboBoxItem)CopyFromBox.SelectedItem).Tag!, out int newDivId)
             || !distanceDictionary.TryGetValue(newDivId, out Distance? newDiv)) return;
+        // If they decide not to rename, the same distance can be picked again.
+        CopyFromBox.SelectedIndex = 0;
+        page.AskToRename(() => CopyFrom(newDiv));
+    }
+
+    // Copying saves the name typed too.
+    private void CopyFrom(Distance newDiv)
+    {
         // The page is reloaded after the copy, so save what's been typed first.
         page.SaveIfAutoSaving();
         theDistance.Name = Names.ToSave(DistanceName.Text, theDistance.Name);

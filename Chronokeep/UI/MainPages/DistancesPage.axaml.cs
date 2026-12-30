@@ -47,6 +47,8 @@ public partial class DistancesPage : UserControl, IMainPage
     // A new name was saved, and the web pages haven't been told.
     private bool renamedSinceUpdate;
     private int distanceCount = 1;
+    // The person was told what renaming affects and chose to go ahead.
+    private bool askedToRename;
 
     public DistancesPage(IMainWindow mWindow, IdbInterface database)
     {
@@ -147,11 +149,99 @@ public partial class DistancesPage : UserControl, IMainPage
         FinishWarning.Text = $"Nobody can finish {string.Join(", ", names)}, since the finish's Max Occurrences is {max}. Pick a lower occurrence, or raise Max Occurrences on the Locations page.";
     }
 
+    /// <summary>
+    /// Does something that saves the names typed. It's asked about first when renaming a distance could cause problems
+    /// with registration, and nothing is done if they don't want to.
+    /// </summary>
+    internal void AskToRename(Action save)
+    {
+        string warning = RenameWarning();
+        if (warning.Length < 1)
+        {
+            save();
+            return;
+        }
+        DialogBox.AsyncShow(warning, "Rename Anyway", "Cancel", () =>
+        {
+            askedToRename = true;
+            try
+            {
+                save();
+            }
+            finally
+            {
+                askedToRename = false;
+            }
+        });
+    }
+
+    // For changes that only save what's typed when auto-save is on.
+    private void AskIfAutoSaving(Action change)
+    {
+        if (AutoSaving)
+        {
+            AskToRename(change);
+            return;
+        }
+        change();
+    }
+
+    private bool AutoSaving => database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE;
+
+    /// <summary>Says what the new names typed could cause problems with, or returns an empty string if it's nothing.</summary>
+    private string RenameWarning()
+    {
+        List<(Distance Saved, string NewName)> renamed = [];
+        foreach (DistancePart part in DistancesBox.Items.OfType<DistancePart>())
+        {
+            if (database.GetDistance(part.GetDistance().Identifier) is not Distance saved) continue;
+            string name = Names.ToSave(part.DistanceName.Text, saved.Name);
+            if (name != saved.Name)
+            {
+                renamed.Add((saved, name));
+            }
+        }
+        List<string> problems = [];
+        if (renamed.Count > 0 && mWindow.IsRegistrationRunning())
+        {
+            problems.Add("Registration is running, and the registration app would still have the old names. People could be put in the wrong distance, or in a new one with the old name. If you rename, stop registration and start it again from the Dashboard.");
+        }
+        List<string> uploaded = [.. renamed.Where(x => HasUploadedPeople(x.Saved)).Select(x => x.Saved.Name)];
+        if (ApiPanel.IsVisible && uploaded.Count > 0)
+        {
+            problems.Add($"Participants in {string.Join(", ", uploaded)} have been uploaded. The website would still have the old name, and downloading participants would bring it back. If you rename, upload participants again from the Participants page.");
+        }
+        return problems.Count < 1
+            ? ""
+            : $"You're renaming {string.Join(", ", renamed.Select(x => $"{x.Saved.Name} to {x.NewName}"))}. This can cause problems, so only do it if you're sure.\n\n{string.Join("\n\n", problems)}";
+    }
+
+    // Whether the website has people in a distance, who'd still be under its old name.
+    private bool HasUploadedPeople(Distance distance) =>
+        database.GetParticipants(theEvent!.Identifier, distance.Identifier).Any(x => !x.EventSpecific.IsRemoved && x.EventSpecific.IsOnWebsite);
+
+    public bool ReadyToLeave(Action leave)
+    {
+        string warning = !askedToRename && AutoSaving ? RenameWarning() : "";
+        if (warning.Length < 1) return true;
+        DialogBox.AsyncShow($"{warning}\n\nLeaving saves the new names.", "Rename Anyway", "Stay Here", () =>
+        {
+            askedToRename = true;
+            leave();
+        });
+        return false;
+    }
+
     internal void RemoveDistance(Distance distance)
     {
         Log.D("UI.MainPages.DistancesPage", "Remove distance clicked.");
+        AskIfAutoSaving(() => SaveAndRemove(distance));
+    }
+
+    private void SaveAndRemove(Distance distance)
+    {
         string messages = "";
-        if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
+        if (AutoSaving)
         {
             messages = SaveDistances();
         }
@@ -275,7 +365,7 @@ public partial class DistancesPage : UserControl, IMainPage
     /// <summary>
     /// Uploads the results of renamed distances again.
     /// </summary>
-    /// <returns>What to tell the user if the website may have participants under the old names, or an empty string.</returns>
+    /// <returns>What to tell the user if the website has participants under the old names, or an empty string.</returns>
     private string DistancesRenamed(List<(Distance Saved, string OldName)> renamed)
     {
         string output = "";
@@ -285,14 +375,13 @@ public partial class DistancesPage : UserControl, IMainPage
             .Where(x => Constants.Timing.DISTANCE_NO_LINKED_ID == x.Saved.LinkedDistance)
             .Select(x => (x.OldName, x.Saved.Name))]);
         renamedSinceUpdate = true;
-        if (!ApiPanel.IsVisible) return output;
-        // Someone uploaded and never edited looks the same as someone who wasn't uploaded, so this asks the user to know.
+        if (!ApiPanel.IsVisible || askedToRename) return output;
         List<string> names = [.. renamed
-            .Where(x => database.GetParticipants(theEvent!.Identifier, x.Saved.Identifier).Any(p => !p.EventSpecific.IsRemoved))
+            .Where(x => HasUploadedPeople(x.Saved))
             .Select(x => $"{x.OldName} to {x.Saved.Name}")];
         if (names.Count > 0)
         {
-            output = $"You renamed {string.Join(", ", names)}. If you've already uploaded participants, upload them again from the Participants page. Until then the website has the old name, and downloading participants would bring it back.";
+            output = $"You renamed {string.Join(", ", names)}. Upload participants again from the Participants page. Until then the website has the old name, and downloading participants would bring it back.";
         }
         return output;
     }
@@ -306,9 +395,12 @@ public partial class DistancesPage : UserControl, IMainPage
     public void KeyboardCtrlS()
     {
         Log.D("UI.MainPages.DistancesPage", "Ctrl + S Passed to this page.");
-        UpdateDatabase();
-        UpdateView();
-        ShowRenamed();
+        AskToRename(() =>
+        {
+            UpdateDatabase();
+            UpdateView();
+            ShowRenamed();
+        });
     }
 
     public void KeyboardCtrlZ()
@@ -375,12 +467,11 @@ public partial class DistancesPage : UserControl, IMainPage
         UpdateView();
     }
 
-    public void AddSubDistance(Distance theDistance)
+    public void AddSubDistance(Distance theDistance) => AskIfAutoSaving(() => SaveAndAddLinked(theDistance));
+
+    private void SaveAndAddLinked(Distance theDistance)
     {
-        if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
-        {
-            UpdateDatabase();
-        }
+        SaveIfAutoSaving();
         database.AddDistance(new Distance($"{theDistance.Name} Linked {distanceCount}", theDistance.EventIdentifier, theDistance.Identifier, Constants.Timing.DISTANCE_TYPE_EARLY, 1, theDistance.Wave, theDistance.StartOffsetSeconds, theDistance.StartOffsetMilliseconds) { ScoringType = theDistance.ScoringType });
         updateTimingWorker = true;
         UpdateView();
@@ -389,10 +480,13 @@ public partial class DistancesPage : UserControl, IMainPage
     private void Update_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.DistancesPage", "Update clicked.");
-        UpdateDatabase();
-        UpdateView();
-        renamedSinceUpdate = false;
-        mWindow.NetworkUpdateResults();
+        AskToRename(() =>
+        {
+            UpdateDatabase();
+            UpdateView();
+            renamedSinceUpdate = false;
+            mWindow.NetworkUpdateResults();
+        });
     }
 
     private void Revert_Click(object? sender, RoutedEventArgs e)
@@ -439,7 +533,9 @@ public partial class DistancesPage : UserControl, IMainPage
         }
     }
 
-    private async void UploadButton_Click(object? sender, RoutedEventArgs e)
+    private void UploadButton_Click(object? sender, RoutedEventArgs e) => AskToRename(Upload);
+
+    private async void Upload()
     {
         try
         {
@@ -486,10 +582,12 @@ public partial class DistancesPage : UserControl, IMainPage
     private void Add_Click(object? sender, RoutedEventArgs? e)
     {
         Log.D("UI.MainPages.DistancesPage", "Add distance clicked.");
-        if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
-        {
-            UpdateDatabase();
-        }
+        AskIfAutoSaving(SaveAndAdd);
+    }
+
+    private void SaveAndAdd()
+    {
+        SaveIfAutoSaving();
         database.AddDistance(new Distance($"New Distance {distanceCount}", theEvent!.Identifier) { ScoringType = theEvent.ScoringType(null) });
         updateTimingWorker = true;
         UpdateView();

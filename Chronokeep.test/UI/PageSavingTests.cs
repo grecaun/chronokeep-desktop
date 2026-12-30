@@ -12,6 +12,7 @@ using Chronokeep.UI.MainPages.Dashboard;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Timing.Windows;
+using Chronokeep.UI.Util;
 using System.Globalization;
 using TC = Chronokeep.Constants.Timing;
 
@@ -142,6 +143,14 @@ namespace Chronokeep.Test.UI
             Db.UpdateEvent(Ev);
         }
 
+        // Adds someone the website has.
+        private void AddUploadedPerson()
+        {
+            Participant person = AddParticipant(Ev.Identifier, Dist, "1");
+            person.EventSpecific.MarkUploaded(person.EventSpecific.Version);
+            Db.UpdateParticipant(person);
+        }
+
         private void MarkUploaded()
         {
             List<TimeResult> results = Db.GetTimingResults(Ev.Identifier);
@@ -153,12 +162,13 @@ namespace Chronokeep.Test.UI
         [InlineData(true, true, true)]
         [InlineData(true, false, false)]
         [InlineData(false, true, false)]
-        public void Renaming_a_distance_says_to_upload_its_participants_again(bool linked, bool people, bool warns)
+        public void Renaming_a_distance_says_to_upload_its_participants_again(bool linked, bool uploaded, bool warns)
         {
             AllowDialogs();
             Seed();
             if (linked) LinkToWebsite();
-            if (people) AddParticipant(Ev.Identifier, Dist, "1");
+            if (uploaded) AddUploadedPerson();
+            else AddParticipant(Ev.Identifier, Dist, "1");
             string oldName = Dist.Name;
             DistancePart part = OpenDistances(out DistancesPage page);
 
@@ -179,16 +189,144 @@ namespace Chronokeep.Test.UI
             AllowDialogs();
             Seed();
             LinkToWebsite();
-            AddParticipant(Ev.Identifier, Dist, "1");
+            AddUploadedPerson();
             DistancePart part = OpenDistances(out DistancesPage page);
             Find<TextBox>(part, "DistanceName").Text = "5 Mile";
 
             page.RemoveDistance(part.GetDistance());
             Pump();
 
-            string text = DialogText(Assert.Single(OpenDialogs()));
-            Assert.Contains("to 5 Mile.", text);
-            Assert.Contains("Distance has participants, continue?", text);
+            DialogBox rename = Assert.Single(OpenDialogs());
+            Assert.Contains("to 5 Mile.", DialogText(rename));
+            Answer(rename, true);
+            Pump();
+            Assert.Equal("Distance has participants, continue?", DialogText(Assert.Single(OpenDialogs())));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false, false, true, false, false)]
+        [InlineData(true, false, false, true, false)]
+        [InlineData(false, true, true, false, true)]
+        [InlineData(false, true, false, false, false)]
+        [InlineData(true, true, true, true, true)]
+        public void Renaming_a_distance_asks_first_when_registration_could_be_using_it(bool running, bool linked, bool uploaded, bool app, bool website)
+        {
+            AllowDialogs();
+            Seed();
+            if (linked) LinkToWebsite();
+            if (uploaded) AddUploadedPerson();
+            else AddParticipant(Ev.Identifier, Dist, "1");
+            MainWindow.RegistrationRunning = running;
+            string oldName = Dist.Name;
+            OpenDistances(out DistancesPage page);
+            Click(Find<Button>(page, "UpdateBtn"));
+            Assert.Empty(OpenDialogs());
+            Find<TextBox>(Items<DistancePart>(page, "DistancesBox")[0], "DistanceName").Text = "5 Mile";
+
+            Click(Find<Button>(page, "UpdateBtn"));
+            if (app || website)
+            {
+                Assert.Equal(oldName, SavedDb.GetDistances(Ev.Identifier)[0].Name);
+                DialogBox box = Assert.Single(OpenDialogs());
+                Assert.Equal((app, website), (DialogText(box).Contains("Registration is running"), DialogText(box).Contains($"Participants in {oldName} have been uploaded")));
+                Answer(box, true);
+                Pump();
+            }
+
+            Assert.Equal("5 Mile", SavedDb.GetDistances(Ev.Identifier)[0].Name);
+            // What to do afterward was in the question, so it isn't said again.
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("update")]
+        [InlineData("keys")]
+        [InlineData("add")]
+        [InlineData("linked")]
+        [InlineData("remove")]
+        [InlineData("copy")]
+        [InlineData("leave")]
+        public void Not_renaming_a_distance_changes_nothing_and_keeps_whats_typed(string action)
+        {
+            AllowDialogs();
+            Seed();
+            AddDistance(Ev.Identifier, "Zebra");
+            MainWindow.RegistrationRunning = true;
+            string[] names = [.. SavedDb.GetDistances(Ev.Identifier).Select(x => x.Name)];
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            bool left = false;
+
+            switch (action)
+            {
+                case "update": Click(Find<Button>(page, "UpdateBtn")); break;
+                case "keys": page.KeyboardCtrlS(); break;
+                case "add": page.KeyboardCtrlA(); break;
+                case "linked": page.AddSubDistance(part.GetDistance()); break;
+                case "remove": page.RemoveDistance(part.GetDistance()); break;
+                case "copy": Find<ComboBox>(part, "CopyFromBox").SelectedIndex = 1; break;
+                case "leave": Assert.False(page.ReadyToLeave(() => left = true)); break;
+            }
+            Pump();
+            Answer(Assert.Single(OpenDialogs()), false);
+            Pump();
+
+            Assert.False(left);
+            Assert.Equal(names, SavedDb.GetDistances(Ev.Identifier).Select(x => x.Name));
+            Assert.Equal("5 Mile", Find<TextBox>(Items<DistancePart>(page, "DistancesBox")[0], "DistanceName").Text);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Leaving_after_renaming_asks_only_when_it_would_be_saved(bool autoSave)
+        {
+            AllowDialogs();
+            Seed();
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, autoSave ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+            LinkToWebsite();
+            AddUploadedPerson();
+            DistancePart part = OpenDistances(out DistancesPage page);
+            Find<TextBox>(part, "DistanceName").Text = "5 Mile";
+            bool left = false;
+
+            Assert.Equal(!autoSave, page.ReadyToLeave(() =>
+            {
+                left = true;
+                page.Closing();
+            }));
+            Assert.Equal(autoSave ? 1 : 0, OpenDialogs().Count);
+            if (!autoSave) return;
+            Answer(OpenDialogs()[0], true);
+            Pump();
+
+            Assert.True(left);
+            Assert.Equal("5 Mile", SavedDb.GetDistances(Ev.Identifier)[0].Name);
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Removing_a_segment_saves_the_others_only_with_auto_save(bool autoSave)
+        {
+            Seed();
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, autoSave ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+            Db.AddSegments([
+                new Segment(Ev.Identifier, Dist.Identifier, TC.LOCATION_FINISH, 1, 1, 1, Constants.Distances.MILES, "Keep", "", ""),
+                new Segment(Ev.Identifier, Dist.Identifier, TC.LOCATION_FINISH, 2, 2, 2, Constants.Distances.MILES, "Gone", "", "")]);
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+            SegmentPart Row(string name) => Items<SegmentPart>(page, "SegmentsBox").Single(x => x.MySegment.Name == name);
+            Find<TextBox>(Row("Keep"), "SegName").Text = "Typed";
+
+            page.RemoveSegment(Row("Gone").MySegment);
+            Pump();
+
+            Assert.Equal(autoSave ? "Typed" : "Keep", Assert.Single(SavedDb.GetSegments(Ev.Identifier)).Name);
+            Assert.Equal("Typed", Find<TextBox>(Assert.Single(Items<SegmentPart>(page, "SegmentsBox")), "SegName").Text);
+            Click(Find<Button>(page, "ResetBtn"));
+            Assert.Equal(autoSave ? "Typed" : "Keep", Assert.Single(Items<SegmentPart>(page, "SegmentsBox")).MySegment.Name);
         }
 
         [AvaloniaTheory]

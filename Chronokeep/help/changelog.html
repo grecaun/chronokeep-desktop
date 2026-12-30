@@ -200,6 +200,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Create HTML saves a page with its styling in it, so it looks right by itself and on phones.</li>
                             <li>A runner's page on the built-in web server shows their pace when their distance's length is set. In time based events, each lap's pace is shown too, and lap times now show on phones.</li>
                             <li>Someone marked finished with a DNF entry in a time based event is now marked finished on the results website too, so it stops estimating where they are. Nothing shows as a DNF.</li>
+                            <li>Renaming a distance now asks first if registration is running, or if the event is linked to a results API and participants in the distance have been uploaded, since the registration app and the website would still have the old name.</li>
                             <li>Distances, segments and courses are now uploaded together, from the Distances or Segments page or along with results when they've changed. They replace what was uploaded before, so ones that were renamed or removed no longer stay on the website.</li>
                         </ul>
                         <h5>Fixes</h5>
@@ -250,7 +251,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where renaming an event didn't show on the local results page until results changed.</li>
                             <li>Fixed an issue where regenerating the program identifier undid other changes on the Settings page that hadn't been saved.</li>
                             <li>Fixed an issue where removing a location left its segments behind, and changing a segment's location offered the occurrences of the location it had before.</li>
-                            <li>Fixed an issue where Ctrl+Z on the Segments page didn't undo everything Reset does, such as segments that were just added.</li>
+                            <li>Fixed an issue where Ctrl+Z on the Segments page didn't undo everything Reset does, such as segments that were just added, and removing a segment saved other changes with Auto-Save Changes off.</li>
+                            <li>Fixed an issue where a remote reader's notification could be shown again after closing the Remote Readers window.</li>
                             <li>Fixed an issue where removing an unknown runner's result in a backyard ultra, or marking it uploaded, did the same to every unknown runner's result at that spot, even in other events.</li>
                             <li>Fixed an issue where locations couldn't be reset, and the new event window didn't open if two events had the same name and year code.</li>
                             <li>Fixed an issue where the Change button stayed disabled after a search with no matches, and deleting an event from the change event window didn't ask first.</li>
@@ -263,7 +265,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a distance could lose its segments if segments were copied to it and then not saved.</li>
                             <li>Fixed an issue where one impossible age stopped everyone from being imported, or gave someone the wrong birthday. They're imported without an age now, and Chronokeep says who they are.</li>
                             <li>Fixed an issue where importing participants ignored the distance chosen for the file, or didn't save a bib for someone already entered without one.</li>
-                            <li>Fixed several issues with importing and copying chips: the wrong sheet was used, chips were replaced without asking, a bib's other chips were left out when one was already linked, blank bibs and chips were added, chips couldn't be copied from another event, and deleted chips came back. Bibs with spaces or punctuation in them are now left out and listed.</li>
+                            <li>Fixed several issues with importing and copying chips: the wrong sheet was used, chips were replaced without asking, a bib's other chips were left out when one was already linked, blank bibs and chips were added, chips couldn't be copied from another event, and deleted chips came back. Bibs with spaces or punctuation in them are now left out and listed. Assigning a single chip or a range, and the chip tool, also ask before replacing chips now.</li>
                             <li>Fixed several issues with log imports: custom logs never imported anything, logs with column names failed, Ipico logs from readers with letters in their number failed, Chronokeep logs lost their DNF, DNS, and ignored entries, and clicking Import twice lost reads.</li>
                             <li>Fixed an issue where ignored chips could be blank or listed twice, or kept being ignored after they were deleted.</li>
                             <li>Fixed an issue where timing stopped scoring reads, or automatic uploads stopped, for good after one failed pass.</li>
@@ -374,7 +376,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed "Show Only Finishes" on the Timing page not always showing each person's last lap in time based events.</li>
                             <li>The Chips page now updates after choosing to replace chips that were already linked during an import.</li>
                             <li>Saved results pages now say whether results are ranked by chip time or clock time correctly.</li>
-                            <li>Fixed the list of events on the results website sometimes never finishing loading when linking an event.</li>
+                            <li>Fixed the list of events on the results website sometimes never finishing loading when linking an event, such as when the account had no events yet.</li>
                             <li>Fixed birthdays, log imports, reader times and Ipico rewinds on computers set to use a different calendar or way of writing times.</li>
                             <li>Cancelling an update download no longer says that it failed, and removes what was downloaded.</li>
                             <li>In a backyard ultra, the last person to drop out gets their place right away, and someone who timed out no longer gets a second DNF when one is entered for them.</li>

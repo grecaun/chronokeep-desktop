@@ -290,7 +290,12 @@ public partial class SegmentsPage : UserControl, IMainPage
     internal void RemoveSegment(Segment mySegment)
     {
         Log.D("UI.MainPages.SegmentsPage", "Removing segment.");
-        UpdateDatabase();
+        // Keep what's been typed, the rows are made again.
+        ShownSegments();
+        if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
+        {
+            UpdateDatabase();
+        }
         List<Segment> segments = allSegments[mySegment.DistanceId];
         // A loop's points go with it.
         List<Segment> removed = [mySegment, .. mySegment.IsLoop ? segments.Where(x => x.ParentId == mySegment.Identifier) : []];
@@ -301,9 +306,9 @@ public partial class SegmentsPage : UserControl, IMainPage
             if (seg.Identifier > 0)
             {
                 database.RemoveSegment(seg);
+                updateTimingWorker = true;
             }
         }
-        updateTimingWorker = true;
         UpdateView();
     }
 

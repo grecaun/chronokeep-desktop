@@ -436,7 +436,7 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
-        /// Marks every result to be uploaded after linking the event, since a different website doesn't have any of them.
+        /// Marks every result and participant as not uploaded after linking the event, since a different website doesn't have any of them.
         /// Does nothing if it was linked to the same one before.
         /// </summary>
         public static void Linked(Event theEvent, IdbInterface database)
@@ -447,6 +447,7 @@ namespace Chronokeep.Timing
                     && old == (theEvent.ApiId, theEvent.ApiEventId)) return;
             }
             MarkNotUploaded(theEvent, database);
+            ChronokeepParticipantSource.WebsiteEmptied(database, theEvent.Identifier);
             // What was uploaded to the old website isn't on this one, so there's nothing to take down.
             WebsiteCleared(theEvent.Identifier);
         }

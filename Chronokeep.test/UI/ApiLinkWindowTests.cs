@@ -83,6 +83,37 @@ namespace Chronokeep.Test.UI
             Assert.IsType<ApiErrorPage>(Frame(window));
         }
 
+        [AvaloniaTheory]
+        [InlineData("[]")]
+        [InlineData("null")]
+        public async Task An_account_without_events_can_link_a_new_one(string events)
+        {
+            SeedEvent("Spring Fling");
+            AddResultsApi();
+            server.Responder = _ => (HttpStatusCode.OK, $"{{\"events\":{events}}}");
+
+            ApiPage2 page2 = await GoToEvents(OpenWizard());
+            await WaitUntil(() => Find<ListBox>(page2, "EventList").SelectedIndex == 0, because: "New Event to be selected");
+
+            Assert.Equal("New Event", Assert.Single(Find<ListBox>(page2, "EventList").ItemsSource!.Cast<ApiEvent>()).Name);
+            Assert.True(Find<Panel>(page2, "NewPanel").IsVisible);
+        }
+
+        [AvaloniaFact]
+        public async Task Events_that_cant_be_read_close_the_wizard_with_a_message()
+        {
+            AllowDialogs();
+            SeedEvent("Spring Fling");
+            AddResultsApi();
+            server.Responder = _ => (HttpStatusCode.OK, """{"events":[null,null]}""");
+            ApiWindow window = OpenWizard();
+
+            Click(Find<Button>(Assert.IsType<ApiPage1>(Frame(window)), "NextButton"));
+
+            await WaitForDialog("Unable to load the account's events.");
+            Assert.False(window.IsVisible);
+        }
+
         [AvaloniaFact]
         public void Shows_the_error_page_when_no_event_is_selected()
         {

@@ -38,7 +38,7 @@ public partial class ApiPage2 : UserControl
     private readonly ApiObject api;
     private readonly Event theEvent;
 
-    private GetEventsResponse? events;
+    private List<ApiEvent> events = [];
 
     public ApiPage2(ApiWindow window, IdbInterface database, ApiObject api, Event theEvent)
     {
@@ -56,7 +56,8 @@ public partial class ApiPage2 : UserControl
         {
             try
             {
-                events = await ApiHandlers.GetEvents(api);
+                // An account without any events can send nothing instead of an empty list.
+                events = (await ApiHandlers.GetEvents(api)).Events ?? [];
             }
             catch (ApiException ex)
             {
@@ -65,12 +66,12 @@ public partial class ApiPage2 : UserControl
                 return;
             }
             Log.D("UI.API.APIPage2", "Adding events to combo box.");
-            events.Events.Sort((a, b) => b.CompareTo(a));
-            events.Events.Insert(0, new ApiEvent
+            events.Sort((a, b) => b.CompareTo(a));
+            events.Insert(0, new ApiEvent
             {
                 Name = "New Event"
             });
-            List<ApiEvent> ev = [.. events.Events];
+            List<ApiEvent> ev = [.. events];
             EventList.ItemsSource = ev;
             ApiEvent maybeEvent = ev.Find(x => x.Name.Equals(theEvent.Name, StringComparison.OrdinalIgnoreCase))!;
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -88,15 +89,17 @@ public partial class ApiPage2 : UserControl
             EventPanel.IsVisible = true;
             HoldingLabel.IsVisible = false;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Log.D("UI.API.Pages.ApiPage2", "Error getting events.");
+            Log.E("UI.API.Pages.ApiPage2", $"Error getting events. {ex.Message}");
+            DialogBox.AsyncShow("Unable to load the account's events.");
+            window.Close();
         }
     }
 
     private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e)
     {
-        List<ApiEvent> ev = [.. events!.Events];
+        List<ApiEvent> ev = [.. events];
         if (SearchBox.Text!.Trim().Length > 0)
         {
             Log.D("UI.API.APIPage2", $"searchBox.Text {SearchBox.Text}");

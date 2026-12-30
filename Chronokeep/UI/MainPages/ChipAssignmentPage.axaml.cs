@@ -320,6 +320,11 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
                     Chip = Constants.Settings.CHIP_TYPE_DEC == chipType.Value ? chip.ToString() : chip.ToString("X")
                 }
         ];
+        ChipReplacement.Ask(database.GetBibChips(theEvent!.Identifier), bibChips, () => SaveSingle(bibChips));
+    }
+
+    private void SaveSingle(List<BibChipAssociation> bibChips)
+    {
         database.AddBibChipAssociation(theEvent!.Identifier, bibChips);
         bibsChanged = true;
         UpdateView();
@@ -552,10 +557,14 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
                 });
             }
         }
+        ChipReplacement.Ask(database.GetBibChips(theEvent!.Identifier), bibChips, () => SaveRange(bibChips, Math.Max(startBib, endBib) + 1));
+    }
+
+    private void SaveRange(List<BibChipAssociation> bibChips, long newBib)
+    {
         database.AddBibChipAssociation(theEvent!.Identifier, bibChips);
         bibsChanged = true;
         UpdateView();
-        long newBib = endBib > startBib ? endBib + 1 : startBib + 1;
         RangeStartBibBox.Text = $"{newBib}";
         RangeEndBibBox.Text = $"{newBib}";
         RangeStartBibBox.Focus();

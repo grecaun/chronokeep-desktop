@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Chronokeep.Helpers;
+using System;
 
 namespace Chronokeep.Objects
 {
@@ -134,6 +135,32 @@ namespace Chronokeep.Objects
 
         /// <summary>Whether this was changed here since it was last uploaded, so a download doesn't replace it.</summary>
         internal bool WasEdited => UploadedVersion < Version;
+
+        /// <summary>Whether the website has this person, from being uploaded or downloaded.</summary>
+        internal bool IsOnWebsite => UploadedVersion > Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION;
+
+        /// <summary>Records that the website has this person. Whether they were edited stays the same.</summary>
+        internal void MarkOnWebsite()
+        {
+            if (IsOnWebsite) return;
+            Version += 1;
+            UploadedVersion += 1;
+        }
+
+        /// <summary>Records that the website doesn't have this person anymore. Whether they were edited stays the same.</summary>
+        internal void MarkNotOnWebsite()
+        {
+            Version = Math.Max(Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION, Version - UploadedVersion);
+            UploadedVersion = Constants.Timing.EVENTSPECIFIC_DEFAULT_VERSION;
+        }
+
+        /// <summary>Records which version was uploaded. An edit made during the upload has a newer one, so it still counts as edited.</summary>
+        internal void MarkUploaded(int sentVersion)
+        {
+            int before = Version;
+            MarkOnWebsite();
+            UploadedVersion = sentVersion + Version - before;
+        }
         /// <summary>The day they registered as yyyy/MM/dd, or as it was in the file if it isn't a date. Empty when it isn't known.</summary>
         public string RegistrationDate { get; set; } = "";
         /// <summary>The registration system's id for this entry, such as rsu-{registration_id}. Empty when entered locally.</summary>

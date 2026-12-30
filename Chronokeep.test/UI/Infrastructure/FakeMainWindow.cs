@@ -132,7 +132,7 @@ namespace Chronokeep.Test.UI.Infrastructure
         // Registration related calls
         /// <summary>Whether starting registration succeeds; a failed start leaves it stopped.</summary>
         public bool RegistrationCanStart { get; set; } = true;
-        public bool RegistrationRunning { get; private set; }
+        public bool RegistrationRunning { get; set; }
         public bool StartRegistration() => RegistrationRunning = RegistrationCanStart;
         public bool StopRegistration()
         {

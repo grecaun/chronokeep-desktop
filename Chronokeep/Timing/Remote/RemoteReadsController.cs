@@ -50,7 +50,8 @@ namespace Chronokeep.Timing.Remote
         private readonly Dictionary<(int, int, string, int), DateTime> lastReaderTime = [];
         // Reads already saved. They're asked for more than once, and one deleted since then shouldn't come back.
         private readonly HashSet<(int, string, int, string, string, long, int)> savedReads = [];
-        private readonly Dictionary<RemoteReader, long> remoteNotificationDictionary = [];
+        // The last notification shown for each reader, by API and name, since the readers are loaded again when they change.
+        private readonly Dictionary<(int, string), long> remoteNotificationDictionary = [];
 
         public enum RemoteStatus { UNKNOWN, RUNNING, STOPPED }
 
@@ -215,11 +216,11 @@ namespace Chronokeep.Timing.Remote
                                 ? lastTime.AddSeconds(-1 * OVERLAP_SECONDS)
                                 : RaceClock.ToUtc(FirstStart(database.GetEvent(reader.EventId), database.GetDistances(reader.EventId), RaceClock.Now));
                             (reads, RemoteNotification? note) = await api.GetReads(reader, start, end);
-                            if (note != null && !(remoteNotificationDictionary.TryGetValue(reader, out long noteId)
+                            if (note != null && !(remoteNotificationDictionary.TryGetValue((reader.ApiiDentifier, reader.Name), out long noteId)
                                   && noteId == note?.Id))
                             {
                                 mainWindow.ShowNotificationDialog(reader.Name, "Remote", note!);
-                                remoteNotificationDictionary[reader] = note!.Id;
+                                remoteNotificationDictionary[(reader.ApiiDentifier, reader.Name)] = note!.Id;
                             }
                         }
                         catch (Exception ex)

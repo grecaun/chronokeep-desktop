@@ -15,6 +15,7 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+using Chronokeep.Objects;
 using System;
 using System.Collections.Generic;
 
@@ -37,6 +38,28 @@ namespace Chronokeep.Helpers
             string output = chip.TrimStart('0');
             // A blank chip means there isn't one, so a chip that's all zeros keeps one.
             return output.Length < 1 && chip.Length > 0 ? "0" : output;
+        }
+
+        /// <summary>Finds the new links that would take a chip from a different bib.</summary>
+        /// <param name="saved">The chips that are linked now.</param>
+        /// <param name="links">The links to be saved.</param>
+        /// <returns>Each of those links, with the bib that has the chip now.</returns>
+        internal static List<(BibChipAssociation Link, string OldBib)> Replacing(List<BibChipAssociation> saved, List<BibChipAssociation> links)
+        {
+            Dictionary<string, string> bibs = new(Comparer);
+            foreach (BibChipAssociation link in saved)
+            {
+                bibs[link.Chip] = link.Bib;
+            }
+            List<(BibChipAssociation, string)> output = [];
+            foreach (BibChipAssociation link in links)
+            {
+                if (bibs.TryGetValue(link.Chip, out string? oldBib) && !oldBib.Equals(link.Bib, StringComparison.OrdinalIgnoreCase))
+                {
+                    output.Add((link, oldBib));
+                }
+            }
+            return output;
         }
 
         public bool Equals(string? one, string? two)

@@ -6,6 +6,7 @@ using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Parts;
+using Chronokeep.UI.Util;
 
 namespace Chronokeep.Test.UI
 {
@@ -71,6 +72,54 @@ namespace Chronokeep.Test.UI
 
             Assert.Equal([("7", "5007")], Stored(e.Identifier));
             Assert.Equal("8", Find<TextBox>(page, "SingleBibBox").Text);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        public async Task Saving_asks_before_replacing_a_linked_chip(bool range, bool replace)
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            AddChips(e.Identifier, ("50", "5007"));
+            ChipAssignmentPage page = await OpenChips();
+            string bibBox = range ? "RangeStartBibBox" : "SingleBibBox";
+            Find<TextBox>(page, bibBox).Text = "7";
+            if (range) Find<TextBox>(page, "RangeEndBibBox").Text = "8";
+            Find<TextBox>(page, range ? "RangeStartChipBox" : "SingleChipBox").Text = "5007";
+            Pump();
+
+            Click(Find<Button>(page, range ? "SaveRangeButton" : "SaveSingleButton"));
+            DialogBox box = Assert.Single(OpenDialogs());
+            Assert.EndsWith("Replace it?\nChip 5007 - Bib 50 to Bib 7", DialogText(box));
+            Assert.Equal([("50", "5007")], Stored(e.Identifier));
+            Answer(box, replace);
+            await Settle(100);
+            page.Closing();
+
+            (string, string)[] saved = range ? [("7", "5007"), ("8", "5008")] : [("7", "5007")];
+            Assert.Equal(replace ? saved : [("50", "5007")], Stored(e.Identifier));
+            Assert.Equal(!replace ? "7" : range ? "9" : "8", Find<TextBox>(page, bibBox).Text);
+            // Results are only worked out again if something was saved.
+            Assert.Equal(replace ? 1 : 0, MainWindow.NotifyTimingWorkerCalls);
+        }
+
+        [AvaloniaFact]
+        public async Task Saving_a_link_again_doesnt_ask()
+        {
+            AllowDialogs();
+            Event e = AddEvent(makeCurrent: true);
+            AddChips(e.Identifier, ("7", "5007"));
+            ChipAssignmentPage page = await OpenChips();
+            Find<TextBox>(page, "SingleBibBox").Text = "7";
+            Find<TextBox>(page, "SingleChipBox").Text = "05007";
+
+            Click(Find<Button>(page, "SaveSingleButton"));
+
+            Assert.Empty(OpenDialogs());
+            Assert.Equal("7", Assert.Single(Stored(e.Identifier)).Bib);
         }
 
         [AvaloniaFact]
