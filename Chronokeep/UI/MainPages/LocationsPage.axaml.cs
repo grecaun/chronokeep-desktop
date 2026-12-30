@@ -72,6 +72,12 @@ public partial class LocationsPage : UserControl, IMainPage
     internal void RemoveLocation(TimingLocation location)
     {
         Log.D("UI.MainPages.LocationsPage", "Removing a location.");
+        string problem = LocationUse.Problem(location, mWindow.GetConnectedSystems(), database);
+        if (problem.Length > 0)
+        {
+            DialogBox.AsyncShow(problem);
+            return;
+        }
         if (database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
         {
             UpdateDatabase();

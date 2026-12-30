@@ -363,6 +363,25 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
+        /// Forgets that a removed distance's results were uploaded, so the website isn't cleared because they're gone.
+        /// </summary>
+        public static void ForgetDistances(int eventId, HashSet<string> names)
+        {
+            lock (UploadedLock)
+            {
+                if (Sent.TryGetValue(eventId, out HashSet<SentResult>? known))
+                {
+                    known.RemoveWhere(x => names.Contains(x.Distance));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Removes the results of distances that are gone just before the next upload, for when the website couldn't be reached.
+        /// </summary>
+        public static void RemoveBeforeUpload(int eventId, IEnumerable<string> names) => AddRenamed(eventId, names);
+
+        /// <summary>
         /// Marks a distance's results as not uploaded after they're removed from the website, so they all go up if it's uploaded again.
         /// </summary>
         /// <param name="theEvent">The event.</param>
@@ -370,13 +389,7 @@ namespace Chronokeep.Timing
         /// <param name="names">The distance's name, and any other it was uploaded with.</param>
         public static void DistanceRemoved(Event theEvent, IdbInterface database, HashSet<string> names)
         {
-            lock (UploadedLock)
-            {
-                if (Sent.TryGetValue(theEvent.Identifier, out HashSet<SentResult>? known))
-                {
-                    known.RemoveWhere(x => names.Contains(x.Distance));
-                }
-            }
+            ForgetDistances(theEvent.Identifier, names);
             List<TimeResult> results = [.. database.GetTimingResults(theEvent.Identifier).Where(x => names.Contains(x.DistanceName))];
             foreach (TimeResult result in results)
             {

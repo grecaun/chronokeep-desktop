@@ -202,7 +202,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>A runner's page on the built-in web server shows their pace when their distance's length is set. In time based events, each lap's pace is shown too, and lap times now show on phones.</li>
                             <li>Someone marked finished with a DNF entry in a time based event is now marked finished on the results website too, so it stops estimating where they are. Nothing shows as a DNF.</li>
                             <li>Renaming a distance now asks first if registration is running, or if the event is linked to a results API and participants in the distance have been uploaded, since the registration app and the website would still have the old name.</li>
-                            <li>Turning off uploading for a distance that already has results on the website now asks if you want them removed. Turning on Upload Results for Select Distances? asks about the distances that aren't switched on.</li>
+                            <li>Turning off uploading for a distance that already has results on the website now asks if you want them removed. Turning on Upload Results for Select Distances? asks about the distances that aren't switched on. Removing a distance that has results on the website asks too.</li>
+                            <li>A location can't be removed while it has reads or a reader is using it, and Chronokeep says what to disconnect or delete first.</li>
                             <li>Distances, segments and courses are now uploaded together, from the Distances or Segments page or along with results when they've changed. They replace what was uploaded before, so ones that were renamed or removed no longer stay on the website.</li>
                         </ul>
                         <h5>Fixes</h5>
@@ -246,6 +247,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where two-digit birth years such as 45 were read as 2045, and a birthdate after the event gave a negative age. Birthdates in the future are now left blank, since the website wouldn't take those people.</li>
                             <li>Fixed an issue where an address with a comma added a space to the second line, and Louisiana wasn't abbreviated.</li>
                             <li>Fixed an issue where removing a distance could remove the wrong linked distances.</li>
+                            <li>Fixed an issue where Set Wave Times changed how long each loop is in a Backyard Ultra. It can't be used for them anymore.</li>
                             <li>Fixed an issue where giving a distance, location, or event a name already in use, or moving a segment onto another segment's location and occurrence, looked saved but was lost after a restart. Chronokeep now says the change wasn't saved.</li>
                             <li>Fixed an issue where moving several segments at once, such as to make room for a new one, or swapping two distances' or locations' names, saved only some of the changes.</li>
                             <li>Fixed an issue where removing a segment could take a different one at the same location and occurrence off the Segments page.</li>

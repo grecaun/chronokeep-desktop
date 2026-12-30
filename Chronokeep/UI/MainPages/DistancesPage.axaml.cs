@@ -344,20 +344,56 @@ public partial class DistancesPage : UserControl, IMainPage
                 messages.Length > 0 ? $"{messages}\n\nDistance has participants, continue?" : "Distance has participants, continue?",
                 "Yes",
                 "No",
-                () => RemoveDistances(toRemove)
+                () => AskAboutUploaded(toRemove, "")
             );
             return;
         }
-        ShowMessages(messages);
-        RemoveDistances(toRemove);
+        AskAboutUploaded(toRemove, messages);
     }
 
-    private void RemoveDistances(List<Distance> distances)
+    // Asks if the results on the website should go too, then removes the distances whatever the answer is.
+    private void AskAboutUploaded(List<Distance> toRemove, string messages)
+    {
+        List<Distance> uploaded = UploadsOff.OnWebsite(theEvent!, database, toRemove);
+        if (uploaded.Count < 1)
+        {
+            ShowMessages(messages);
+            RemoveDistances(toRemove, uploaded);
+            return;
+        }
+        string question = UploadsOff.RemovedQuestion(uploaded);
+        DialogBox.AsyncShow(messages.Length > 0 ? $"{messages}\n\n{question}" : question, "Remove Them", "Leave Them", () =>
+        {
+            RemoveDistances(toRemove, uploaded);
+            RemoveGoneResults(uploaded);
+        }, () => RemoveDistances(toRemove, uploaded));
+    }
+
+    private async void RemoveGoneResults(List<Distance> removed)
+    {
+        try
+        {
+            List<Distance> kept = await Task.Run(() => UploadsOff.RemoveGone(theEvent!, database, removed));
+            if (kept.Count > 0)
+            {
+                DialogBox.AsyncShow(UploadsOff.GoneNotRemoved(kept));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.DistancesPage", $"Error removing results. {ex.Message}");
+            DialogBox.AsyncShow("Unable to remove the results from the website.");
+        }
+    }
+
+    private void RemoveDistances(List<Distance> distances, List<Distance> uploaded)
     {
         foreach (Distance d in distances)
         {
             database.RemoveDistance(d);
         }
+        // They were asked about these, so they aren't cleared from the website for being gone.
+        Rescore.ForgetDistances(theEvent!.Identifier, [.. uploaded.Select(x => x.Name)]);
         updateTimingWorker = true;
         UpdateView();
     }

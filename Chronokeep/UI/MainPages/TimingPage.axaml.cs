@@ -170,6 +170,8 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
 
         // Check for multiple wave times, show an elapsed relative to box if so
         UpdateWaves();
+        // The start offset of a backyard ultra is how long each loop is, which is set on the Distances page.
+        WaveButton.IsEnabled = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType;
 
         // Check if we've already started the event.  Show a clock if we have.
         if (theEvent is { StartSeconds: >= 0 })

@@ -183,6 +183,83 @@ namespace Chronokeep.Test.UI
             Assert.False(Uploads(Dist));
         }
 
+        // Removes a distance with a person in it, up to the question about its results.
+        private DialogBox RemoveUploaded(DistancesPage page)
+        {
+            page.RemoveDistance(Row(page, Dist).GetDistance());
+            Pump();
+            Answer(Assert.Single(OpenDialogs()), true);
+            Pump();
+            return Assert.Single(OpenDialogs());
+        }
+
+        private async Task ClearOutOfDate()
+        {
+            Rescore.CheckSent(Ev, Db);
+            await Rescore.ClearOutOfDate(Ev, Db.GetApi(Ev.ApiId)!, ["race", "2026"], Db);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public async Task Removing_a_distance_asks_and_leaves_the_rest_of_the_website_alone(bool uploadSpecific, bool remove)
+        {
+            SeedUploaded(uploadSpecific);
+            // Everything uploaded since Chronokeep was opened is kept track of.
+            Rescore.Remember(Ev.Identifier, Db.GetTimingResults(Ev.Identifier));
+            DistancesPage page = OpenDistances();
+
+            DialogBox box = RemoveUploaded(page);
+            Assert.StartsWith($"Results for {Dist.Name} have already been uploaded.", DialogText(box));
+            Assert.Equal(2, SavedDb.GetDistances(Ev.Identifier).Count);
+            Answer(box, remove);
+            Pump();
+            Assert.Equal(other.Name, Assert.Single(SavedDb.GetDistances(Ev.Identifier)).Name);
+            if (remove) await WaitUntil(() => server.Requests.Count > 0, because: "the results to be removed");
+            else await Settle();
+            await ClearOutOfDate();
+
+            if (remove) Assert.Contains($"\"{Dist.Name}\"", server.Single().Body);
+            else Assert.Empty(server.Requests);
+            Assert.Empty(NotUploaded());
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaFact]
+        public async Task A_removed_distances_results_are_tried_again_at_the_next_upload()
+        {
+            SeedUploaded();
+            server.Responder = _ => (HttpStatusCode.InternalServerError, """{"message":"down"}""");
+
+            Answer(RemoveUploaded(OpenDistances()), true);
+            DialogBox problem = await WaitForDialog("couldn't be removed");
+            Assert.Contains(Dist.Name, DialogText(problem));
+            server.Responder = _ => (HttpStatusCode.OK, """{"count":1}""");
+            int before = server.Requests.Count;
+            await ClearOutOfDate();
+
+            Assert.Contains(server.Requests.Skip(before), x => x.Body.Contains($"\"{Dist.Name}\""));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void Removing_a_distance_that_isnt_on_the_website_doesnt_ask_about_it(bool linked, bool uploaded)
+        {
+            SeedUploaded(linked: linked, uploaded: uploaded);
+            DistancesPage page = OpenDistances();
+
+            page.RemoveDistance(Row(page, Dist).GetDistance());
+            Pump();
+            Answer(Assert.Single(OpenDialogs()), true);
+            Pump();
+
+            Assert.Empty(OpenDialogs());
+            Assert.Single(SavedDb.GetDistances(Ev.Identifier));
+        }
+
         [AvaloniaFact]
         public void Copying_from_a_distance_that_isnt_uploaded_asks()
         {

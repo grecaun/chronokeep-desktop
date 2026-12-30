@@ -28,7 +28,8 @@ using System.Threading.Tasks;
 namespace Chronokeep.Timing.API
 {
     /// <summary>
-    /// Takes a distance's results off the website after uploading it is turned off. They'd stay there without being updated otherwise.
+    /// Takes a distance's results off the website after uploading it is turned off, or the distance is removed. They'd stay
+    /// there without being updated otherwise.
     /// </summary>
     internal static class UploadsOff
     {
@@ -56,6 +57,10 @@ namespace Chronokeep.Timing.API
         public static string Question(List<Distance> off) =>
             $"Results for {Names(off)} have already been uploaded. They'll stay on the website but won't be updated anymore. Do you want to remove them?";
 
+        /// <summary>Asks if the results of distances that are about to be removed should be removed from the website too.</summary>
+        public static string RemovedQuestion(List<Distance> removing) =>
+            $"Results for {Names(removing)} have already been uploaded. Do you want to remove them from the website too?";
+
         /// <summary>
         /// Removes distances' results from the website, once they're saved as not uploaded. One that can't be removed is turned
         /// back on, so it can be tried again.
@@ -70,24 +75,57 @@ namespace Chronokeep.Timing.API
             bool ready = await WaitForUpload();
             foreach (Distance distance in off)
             {
-                try
+                if (await TryRemove(theEvent, database, distance, ready)) continue;
+                if (database.GetDistance(distance.Identifier) is not Distance saved) continue;
+                saved.Upload = true;
+                database.UpdateDistance(saved);
+                output.Add(saved);
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Removes the results of distances that have been removed from the event. Any that can't be are removed at the next upload.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="removed">The distances that were removed.</param>
+        /// <returns>The distances with results that are still on the website.</returns>
+        public static async Task<List<Distance>> RemoveGone(Event theEvent, IdbInterface database, List<Distance> removed)
+        {
+            List<Distance> output = [];
+            bool ready = await WaitForUpload();
+            foreach (Distance distance in removed)
+            {
+                if (!await TryRemove(theEvent, database, distance, ready))
                 {
-                    if (!ready || !TryGetWebsite(theEvent, database, out ApiObject? api, out string[] eventIds))
-                    {
-                        throw new InvalidOperationException("Results are still being uploaded, or the event isn't linked anymore.");
-                    }
-                    await ApiHandlers.DeleteDistanceResults(api!, eventIds[0], eventIds[1], distance.Name);
-                    // It could have been renamed when it was turned off.
-                    Rescore.DistanceRemoved(theEvent, database, [distance.Name, database.GetDistance(distance.Identifier)?.Name ?? distance.Name]);
+                    output.Add(distance);
                 }
-                catch (Exception ex)
+            }
+            if (output.Count > 0)
+            {
+                Rescore.RemoveBeforeUpload(theEvent.Identifier, output.Select(x => x.Name));
+            }
+            return output;
+        }
+
+        private static async Task<bool> TryRemove(Event theEvent, IdbInterface database, Distance distance, bool ready)
+        {
+            bool output = false;
+            try
+            {
+                if (!ready || !TryGetWebsite(theEvent, database, out ApiObject? api, out string[] eventIds))
                 {
-                    Log.E("Timing.API.UploadsOff", $"Unable to remove a distance's results from the website. {ex.Message}");
-                    if (database.GetDistance(distance.Identifier) is not Distance saved) continue;
-                    saved.Upload = true;
-                    database.UpdateDistance(saved);
-                    output.Add(saved);
+                    throw new InvalidOperationException("Results are still being uploaded, or the event isn't linked anymore.");
                 }
+                await ApiHandlers.DeleteDistanceResults(api!, eventIds[0], eventIds[1], distance.Name);
+                // It could have been renamed when it was turned off.
+                Rescore.DistanceRemoved(theEvent, database, [distance.Name, database.GetDistance(distance.Identifier)?.Name ?? distance.Name]);
+                output = true;
+            }
+            catch (Exception ex)
+            {
+                Log.E("Timing.API.UploadsOff", $"Unable to remove a distance's results from the website. {ex.Message}");
             }
             return output;
         }
@@ -95,6 +133,10 @@ namespace Chronokeep.Timing.API
         /// <summary>Says which results couldn't be removed.</summary>
         public static string NotRemoved(List<Distance> kept) =>
             $"The results for {Names(kept)} couldn't be removed from the website, so Upload Results was turned back on. Turn it off on the Distances page to try again.";
+
+        /// <summary>Says which removed distances still have results on the website.</summary>
+        public static string GoneNotRemoved(List<Distance> kept) =>
+            $"The results for {Names(kept)} couldn't be removed from the website. Chronokeep will try again at the next upload, as long as it isn't closed before then.";
 
         private static string Names(List<Distance> distances) => string.Join(", ", distances.Select(x => x.Name));
 

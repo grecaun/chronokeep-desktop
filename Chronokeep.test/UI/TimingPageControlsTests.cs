@@ -600,5 +600,21 @@ namespace Chronokeep.Test.UI
             Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
             Assert.Equal(0, MainWindow.NetworkClearResultsCalls);
         }
+
+        [AvaloniaTheory]
+        [InlineData(Constants.Timing.EVENT_TYPE_DISTANCE, true)]
+        [InlineData(Constants.Timing.EVENT_TYPE_TIME, true)]
+        [InlineData(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA, false)]
+        public void Set_wave_times_cant_be_used_in_a_backyard_ultra(int eventType, bool usable)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            e.EventType = eventType;
+            Db.UpdateEvent(e);
+            TimingPage page = new(MainWindow, Db);
+            Host(page);
+
+            Assert.Equal(usable, Find<Button>(page, "WaveButton").IsEnabled);
+            Assert.True(Find<Button>(page, "AlarmButton").IsEnabled);
+        }
     }
 }

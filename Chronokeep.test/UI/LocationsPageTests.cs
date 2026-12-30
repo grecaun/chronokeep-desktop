@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronokeepRemote;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Parts;
@@ -156,6 +157,58 @@ namespace Chronokeep.Test.UI
 
             Assert.Empty(Db.GetTimingLocations(e.Identifier));
             Assert.Equal(2, Rows(page).Count);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("reads", "There are 2 reads.")]
+        [InlineData("connected", "RFID", "10.0.0.5")]
+        [InlineData("connecting", "RFID", "10.0.0.5")]
+        [InlineData("remote", "Remote Readers", "River Box")]
+        [InlineData("all", "There are 2 reads.", "10.0.0.5", "River Box")]
+        public void One_thats_being_used_cant_be_removed(string use, params string[] says)
+        {
+            AllowDialogs();
+            Event e = SeedEventWithLocation();
+            int mile6 = Db.GetTimingLocations(e.Identifier)[0].Identifier;
+            if (use is "reads" or "all") Db.AddChipReads([NewRead(e.Identifier, "100", 10, mile6), NewRead(e.Identifier, "101", 20, mile6), NewRead(e.Identifier, "100", 90)]);
+            if (use is "connected" or "connecting" or "all") AddReader(mile6, "connecting" == use ? SYSTEM_STATUS.WORKING : SYSTEM_STATUS.CONNECTED);
+            if (use is "remote" or "all") AddRemote(e, "River Box", mile6);
+            LocationsPage page = Open();
+            Find<TextBox>(Row(page, "Mile 6"), "MaxOccurrences").Text = "4";
+
+            Click(Find<Button>(Row(page, "Mile 6"), "Remove"));
+
+            string text = DialogText(Assert.Single(OpenDialogs()));
+            Assert.StartsWith("Mile 6 is being used", text);
+            Assert.All(says, x => Assert.Contains(x, text));
+            Assert.Equal("Mile 6", Assert.Single(SavedDb.GetTimingLocations(e.Identifier)).Name);
+            // Nothing was done, so what's typed is still there.
+            Assert.Equal("4", Find<TextBox>(Row(page, "Mile 6"), "MaxOccurrences").Text);
+        }
+
+        [AvaloniaFact]
+        public void One_can_be_removed_when_only_others_are_being_used()
+        {
+            Event e = SeedEventWithLocation();
+            int mile6 = Db.GetTimingLocations(e.Identifier)[0].Identifier;
+            Db.AddChipReads([NewRead(e.Identifier, "100", 10)]);
+            AddReader(Constants.Timing.LOCATION_FINISH, SYSTEM_STATUS.CONNECTED);
+            AddReader(mile6, SYSTEM_STATUS.DISCONNECTED);
+            AddRemote(e, "Finish Box", Constants.Timing.LOCATION_FINISH);
+            LocationsPage page = Open();
+
+            Click(Find<Button>(Row(page, "Mile 6"), "Remove"));
+
+            Assert.Empty(SavedDb.GetTimingLocations(e.Identifier));
+        }
+
+        private void AddReader(int location, SYSTEM_STATUS status) =>
+            MainWindow.ConnectedSystems.Add(new TimingSystem("10.0.0.5", location, "", status, Constants.Readers.SYSTEM_RFID));
+
+        private void AddRemote(Event e, string name, int location)
+        {
+            int api = Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_REMOTE_SELF, "http://localhost/", "Remote", "token", ""));
+            Db.AddRemoteReaders(e.Identifier, [new RemoteReader(name, api, location, e.Identifier)]);
         }
 
         [AvaloniaFact]
