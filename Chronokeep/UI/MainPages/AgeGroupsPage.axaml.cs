@@ -83,11 +83,18 @@ public partial class AgeGroupsPage : UserControl, IMainPage
                 Tag = d.Identifier.ToString()
             });
         }
-        DistancesBox.SelectedItem = DistancesBox.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == picked.ToString())
-            ?? DistancesBox.Items.FirstOrDefault();
-        fillingDistances = false;
+        PickDistance(picked);
         currentDistanceId = SelectedDistance() ?? Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
         DistancesBox.IsVisible = !theEvent.CommonAgeGroups;
+    }
+
+    // Shows a distance as picked, or the first one if it's gone, without saving or changing the groups shown.
+    private void PickDistance(int distanceId)
+    {
+        fillingDistances = true;
+        DistancesBox.SelectedItem = DistancesBox.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag! == distanceId.ToString())
+            ?? DistancesBox.Items.FirstOrDefault();
+        fillingDistances = false;
     }
 
     /// <summary>The distance picked, or null when there aren't any to pick.</summary>
@@ -143,9 +150,10 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         AgeGroupsBox.Items.Remove(group);
     }
 
-    private void UpdateDatabase()
+    private void Update_Click(object? sender, RoutedEventArgs? e)
     {
-        Update_Click(null, null);
+        Log.D("UI.MainPages.AgeGroupsPage", "Update age groups button clicked.");
+        UpdateDatabase();
     }
 
     public void KeyboardCtrlA()
@@ -156,7 +164,6 @@ public partial class AgeGroupsPage : UserControl, IMainPage
     public void KeyboardCtrlS()
     {
         UpdateDatabase();
-        UpdateAgeGroupsList();
     }
 
     public void KeyboardCtrlZ()
@@ -226,13 +233,14 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         UpdateAgeGroupsList();
     }
 
-    private void Update_Click(object? sender, RoutedEventArgs? e)
+    /// <summary>Saves the age groups shown.</summary>
+    /// <returns>False if they can't be saved. The user is told why, and they stay as they are so they can be fixed.</returns>
+    private bool UpdateDatabase()
     {
-        Log.D("UI.MainPages.AgeGroupsPage", "Update age groups button clicked.");
         // Without a distance there are no groups here to save.
         if (theEvent == null || theEvent.Identifier < 0 || !TryGetGroupsDistance(out _))
         {
-            return;
+            return true;
         }
         List<AgeGroup> ageGroups = [];
         List<AgeGroup> toAdd = [];
@@ -246,7 +254,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         if (ageGroups.Any(x => x.EndAge < x.StartAge))
         {
             DialogBox.AsyncShow("An age group can't end before it starts. Unable to save.");
-            return;
+            return false;
         }
         ageGroups.Sort();
         // Only the oldest group is the last one; one that was last before may not be anymore.
@@ -280,7 +288,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         if (conflict)
         {
             DialogBox.AsyncShow("There is a conflict in the age groups. Unable to save.");
-            return;
+            return false;
         }
         ageGroups.AddRange(toAdd);
         int divId = Constants.Timing.COMMON_AGEGROUPS_DISTANCEID;
@@ -294,7 +302,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         if (Ranges(savedGroups).SequenceEqual(Ranges(ageGroups)))
         {
             UpdateAgeGroupsList();
-            return;
+            return true;
         }
         database.RemoveAgeGroups(theEvent.Identifier, divId);
         foreach (AgeGroup age in ageGroups)
@@ -304,6 +312,7 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         }
         touched = true;
         UpdateAgeGroupsList();
+        return true;
     }
 
     private void Add_Click(object? sender, RoutedEventArgs? e)
@@ -327,9 +336,11 @@ public partial class AgeGroupsPage : UserControl, IMainPage
         Log.D("UI.MainPages.AgeGroupsPage", "Distance changed.");
         // Save the distance being left, but not on the first selection when the page loads.
         if (e.RemovedItems.Count > 0
-            && database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE)
+            && database.GetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE)!.Value == Constants.Settings.SETTING_TRUE
+            && !UpdateDatabase())
         {
-            UpdateDatabase();
+            PickDistance(currentDistanceId);
+            return;
         }
         // Change this after updating the database.
         currentDistanceId = selected;

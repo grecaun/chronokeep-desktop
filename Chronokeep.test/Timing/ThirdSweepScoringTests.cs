@@ -110,5 +110,32 @@ namespace Chronokeep.Test.Timing
 
             Assert.False(ApiController.IsReady(finish));
         }
+        [Theory]
+        [InlineData(TC.EVENT_TYPE_DISTANCE, TC.EVENT_TYPE_DISTANCE)]
+        [InlineData(TC.EVENT_TYPE_TIME, TC.EVENT_TYPE_TIME)]
+        [InlineData(TC.EVENT_TYPE_MIXED, TC.EVENT_TYPE_DISTANCE)]
+        [InlineData(TC.EVENT_TYPE_MIXED, TC.EVENT_TYPE_TIME)]
+        public void The_local_time_of_a_late_start_is_when_they_were_read(int type, int scoringType)
+        {
+            SetupEvent(type, e => { e.FinishMaxOccurrences = 10; e.CommonStartFinish = true; });
+            void Scored(Distance d)
+            {
+                d.ScoringType = scoringType;
+                d.EndSeconds = 6 * 3600;
+            }
+            Distance main = AddRaceDistance("Main", Scored);
+            Distance late = AddRaceDistance("Late", x => { Scored(x); x.LinkedDistance = main.Identifier; x.Type = TC.DISTANCE_TYPE_LATE; x.Wave = 2; x.StartOffsetSeconds = 900; });
+            AddRunner(late, "1");
+            ReadAt(Chip("1"), 905);
+            ReadAt(Chip("1"), 3600);
+            Action process = type switch { TC.EVENT_TYPE_DISTANCE => ProcessDistance, TC.EVENT_TYPE_TIME => ProcessTime, _ => ProcessMixed };
+
+            process();
+
+            TimeResult finish = Assert.Single(Results(), r => r.Finish);
+            DateTime start = Chronokeep.Timing.API.ApiController.GetStartTimes(TheEvent, Db.GetDistances(TheEvent.Identifier), DateTime.SpecifyKind(Gun, DateTimeKind.Local))["Late"];
+            Assert.Equal(Gun.AddSeconds(3600), DateTime.Parse(new Chronokeep.Objects.ChronokeepAPI.ApiResult(TheEvent, finish, start, "").LocalTime));
+        }
+
     }
 }

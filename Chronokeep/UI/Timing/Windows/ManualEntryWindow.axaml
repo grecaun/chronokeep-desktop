@@ -125,6 +125,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                          VerticalContentAlignment="Center"/>
             <RadioButton Name="TimeOfDayButton"
                          Content="Time of Day"
+                         IsCheckedChanged="TimeOfDay_Changed"
                          GroupName="TimeGroup"
                          FontSize="14"
                          Margin="95,0,0,0"

@@ -135,6 +135,45 @@ namespace Chronokeep.Test.UI
             Assert.Empty(AgeRows(page));
         }
 
+        [AvaloniaTheory]
+        [InlineData(0, 29, 25, 49)]
+        [InlineData(0, 29, 49, 30)]
+        public async Task Groups_that_cannot_be_saved_stay_when_switching_distances_or_saving(int start, int end, int start2, int end2)
+        {
+            Event e = SeedEvent(commonAgeGroups: false);
+            Distance fiveK = AddDistance(e.Identifier, "5K");
+            Distance tenK = AddDistance(e.Identifier, "10K");
+            Db.AddAgeGroup(new AgeGroup(e.Identifier, tenK.Identifier, 0, 99));
+            AllowDialogs();
+            AgeGroupsPage page = OpenAgeGroups();
+            ComboBox distances = Find<ComboBox>(page, "DistancesBox");
+            void Pick(Distance d)
+            {
+                distances.SelectedItem = distances.Items.OfType<ComboBoxItem>().Single(i => (string)i.Tag! == d.Identifier.ToString());
+                Pump();
+            }
+            Pick(fiveK);
+            Click(Find<Button>(page, "Add"));
+            Click(Find<Button>(page, "Add"));
+            SetRow(AgeRows(page)[0], start, end);
+            SetRow(AgeRows(page)[1], start2, end2);
+
+            Pick(tenK);
+            await WaitForDialog("Unable to save");
+            page.KeyboardCtrlS();
+
+            Assert.Equal("5K", ((ComboBoxItem)distances.SelectedItem!).Content);
+            Assert.Equal([$"{start2}", $"{end2}"], new[] { "StartAge", "EndAge" }.Select(x => Find<TextBox>(AgeRows(page)[1], x).Text));
+            Assert.Empty(Db.GetAgeGroups(e.Identifier, fiveK.Identifier));
+
+            SetRow(AgeRows(page)[1], 30, 49);
+            Pick(tenK);
+
+            Assert.Equal("10K", ((ComboBoxItem)distances.SelectedItem!).Content);
+            Assert.Equal([(0, 29), (30, 49)], Ranges(Db.GetAgeGroups(e.Identifier, fiveK.Identifier)));
+            Assert.Equal([(0, 99)], Ranges(Db.GetAgeGroups(e.Identifier, tenK.Identifier)));
+        }
+
         [AvaloniaFact]
         public void Each_distance_keeps_its_own_groups_when_switching()
         {

@@ -73,9 +73,16 @@ public partial class ManualEntryWindow : ChronokeepWindow
             return;
         }
         dnf = true;
+        DateBox.SelectedDate = EventDates.Parse(theEvent.Date);
         List<TimingLocation> locations = database.GetTimingLocations(theEvent.Identifier);
         locations.Insert(0, new TimingLocation(Constants.Timing.LOCATION_FINISH, theEvent.Identifier, "Finish", theEvent.FinishMaxOccurrences, theEvent.FinishIgnoreWithin));
         UpdateLocations(locations);
+    }
+
+    // Only a time of day needs a date. The others are counted from the start.
+    private void TimeOfDay_Changed(object? sender, RoutedEventArgs e)
+    {
+        DatePanel.IsVisible = TimeOfDayButton.IsChecked == true;
     }
 
     private void ClearBib()
@@ -140,10 +147,9 @@ public partial class ManualEntryWindow : ChronokeepWindow
             .OrderBy(x => x.EventSpecific.IsRemoved)
             .FirstOrDefault(x => x.Bib == bib);
         Distance? distance = distances.Find(x => x.Identifier == person?.EventSpecific.DistanceIdentifier);
-        // Late starts are counted from when the distance they're linked to started.
-        if (distance != null && Constants.Timing.DISTANCE_TYPE_LATE == distance.Type)
+        if (distance != null)
         {
-            distance = distances.Find(x => x.Identifier == distance.LinkedDistance) ?? distance;
+            distance = theEvent.ClockDistance(distance, id => distances.Find(x => x.Identifier == id));
         }
         // The start offset of a backyard ultra is its interval.
         if (distance != null && Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent.EventType)

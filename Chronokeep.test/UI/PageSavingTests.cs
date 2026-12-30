@@ -678,6 +678,80 @@ namespace Chronokeep.Test.UI
             Assert.Equal(2, SavedDb.GetDistances(Ev.Identifier)[0].FinishOccurrence);
         }
 
+        private static readonly string[] EVERY_TYPE = ["Normal", "Early Start", "Late Start", "Drop", "Unofficial", "Virtual", "Not Ranked"];
+        private static readonly string[] TIME_TYPES = ["Normal", "Drop", "Unofficial", "Virtual", "Not Ranked"];
+
+        private static string[] TypesListed(DistancePart part) => [.. Find<ComboBox>(part, "TypeBox").Items.OfType<ComboBoxItem>().Select(x => (string)x.Content!)];
+
+        private static string TypePicked(DistancePart part) => (string)((ComboBoxItem)Find<ComboBox>(part, "TypeBox").SelectedItem!).Content!;
+
+        [AvaloniaTheory]
+        [InlineData(TC.EVENT_TYPE_DISTANCE, "Early Start")]
+        [InlineData(TC.EVENT_TYPE_TIME, "Unofficial")]
+        public void A_new_linked_distance_only_lists_types_that_can_be_used(int eventType, string starts)
+        {
+            Seed(e => e.EventType = eventType);
+
+            Click(Find<Button>(OpenDistances(out DistancesPage page), "AddSubButton"));
+
+            DistancePart linked = Items<DistancePart>(page, "DistancesBox")[1];
+            Assert.Equal(starts, TypePicked(linked));
+            Assert.Equal(TC.EVENT_TYPE_TIME == eventType ? TIME_TYPES : EVERY_TYPE, TypesListed(linked));
+            Assert.False(Find<TextBlock>(page, "TypeWarning").IsVisible);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(TC.DISTANCE_TYPE_EARLY, "Early Start")]
+        [InlineData(TC.DISTANCE_TYPE_LATE, "Late Start")]
+        public void A_time_based_early_or_late_start_is_kept_and_warned_about(int type, string name)
+        {
+            Seed(e => e.EventType = TC.EVENT_TYPE_TIME);
+            Db.AddDistance(new Distance("Others", Ev.Identifier) { LinkedDistance = Dist.Identifier, Type = type });
+            int Saved() => SavedDb.GetDistances(Ev.Identifier).Single(d => d.Name == "Others").Type;
+            OpenDistances(out DistancesPage page);
+            DistancePart linked = Items<DistancePart>(page, "DistancesBox")[1];
+            TextBlock warning = Find<TextBlock>(page, "TypeWarning");
+            Assert.True(warning.IsVisible);
+            Assert.Contains($"Others ({name})", warning.Text);
+            page.Closing();
+            Assert.Equal(type, Saved());
+
+            ComboBox types = Find<ComboBox>(linked, "TypeBox");
+            types.SelectedItem = types.Items.OfType<ComboBoxItem>().Single(x => (string)x.Content! == "Drop");
+
+            Assert.False(warning.IsVisible);
+            page.Closing();
+            Assert.Equal(TC.DISTANCE_TYPE_DROP, Saved());
+        }
+
+        [AvaloniaFact]
+        public void Types_follow_how_the_main_distance_is_scored_in_a_mixed_event()
+        {
+            Seed(e => e.EventType = TC.EVENT_TYPE_MIXED);
+            Db.AddDistance(new Distance("Late", Ev.Identifier) { LinkedDistance = Dist.Identifier, Type = TC.DISTANCE_TYPE_LATE });
+            Db.AddDistance(new Distance("Short", Ev.Identifier) { LinkedDistance = Dist.Identifier, Type = TC.DISTANCE_TYPE_DROP, Ranking = 1 });
+            DistancePart main = OpenDistances(out DistancesPage page);
+            DistancePart Linked(string name) => Items<DistancePart>(page, "DistancesBox").Single(x => x.GetDistance().Name == name);
+            TextBlock warning = Find<TextBlock>(page, "TypeWarning");
+            ComboBox scoring = Find<ComboBox>(main, "ScoringBox");
+            Find<TextBox>(Linked("Short"), "Ranking").Text = "5";
+            Assert.False(warning.IsVisible);
+            Assert.Equal(EVERY_TYPE, TypesListed(Linked("Short")));
+
+            scoring.SelectedIndex = 1;
+
+            Assert.Equal(TIME_TYPES, TypesListed(Linked("Short")));
+            Assert.Equal(["Normal", "Late Start", "Drop", "Unofficial", "Virtual", "Not Ranked"], TypesListed(Linked("Late")));
+            Assert.Contains("Late (Late Start).", warning.Text);
+            Assert.True(warning.IsVisible);
+
+            scoring.SelectedIndex = 0;
+
+            Assert.False(warning.IsVisible);
+            Assert.All(["Short", "Late"], x => Assert.Equal(EVERY_TYPE, TypesListed(Linked(x))));
+            Assert.Equal(("Drop", "Late Start", "5"), (TypePicked(Linked("Short")), TypePicked(Linked("Late")), Find<TextBox>(Linked("Short"), "Ranking").Text));
+        }
+
         [AvaloniaFact]
         public void The_finish_occurrence_warning_is_only_for_distances_that_use_one()
         {

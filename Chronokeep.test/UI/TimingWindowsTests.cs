@@ -192,6 +192,26 @@ namespace Chronokeep.Test.UI
         private DateTime RaceDay(Event e) => DateTime.Parse(e.Date).Date;
 
         [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Time_of_day_shows_its_date_which_starts_as_race_day(bool dnf)
+        {
+            (Event e, _, _) = SeedRace();
+            ManualEntryWindow window = OpenManualEntry(e, dnf);
+            Control date = Find<DockPanel>(window, "DatePanel");
+            Assert.False(date.IsVisible);
+
+            Enter(window, "7", "23:00:00.000", "TimeOfDayButton");
+            Assert.True(date.IsVisible);
+            Find<DatePicker>(window, "DateBox").SelectedDate = RaceDay(e).AddDays(1);
+            Enter(window, "8", "01:30:00.000", "TimeOfDayButton");
+
+            Assert.Equal([RaceDay(e).AddHours(23), RaceDay(e).AddHours(25.5)], Db.GetChipReads(e.Identifier).Select(r => r.Time).Order());
+            Find<RadioButton>(window, "NetTimeButton").IsChecked = true;
+            Assert.False(date.IsVisible);
+        }
+
+        [AvaloniaTheory]
         [InlineData("a12", "A12")]
         [InlineData("A12", "A12")]
         [InlineData("b7", "B7")]

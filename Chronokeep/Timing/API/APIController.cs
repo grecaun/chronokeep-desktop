@@ -56,12 +56,7 @@ namespace Chronokeep.Timing.API
             Dictionary<string, DateTime> output = [];
             foreach (Distance d in distances)
             {
-                Distance counted = d;
-                // Late starts are counted from when the distance they're linked to started.
-                if (Constants.Timing.DISTANCE_TYPE_LATE == d.Type)
-                {
-                    counted = distances.Find(x => x.Identifier == d.LinkedDistance) ?? d;
-                }
+                Distance counted = theEvent.ClockDistance(d, id => distances.Find(x => x.Identifier == id));
                 // The start offset of a backyard ultra is its interval.
                 output[d.Name] = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA == theEvent.EventType
                     ? start

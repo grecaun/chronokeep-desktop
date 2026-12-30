@@ -69,6 +69,13 @@ namespace Chronokeep.Objects
             ScoringType = scoringType;
         }
 
+        /// <summary>
+        /// Whether a linked distance scored this way can be this type. People in time based distances all have the same amount of
+        /// time, so there aren't early or late starts.
+        /// </summary>
+        public static bool AllowsType(int scoringType, int type) => Constants.Timing.EVENT_TYPE_TIME != scoringType
+            || type is not (Constants.Timing.DISTANCE_TYPE_EARLY or Constants.Timing.DISTANCE_TYPE_LATE);
+
         public int Identifier { get; set; }
         public string Name { get; set; }
         public int EventIdentifier { get; set; }

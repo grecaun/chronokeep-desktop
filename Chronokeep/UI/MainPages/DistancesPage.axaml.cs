@@ -121,6 +121,7 @@ public partial class DistancesPage : UserControl, IMainPage
         }
         ShowWaveWarning();
         ShowFinishWarning();
+        ShowTypeWarning();
     }
 
     /// <summary>Says which waves have distances that start at different times, with what's typed now.</summary>
@@ -147,6 +148,26 @@ public partial class DistancesPage : UserControl, IMainPage
             .Select(x => $"{x.DistanceName.Text} (occurrence {x.FinishShown})")];
         FinishWarning.IsVisible = names.Count > 0;
         FinishWarning.Text = $"Nobody can finish {string.Join(", ", names)}, since the finish's Max Occurrences is {max}. Pick a lower occurrence, or raise Max Occurrences on the Locations page.";
+    }
+
+    /// <summary>Says which linked distances have a type that can't be used with how they're scored, with what's picked now.</summary>
+    internal void ShowTypeWarning()
+    {
+        List<string> names = [.. DistancesBox.Items.OfType<DistancePart>()
+            .Where(x => x.WrongTypeShown != null)
+            .Select(x => $"{x.DistanceName.Text} ({x.WrongTypeShown})")];
+        TypeWarning.IsVisible = names.Count > 0;
+        TypeWarning.Text = $"Time based distances can't be an early or late start. Pick another type for {string.Join(", ", names)}.";
+    }
+
+    /// <summary>Shows a distance's linked distances as scored the way it is now, since they're scored the same.</summary>
+    internal void ShowLinkedScoringType(DistancePart main)
+    {
+        foreach (DistancePart linked in DistancesBox.Items.OfType<DistancePart>().Where(x => x.IsLinkedTo(main)))
+        {
+            linked.ShowScoringType(main.ScoringTypeShown);
+        }
+        ShowTypeWarning();
     }
 
     /// <summary>
@@ -472,7 +493,10 @@ public partial class DistancesPage : UserControl, IMainPage
     private void SaveAndAddLinked(Distance theDistance)
     {
         SaveIfAutoSaving();
-        database.AddDistance(new Distance($"{theDistance.Name} Linked {distanceCount}", theDistance.EventIdentifier, theDistance.Identifier, Constants.Timing.DISTANCE_TYPE_EARLY, 1, theDistance.Wave, theDistance.StartOffsetSeconds, theDistance.StartOffsetMilliseconds) { ScoringType = theDistance.ScoringType });
+        int type = Distance.AllowsType(theEvent!.ScoringType(theDistance), Constants.Timing.DISTANCE_TYPE_EARLY)
+            ? Constants.Timing.DISTANCE_TYPE_EARLY
+            : Constants.Timing.DISTANCE_TYPE_UNOFFICIAL;
+        database.AddDistance(new Distance($"{theDistance.Name} Linked {distanceCount}", theDistance.EventIdentifier, theDistance.Identifier, type, 1, theDistance.Wave, theDistance.StartOffsetSeconds, theDistance.StartOffsetMilliseconds) { ScoringType = theDistance.ScoringType });
         updateTimingWorker = true;
         UpdateView();
     }

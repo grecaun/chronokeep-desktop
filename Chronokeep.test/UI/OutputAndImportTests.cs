@@ -381,6 +381,7 @@ namespace Chronokeep.Test.UI
         [InlineData(TC.EVENT_TYPE_DISTANCE, TC.DISTANCE_TYPE_NORMAL, "09:50:00")]
         [InlineData(TC.EVENT_TYPE_DISTANCE, TC.DISTANCE_TYPE_LATE, "09:50:00")]
         [InlineData(TC.EVENT_TYPE_DISTANCE, TC.DISTANCE_TYPE_EARLY, "08:55:00")]
+        [InlineData(TC.EVENT_TYPE_TIME, TC.DISTANCE_TYPE_LATE, "08:55:00")]
         public void A_manual_net_time_counts_from_when_the_runner_started(int eventType, int type, string expected)
         {
             Seed(e => e.EventType = eventType);

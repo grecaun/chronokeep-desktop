@@ -44,6 +44,17 @@ public partial class DistancePart : UserControl
     private readonly Dictionary<int, Distance> distanceDictionary;
     private readonly DistancePart? parent;
     private readonly bool mixed;
+    // Every type in order, including ones that aren't listed because of how the distance is scored.
+    private readonly List<ComboBoxItem> typeItems =
+    [
+        new() { Content = "Normal", Tag = Constants.Timing.DISTANCE_TYPE_NORMAL },
+        new() { Content = "Early Start", Tag = Constants.Timing.DISTANCE_TYPE_EARLY },
+        new() { Content = "Late Start", Tag = Constants.Timing.DISTANCE_TYPE_LATE },
+        new() { Content = "Drop", Tag = Constants.Timing.DISTANCE_TYPE_DROP },
+        new() { Content = "Unofficial", Tag = Constants.Timing.DISTANCE_TYPE_UNOFFICIAL },
+        new() { Content = "Virtual", Tag = Constants.Timing.DISTANCE_TYPE_VIRTUAL },
+        new() { Content = "Not Ranked", Tag = Constants.Timing.DISTANCE_TYPE_NOT_RANKED },
+    ];
 
     [GeneratedRegex("[^0-9.]")]
     private static partial Regex AllowedWithDot();
@@ -201,78 +212,12 @@ public partial class DistancePart : UserControl
             Upload.IsChecked = theDistance.Upload;
         }
         TypeBox.Items.Clear();
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Normal",
-                Tag = Constants.Timing.DISTANCE_TYPE_NORMAL
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Early Start",
-                Tag = Constants.Timing.DISTANCE_TYPE_EARLY
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Late Start",
-                Tag = Constants.Timing.DISTANCE_TYPE_LATE
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Drop",
-                Tag = Constants.Timing.DISTANCE_TYPE_DROP
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Unranked",
-                Tag = Constants.Timing.DISTANCE_TYPE_UNOFFICIAL
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Virtual",
-                Tag = Constants.Timing.DISTANCE_TYPE_VIRTUAL
-            });
-        TypeBox.Items.Add(
-            new ComboBoxItem
-            {
-                Content = "Not Ranked",
-                Tag = Constants.Timing.DISTANCE_TYPE_NOT_RANKED
-            });
-        Ranking.Text = theDistance.Ranking.ToString();
-        Ranking.IsEnabled = true;
-        switch (theDistance.Type)
+        foreach (ComboBoxItem item in typeItems)
         {
-            case Constants.Timing.DISTANCE_TYPE_EARLY:
-                TypeBox.SelectedIndex = 1;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_LATE:
-                Ranking.Text = "0";
-                Ranking.IsEnabled = false;
-                TypeBox.SelectedIndex = 2;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_DROP:
-                TypeBox.SelectedIndex = 3;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_UNOFFICIAL:
-                TypeBox.SelectedIndex = 4;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_VIRTUAL:
-                TypeBox.SelectedIndex = 5;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_NOT_RANKED:
-                Ranking.Text = "0";
-                Ranking.IsEnabled = false;
-                TypeBox.SelectedIndex = 6;
-                break;
-            case Constants.Timing.DISTANCE_TYPE_NORMAL:
-                TypeBox.SelectedIndex = 0;
-                break;
+            TypeBox.Items.Add(item);
         }
+        Ranking.Text = theDistance.Ranking.ToString();
+        TypeBox.SelectedItem = typeItems.Find(x => (int)x.Tag! == theDistance.Type);
         DistPanel.IsVisible = parent == null;
         CopyPanel.IsVisible = parent == null;
         AddRemovePanel.IsVisible = parent == null;
@@ -307,6 +252,7 @@ public partial class DistancePart : UserControl
         Wave.TextChanged += (_, _) => page.ShowWaveWarning();
         StartOffset.TextChanged += (_, _) => page.ShowWaveWarning();
         FinishOccurrence.SelectionChanged += (_, _) => page.ShowFinishWarning();
+        TypeBox.SelectionChanged += (_, _) => page.ShowTypeWarning();
         if (parent == null) return;
         MainPanel.Margin = new Thickness(50, 0);
         MainPanel.MaxWidth = 500;
@@ -330,6 +276,13 @@ public partial class DistancePart : UserControl
     /// <summary>The crossing picked as the finish, or null when this distance doesn't use one.</summary>
     internal int? FinishShown => OccurrencePanel.IsVisible && FinishOccurrence.SelectedItem is ComboBoxItem { Tag: string tag } ? int.Parse(tag) : null;
 
+    /// <summary>The name of the type picked when it can't be used with how the distance is scored, or null.</summary>
+    internal string? WrongTypeShown =>
+        parent != null && TypeBox.SelectedItem is ComboBoxItem { Tag: int type, Content: string name } && !Distance.AllowsType(ScoringTypeShown, type) ? name : null;
+
+    /// <summary>Whether this is linked to the distance another part shows.</summary>
+    internal bool IsLinkedTo(DistancePart other) => ReferenceEquals(parent, other);
+
     public Distance GetDistance()
     {
         return theDistance;
@@ -339,7 +292,7 @@ public partial class DistancePart : UserControl
     internal int ScoringTypeShown { get; private set; }
 
     /// <summary>Shows what's set for a distance scored this way.</summary>
-    private void ShowScoringType(int scoringType)
+    internal void ShowScoringType(int scoringType)
     {
         ScoringTypeShown = scoringType;
         bool byDistance = Constants.Timing.EVENT_TYPE_DISTANCE == scoringType;
@@ -347,6 +300,29 @@ public partial class DistancePart : UserControl
         MaxTimePanel.IsVisible = !byDistance;
         // Linked distances use the occurrence of the distance they're linked to.
         OccurrencePanel.IsVisible = byDistance && parent == null;
+        ShowTypes();
+    }
+
+    // Lists the types that can be picked. One that's already picked stays, and the page warns about it if it can't be used.
+    private void ShowTypes()
+    {
+        int position = 0;
+        foreach (ComboBoxItem item in typeItems)
+        {
+            bool listed = TypeBox.Items.Contains(item);
+            if (ReferenceEquals(item, TypeBox.SelectedItem) || Distance.AllowsType(ScoringTypeShown, (int)item.Tag!))
+            {
+                if (!listed)
+                {
+                    TypeBox.Items.Insert(position, item);
+                }
+                position++;
+            }
+            else if (listed)
+            {
+                TypeBox.Items.Remove(item);
+            }
+        }
     }
 
     private void ScoringBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -354,6 +330,7 @@ public partial class DistancePart : UserControl
         if (ScoringBox.SelectedItem is ComboBoxItem { Tag: int scoringType } && ScoringPanel.IsVisible)
         {
             ShowScoringType(scoringType);
+            page.ShowLinkedScoringType(this);
             page.ShowFinishWarning();
         }
     }

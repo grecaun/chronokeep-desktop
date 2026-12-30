@@ -190,6 +190,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Added a Backup Database button to the Settings page, and a Back Up Database Before Updating switch that does it whenever you install an update. Chronokeep says when there are 5 or more backups.</li>
                             <li>The System theme works on Mac and Linux too, and changes along with the computer while Chronokeep is open.</li>
                             <li>Buttons and boxes that are disabled are easier to read.</li>
+                            <li>Linked distances in time based events can't be early or late starts anymore. The Distances page says when one already is, so another type can be picked. The Unranked type is now called Unofficial.</li>
                             <li>The Distances page says when distances in the same wave have different starts, and when a distance's finish occurrence is above the finish's Max Occurrences.</li>
                             <li>Selected rows in tables use the computer's accent color.</li>
                             <li>The Chronokeep logo shows as soon as Chronokeep is started, with a gap going around its stopwatch while it loads, and stays up while the database is opened. If the database can't be opened, a message says why.</li>
@@ -413,6 +414,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where changing the details of someone entered in two distances could be undone when their other entry was saved, such as when it was scored, or when participants were downloaded.</li>
                             <li>Fixed an issue where downloading participants could add someone twice when their name was entered with different capitals.</li>
                             <li>Fixed an issue where importing a log added reads from ignored chips.</li>
+                            <li>Fixed an issue where age groups that couldn't be saved, such as ones that overlap, were lost when picking another distance or pressing Ctrl+S. They stay on the page to be fixed.</li>
+                            <li>Fixed the date missing from the Manual Entry and Add DNF windows when Time of Day is picked. A time after midnight in an overnight race was saved on the day the race started, and a DNF was always saved as today.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v1.9.10">v1.9.10</h3>

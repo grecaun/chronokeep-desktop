@@ -207,6 +207,15 @@ namespace Chronokeep.Objects
                 : Constants.Timing.EVENT_TYPE_DISTANCE;
         }
 
+        /// <summary>
+        /// Gets the distance whose start clock times are counted from. Late starts count from the start of the distance they're
+        /// linked to when they're distance based, and everyone else from the start of their own.
+        /// </summary>
+        public Distance ClockDistance(Distance distance, Func<int, Distance?> find) =>
+            Constants.Timing.DISTANCE_TYPE_LATE == distance.Type && Constants.Timing.EVENT_TYPE_DISTANCE == ScoringType(distance, find)
+                ? find(distance.LinkedDistance) ?? distance
+                : distance;
+
         /// <summary>How a result is scored. Only a mixed event scores its results different ways.</summary>
         public int ResultScoringType(TimeResult result) => IsMixed ? result.ScoringType : EventType;
 

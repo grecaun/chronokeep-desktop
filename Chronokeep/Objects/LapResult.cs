@@ -31,7 +31,7 @@ namespace Chronokeep.Objects
         public Participant Person { get; } = person;
         /// <summary>The last lap completed, or null if they never completed one.</summary>
         public TimeResult? LastLap { get; } = lastLap;
-        /// <summary>The runner is in an unranked distance.</summary>
+        /// <summary>The runner is in an unofficial distance.</summary>
         public bool Unofficial { get; } = unofficial;
         public bool DidNotStart { get; } = didNotStart;
         public int Place => LastLap is { Place: > 0 } ? LastLap.Place : 0;

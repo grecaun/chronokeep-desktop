@@ -49,6 +49,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                        TextAlignment="Center"
                        FontWeight="Bold"
                        Margin="0,8,0,0"/>
+            <TextBlock Name="TypeWarning"
+                       IsVisible="False"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       FontWeight="Bold"
+                       Margin="0,8,0,0"/>
         </StackPanel>
         <WrapPanel Grid.Row="2"
                    ItemsAlignment="Center">
