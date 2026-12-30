@@ -360,21 +360,22 @@ namespace Chronokeep.UI
             return output;
         }
 
-        public void SwitchPage(IMainPage iPage)
+        public void SwitchPage(Func<IMainPage> makePage)
         {
             // The page can ask to stay, then it leaves when the person says to.
-            if (currentPage != null && !currentPage.ReadyToLeave(() => ChangePage(iPage)))
+            if (currentPage != null && !currentPage.ReadyToLeave(() => ChangePage(makePage)))
             {
                 CheckPageButton();
                 return;
             }
-            ChangePage(iPage);
+            ChangePage(makePage);
         }
 
-        private void ChangePage(IMainPage iPage)
+        private void ChangePage(Func<IMainPage> makePage)
         {
+            // Closing saves what was changed, which the next page shows, so that page is made after it.
             currentPage?.Closing();
-            currentPage = iPage;
+            currentPage = makePage();
             CurrentContent.Content = currentPage;
             CheckPageButton();
         }
@@ -385,7 +386,7 @@ namespace Chronokeep.UI
             UncheckAll();
             DashboardButton.IsChecked = true;
             if (currentPage is DashboardPage) return;
-            SwitchPage(new DashboardPage(this, database!));
+            SwitchPage(() => new DashboardPage(this, database!));
         }
 
         private void TimingButton_Click(object sender, RoutedEventArgs e)
@@ -398,7 +399,7 @@ namespace Chronokeep.UI
                 page.LoadMainDisplay();
                 return;
             }
-            SwitchPage(new TimingPage(this, database!));
+            SwitchPage(() => new TimingPage(this, database!));
         }
 
         private void ParticipantsButton_Click(object sender, RoutedEventArgs e)
@@ -407,7 +408,7 @@ namespace Chronokeep.UI
             UncheckAll();
             ParticipantsButton.IsChecked = true;
             if (currentPage is ParticipantsPage) return;
-            SwitchPage(new ParticipantsPage(this, database!));
+            SwitchPage(() => new ParticipantsPage(this, database!));
         }
 
         private void ChipsButton_Click(object sender, RoutedEventArgs e)
@@ -416,7 +417,7 @@ namespace Chronokeep.UI
             UncheckAll();
             ChipsButton.IsChecked = true;
             if (currentPage is ChipAssignmentPage) return;
-            SwitchPage(new ChipAssignmentPage(this, database!));
+            SwitchPage(() => new ChipAssignmentPage(this, database!));
         }
 
         private void LocationsButton_Click(object sender, RoutedEventArgs e)
@@ -425,7 +426,7 @@ namespace Chronokeep.UI
             UncheckAll();
             LocationsButton.IsChecked = true;
             if (currentPage is LocationsPage) return;
-            SwitchPage(new LocationsPage(this, database!));
+            SwitchPage(() => new LocationsPage(this, database!));
         }
         private void DistancesButton_Click(object sender, RoutedEventArgs e)
         {
@@ -433,7 +434,7 @@ namespace Chronokeep.UI
             UncheckAll();
             DistancesButton.IsChecked = true;
             if (currentPage is DistancesPage) return;
-            SwitchPage(new DistancesPage(this, database!));
+            SwitchPage(() => new DistancesPage(this, database!));
         }
 
         private void SegmentsButton_Click(object sender, RoutedEventArgs e)
@@ -442,7 +443,7 @@ namespace Chronokeep.UI
             UncheckAll();
             SegmentsButton.IsChecked = true;
             if (currentPage is SegmentsPage) return;
-            SwitchPage(new SegmentsPage(this, database!));
+            SwitchPage(() => new SegmentsPage(this, database!));
         }
 
         private void AgeGroupsButton_Click(object sender, RoutedEventArgs e)
@@ -451,7 +452,7 @@ namespace Chronokeep.UI
             UncheckAll();
             AgeGroupsButton.IsChecked = true;
             if (currentPage is AgeGroupsPage) return;
-            SwitchPage(new AgeGroupsPage(this, database!));
+            SwitchPage(() => new AgeGroupsPage(this, database!));
         }
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -460,7 +461,7 @@ namespace Chronokeep.UI
             UncheckAll();
             SettingsButton.IsChecked = true;
             if (currentPage is SettingsPage) return;
-            SwitchPage(new SettingsPage(this, database!));
+            SwitchPage(() => new SettingsPage(this, database!));
         }
 
         private void AboutButton_Click(object sender, RoutedEventArgs e)
@@ -489,7 +490,7 @@ namespace Chronokeep.UI
             UncheckAll();
             AboutButton.IsChecked = true;
             if (currentPage is AboutPage) return;
-            SwitchPage(new AboutPage(this, database!));
+            SwitchPage(() => new AboutPage(this, database!));
         }
 
         private void NavigationButton_Click(object sender, RoutedEventArgs e)

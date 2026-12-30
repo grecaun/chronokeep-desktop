@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using Avalonia.Controls;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepRemote;
+using System;
 using System.Collections.Generic;
 using static Chronokeep.Timing.Remote.RemoteReadsController;
 
@@ -28,7 +29,8 @@ namespace Chronokeep.Interfaces.UI
     {
         // Window related calls.
         void AddWindow(Window w);
-        void SwitchPage(IMainPage iPage);
+        /// <summary>Leaves the page that's showing for the one <paramref name="makePage"/> makes, once the old one has saved.</summary>
+        void SwitchPage(Func<IMainPage> makePage);
         void Exit();
 
         // Networking services related calls.

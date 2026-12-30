@@ -28,7 +28,7 @@ namespace Chronokeep.Test.UI.Infrastructure
 
         // Window related calls.
         public void AddWindow(Window w) => AddedWindows.Add(w);
-        public void SwitchPage(IMainPage iPage) => SwitchedPages.Add(iPage);
+        public void SwitchPage(Func<IMainPage> makePage) => SwitchedPages.Add(makePage());
         public void Exit() { }
 
         // Networking services related calls.

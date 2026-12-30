@@ -202,6 +202,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>A runner's page on the built-in web server shows their pace when their distance's length is set. In time based events, each lap's pace is shown too, and lap times now show on phones.</li>
                             <li>Someone marked finished with a DNF entry in a time based event is now marked finished on the results website too, so it stops estimating where they are. Nothing shows as a DNF.</li>
                             <li>Renaming a distance now asks first if registration is running, or if the event is linked to a results API and participants in the distance have been uploaded, since the registration app and the website would still have the old name.</li>
+                            <li>Turning off uploading for a distance that already has results on the website now asks if you want them removed. Turning on Upload Results for Select Distances? asks about the distances that aren't switched on.</li>
                             <li>Distances, segments and courses are now uploaded together, from the Distances or Segments page or along with results when they've changed. They replace what was uploaded before, so ones that were renamed or removed no longer stay on the website.</li>
                         </ul>
                         <h5>Fixes</h5>
@@ -212,6 +213,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where reads were lost and the reader was disconnected if they couldn't be saved, such as when the disk was full. They're kept and tried again until they're saved, and Chronokeep tells you if it keeps happening.</li>
                             <li>Fixed an issue where removing a participant from an event also removed them from every other event they were in, and left their results behind.</li>
                             <li>Fixed an issue where changes to events, distances, locations, segments, age groups, chips, alarms, APIs, and readers weren't picked up or could come back until the program was restarted.</li>
+                            <li>Fixed an issue where a page opened right after making a change on another could show the old values, such as a renamed location that didn't show any reads when it was picked on the Timing page.</li>
                             <li>Fixed an issue where changes to age groups weren't saved, and the last age group (Over 50) turned into a regular one (50-59) after a restart.</li>
                             <li>Fixed an issue where changing segments, distances, waves, or event settings, removing a bib, or saving chips with the chip tool didn't recalculate results.</li>
                             <li>Fixed an issue where leaving the age groups or segments page, or clicking buttons on the chips and raw reads pages with nothing selected, recalculated results when nothing had changed.</li>

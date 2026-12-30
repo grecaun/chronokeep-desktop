@@ -381,7 +381,7 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
         });
     }
 
-    public void SwitchPage(IMainPage iPage) { }
+    public void SwitchPage(Func<IMainPage> makePage) { }
 
     public void NetworkUpdateResults() { }
 

@@ -424,6 +424,13 @@ public partial class DistancePart : UserControl
         src.SelectAll();
     }
 
+    /// <summary>Whether results are uploaded with what's picked now.</summary>
+    public bool UploadShown
+    {
+        get => uploadSpecific ? Upload.IsChecked == true : theDistance.Upload;
+        set => Upload.IsChecked = value;
+    }
+
     private void NumberValidation(object? sender, TextInputEventArgs e)
     {
         e.Handled = AllowedChars().IsMatch(e.Text!);
@@ -480,7 +487,7 @@ public partial class DistancePart : UserControl
             || !distanceDictionary.TryGetValue(newDivId, out Distance? newDiv)) return;
         // If they decide not to rename, the same distance can be picked again.
         CopyFromBox.SelectedIndex = 0;
-        page.AskToRename(() => CopyFrom(newDiv));
+        page.AskBeforeSaving(() => CopyFrom(newDiv), (theDistance.Identifier, newDiv.Upload));
     }
 
     // Copying saves the name typed too.

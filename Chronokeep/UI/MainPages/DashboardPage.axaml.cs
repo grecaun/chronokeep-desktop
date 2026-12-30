@@ -23,6 +23,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
+using Chronokeep.Timing.API;
 using Chronokeep.UI.API.Windows;
 using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages.Dashboard;
@@ -1181,6 +1182,10 @@ public partial class DashboardPage : UserControl, IMainPage
             Log.D("UI.DashboardPage", "Updating view.");
             mWindow.NotifyTimingWorker();
             UpdateView();
+            if (theEvent.UploadSpecific && !oldEvent.UploadSpecific)
+            {
+                AskToRemoveResults(theEvent);
+            }
         }
         else
         {
@@ -1188,10 +1193,36 @@ public partial class DashboardPage : UserControl, IMainPage
         }
     }
 
+    /// <summary>
+    /// Asks if the results of distances that were uploaded along with the rest, but aren't one of the ones picked to upload,
+    /// should be removed from the website.
+    /// </summary>
+    private void AskToRemoveResults(Event uploading)
+    {
+        List<Distance> off = UploadsOff.OnWebsite(uploading, database, database.GetDistances(uploading.Identifier).Where(x => !x.Upload));
+        if (off.Count < 1) return;
+        DialogBox.AsyncShow(UploadsOff.Question(off), "Remove Them", "Leave Them", async () =>
+        {
+            try
+            {
+                List<Distance> kept = await Task.Run(() => UploadsOff.Remove(uploading, database, off));
+                if (kept.Count > 0)
+                {
+                    DialogBox.AsyncShow(UploadsOff.NotRemoved(kept));
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.E("UI.DashboardPage", $"Error removing results. {ex.Message}");
+                DialogBox.AsyncShow("Unable to remove the results from the website.");
+            }
+        });
+    }
+
     private void ApiPageButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Log.D("UI.DashboardPage", "Results API button clicked.");
-        mWindow.SwitchPage(new ApiPage(mWindow, database));
+        mWindow.SwitchPage(() => new ApiPage(mWindow, database));
     }
 
     private void CancelButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

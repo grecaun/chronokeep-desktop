@@ -349,6 +349,43 @@ namespace Chronokeep.Timing
         }
 
         /// <summary>
+        /// Gets the names of the distances with results on the website.
+        /// </summary>
+        public static HashSet<string> UploadedDistances(Event theEvent, IdbInterface database)
+        {
+            HashSet<string> output = [.. database.GetTimingResults(theEvent.Identifier).Where(x => x.IsUploaded()).Select(x => x.DistanceName)];
+            lock (UploadedLock)
+            {
+                // Ones being worked out again aren't marked as uploaded anymore, but they're still there.
+                output.UnionWith(Sent.GetValueOrDefault(theEvent.Identifier, []).Select(x => x.Distance));
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Marks a distance's results as not uploaded after they're removed from the website, so they all go up if it's uploaded again.
+        /// </summary>
+        /// <param name="theEvent">The event.</param>
+        /// <param name="database">The database.</param>
+        /// <param name="names">The distance's name, and any other it was uploaded with.</param>
+        public static void DistanceRemoved(Event theEvent, IdbInterface database, HashSet<string> names)
+        {
+            lock (UploadedLock)
+            {
+                if (Sent.TryGetValue(theEvent.Identifier, out HashSet<SentResult>? known))
+                {
+                    known.RemoveWhere(x => names.Contains(x.Distance));
+                }
+            }
+            List<TimeResult> results = [.. database.GetTimingResults(theEvent.Identifier).Where(x => names.Contains(x.DistanceName))];
+            foreach (TimeResult result in results)
+            {
+                result.Uploaded = Constants.Timing.TIMERESULT_UPLOADED_FALSE;
+            }
+            database.SetUploadedTimingResults(results);
+        }
+
+        /// <summary>
         /// Uploads results again after distances are renamed, since the website has them under the old names. It's cleared
         /// just before the next upload. Does nothing if none of their results were uploaded.
         /// </summary>

@@ -31,6 +31,7 @@ using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Chronokeep.UI.MainPages;
 
@@ -171,18 +172,21 @@ public partial class DistancesPage : UserControl, IMainPage
     }
 
     /// <summary>
-    /// Does something that saves the names typed. It's asked about first when renaming a distance could cause problems
-    /// with registration, and nothing is done if they don't want to.
+    /// Does something that saves what's typed. It's asked about first when renaming a distance could cause problems
+    /// with registration, and nothing is done if they don't want to. Then it asks about results on the website that
+    /// wouldn't be uploaded anymore.
     /// </summary>
-    internal void AskToRename(Action save)
+    /// <param name="save">Saves the changes.</param>
+    /// <param name="copied">The distance another's settings are being copied to and the upload setting it's getting, if that's what is saved.</param>
+    internal void AskBeforeSaving(Action save, (int DistanceId, bool Upload)? copied = null)
     {
         string warning = RenameWarning();
         if (warning.Length < 1)
         {
-            save();
+            AskToRemoveResults(TurnedOff(copied), save);
             return;
         }
-        DialogBox.AsyncShow(warning, "Rename Anyway", "Cancel", () =>
+        DialogBox.AsyncShow(warning, "Rename Anyway", "Cancel", () => AskToRemoveResults(TurnedOff(copied), () =>
         {
             askedToRename = true;
             try
@@ -193,7 +197,63 @@ public partial class DistancesPage : UserControl, IMainPage
             {
                 askedToRename = false;
             }
-        });
+        }));
+    }
+
+    /// <summary>
+    /// Finds the distances that have results on the website and would stop being uploaded if what's picked now was saved.
+    /// </summary>
+    private List<Distance> TurnedOff((int DistanceId, bool Upload)? copied = null)
+    {
+        if (!theEvent!.UploadSpecific) return [];
+        List<Distance> off = [];
+        foreach (DistancePart part in DistancesBox.Items.OfType<DistancePart>())
+        {
+            int id = part.GetDistance().Identifier;
+            // Without auto-save, copying only saves the distance that's copied to.
+            if (copied != null && copied.Value.DistanceId != id && !AutoSaving) continue;
+            bool upload = copied?.DistanceId == id ? copied.Value.Upload : part.UploadShown;
+            if (!upload && database.GetDistance(id) is { Upload: true } saved)
+            {
+                off.Add(saved);
+            }
+        }
+        return UploadsOff.OnWebsite(theEvent, database, off);
+    }
+
+    // Asks if the results of distances that aren't uploaded anymore should be removed, then saves whatever the answer is.
+    private void AskToRemoveResults(List<Distance> off, Action save)
+    {
+        if (off.Count < 1)
+        {
+            save();
+            return;
+        }
+        DialogBox.AsyncShow(UploadsOff.Question(off), "Remove Them", "Leave Them", () =>
+        {
+            // Saved first, so an automatic upload doesn't put them back.
+            save();
+            RemoveResults(off);
+        }, () => save());
+    }
+
+    private async void RemoveResults(List<Distance> off)
+    {
+        try
+        {
+            List<Distance> kept = await Task.Run(() => UploadsOff.Remove(theEvent!, database, off));
+            if (kept.Count < 1) return;
+            foreach (DistancePart part in DistancesBox.Items.OfType<DistancePart>().Where(x => kept.Exists(y => y.Identifier == x.GetDistance().Identifier)))
+            {
+                part.UploadShown = true;
+            }
+            DialogBox.AsyncShow(UploadsOff.NotRemoved(kept));
+        }
+        catch (Exception ex)
+        {
+            Log.E("UI.MainPages.DistancesPage", $"Error removing results. {ex.Message}");
+            DialogBox.AsyncShow("Unable to remove the results from the website.");
+        }
     }
 
     // For changes that only save what's typed when auto-save is on.
@@ -201,7 +261,7 @@ public partial class DistancesPage : UserControl, IMainPage
     {
         if (AutoSaving)
         {
-            AskToRename(change);
+            AskBeforeSaving(change);
             return;
         }
         change();
@@ -243,12 +303,19 @@ public partial class DistancesPage : UserControl, IMainPage
 
     public bool ReadyToLeave(Action leave)
     {
-        string warning = !askedToRename && AutoSaving ? RenameWarning() : "";
-        if (warning.Length < 1) return true;
+        if (!AutoSaving) return true;
+        List<Distance> off = TurnedOff();
+        string warning = askedToRename ? "" : RenameWarning();
+        if (warning.Length < 1)
+        {
+            if (off.Count < 1) return true;
+            AskToRemoveResults(off, leave);
+            return false;
+        }
         DialogBox.AsyncShow($"{warning}\n\nLeaving saves the new names.", "Rename Anyway", "Stay Here", () =>
         {
             askedToRename = true;
-            leave();
+            AskToRemoveResults(off, leave);
         });
         return false;
     }
@@ -416,7 +483,7 @@ public partial class DistancesPage : UserControl, IMainPage
     public void KeyboardCtrlS()
     {
         Log.D("UI.MainPages.DistancesPage", "Ctrl + S Passed to this page.");
-        AskToRename(() =>
+        AskBeforeSaving(() =>
         {
             UpdateDatabase();
             UpdateView();
@@ -504,7 +571,7 @@ public partial class DistancesPage : UserControl, IMainPage
     private void Update_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.DistancesPage", "Update clicked.");
-        AskToRename(() =>
+        AskBeforeSaving(() =>
         {
             UpdateDatabase();
             UpdateView();
@@ -557,7 +624,7 @@ public partial class DistancesPage : UserControl, IMainPage
         }
     }
 
-    private void UploadButton_Click(object? sender, RoutedEventArgs e) => AskToRename(Upload);
+    private void UploadButton_Click(object? sender, RoutedEventArgs e) => AskBeforeSaving(Upload);
 
     private async void Upload()
     {

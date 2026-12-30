@@ -135,6 +135,6 @@ public partial class ApiPage : UserControl, IMainPage
 
     private void DoneBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        mWindow.SwitchPage(new DashboardPage(mWindow, database));
+        mWindow.SwitchPage(() => new DashboardPage(mWindow, database));
     }
 }
