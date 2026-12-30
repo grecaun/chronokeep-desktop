@@ -589,11 +589,13 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         Participant? newPart = FromFields();
         if (newPart == null) return;
         // Two entries that are the same in every way can't both be saved, so adding this one would delete the other.
-        if (database.GetParticipants(theEvent!.Identifier).Exists(x => x.EntryKey() == newPart.EntryKey()))
+        List<Participant> people = database.GetParticipants(theEvent!.Identifier);
+        if (people.Exists(x => x.EntryKey() == newPart.EntryKey()))
         {
             DialogBox.AsyncShow($"{AlreadyEntered($"{newPart.FirstName} {newPart.LastName}".Trim(), newPart.Bib)}, so they weren't added again. Give one of them a different bib, or change the entry that's there.");
             return;
         }
+        Participant.MarkChangedDetails([newPart], people, theEvent.UseMaleFemale);
         Participant? offendingBib = null;
         // If bib isn't empty and isn't the dummy bib, offer to remove bib from old participant.
         if (newPart.Bib.Length > 0 && newPart.Bib != Constants.Timing.CHIPREAD_DUMMYBIB)

@@ -210,7 +210,7 @@ public partial class NewEventWindow : ChronokeepWindow
 
     private void Keyboard_Up(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        if (EnterReleased(e))
         {
             Submit();
         }

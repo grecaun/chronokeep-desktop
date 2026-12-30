@@ -27,6 +27,9 @@ namespace Chronokeep.UI;
 
 public class ChronokeepWindow : Window
 {
+    // What Enter was last pressed on in this window.
+    private object? enterPressedOn;
+
     protected virtual void Maximize() {}
     protected virtual void SetMaximizeIcon() {}
     protected virtual void SetPlatform() {}
@@ -34,6 +37,7 @@ public class ChronokeepWindow : Window
 
     internal void ChronokeepInitialize()
     {
+        AddHandler(KeyDownEvent, (_, e) => enterPressedOn = Key.Enter == e.Key ? e.Source : null, RoutingStrategies.Tunnel, true);
         if (!App.IsWindows)
         {
             Title = "";
@@ -56,6 +60,18 @@ public class ChronokeepWindow : Window
         Topmost = true;
     }
     
+    /// <summary>
+    /// Whether Enter was pressed and let go on the same control. Pressing it on a button or a message can move to another
+    /// control before it's let go, which shouldn't count as pressing it there too.
+    /// </summary>
+    protected bool EnterReleased(KeyEventArgs e)
+    {
+        if (Key.Enter != e.Key) return false;
+        bool output = enterPressedOn != null && ReferenceEquals(enterPressedOn, e.Source);
+        enterPressedOn = null;
+        return output;
+    }
+
     internal void OnMinimize(object? sender, RoutedEventArgs e)
     {
         WindowState = WindowState.Minimized;

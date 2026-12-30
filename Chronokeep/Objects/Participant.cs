@@ -144,6 +144,42 @@ namespace Chronokeep.Objects
             && EcName == other.EcName
             && EcPhone == other.EcPhone;
 
+        /// <summary>
+        /// Marks new entries as edited here when they change the details of someone already in the event. Their entries share
+        /// those details, so a download would put the old ones back otherwise.
+        /// </summary>
+        /// <param name="added">The entries that are about to be added.</param>
+        /// <param name="people">Everyone in the event.</param>
+        /// <param name="useMaleFemale">Which words the event uses for genders.</param>
+        internal static void MarkChangedDetails(List<Participant> added, List<Participant> people, bool useMaleFemale)
+        {
+            // Details are tidied up when they're saved, so both sides are compared that way.
+            Participant Tidied(Participant person)
+            {
+                Participant output = person.Clone();
+                output.Trim();
+                output.FormatData(useMaleFemale);
+                return output;
+            }
+            Dictionary<(string, string, string, string, string), Participant> saved = [];
+            foreach (Participant person in people)
+            {
+                Participant tidied = Tidied(person);
+                saved[tidied.PersonKey()] = tidied;
+            }
+            foreach (Participant person in added)
+            {
+                Participant tidied = Tidied(person);
+                if (!saved.TryGetValue(tidied.PersonKey(), out Participant? before)) continue;
+                // Anything left blank stays as it was.
+                tidied.FillBlanks(before);
+                if (!tidied.HasDetailsOf(before))
+                {
+                    person.EventSpecific.Version = person.EventSpecific.UploadedVersion + 1;
+                }
+            }
+        }
+
         /// <summary>Takes the details someone was saved with before for any that are blank.</summary>
         internal void FillBlanks(Participant saved)
         {

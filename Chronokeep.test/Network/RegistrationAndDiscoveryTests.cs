@@ -686,6 +686,23 @@ namespace Chronokeep.Test.Network
             Assert.Contains(json.GetProperty("participants").EnumerateArray(), p => "Max" == p.GetProperty("first").GetString());
         }
 
+        [Theory]
+        [InlineData("participant_add", "555-0002", true)]
+        [InlineData("participant_add", "555-0100", false)]
+        [InlineData("participant_add_update", "555-0002", true)]
+        [InlineData("participant_add_update", "555-0100", false)]
+        public void Another_entry_from_an_app_is_marked_as_edited_when_it_changes_someones_details(string command, string mobile, bool edited)
+        {
+            AddDistance(theEvent.Identifier, "10K");
+            Entered("9");
+            string sent = Part("", "10", "Sam", distance: "10K", gender: "Man", mobile: mobile);
+
+            Connect().Send(command == "participant_add" ? $"{{\"command\":\"{command}\",\"participant\":{sent}}}" : $"{{\"command\":\"{command}\",\"participants\":[{sent}]}}");
+
+            Assert.True(WaitFor(() => Db.GetParticipants(theEvent.Identifier).Count == 2));
+            Assert.All(Db.GetParticipants(theEvent.Identifier), p => Assert.Equal((edited, mobile), (p.EventSpecific.WasEdited, p.Mobile)));
+        }
+
         [Fact]
         public void UnknownCommand_IsAnError()
         {

@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -211,6 +213,28 @@ namespace Chronokeep.Test.UI
 
             Assert.Equal(keep.Identifier, Assert.Single(Db.GetEvents()).Identifier);
             Assert.True(window.IsVisible);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("NameBox")]
+        [InlineData("YearCodeBox")]
+        [InlineData("DatePicker")]
+        public void Enter_creates_the_event_only_when_its_pressed_in_the_window(string control)
+        {
+            NewEventWindow window = OpenNewEvent();
+            FillNewEvent(window, "Harvest Half", "2026", new DateTime(2026, 10, 4));
+            Control box = Find<Control>(window, control);
+            InputElement target = box as TextBox ?? box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() ?? (InputElement)box;
+            target.Focus();
+            Pump();
+
+            // It was pressed on a message that's closed now.
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump();
+            Assert.Empty(Db.GetEvents());
+
+            PressKey(target, PhysicalKey.Enter);
+            Assert.Equal("Harvest Half", Assert.Single(Db.GetEvents()).Name);
         }
     }
 }

@@ -224,13 +224,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where looking up a timing location or segment by its details would cause a database error.</li>
                             <li>Fixed an issue where editing a participant cleared their checked in status, what they owe and their other notes, and marked them as changed even when nothing was edited.</li>
                             <li>Fixed an issue where changing a participant's age without changing their birthday did nothing. Their birthday is now set to January 1st of the year that matches.</li>
-                            <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants.</li>
+                            <li>Fixed an issue where changes to several participants' distance, or to gender, email, phone, and other details, could be undone by downloading participants. That includes details changed by adding someone to another distance.</li>
                             <li>Fixed an issue where a secondary program would never overwrite participant information from the API with newer information, and a download could stop if a participant matched by their information.</li>
                             <li>Fixed an issue where distance stats left out or undercounted participants, and time based events never showed anyone as finished. The list of a distance's participants that opens from the stats updates by itself while it's open.</li>
                             <li>Fixed an issue where lowering the finish's Max Occurrences could change a distance to finish on the first crossing the next time the Distances page was saved.</li>
                             <li>Fixed an issue where a deleted participant could come back until the program was restarted.</li>
                             <li>Fixed an issue where the web server kept showing old results after every read was deleted or ignored on the Raw Data page.</li>
                             <li>Fixed an issue where pressing Enter in an empty Start Time box started the race at midnight.</li>
+                            <li>Fixed an issue where closing a message with Enter, or pressing Enter on the Add button, could show another message in the Manual Entry, Add DNF and New Event windows.</li>
                             <li>Fixed an issue where there was no warning when a Portal disconnected if it had refused to update, restart or shut down earlier.</li>
                             <li>Fixed an issue where changes to a Portal's readers or API keys were lost before they were saved if the Portal sent an update, such as when a reader connected.</li>
                             <li>Deleting reads that came from a remote reader now warns that they can come back, and suggests Set Ignored.</li>
@@ -361,7 +362,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where Export Results could put an unknown bib's time under the wrong segment.</li>
                             <li>Fixed an issue where starting registration with no network, or with its port in use, closed the program, and starting it again right after stopping it could fail.</li>
                             <li>Fixed an issue where people without a bib couldn't be checked in from the registration app when it sent several at once, and people removed from registration were still listed in it.</li>
-                            <li>Fixed an issue where clicking Done again while a participant file was importing could import it twice, and where the age wasn't used for people without a birthday.</li>
+                            <li>Fixed an issue where clicking Done again while a participant file was importing could import it twice, and where the age wasn't used for people whose birthday was blank or wasn't a date.</li>
                             <li>Fixed an issue where downloading or linking participants could add a second distance to a backyard ultra.</li>
                             <li>Fixed an issue where an invalid ignored chip was saved as chip 0, and a chip could be saved without a bib.</li>
                             <li>Fixed an issue where removing a segment while other new ones hadn't been filled in yet could keep the others from being saved. A new segment at another one's location and occurrence now stays on the page, and Chronokeep says it wasn't saved.</li>

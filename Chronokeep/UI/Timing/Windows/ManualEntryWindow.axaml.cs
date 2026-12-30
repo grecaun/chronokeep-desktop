@@ -329,7 +329,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
 
     private void Enter_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter) return;
+        if (!EnterReleased(e)) return;
         if (dnf)
         {
             AddDnf();

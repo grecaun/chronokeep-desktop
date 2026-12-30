@@ -1,3 +1,5 @@
+using Chronokeep.Objects.ChronokeepAPI;
+using Chronokeep.Network.API;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
@@ -347,6 +349,37 @@ namespace Chronokeep.Test.UI
             Participant saved = SavedDb.GetParticipants(e.Identifier).Single(x => x.FirstName == "New");
             Assert.Equal((first.EventSpecific.Identifier, "Needs a ride", bib), (saved.EventSpecific.Identifier, saved.Comments, saved.Bib));
             Assert.Equal("New", Find<TextBox>(window, "FirstBox").Text);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("555-0002", true)]
+        [InlineData("555-0001", false)]
+        [InlineData("", false)]
+        public void Adding_another_entry_for_someone_marks_it_as_edited_when_it_changes_their_details(string mobile, bool edited)
+        {
+            Db.SetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER, "X");
+            (Event e, _, Distance tenK) = Seed();
+            ApiPerson website = new() { Identifier = "X-1", Bib = "1", First = "Ann", Last = "Lee", Birthdate = "1/2/1990", Distance = "5K", Gender = "Woman", Mobile = "555-0001" };
+            ChronokeepParticipantSource.Download(Db, e, [website]);
+            Participant ann = Assert.Single(Db.GetParticipants(e.Identifier));
+            Assert.False(ann.EventSpecific.WasEdited);
+            ModifyParticipantWindow window = Open();
+            Find<TextBox>(window, "BibBox").Text = "2";
+            Find<TextBox>(window, "FirstBox").Text = "Ann";
+            Find<TextBox>(window, "LastBox").Text = "Lee";
+            Find<CalendarDatePicker>(window, "BirthdayBox").SelectedDate = new DateTime(1990, 1, 2);
+            Find<TextBox>(window, "MobileBox").Text = mobile;
+            SelectDistance(window, tenK);
+            SelectGender(window, "Woman");
+
+            Click(Find<Button>(window, "Add"));
+
+            Assert.Equal(2, Db.GetParticipants(e.Identifier).Count);
+            Assert.All(Db.GetParticipants(e.Identifier), p => Assert.Equal(edited, p.EventSpecific.WasEdited));
+            // Downloading again before uploading keeps what was typed here.
+            website.Identifier = $"X-{ann.EventSpecific.Identifier}";
+            ChronokeepParticipantSource.Download(Db, e, [website]);
+            Assert.All(Db.GetParticipants(e.Identifier), p => Assert.Equal(edited ? mobile : "555-0001", p.Mobile));
         }
     }
 }

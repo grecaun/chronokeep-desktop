@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
@@ -404,6 +406,47 @@ namespace Chronokeep.Test.UI
             ParticipantConflicts window = Show(ParticipantConflicts.NewWindow(MainWindow, Db, conflicts));
 
             Assert.Equal(["Ann", "Annie"], Find<ColumnList>(window, "ParticipantsList").ItemsSource!.Cast<Participant>().Select(p => p.FirstName).Order());
+        }
+
+        [AvaloniaFact]
+        public async Task Closing_a_message_with_enter_doesnt_enter_the_form_under_it()
+        {
+            AllowDialogs();
+            (Event e, _, _) = SeedRace();
+            ManualEntryWindow window = OpenManualEntry(e);
+            TextBox bib = Find<TextBox>(window, "BibBox");
+            PressKey(bib, PhysicalKey.Enter);
+            DialogBox message = await WaitForDialog("Invalid bib");
+            Find<Button>(message, "RightButton").Focus();
+            message.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump();
+            Assert.Empty(OpenDialogs());
+
+            // The message is gone by the time the key is let go.
+            bib.Focus();
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump();
+
+            Assert.Empty(OpenDialogs());
+        }
+
+        [AvaloniaTheory]
+        [InlineData("Add")]
+        [InlineData("BibBox")]
+        [InlineData("TimeBox")]
+        public void Enter_adds_one_manual_entry(string control)
+        {
+            AllowDialogs();
+            (Event e, _, _) = SeedRace();
+            ManualEntryWindow window = OpenManualEntry(e);
+            Find<TextBox>(window, "BibBox").Text = "7";
+            Find<MaskedTextBox>(window, "TimeBox").Text = "00:30:00.000";
+
+            PressKey(Find<Control>(window, control), PhysicalKey.Enter);
+
+            // Adding one moves to the bib, which is blank by then.
+            Assert.Empty(OpenDialogs());
+            Assert.Equal("7", Assert.Single(Db.GetChipReads(e.Identifier)).Bib);
         }
     }
 }

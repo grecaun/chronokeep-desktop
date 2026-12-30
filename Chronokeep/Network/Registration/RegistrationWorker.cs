@@ -574,6 +574,7 @@ namespace Chronokeep.Network.Registration
                 }
                 changed.Add(person);
             }
+            Objects.Participant.MarkChangedDetails(added, [.. byId.Values], theEvent.UseMaleFemale);
             database.AddParticipants(added);
             // Someone who was just added is already saved with their changes.
             database.UpdateParticipants([.. changed.Where(x => !added.Exists(y => ReferenceEquals(x, y)))]);
@@ -615,9 +616,11 @@ namespace Chronokeep.Network.Registration
         private HashSet<string> AddPerson(Event theEvent, Participant sent, Distance distance)
         {
             Objects.Participant added = NewPerson(theEvent, sent, distance);
-            Objects.Participant? person = FindEntry(added, database.GetParticipants(theEvent.Identifier));
+            List<Objects.Participant> people = database.GetParticipants(theEvent.Identifier);
+            Objects.Participant? person = FindEntry(added, people);
             if (person == null)
             {
+                Objects.Participant.MarkChangedDetails([added], people, theEvent.UseMaleFemale);
                 database.AddParticipant(added);
                 return [added.Bib];
             }

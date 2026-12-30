@@ -399,5 +399,45 @@ namespace Chronokeep.Test.UI
 
             Assert.Equal("77", Assert.Single(Db.GetParticipants(e.Identifier)).Bib);
         }
+
+        [AvaloniaTheory]
+        [InlineData("N/A")]
+        [InlineData("unknown")]
+        [InlineData("-")]
+        public async Task Importing_uses_the_age_of_anyone_whose_birthday_isnt_a_date(string birthday)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            AddDistance(e.Identifier, "5K");
+            string path = WriteCsv("people.csv", "First,Last,Birthday,Age,Distance", $"Ben,Bravo,{birthday},41,5K", $"Cy,Chow,{birthday},,5K");
+
+            await FinishImport(OpenParticipantImport(path));
+
+            Dictionary<string, Participant> people = Db.GetParticipants(e.Identifier).ToDictionary(p => p.FirstName);
+            Assert.Equal(41, people["Ben"].GetAge(e.Date));
+            Assert.Equal("", people["Cy"].Birthdate);
+        }
+
+        [AvaloniaTheory]
+        [InlineData("555-0002", true)]
+        [InlineData("555-0001", false)]
+        [InlineData("", false)]
+        public async Task Importing_another_entry_for_someone_marks_it_as_edited_when_it_changes_their_details(string mobile, bool edited)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Distance fiveK = AddDistance(e.Identifier, "5K");
+            AddDistance(e.Identifier, "10K");
+            Db.AddParticipant(new Participant("Ann", "Lee", "", "", "", "", "1990/01/02",
+                new EventSpecific(e.Identifier, fiveK.Identifier, fiveK.Name, "1", 0, "", "", "", false, "", ""),
+                "", "", "555-0001", "", "", "", "Woman", "", ""));
+            string path = WriteCsv("people.csv", "First,Last,Birthday,Mobile,Bib,Distance", $"Ann,Lee,1990-01-02,{mobile},2,10K", "Bo,Diaz,1991-01-02,555-0003,3,10K");
+
+            await FinishImport(OpenParticipantImport(path));
+
+            List<Participant> people = Db.GetParticipants(e.Identifier);
+            Assert.Equal(3, people.Count);
+            Assert.All(people.Where(p => p.FirstName == "Ann"), p => Assert.Equal((edited, edited ? mobile : "555-0001"), (p.EventSpecific.WasEdited, p.Mobile)));
+            // Someone who wasn't in the event doesn't have any details to put back.
+            Assert.False(people.Single(p => p.FirstName == "Bo").EventSpecific.WasEdited);
+        }
     }
 }

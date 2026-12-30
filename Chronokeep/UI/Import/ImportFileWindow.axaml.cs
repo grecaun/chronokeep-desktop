@@ -304,9 +304,9 @@ public partial class ImportFileWindow : ChronokeepWindow
                     {
                         birthday = data.Data[counter][keys[BIRTHDAY]] ?? ""; // birthday
                     }
-                    // Anyone without a birthday can still have an age.
+                    // Anyone without a birthday, or with something that isn't one, can still have an age.
                     string ageText = data.Data[counter][keys[AGE]].Trim();
-                    if (string.IsNullOrWhiteSpace(birthday) && ageText.Length > 0)
+                    if (!Birthdates.TryParse(birthday, out _) && ageText.Length > 0)
                     {
                         if (int.TryParse(ageText, out age) && age is >= 1 and <= ModifyParticipantWindow.MAX_AGE)
                         {
@@ -418,6 +418,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                 }
                 // remove all duplicates from the import
                 importParticipants.RemoveAll(duplicates.Contains);
+                Participant.MarkChangedDetails(importParticipants, existingParticipants, theEvent.UseMaleFemale);
             });
             try
             {
