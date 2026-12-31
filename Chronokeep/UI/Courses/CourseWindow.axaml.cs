@@ -134,6 +134,8 @@ public partial class CourseWindow : ChronokeepWindow
     private bool leaving = false;
     // The course this distance uses, if it's saved.
     private Course? saved = null;
+    // A copy of another distance's course that hasn't been saved, which takes the place of this distance's.
+    private readonly Course? copied;
     // Whether the course belongs to another event, so it can only be looked at.
     private bool locked = false;
 
@@ -157,8 +159,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// <param name="segments">The distance's segments and loops.</param>
     /// <param name="saveDistances">Given the segments whose distances the map changed, and what they are now, when the course is saved. A loop's is how long it is.</param>
     /// <param name="startsAt">The segment or loop each loop starts at, or null for the start.</param>
+    /// <param name="copied">A copy of another distance's course to show instead of the saved one, or null.</param>
     internal CourseWindow(IdbInterface database, Distance distance, MapData data, List<Segment>? segments = null, Action<Dictionary<Segment, double>>? saveDistances = null,
-        IReadOnlyDictionary<Segment, Segment?>? startsAt = null)
+        IReadOnlyDictionary<Segment, Segment?>? startsAt = null, Course? copied = null)
     {
         InitializeComponent();
         ChronokeepInitialize();
@@ -168,6 +171,7 @@ public partial class CourseWindow : ChronokeepWindow
         this.database = database;
         this.distance = distance;
         this.saveDistances = saveDistances;
+        this.copied = copied;
         scoringType = database.GetEvent(distance.EventIdentifier)?.ScoringType(distance, database.GetDistance) ?? Constants.Timing.EVENT_TYPE_DISTANCE;
         laps = Constants.Timing.EVENT_TYPE_TIME == scoringType;
         route = new CourseRoute(new RoadNetwork(data), distance.DistanceValue * Constants.Distances.Meters(distance.DistanceUnit), laps);
@@ -222,9 +226,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// Opens the course editor for a distance over the window a page is in.
     /// </summary>
     internal static CourseWindow Open(Control from, IdbInterface database, Distance distance, List<Segment> segments, Action<Dictionary<Segment, double>> saveDistances,
-        IReadOnlyDictionary<Segment, Segment?> startsAt, NewSegments newSegments, Action lengthSaved, Action courseSaved)
+        IReadOnlyDictionary<Segment, Segment?> startsAt, NewSegments newSegments, Action lengthSaved, Action courseSaved, Course? copied)
     {
-        CourseWindow output = new(database, distance, MapData.Create(), segments, saveDistances, startsAt) { NewSegments = newSegments, LengthSaved = lengthSaved, CourseSaved = courseSaved };
+        CourseWindow output = new(database, distance, MapData.Create(), segments, saveDistances, startsAt, copied) { NewSegments = newSegments, LengthSaved = lengthSaved, CourseSaved = courseSaved };
         if (TopLevel.GetTopLevel(from) is Window owner)
         {
             _ = output.ShowDialog(owner);
@@ -271,6 +275,11 @@ public partial class CourseWindow : ChronokeepWindow
         List<Location> shown = [];
         string problem = "";
         List<Course> courses = database.GetCourses(distance.EventIdentifier);
+        if (null != copied)
+        {
+            courses.RemoveAll(x => x.DistanceId == distance.Identifier);
+            courses.Add(copied);
+        }
         // Another distance's course is most likely close to where this one will be.
         foreach (Course course in courses.OrderBy(x => x.DistanceId == distance.Identifier ? 0 : 1))
         {
@@ -1605,7 +1614,15 @@ public partial class CourseWindow : ChronokeepWindow
         }
         else
         {
-            database.SaveCourse(new Course(distance.EventIdentifier, distance.Identifier, Gpx()));
+            Course course = new(distance.EventIdentifier, distance.Identifier, Gpx());
+            if (null != copied)
+            {
+                CourseCopy.Replace(database, course);
+            }
+            else
+            {
+                database.SaveCourse(course);
+            }
             // The web server's pages can show it at the race without a connection.
             pictures.Prepare(route.Line());
         }

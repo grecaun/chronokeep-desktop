@@ -54,6 +54,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     private readonly Dictionary<int, List<Segment>> allSegments = [];
     // Saved segments that copies on the page take the place of. They're removed when the copies are saved.
     private readonly List<Segment> replacedSegments = [];
+    // Courses copied from another distance, by the distance they're for. They're saved with the segments.
+    private readonly Dictionary<int, Course> copiedCourses = [];
     // Loops that aren't saved yet get an identifier below this, so the points in them can say which loop they're in.
     private const int NEW_LOOP_IDENTIFIER = -1000;
     private int nextLoopIdentifier = NEW_LOOP_IDENTIFIER;
@@ -271,6 +273,7 @@ public partial class SegmentsPage : UserControl, IMainPage
     {
         allSegments.Clear();
         replacedSegments.Clear();
+        copiedCourses.Clear();
         List<Segment> segments = database.GetSegments(theEvent!.Identifier);
         foreach (Distance d in distances)
         {
@@ -320,6 +323,7 @@ public partial class SegmentsPage : UserControl, IMainPage
         ShownSegments();
         List<Segment> saved = [.. allSegments[distanceId].Where(x => x.Identifier > 0), .. replacedSegments.Where(x => x.DistanceId == distanceId)];
         replacedSegments.RemoveAll(x => x.DistanceId == distanceId);
+        copiedCourses.Remove(distanceId);
         allSegments[distanceId].Clear();
         if (saved.Count > 0)
         {
@@ -365,6 +369,7 @@ public partial class SegmentsPage : UserControl, IMainPage
             replacedSegments.Clear();
             updateTimingWorker = true;
         }
+        SaveCopiedCourses();
         Dictionary<int, Segment> saved = database.GetSegments(theEvent!.Identifier).ToDictionary(s => s.Identifier);
         List<Segment> shown = ShownSegments();
         // New loops are saved first, so the points in them can be given the loop's identifier.
@@ -436,6 +441,17 @@ public partial class SegmentsPage : UserControl, IMainPage
         {
             DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't saved: {string.Join(", ", notAdded)}.");
         }
+    }
+
+    private void SaveCopiedCourses()
+    {
+        if (copiedCourses.Count < 1) return;
+        foreach (Course course in copiedCourses.Values)
+        {
+            CourseCopy.Replace(database, course);
+        }
+        copiedCourses.Clear();
+        mWindow.NetworkUpdateResults();
     }
 
     // Puts segments that moved in an order where each one's new place is free by the time it's saved.
@@ -642,7 +658,14 @@ public partial class SegmentsPage : UserControl, IMainPage
         List<Segment> segments = DistanceSegmentHolderPart.InOrder(ShownSegments(typing: true).Where(x => x.DistanceId == distance.Identifier));
         mWindow.AddWindow(CourseWindow.Open(this, database, distance, segments, SaveMapDistances, new Dictionary<Segment, Segment?>(loopStarts, ReferenceEqualityComparer.Instance),
             new NewSegments(theEvent!, distance, theEvent!.ScoringType(distance, id => distances.Find(x => x.Identifier == id)), locations!, maxOccurrences, AddMapSegments),
-            () => updateTimingWorker = true, mWindow.NetworkUpdateResults));
+            () => updateTimingWorker = true, () => CourseSaved(distance.Identifier), copiedCourses.GetValueOrDefault(distance.Identifier)));
+    }
+
+    private void CourseSaved(int distanceId)
+    {
+        // What was saved on the map replaces a copy that was waiting.
+        copiedCourses.Remove(distanceId);
+        mWindow.NetworkUpdateResults();
     }
 
     /// <summary>
@@ -719,7 +742,40 @@ public partial class SegmentsPage : UserControl, IMainPage
         }
     }
 
+    /// <summary>
+    /// Copies another distance's segments, loops and course. It asks before replacing a course the distance already has.
+    /// </summary>
     public void CopyFromDistance(int intoDistance, int fromDistance)
+    {
+        Course? from = CourseOf(fromDistance);
+        if (from == null)
+        {
+            CopySegments(intoDistance, fromDistance);
+            return;
+        }
+        Distance into = distances.Find(x => x.Identifier == intoDistance)!;
+        if (CourseOf(intoDistance) == null)
+        {
+            CopyAll();
+            return;
+        }
+        string fromName = distances.Find(x => x.Identifier == fromDistance)!.Name;
+        DialogBox.AsyncShow($"{into.Name} already has a course map. Do you want to replace it with a copy of the one for {fromName}? The segments are copied either way.",
+            "Replace It", "Keep It", CopyAll, () => CopySegments(intoDistance, fromDistance));
+        return;
+
+        void CopyAll()
+        {
+            CopySegments(intoDistance, fromDistance);
+            copiedCourses[intoDistance] = CourseCopy.Make(from, into);
+        }
+    }
+
+    // The course a distance has, or the copy that's waiting to be saved.
+    private Course? CourseOf(int distanceId) =>
+        copiedCourses.GetValueOrDefault(distanceId) ?? database.GetCourses(theEvent!.Identifier).Find(x => x.DistanceId == distanceId);
+
+    private void CopySegments(int intoDistance, int fromDistance)
     {
         Log.D("UI.MainPages.SegmentsPage", "Copying segments.");
         // Keep what's been typed, the rows are made again.
