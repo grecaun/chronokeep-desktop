@@ -28,8 +28,7 @@ jobs:
     env:
       App_Packages_Archive: chronokeep-setup.exe
       App_Zip_Archive: chronokeep.zip
-      Solution_Path: Chronokeep.sln
-      Compile_Path: Chronokeep\bin\Release\net10.0
+      Compile_Path: publish\win-x64
       Version_Path: Chronokeep\version.txt
 
     steps:
@@ -44,25 +43,12 @@ jobs:
       with:
         dotnet-version: '10.x'
 
-    # Add  MsBuild to the PATH: https://github.com/microsoft/setup-msbuild
-    - name: Setup MSBuild.exe
-      uses: microsoft/setup-msbuild@v3
-
-    # Setup Nuget to restore packages
-    - name: Setup Nuget
-      uses: Nuget/setup-nuget@v3
-
-    # Restore Nuget Packages
-    - name: Restore Nuget Packages
-      run: nuget restore $env:Solution_Path
-
-    # Generate version text file because msbuild isn't generating it properly
     - name: Generate version text file
       run: git describe --tags > $env:Version_Path
 
-    # Build the app for Release
-    - name: Build program
-      run: msbuild $env:Solution_Path /p:Platform="Any CPU" /p:Configuration=Release /p:SelfContained=True
+    # Only the app, since the tests can't be built to run without .NET installed.
+    - name: Publish program
+      run: dotnet publish Chronokeep/Chronokeep.csproj -c Release -r win-x64 --self-contained true -p:IsPublishable=true -o $env:Compile_Path
 
     # Set an output to the tag we want to use to describe this release.
     - name: Get tag
