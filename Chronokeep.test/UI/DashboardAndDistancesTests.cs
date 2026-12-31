@@ -92,6 +92,47 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public async Task An_event_with_two_distances_cant_become_a_backyard_ultra()
+        {
+            AllowDialogs();
+            (Event e, _) = SeedEvent();
+            Distance other = AddDistance(e.Identifier, "Other");
+            DashboardPage page = OpenDashboard();
+            Click(Find<Button>(page, "EditButton"));
+            Find<TextBox>(page, "EventNameTextBox").Text = "Renamed";
+            Find<ComboBox>(page, "TypeBox").SelectedIndex = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA;
+
+            Click(Find<Button>(page, "EditButton"));
+
+            await WaitForDialog("A backyard ultra can only have one distance.");
+            Assert.NotEqual(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA, SavedDb.GetEvent(e.Identifier)!.EventType);
+            // What was typed is still there to save another way.
+            Assert.Equal("Renamed", Find<TextBox>(page, "EventNameTextBox").Text);
+            Assert.Equal(Constants.DashboardLabels.SAVE, ContentText(Find<Button>(page, "EditButton")));
+
+            Db.RemoveDistance(other);
+            Click(Find<Button>(page, "EditButton"));
+            Assert.Equal(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA, SavedDb.GetEvent(e.Identifier)!.EventType);
+        }
+
+        [AvaloniaFact]
+        public void An_event_with_a_linked_distance_can_become_a_backyard_ultra()
+        {
+            (Event e, Distance distance) = SeedEvent();
+            Distance linked = AddDistance(e.Identifier, "Unofficial");
+            linked.LinkedDistance = distance.Identifier;
+            linked.Type = Constants.Timing.DISTANCE_TYPE_UNOFFICIAL;
+            Db.UpdateDistance(linked);
+            DashboardPage page = OpenDashboard();
+            Click(Find<Button>(page, "EditButton"));
+            Find<ComboBox>(page, "TypeBox").SelectedIndex = Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA;
+
+            Click(Find<Button>(page, "EditButton"));
+
+            Assert.Equal(Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA, SavedDb.GetEvent(e.Identifier)!.EventType);
+        }
+
+        [AvaloniaFact]
         public async Task An_edit_that_isnt_saved_changes_nothing()
         {
             AllowDialogs();

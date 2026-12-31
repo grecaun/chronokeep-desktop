@@ -219,6 +219,14 @@ public partial class DashboardPage : UserControl, IMainPage
         GenderBox.IsEnabled = true;
     }
 
+    /// <summary>If the event is being changed to a backyard ultra, but has more than one distance. Linked ones don't count.</summary>
+    private bool TooManyForBackyard()
+    {
+        return Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA != theEvent!.EventType
+            && TypeBox.SelectedItem is ComboBoxItem { Tag: Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA }
+            && database.GetDistances(theEvent.Identifier).Count(x => Constants.Timing.DISTANCE_NO_LINKED_ID == x.LinkedDistance) > 1;
+    }
+
     private bool CancelEventChangeAsync(EventClickType clickType)
     {
         Log.D("UI.DashboardPage", "Checking if we need to cancel the change.");
@@ -1072,6 +1080,11 @@ public partial class DashboardPage : UserControl, IMainPage
             if (string.IsNullOrWhiteSpace(EventNameTextBox.Text))
             {
                 DialogBox.AsyncShow("The event needs a name.");
+                return;
+            }
+            if (TooManyForBackyard())
+            {
+                DialogBox.AsyncShow("A backyard ultra can only have one distance. Remove the others on the Distances page before changing the event's type.");
                 return;
             }
             EditButton.Content = Constants.DashboardLabels.WORKING;
