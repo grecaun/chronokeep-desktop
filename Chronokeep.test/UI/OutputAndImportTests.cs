@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Chronokeep.Helpers;
 using Chronokeep.Interfaces.IO;
 using Chronokeep.IO;
 using Chronokeep.IO.HtmlTemplates;
@@ -136,7 +137,8 @@ namespace Chronokeep.Test.UI
         public async Task People_with_impossible_ages_are_imported_without_one_and_listed()
         {
             AllowDialogs();
-            Seed();
+            // People more than 120 years older than today lose their birthdate, so the event has to be this year.
+            Seed(e => e.Date = EventDates.From(DateTime.Today));
             File.WriteAllLines(FilePath("a.csv"), ["First,Last,Age", "Ann,A,120", "Bob,B,999999", "Cat,C,-5", "Dan,D,1990", "Eve,E,0", "Fay,F,", "Gus,G,99999999999"]);
 
             List<Participant> people = await ImportPeople(new CsvImporter(FilePath("a.csv")));

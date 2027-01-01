@@ -22,7 +22,7 @@ namespace Chronokeep.Test.Logic
             List<string> versions = Versions();
             List<Updates.Version> parsed = [.. versions.Select(v => Updates.Version.TryParse(v, out Updates.Version version) ? version : throw new FormatException(v))];
 
-            Assert.Equal("v2.0.0", versions[0]);
+            Assert.Equal("v2.0.1", versions[0]);
             Assert.Equal("v1.7.0", versions[^1]);
             Assert.Equal(versions.Count, versions.Distinct().Count());
             for (int i = 1; i < parsed.Count; i++)

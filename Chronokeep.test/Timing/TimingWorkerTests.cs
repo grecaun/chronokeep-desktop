@@ -261,6 +261,8 @@ namespace Chronokeep.Test.Timing
         {
             server.Responder = _ => (System.Net.HttpStatusCode.OK, """{"count":0}""");
             SetupEvent(TimingConstants.EVENT_TYPE_TIME, e => e.CommonStartFinish = true);
+            // What was sent is kept between tests, and every test's event has the same id.
+            Rescore.WebsiteCleared(TheEvent.Identifier);
             int api = Db.AddApi(new ApiObject(0, Chronokeep.Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Test", "token", ""));
             TheEvent.ApiId = api;
             TheEvent.ApiEventId = "race,2026";

@@ -7,7 +7,8 @@
 #   OUT_DIR      where to put the .dmg
 #
 # Signing (optional): set MACOS_SIGNING_IDENTITY to a "Developer ID Application: ..." certificate
-# that's in the keychain. Without it the app and .dmg are unsigned.
+# that's in the keychain. Without it the app gets a basic signature that isn't tied to anyone, so macOS asks people
+# to allow it in System Settings instead of saying it's damaged. The .dmg is unsigned.
 #
 # Notarizing (optional, needs signing): set NOTARY_KEY_FILE (an App Store Connect API key .p8),
 # NOTARY_KEY_ID and NOTARY_ISSUER_ID.
@@ -44,24 +45,19 @@ echo "---- Building Chronokeep.app $VERSION ----"
 # With bash, so it doesn't matter if the file is marked as executable.
 bash packaging/macos/build-app.sh "$VERSION" "$PUBLISH_DIR" "$APP"
 
+echo "---- Signing Chronokeep.app ----"
 if [ -n "$SIGNING_IDENTITY" ]; then
-    echo "---- Signing Chronokeep.app ----"
-    # Notarizing needs every executable file signed, not only the app. Sign each one (native libraries,
-    # and .NET's own tools like createdump) first, then the app, which signs the main executable.
-    find "$APP/Contents/MacOS" -type f ! -name Chronokeep -print0 | while IFS= read -r -d '' binary; do
-        if file -b "$binary" | grep -q "Mach-O"; then
-            codesign --force --timestamp --options runtime \
-                --entitlements packaging/macos/entitlements.plist \
-                --sign "$SIGNING_IDENTITY" "$binary"
-        fi
-    done
-    codesign --force --timestamp --options runtime \
-        --entitlements packaging/macos/entitlements.plist \
-        --sign "$SIGNING_IDENTITY" "$APP"
-    codesign --verify --strict --verbose=2 "$APP"
+    SIGN=(codesign --force --timestamp --options runtime --entitlements packaging/macos/entitlements.plist
+        --sign "$SIGNING_IDENTITY")
 else
-    echo "MACOS_SIGNING_IDENTITY isn't set, the app won't be signed."
+    echo "MACOS_SIGNING_IDENTITY isn't set, the app will only have a basic signature."
+    SIGN=(codesign --force --options runtime --entitlements packaging/macos/entitlements.plist --sign -)
 fi
+# macOS counts everything in Contents/MacOS as code, .dlls and web pages included, so each file has to be signed
+# before the app is. Signing the app signs the main executable.
+find "$APP/Contents/MacOS" -type f ! -path "$APP/Contents/MacOS/Chronokeep" -print0 | xargs -0 "${SIGN[@]}"
+"${SIGN[@]}" "$APP"
+codesign --verify --deep --strict --verbose=1 "$APP"
 
 echo "---- Building the .dmg ----"
 # A link to Applications so people can drag the app straight in.
