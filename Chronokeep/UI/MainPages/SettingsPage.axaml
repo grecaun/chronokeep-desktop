@@ -328,9 +328,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </StackPanel>
                     <StackPanel Orientation="Horizontal"
                                 Classes="toggle"
-                                ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They can't change anything, and they never see contact details, birthdates, or passwords.">
+                                ToolTip.Tip="AI agents on this computer, like Claude Code, can look through your events for problems with results. They see names, bibs, ages, chip reads, and results. They never see contact details, birthdates, or passwords, and they can't change anything unless you let them make changes too.">
                         <ToggleSwitch Name="AiAgents"/>
-                        <Label VerticalAlignment="Center">Let AI Agents Check Results</Label>
+                        <Label VerticalAlignment="Center">Let AI Agents View Events</Label>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Classes="toggle"
+                                IsEnabled="{Binding #AiAgents.IsChecked}"
+                                ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="AI agents can change the event that's open when you ask them to: people, bibs, chips, times, reads, start times, locations, distance lengths, and segments. They can't delete people, reads, or events. Everything they change is written to ai-changes.log in the Data folder.">
+                        <ToggleSwitch Name="AiChanges"/>
+                        <Label VerticalAlignment="Center">Let AI Agents Make Changes</Label>
                     </StackPanel>
                     <Button Name="AgentSetup"
                             Content="Connect an AI Agent"

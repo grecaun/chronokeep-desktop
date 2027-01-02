@@ -21,6 +21,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
 using Chronokeep.Objects.Registration;
+using Chronokeep.Timing;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -778,7 +779,7 @@ namespace Chronokeep.Network.Registration
             bibs.Remove(Constants.Timing.CHIPREAD_DUMMYBIB);
             if (bibs.Count > 0 && database.GetChipReads(theEvent.Identifier).Exists(read => bibs.Contains(read.Bib)))
             {
-                database.ResetTimingResultsEvent(theEvent.Identifier);
+                TimingWorker.Recalculate(database, theEvent.Identifier);
                 mWindow.NetworkClearResults();
             }
             SendParticipants(theEvent);

@@ -140,15 +140,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <div class="chrono-container container-fluid">
                         <h1 class="text-center">AI Agents</h1>
                         <hr>
-                        <p>An AI agent on this computer, such as Claude Code, can look through your events for problems with results and explain why a result is what it is. It only reads: it can't change your events, and you decide what to fix.</p>
+                        <p>An AI agent on this computer, such as Claude Code, can look through your events for problems with results and explain why a result is what it is. If you let it, it can also make the changes you ask for, such as moving several people to an early start or adding a time for someone a reader missed.</p>
                         <hr>
                         <h3 class="text-center">Connecting Claude Code</h3>
                         <ol class="px-5">
-                            <li>On the <a href="settings.html">Settings</a> page turn on Let AI Agents Check Results, then click Save.</li>
+                            <li>On the <a href="settings.html">Settings</a> page turn on Let AI Agents View Events, then click Save. Turn on Let AI Agents Make Changes too if you want it to be able to change things.</li>
                             <li>Click Connect an AI Agent. Copy the command under Claude Code, paste it in a terminal and run it. This only needs to be done once.</li>
                             <li>Start Claude Code and ask something like "Check my Chronokeep event for problems with the results" or "Why doesn't bib 300 have a finish?"</li>
                         </ol>
-                        <p>Chronokeep doesn't need to be open, but reads are only scored while it is. If Chronokeep is moved to another folder, run <code>claude mcp remove --scope user chronokeep</code> and connect it again.</p>
+                        <p>Chronokeep doesn't need to be open to look for problems, but reads are only scored, and changes can only be made, while it is. If Chronokeep is moved to another folder, run <code>claude mcp remove --scope user chronokeep</code> and connect it again.</p>
                         <hr>
                         <h3 class="text-center">Connecting Other Agents</h3>
                         <p>Any agent that supports local (stdio) MCP servers can connect. Connect an AI Agent also shows what to add to the settings file most agents have, with the path to Chronokeep on your computer filled in. It looks like this:</p>
@@ -170,7 +170,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Paces nobody could run, or nobody that person's age and gender, which usually means someone else wore their bib.</li>
                             <li>Times that are out of order or far from everyone else's, parts of the course someone ran far quicker than the rest, and laps that are much longer or shorter than a runner's others.</li>
                             <li>People with a time in a distance that isn't timed, like a kids' dash, who probably ran another one. A distance counts as not timed when almost nobody in it has a chip.</li>
-                            <li>Bibs on more than one person, people entered twice, bibs with reads but nobody assigned, and chips that were read but aren't assigned.</li>
+                            <li>Bibs on more than one person, people entered twice, bibs with reads on the course or at the finish but nobody assigned, bibs far outside the ones in use, and chips that were read but aren't assigned.</li>
+                            <li>Everyone in a distance who hasn't finished, where they were last read and who was near them.</li>
+                            <li>Course maps that don't match their segments, and what hasn't been uploaded to the website and why.</li>
                             <li>Reads after someone was marked DNS or DNF.</li>
                             <li>Results that don't match their reads or the start time.</li>
                             <li>Segments and finish occurrences that can't work.</li>
@@ -178,9 +180,24 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>Paces need to know how long each distance is. When a distance's length isn't set on the <a href="distances.html">Distances</a> page, its name is used if it says, such as Santa Run 5k.</p>
                         <p>These are hints, not proof. Someone without a finish may have dropped out. Agents can also see the event's setup, every read with the reason it did or didn't count, and all of the results, to work out what happened.</p>
                         <hr>
+                        <h3 class="text-center" id="changes">What Agents Can Change</h3>
+                        <p>Nothing, until you turn on Let AI Agents Make Changes on the <a href="settings.html">Settings</a> page. It can only be on while Let AI Agents View Events is. Then, in the event that's open in Chronokeep, agents can:</p>
+                        <ul class="px-5">
+                            <li>Add a person, or change someone's name, bib, distance, age, gender or division.</li>
+                            <li>Move several people to another distance at once.</li>
+                            <li>Assign or remove chips.</li>
+                            <li>Add a time, or mark someone DNF or DNS.</li>
+                            <li>Ignore reads, bring ignored ones back, or move reads earlier or later when a reader's clock was wrong.</li>
+                            <li>Change the start time, when waves start, the start window, locations, how long distances are, and segments and loops.</li>
+                            <li>Recalculate the results.</li>
+                        </ul>
+                        <p>They can't delete people, reads, locations or events, see or change contact details, change settings or API connections, control readers, start uploads, or change a backup or an event that isn't open. If Auto Upload is on, results that change are uploaded as usual.</p>
+                        <p>Chronokeep doesn't ask before each change, though most agents do. Everything that's changed is added to ai-changes.log in the Data folder, with the time, the event, the agent and the old and new values. It has names and bibs in it and stays on this computer. If it can't be written to, nothing is changed.</p>
+                        <p>You can keep using Chronokeep while an agent makes changes, and pages show them right away. The Segments, Distances and Locations pages save everything on them when you leave, so an agent can't change what's on one of those while it's open. It also can't change a start time you're typing, or a person, reads or wave times you have open in a window. It'll tell you which page or window to close.</p>
+                        <hr>
                         <h3 class="text-center">What Agents Can See</h3>
                         <p>Names, bibs, chips, ages, genders, divisions, distances, chip reads and results. What an agent reads is sent to the company that runs it, so only turn this on if you're okay with that. Agents are never given birthdates, addresses, email addresses, phone numbers, emergency contacts, comments, or your passwords and API keys. People who asked to be anonymous aren't named.</p>
-                        <p>Agents can only connect from this computer. Each agent starts its own copy of Chronokeep without a window, which makes a copy of the database in memory to look through, so it doesn't slow down timing. Turning the setting off stops agents that are already connected from getting anything else.</p>
+                        <p>Agents can only connect from this computer. Each agent starts its own copy of Chronokeep without a window, which makes a copy of the database in memory to look through, so it doesn't slow down timing. Changes are made by the Chronokeep that's open. Turning off either setting and saving works right away, even for agents that are already connected.</p>
                     </div>
                 </main>
             </div>

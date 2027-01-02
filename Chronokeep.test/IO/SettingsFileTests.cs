@@ -81,7 +81,7 @@ namespace Chronokeep.Test.IO
         [Fact]
         public void Every_setting_is_saved_or_left_out_on_purpose()
         {
-            string[] leftOut = [DATABASE_VERSION, HARDWARE_IDENTIFIER, PROGRAM_VERSION, CURRENT_EVENT, LAST_USED_API_ID, MINIMUM_COMPATIBLE_DATABASE, PROGRAM_UNIQUE_MODIFIER, AI_AGENTS];
+            string[] leftOut = [DATABASE_VERSION, HARDWARE_IDENTIFIER, PROGRAM_VERSION, CURRENT_EVENT, LAST_USED_API_ID, MINIMUM_COMPATIBLE_DATABASE, PROGRAM_UNIQUE_MODIFIER, AI_AGENTS, AI_CHANGES];
             // The values settings can have, and the names that aren't settings.
             string[] notSettings = [nameof(PROGRAM_DIR), nameof(HELP_DIR), nameof(NULL_EVENT_ID), nameof(SETTING_TRUE), nameof(SETTING_FALSE)];
             IEnumerable<string> all = typeof(Constants.Settings).GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -100,13 +100,14 @@ namespace Chronokeep.Test.IO
             SettingsFile.Contents contents = new()
             {
                 // As if somebody made the file by hand.
-                Settings = new() { { PROGRAM_UNIQUE_MODIFIER, "ZZZ" }, { AI_AGENTS, SETTING_TRUE }, { CURRENT_EVENT, "5" }, { DATABASE_VERSION, "1" }, { "SOMETHING_NEW", "x" } },
+                Settings = new() { { PROGRAM_UNIQUE_MODIFIER, "ZZZ" }, { AI_AGENTS, SETTING_TRUE }, { AI_CHANGES, SETTING_TRUE }, { CURRENT_EVENT, "5" }, { DATABASE_VERSION, "1" }, { "SOMETHING_NEW", "x" } },
             };
 
             SettingsFile.Apply(Db, contents);
 
             Assert.Equal("AAA", Db.GetAppSetting(PROGRAM_UNIQUE_MODIFIER)!.Value);
             Assert.Equal(SETTING_FALSE, Db.GetAppSetting(AI_AGENTS)!.Value);
+            Assert.Equal(SETTING_FALSE, Db.GetAppSetting(AI_CHANGES)!.Value);
             Assert.Equal(NULL_EVENT_ID, Db.GetAppSetting(CURRENT_EVENT)!.Value);
             Assert.NotEqual("1", Db.GetAppSetting(DATABASE_VERSION)!.Value);
             Assert.Null(Db.GetAppSetting("SOMETHING_NEW"));

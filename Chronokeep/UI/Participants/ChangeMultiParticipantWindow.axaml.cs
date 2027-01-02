@@ -22,18 +22,21 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
+using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Chronokeep.UI.Participants;
 
-public partial class ChangeMultiParticipantWindow : ChronokeepWindow
+/// <summary>Switches everyone selected to other distances, by the distance they're in.</summary>
+public partial class ChangeMultiParticipantWindow : ChronokeepWindow, IHoldsEdits
 {
     private readonly IMainWindow window;
     private readonly IdbInterface database;
-    private readonly List<Participant> toChange;
+    // The entries of the people selected.
+    private readonly HashSet<int> selected;
     private readonly Event? theEvent;
 
     public ChangeMultiParticipantWindow(IMainWindow window, IdbInterface database, List<Participant> toChange)
@@ -42,19 +45,15 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow
         ChronokeepInitialize();
         this.window = window;
         this.database = database;
-        this.toChange = toChange;
+        selected = [.. toChange.Select(x => x.EventSpecific.Identifier)];
         theEvent = database.GetCurrentEvent();
         if (theEvent == null) return;
-        foreach (Distance div in database.GetDistances(theEvent!.Identifier))
+        List<Distance> distances = database.GetDistances(theEvent.Identifier);
+        Dictionary<int, int> counts = toChange.CountBy(x => x.EventSpecific.DistanceIdentifier).ToDictionary();
+        foreach (Distance distance in distances.Where(d => counts.ContainsKey(d.Identifier)))
         {
-            DistanceBox.Items.Add(new ComboBoxItem()
-            {
-                Content = div.Name,
-                Tag = div.Identifier.ToString()
-            });
+            DistanceRows.Children.Add(new DistanceSwitchPart(distance, counts[distance.Identifier], distances));
         }
-        DistanceBox.SelectedIndex = 0;
-        DistanceBox.Focus();
     }
 
     private void Window_Closing(object? sender, WindowClosingEventArgs e)
@@ -65,22 +64,36 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow
     private void Change_Click(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.Participants.ChangeMultiParticipantWindow", "Change clicked.");
-        int distanceId = Convert.ToInt32(((ComboBoxItem)DistanceBox.SelectedItem!).Tag!);
-        foreach (Participant part in toChange.Where(part => part.EventSpecific.DistanceIdentifier != distanceId))
+        Dictionary<int, int> switches = DistanceRows.Children.OfType<DistanceSwitchPart>().Where(row => row.From != row.To).ToDictionary(row => row.From, row => row.To);
+        List<(Participant Person, int Distance)> changed = [];
+        // They could have been changed since the window was opened, such as by a download.
+        foreach (Participant person in database.GetParticipants(theEvent!.Identifier).Where(p => selected.Contains(p.EventSpecific.Identifier)))
         {
-            part.EventSpecific.DistanceIdentifier = distanceId;
+            if (!switches.TryGetValue(person.EventSpecific.DistanceIdentifier, out int distanceId)) continue;
+            Participant next = person.Clone();
+            next.EventSpecific.DistanceIdentifier = distanceId;
             // Mark it changed locally, as the participant window does, so an API download won't undo it.
-            part.EventSpecific.Version += 1;
+            next.EventSpecific.Version += 1;
+            changed.Add((next, distanceId));
         }
-        database.UpdateParticipants(toChange);
-        int kept = toChange.Count(part => part.EventSpecific.DistanceIdentifier != distanceId);
+        if (changed.Count > 0)
+        {
+            Save(changed);
+        }
+        Close();
+    }
+
+    private void Save(List<(Participant Person, int Distance)> changed)
+    {
+        database.UpdateParticipants([.. changed.Select(x => x.Person)]);
+        int kept = changed.Count(x => x.Person.EventSpecific.DistanceIdentifier != x.Distance);
         if (kept > 0)
         {
             DialogBox.AsyncShow($"{kept} {(kept == 1 ? "person wasn't" : "people weren't")} changed because the distance already has the same person with the same bib.");
         }
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
+        window.NetworkClearResults();
         window.NotifyTimingWorker();
-        Close();
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)
@@ -88,6 +101,10 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow
         Log.D("UI.Participants.ChangeMultiParticipantWindow", "Cancel clicked.");
         Close();
     }
+
+    string IHoldsEdits.HowToLetGo => "close the window for changing distances";
+
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit == HeldEdit.Person && selected.Contains(id);
 
     protected override Border? TitleBar()
     {

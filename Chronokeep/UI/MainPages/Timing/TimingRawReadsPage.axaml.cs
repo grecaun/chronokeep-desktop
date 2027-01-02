@@ -26,6 +26,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Timing.Windows;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
@@ -388,7 +389,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
                 if (UpdateListView.SelectedItems == null || UpdateListView.SelectedItems.Count < 1) return;
                 readsToDelete.AddRange(UpdateListView.SelectedItems.Cast<ChipRead>());
                 database.DeleteChipReads(readsToDelete);
-                database.ResetTimingResultsEvent(theEvent!.Identifier);
+                TimingWorker.Recalculate(database, theEvent!.Identifier);
                 mWindow.NetworkClearResults();
                 ShowChangedReads();
                 parent.NotifyTimingWorker();
@@ -440,7 +441,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
             newChipReads.Add(read);
         }
         database.SetChipReadStatuses(newChipReads);
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();
@@ -461,7 +462,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
             newChipReads.Add(read);
         }
         database.SetChipReadStatuses(newChipReads);
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();
@@ -482,7 +483,7 @@ public partial class TimingRawReadsPage : UserControl, ISubPage
             newChipReads.Add(read);
         }
         database.SetChipReadStatuses(newChipReads);
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         ShowChangedReads();
         parent.NotifyTimingWorker();

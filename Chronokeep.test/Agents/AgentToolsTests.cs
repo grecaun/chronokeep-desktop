@@ -53,7 +53,7 @@ namespace Chronokeep.Test.Agents
             ReadAt("ab7", 1700);
 
             Assert.Equal(["2"], Values(Read(Tools.ListReads(chip: "0Ab7")).GetProperty("reads"), "bib"));
-            Assert.Empty(Problems("unknown_chip"));
+            Assert.Empty(Problems("chips_without_bib"));
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace Chronokeep.Test.Agents
             Assert.False(answer.TryGetProperty("person", out _));
             Assert.Contains("isn't assigned to a bib", Assert.Single(answer.GetProperty("reads").EnumerateArray()).GetProperty("why").GetString());
             Assert.Empty(answer.GetProperty("results").EnumerateArray());
-            Assert.Equal(["unknown_chip"], Values(answer.GetProperty("problems"), "kind"));
+            Assert.Equal(["chips_without_bib"], Values(answer.GetProperty("problems"), "kind"));
         }
 
         [Fact]

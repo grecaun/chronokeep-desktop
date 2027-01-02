@@ -35,7 +35,7 @@ using System.Threading.Tasks;
 
 namespace Chronokeep.UI.MainPages;
 
-public partial class DistancesPage : UserControl, IMainPage
+public partial class DistancesPage : UserControl, IMainPage, IHoldsEdits
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
@@ -510,6 +510,11 @@ public partial class DistancesPage : UserControl, IMainPage
         return output;
     }
 
+    string IHoldsEdits.HowToLetGo => "leave the Distances page";
+
+    // Leaving saves every distance as it's shown here, with when its wave starts.
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit is HeldEdit.Distances or HeldEdit.WaveStarts;
+
     public void KeyboardCtrlA()
     {
         Log.D("UI.MainPages.DistancesPage", "Ctrl + A Passed to this page.");
@@ -543,7 +548,7 @@ public partial class DistancesPage : UserControl, IMainPage
             ShowRenamed();
             return;
         }
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NotifyTimingWorker();
         mWindow.UpdateRegistrationDistances();
         mWindow.NetworkUpdateResults();

@@ -137,7 +137,7 @@ namespace Chronokeep.Test.UI
                 "DistanceStats" => new DistanceStatsPage(timing, MainWindow, Db, distance.Identifier, distance.Name),
                 "Print" => new PrintPage(timing, Db),
                 "RawReads" => new TimingRawReadsPage(timing, Db, MainWindow),
-                "Results" => new TimingResultsPage(timing, Db),
+                "Results" => new TimingResultsPage(timing, Db, MainWindow),
                 _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
             };
             Host(sub);

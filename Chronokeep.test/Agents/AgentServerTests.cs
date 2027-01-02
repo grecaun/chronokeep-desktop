@@ -1,4 +1,5 @@
 using Chronokeep.Agents;
+using Chronokeep.Agents.Changes;
 using Chronokeep.Helpers;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -11,7 +12,9 @@ namespace Chronokeep.Test.Agents
     /// <summary>An agent connecting and asking, the way Claude Code does.</summary>
     public class AgentServerTests : AgentTestBase
     {
-        private static readonly string[] Expected = ["find_problems", "get_event", "get_person", "list_events", "list_people", "list_reads", "list_results"];
+        private static readonly string[] Expected = ["find_problems", "get_event", "get_person", "list_events", "list_people", "list_reads", "list_results", "list_unfinished"];
+        private static readonly string[] Changing = ["add_location", "add_person", "add_segment", "add_time", "assign_chip", "change_distance", "change_location", "change_person", "change_segment", "ignore_reads",
+            "mark_dnf", "mark_dns", "recalculate", "remove_chip", "remove_segment", "set_distance_length", "set_start_time", "set_start_window", "set_wave_start", "shift_reads"];
 
         private async Task Connected(Func<McpClient, Task> ask)
         {
@@ -20,7 +23,7 @@ namespace Chronokeep.Test.Agents
             using AgentDatabase database = new(DbPath);
             await using StreamServerTransport serverSide = new(toServer.Reader.AsStream(), toClient.Writer.AsStream());
             using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            Task serving = AgentServer.Serve(serverSide, database, stop.Token);
+            Task serving = AgentServer.Serve(serverSide, database, ChangePipe.NameFor(DbPath), stop.Token);
             await using (McpClient client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()), cancellationToken: cancel))
             {
                 await ask(client);
@@ -43,8 +46,8 @@ namespace Chronokeep.Test.Agents
             {
                 CancellationToken cancel = TestContext.Current.CancellationToken;
                 IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: cancel);
-                Assert.Equal(Expected, tools.Select(t => t.Name).Order());
-                Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint));
+                Assert.Equal(Expected, tools.Where(t => t.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(t => t.Name).Order());
+                Assert.Equal(Changing, tools.Where(t => t.ProtocolTool.Annotations?.ReadOnlyHint == false).Select(t => t.Name).Order());
                 Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
 
                 string problems = Text(await client.CallToolAsync("find_problems", new Dictionary<string, object?> { ["eventId"] = TheEvent.Identifier }, cancellationToken: cancel));
@@ -65,7 +68,7 @@ namespace Chronokeep.Test.Agents
                 CallToolResult result = await client.CallToolAsync("list_events", cancellationToken: TestContext.Current.CancellationToken);
 
                 Assert.True(result.IsError);
-                Assert.Contains("Let AI Agents Check Results", Text(result));
+                Assert.Contains("Let AI Agents View Events", Text(result));
             });
         }
 

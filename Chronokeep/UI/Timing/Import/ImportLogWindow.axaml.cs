@@ -22,6 +22,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.Timing.Remote;
 using Chronokeep.UI.Util;
 using System;
@@ -266,7 +267,7 @@ public partial class ImportLogWindow : ChronokeepWindow
                 database.AddChipReads(chipReads);
                 if (hasDnf)
                 {
-                    database.ResetTimingResultsEvent(theEvent.Identifier);
+                    TimingWorker.Recalculate(database, theEvent.Identifier);
                 }
             });
             window.NotifyTimingWorker();

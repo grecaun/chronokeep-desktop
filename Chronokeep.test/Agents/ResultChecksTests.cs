@@ -84,10 +84,9 @@ namespace Chronokeep.Test.Agents
             Db.AddBibChipAssociation(-1, [new BibChipAssociation { EventId = -1, Bib = "-1", Chip = "IGNORED" }]);
             ProcessDistance();
 
-            Problem problem = Problem("unknown_chip");
+            Problem problem = Problem("chips_without_bib");
 
-            Assert.Equal("MYSTERY", problem.Chip);
-            Assert.Equal(Severity.Warning, problem.Severity);
+            Assert.Equal(["MYSTERY"], problem.Chips);
         }
 
         [Fact]
@@ -102,7 +101,7 @@ namespace Chronokeep.Test.Agents
                 1, 0, TimeResult.ChipToIdentifier("MYSTERY"), 1, 0, read.Time, "", Constant.TIMERESULT_STATUS_NONE, ""));
 
             // The time is wrong and it has no place, which would be problems for anyone else.
-            Assert.Equal(["unknown_chip"], Problems().Select(p => p.Kind));
+            Assert.Equal(["chips_without_bib"], Problems().Select(p => p.Kind));
         }
 
         [Fact]

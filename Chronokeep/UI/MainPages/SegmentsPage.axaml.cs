@@ -39,7 +39,7 @@ using System.Linq;
 
 namespace Chronokeep.UI.MainPages;
 
-public partial class SegmentsPage : UserControl, IMainPage
+public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
@@ -581,6 +581,11 @@ public partial class SegmentsPage : UserControl, IMainPage
         return ([.. errors.Distinct()], [.. warnings.Distinct()]);
     }
 
+    string IHoldsEdits.HowToLetGo => "leave the Segments page";
+
+    // Leaving saves every segment as it's shown here.
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit == HeldEdit.Segments;
+
     public void KeyboardCtrlA() { }
 
     public void KeyboardCtrlS()
@@ -668,7 +673,7 @@ public partial class SegmentsPage : UserControl, IMainPage
             }
         }
         if (!updateTimingWorker) return;
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
     }

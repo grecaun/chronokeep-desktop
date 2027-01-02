@@ -325,6 +325,7 @@ namespace Chronokeep.MemStore
             settings[Constants.Settings.CHIP_READER_COLUMNS] = database.GetAppSetting(Constants.Settings.CHIP_READER_COLUMNS)!;
             // AI agents
             settings[Constants.Settings.AI_AGENTS] = database.GetAppSetting(Constants.Settings.AI_AGENTS)!;
+            settings[Constants.Settings.AI_CHANGES] = database.GetAppSetting(Constants.Settings.AI_CHANGES)!;
             // Course map
             settings[Constants.Settings.MAP_VIEW] = database.GetAppSetting(Constants.Settings.MAP_VIEW)!;
             // Load apis

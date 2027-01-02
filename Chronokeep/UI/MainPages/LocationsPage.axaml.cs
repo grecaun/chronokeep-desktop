@@ -31,7 +31,7 @@ using System.Linq;
 
 namespace Chronokeep.UI.MainPages;
 
-public partial class LocationsPage : UserControl, IMainPage
+public partial class LocationsPage : UserControl, IMainPage, IHoldsEdits
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
@@ -173,6 +173,11 @@ public partial class LocationsPage : UserControl, IMainPage
         }
     }
 
+    string IHoldsEdits.HowToLetGo => "leave the Locations page";
+
+    // Leaving saves every location as it's shown here, with the start window.
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit is HeldEdit.Locations or HeldEdit.StartWindow;
+
     public void KeyboardCtrlA()
     {
         Add_Click(null, null);
@@ -203,7 +208,7 @@ public partial class LocationsPage : UserControl, IMainPage
             return;
         }
         Log.D("UI.MainPages.LocationsPage", "Resetting results.");
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
     }

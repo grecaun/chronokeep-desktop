@@ -49,12 +49,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                 x:Name="UpdateListView"
                 VerticalAlignment="Stretch"
                 HorizontalAlignment="Stretch"
-                SelectionMode="Single"
+                SelectionMode="Multiple"
                 FontSize="12"
                 DoubleTapped="UpdateListView_DoubleTapped"
                 ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                 Grid.Row="1"
-                Margin="0,0,0,0"/>
+                Margin="0,0,0,0">
+                <ListBox.ContextMenu>
+                    <ContextMenu Opening="ContextMenu_Opening">
+                        <MenuItem Name="EditItem" Header="Edit" Click="Edit_Click"/>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
             <parts:ColumnHeader Name="HeaderPanel" Grid.Row="0"/>
         </Grid>
     </ScrollViewer>

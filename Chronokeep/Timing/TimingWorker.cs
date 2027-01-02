@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -41,6 +42,8 @@ namespace Chronokeep.Timing
         private static bool quittingTime;
         private static bool newResults;
         private static bool resetDictionariesBool = true;
+        // Events whose results have to be cleared again at the start of the next pass.
+        private static readonly ConcurrentQueue<int> ScoreAgain = new();
 
         private static readonly TimingDictionary Dictionary = new();
 
@@ -100,6 +103,16 @@ namespace Chronokeep.Timing
             {
                 Log.D("Timing.TimingWorker", "Unable to release, release is full.");
             }
+        }
+
+        /// <summary>
+        /// Clears an event's results so they're worked out again, which starts with the next Notify. They're cleared now, and
+        /// again when the next pass starts, since a pass that's already running can still save results from before the change.
+        /// </summary>
+        public static void Recalculate(IdbInterface database, int eventId)
+        {
+            database.ResetTimingResultsEvent(eventId);
+            ScoreAgain.Enqueue(eventId);
         }
 
         public static void ResetDictionaries()
@@ -441,6 +454,13 @@ namespace Chronokeep.Timing
                         }
                         bool touched = false;
                         List<TimeResult> scored = [];
+                        // Only taken off once it worked, so a busy database doesn't lose it.
+                        while (ScoreAgain.TryPeek(out int eventId))
+                        {
+                            database.ResetTimingResultsEvent(eventId);
+                            ScoreAgain.TryDequeue(out _);
+                            touched = true;
+                        }
                         // Check if we have new DNS entries and reset if necessary.
                         if (database.GetDnsChipReads(theEvent.Identifier).Count > Dictionary.DnsEntryCount)
                         {

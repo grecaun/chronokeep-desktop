@@ -23,6 +23,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using System;
 using System.Globalization;
@@ -269,7 +270,7 @@ public partial class ManualEntryWindow : ChronokeepWindow
 
     private void Recalculate()
     {
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         window.NotifyTimingWorker();
     }
 

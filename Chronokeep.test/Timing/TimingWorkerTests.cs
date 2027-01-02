@@ -1,6 +1,7 @@
 using Chronokeep.Database;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
+using System.Collections.Concurrent;
 using System.Reflection;
 using TimingConstants = Chronokeep.Constants.Timing;
 
@@ -33,6 +34,7 @@ namespace Chronokeep.Test.Timing
             type.GetField("quittingTime", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, false);
             type.GetField("resetDictionariesBool", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, true);
             type.GetField("newResults", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, false);
+            ((ConcurrentQueue<int>)type.GetField("ScoreAgain", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!).Clear();
             Semaphore semaphore = (Semaphore)type.GetField("Semaphore", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
             while (semaphore.WaitOne(0)) { }
         }
@@ -119,6 +121,49 @@ namespace Chronokeep.Test.Timing
             TimingWorker.Notify();
 
             Assert.True(WaitFor(() => LapsFor("1").Count == 2 && LapsFor("1").All(l => l.Place > 0)), "The laps were never scored.");
+        }
+
+        [Fact]
+        public void Results_saved_by_a_pass_that_was_running_when_something_changed_are_worked_out_again()
+        {
+            SetupEvent();
+            var d = AddRaceDistance();
+            AddRunner(d, "1");
+            AddRunner(d, "2");
+            ChipRead wrong = ReadAt(Chip("1"), 1500);
+            ReadAt(Chip("2"), 1600);
+            var store = Chronokeep.Test.MemStore.MemStoreTestBase.CreateStore(Db);
+            StartWorker(Chronokeep.Test.Agents.BeforeDatabase.Wrap(store, nameof(IdbInterface.AddTimingResults), () =>
+            {
+                wrong.Status = TimingConstants.CHIPREAD_STATUS_IGNORE;
+                store.SetChipReadStatuses([wrong]);
+                TimingWorker.Recalculate(store, TheEvent.Identifier);
+                TimingWorker.Notify();
+            }));
+
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => Results() is [{ Bib: "2", Place: 1 }]), "The ignored read's finish was still there.");
+        }
+
+        [Fact]
+        public void Recalculating_an_event_that_isnt_open_leaves_the_open_one_alone()
+        {
+            SetupEvent();
+            AddRunner(AddRaceDistance(), "1");
+            ReadAt(Chip("1"), 1500);
+            StartWorker();
+            TimingWorker.Notify();
+            Assert.True(WaitFor(() => Results() is [{ Place: 1 }] && CallCount("NetworkUpdateResults") > 0), "The read was never scored.");
+            List<TimeResult> all = Results();
+            all.ForEach(r => r.Uploaded = TimingConstants.TIMERESULT_UPLOADED_TRUE);
+            Db.SetUploadedTimingResults(all);
+
+            TimingWorker.Recalculate(Db, TheEvent.Identifier + 1);
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => CallCount("UpdateTiming") > 1), "The next pass never finished.");
+            Assert.True(Assert.Single(Results()).IsUploaded());
         }
 
         [Fact]

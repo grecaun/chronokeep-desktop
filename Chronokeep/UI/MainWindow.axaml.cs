@@ -18,8 +18,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Chronokeep.Agents.Changes;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -79,6 +81,9 @@ namespace Chronokeep.UI
         private RemoteReadsController? remoteController;
 
         private readonly List<Window> openWindows = [];
+
+        // Makes the changes AI agents ask for while the program is open.
+        private readonly ChangeListener? agentListener;
 
         // Setting to allow the user to enter a mode where we can record DNS chips.
         private bool didNotStartMode;
@@ -174,6 +179,8 @@ namespace Chronokeep.UI
             TimingWorker timingWorker1 = TimingWorker.NewWorker(this, database);
             Thread timingWorkerThread1 = new(timingWorker1.Run);
             timingWorkerThread1.Start();
+            AgentChanges agentChanges = new(this, database, () => currentPage, OtherWindows);
+            agentListener = new(ChangePipe.ForProgram, async request => await Dispatcher.UIThread.InvokeAsync(() => agentChanges.Make(request)));
             WindowIsLoaded = true;
         }
 
@@ -209,6 +216,7 @@ namespace Chronokeep.UI
                 return;
             }
             Log.D("UI.MainWindow", "Window is closing!");
+            agentListener?.Dispose();
             try
             {
                 StopTimingController();
@@ -771,6 +779,9 @@ namespace Chronokeep.UI
                 timingPage.UpdateSubView();
             }
         }
+
+        private static IEnumerable<Window> OtherWindows() =>
+            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows ?? [];
 
         public void AddWindow(Window w)
         {

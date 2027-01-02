@@ -326,6 +326,31 @@ namespace Chronokeep.Test.UI
         }
 
         [AvaloniaFact]
+        public void AI_agents_can_only_make_changes_when_they_can_view_events()
+        {
+            SettingsPage page = Open();
+            ToggleSwitch view = Find<ToggleSwitch>(page, "AiAgents"), change = Find<ToggleSwitch>(page, "AiChanges");
+            Assert.False(change.IsChecked);
+            Assert.False(change.IsEffectivelyEnabled);
+
+            view.IsChecked = true;
+            Pump();
+            Assert.True(change.IsEffectivelyEnabled);
+            Assert.False(change.IsChecked);
+            change.IsChecked = true;
+            Click(Find<Button>(page, "Save"));
+            Assert.Equal((SETTING_TRUE, SETTING_TRUE), (Setting(AI_AGENTS), Setting(AI_CHANGES)));
+
+            page = Open();
+            Assert.True(Find<ToggleSwitch>(page, "AiChanges").IsChecked);
+            Find<ToggleSwitch>(page, "AiAgents").IsChecked = false;
+            Pump();
+            Assert.False(Find<ToggleSwitch>(page, "AiChanges").IsChecked);
+            Click(Find<Button>(page, "Save"));
+            Assert.Equal((SETTING_FALSE, SETTING_FALSE), (Setting(AI_AGENTS), Setting(AI_CHANGES)));
+        }
+
+        [AvaloniaFact]
         public async Task Connecting_an_AI_agent_shows_what_is_copied()
         {
             Db.SetAppSetting(AI_AGENTS, SETTING_TRUE);
@@ -361,7 +386,7 @@ namespace Chronokeep.Test.UI
         {
             Db.SetAppSetting(AI_AGENTS, SETTING_TRUE);
             SettingsPage page = Open();
-            Control[] controls = [(Control)Find<ToggleSwitch>(page, "AiAgents").Parent!, Find<Button>(page, "AgentSetup"),
+            Control[] controls = [(Control)Find<ToggleSwitch>(page, "AiAgents").Parent!, (Control)Find<ToggleSwitch>(page, "AiChanges").Parent!, Find<Button>(page, "AgentSetup"),
                 Find<Button>(page, "SaveToFile"), Find<Button>(page, "LoadFromFile")];
 
             Assert.All(controls, x => Assert.True(AreaOfTip(x).Top >= AreaOf(x).Bottom, $"The tooltip for {x.Name ?? "AiAgents"} isn't below it."));

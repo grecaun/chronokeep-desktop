@@ -44,7 +44,10 @@ namespace Chronokeep.Agents
         internal static TimeSpan BusyWait { get; set; } = TimeSpan.FromSeconds(5);
 
         // The settings an agent's copy keeps. Anything added to the settings later is left out unless it's added here.
-        private static readonly string[] KeptSettings = [Settings.DATABASE_VERSION, Settings.CURRENT_EVENT, Settings.AI_AGENTS];
+        private static readonly string[] KeptSettings = [Settings.DATABASE_VERSION, Settings.CURRENT_EVENT, Settings.AI_AGENTS, Settings.AI_CHANGES];
+
+        /// <summary>Takes the place of an event's website link.</summary>
+        internal const string LINKED = "linked";
 
         private SQLiteConnection? copy;
         private (long Length, DateTime Written, uint Changes) copied;
@@ -174,7 +177,19 @@ namespace Chronokeep.Agents
         {
             if (Database.SQLite.Settings.GetAppSetting(Settings.AI_AGENTS, file)?.Value != Settings.SETTING_TRUE)
             {
-                throw new AgentException("Chronokeep isn't letting AI agents read its data. The user can turn on \"Let AI Agents Check Results\" on the Settings page in Chronokeep. Don't change it for them.");
+                throw new AgentException("Chronokeep isn't letting AI agents read its data. The user can turn on \"Let AI Agents View Events\" on the Settings page in Chronokeep. Don't change it for them.");
+            }
+        }
+
+        /// <summary>What an agent's told when it isn't allowed to change anything.</summary>
+        internal const string CHANGES_OFF = "Nothing was changed, because Chronokeep isn't letting AI agents make changes. The user can turn on \"Let AI Agents Make Changes\" on the Settings page in Chronokeep. Don't change it for them.";
+
+        /// <summary>Checks that the user lets agents make changes. The program that's open checks this too.</summary>
+        internal void CheckCanChange()
+        {
+            if (Database.SQLite.Settings.GetAppSetting(Settings.AI_CHANGES, Current())?.Value != Settings.SETTING_TRUE)
+            {
+                throw new AgentException(CHANGES_OFF);
             }
         }
 
@@ -209,7 +224,8 @@ namespace Chronokeep.Agents
                 " participant_country='', emergencycontact_name='', emergencycontact_phone='';" +
                 "UPDATE eventspecific SET eventspecific_comments='', eventspecific_owes='', eventspecific_other='', eventspecific_apparel=''," +
                 " eventspecific_external_id='', eventspecific_registration_date='';" +
-                "UPDATE events SET api_event_id='', registration_race_id='', registration_comment_fields='';" +
+                // Only whether it's linked to a website is kept.
+                $"UPDATE events SET api_event_id=CASE WHEN api_event_id='' THEN '' ELSE '{LINKED}' END, registration_race_id='', registration_comment_fields='';" +
                 // Someone who asked to be anonymous isn't named in results, so an agent doesn't see their name either.
                 "UPDATE participants SET participant_first='', participant_last='' WHERE participant_id IN" +
                 " (SELECT participant_id FROM eventspecific WHERE eventspecific_anonymous!=0);";

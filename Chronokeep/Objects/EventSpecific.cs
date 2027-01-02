@@ -129,7 +129,7 @@ namespace Chronokeep.Objects
         public int AgeGroupId { get; set; } = Constants.Timing.TIMERESULT_DUMMYAGEGROUP;
         public bool Anonymous { get; private set; }
         public string Apparel { get; private set; }
-        public string Division { get; private set; }
+        public string Division { get; set; }
         public int Version { get; set; }
         public int UploadedVersion { get; set; }
 

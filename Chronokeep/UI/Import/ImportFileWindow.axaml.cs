@@ -24,6 +24,7 @@ using Chronokeep.Interfaces.IO;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
@@ -435,7 +436,7 @@ public partial class ImportFileWindow : ChronokeepWindow
                     database.AddParticipants(importParticipants);
                 });
                 Log.D("ImportFileWindow", "All done with the import.");
-                database.ResetTimingResultsEvent(theEvent.Identifier);
+                TimingWorker.Recalculate(database, theEvent.Identifier);
                 window?.NetworkClearResults();
                 window?.NotifyTimingWorker();
                 Close();

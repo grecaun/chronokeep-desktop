@@ -388,8 +388,9 @@ namespace Chronokeep.Test.UI
             List<Participant> everyone = Db.GetParticipants(e.Identifier);
             Dictionary<string, int> versions = everyone.ToDictionary(p => p.FirstName, p => p.EventSpecific.Version);
             ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, everyone));
-            ComboBox distances = Find<ComboBox>(window, "DistanceBox");
-            distances.SelectedItem = distances.Items.OfType<ComboBoxItem>().Single(i => (string)i.Content! == "10K");
+            List<DistanceSwitchPart> rows = Rows(window);
+            Assert.Equal(["5K: 1 person", "10K: 1 person"], rows.Select(Describe));
+            Pick(rows[0], "10K");
 
             Click(Find<Button>(window, "Change"));
 
@@ -398,7 +399,75 @@ namespace Chronokeep.Test.UI
             Assert.Equal(versions["Ann"] + 1, saved["Ann"].EventSpecific.Version);
             Assert.Equal(versions["Ben"], saved["Ben"].EventSpecific.Version);
             Assert.Equal(1, MainWindow.NotifyTimingWorkerCalls);
+            Assert.Equal(1, MainWindow.NetworkClearResultsCalls);
             Assert.False(window.IsVisible);
+        }
+
+        private static List<DistanceSwitchPart> Rows(ChangeMultiParticipantWindow window) =>
+            [.. Find<StackPanel>(window, "DistanceRows").Children.Cast<DistanceSwitchPart>()];
+
+        private static string Describe(DistanceSwitchPart row) => $"{Find<TextBlock>(row, "DistanceName").Text}: {Find<TextBlock>(row, "PeopleCount").Text}";
+
+        private static void Pick(DistanceSwitchPart row, string distance)
+        {
+            ComboBox box = Find<ComboBox>(row, "DistanceBox");
+            box.SelectedItem = box.Items.OfType<ComboBoxItem>().Single(i => (string)i.Content! == distance);
+        }
+
+        [AvaloniaFact]
+        public void Change_multiple_has_a_row_for_each_distance_and_can_swap_them()
+        {
+            (Event e, Distance fiveK, Distance tenK) = SeedRace();
+            Distance early = AddDistance(e.Identifier, "5K Early");
+            AddDistance(e.Identifier, "Nobody Selected");
+            AddParticipant(e.Identifier, fiveK, "1", first: "Ann");
+            AddParticipant(e.Identifier, fiveK, "2", first: "Ben");
+            AddParticipant(e.Identifier, tenK, "3", first: "Cat");
+            AddParticipant(e.Identifier, early, "4", first: "Dee");
+            List<Participant> chosen = Db.GetParticipants(e.Identifier);
+            AddParticipant(e.Identifier, fiveK, "5", first: "Eve");
+            ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, chosen));
+            Dictionary<string, DistanceSwitchPart> rows = Rows(window).ToDictionary(Describe);
+            Assert.Equal(["10K: 1 person", "5K Early: 1 person", "5K: 2 people"], rows.Keys.Order(StringComparer.Ordinal));
+            Pick(rows["5K: 2 people"], "10K");
+            Pick(rows["10K: 1 person"], "5K");
+
+            Click(Find<Button>(window, "Change"));
+
+            // Eve wasn't selected, and Dee's distance was left as it was.
+            Assert.Equal([("Ann", "10K"), ("Ben", "10K"), ("Cat", "5K"), ("Dee", "5K Early"), ("Eve", "5K")],
+                SavedDb.GetParticipants(e.Identifier).Select(p => (p.FirstName, p.Distance)).Order());
+        }
+
+        [AvaloniaFact]
+        public void Change_multiple_with_nothing_picked_doesnt_work_out_results_again()
+        {
+            (Event e, Distance fiveK, _) = SeedRace();
+            AddParticipant(e.Identifier, fiveK, "1");
+            ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, Db.GetParticipants(e.Identifier)));
+
+            Click(Find<Button>(window, "Change"));
+
+            Assert.False(window.IsVisible);
+            Assert.Equal(0, MainWindow.NotifyTimingWorkerCalls);
+            Assert.Equal(0, Assert.Single(Db.GetParticipants(e.Identifier)).EventSpecific.Version);
+        }
+
+        [AvaloniaFact]
+        public void Change_multiple_keeps_what_was_downloaded_while_it_was_open()
+        {
+            (Event e, Distance fiveK, _) = SeedRace();
+            AddParticipant(e.Identifier, fiveK, "1", first: "Ann");
+            ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, [.. Db.GetParticipants(e.Identifier).Select(p => p.Clone())]));
+            Participant newer = Db.GetParticipants(e.Identifier).Single().Clone();
+            newer.EventSpecific.Division = "Masters";
+            Db.UpdateParticipant(newer);
+            Pick(Rows(window)[0], "10K");
+
+            Click(Find<Button>(window, "Change"));
+
+            Participant saved = Assert.Single(SavedDb.GetParticipants(e.Identifier));
+            Assert.Equal(("10K", "Masters"), (saved.Distance, saved.EventSpecific.Division));
         }
 
         [AvaloniaFact]
@@ -407,7 +476,7 @@ namespace Chronokeep.Test.UI
             (Event e, Distance fiveK, _) = SeedRace();
             AddParticipant(e.Identifier, fiveK, "1");
             ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, Db.GetParticipants(e.Identifier)));
-            Find<ComboBox>(window, "DistanceBox").SelectedIndex = 1;
+            Pick(Rows(window)[0], "10K");
 
             Click(Find<Button>(window, "Cancel"));
 

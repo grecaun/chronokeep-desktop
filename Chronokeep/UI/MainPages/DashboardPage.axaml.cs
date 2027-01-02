@@ -1227,7 +1227,7 @@ public partial class DashboardPage : UserControl, IMainPage
             {
                 Log.D("UI.DashboardPage", "Results need to be recalculated.");
                 database.UpdateStart();
-                database.ResetTimingResultsEvent(theEvent.Identifier);
+                TimingWorker.Recalculate(database, theEvent.Identifier);
                 mWindow.NetworkClearResults();
             }
             else

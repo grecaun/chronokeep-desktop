@@ -56,6 +56,8 @@ namespace Chronokeep.Agents
         internal ILookup<string, ChipRead> ReadsOf { get; }
         internal List<TimeResult> Results { get; }
         internal ILookup<string, TimeResult> ResultsOf { get; }
+        /// <summary>The course map each distance uses, by the distance's identifier.</summary>
+        internal IReadOnlyDictionary<int, Course> Courses { get; }
 
         private readonly Dictionary<string, Participant> byBib = [];
         private readonly Dictionary<int, List<Point>> courses = [];
@@ -101,6 +103,7 @@ namespace Chronokeep.Agents
             // Older versions scored chips without a bib.
             Results = [.. Database.SQLite.Results.GetTimingResults(id, connection).Where(r => r.UnknownId.StartsWith("Bib:", StringComparison.Ordinal)).OrderBy(r => r.SystemTime)];
             ResultsOf = Results.ToLookup(r => r.UnknownId);
+            Courses = Database.SQLite.Courses.GetCourses(id, connection).ToDictionary(c => c.DistanceId);
         }
 
         /// <summary>Who a read is for, the same way results say it, or "" when it has no bib or chip.</summary>
@@ -217,6 +220,12 @@ namespace Chronokeep.Agents
         /// <summary>What to call a point a result is at.</summary>
         internal string PointName(TimeResult result) =>
             result.SegmentName.Length > 0 ? result.SegmentName : $"{LocationName(result.LocationId)} crossing {result.Occurrence}";
+
+        /// <summary>Where and when reads were, in a few words.</summary>
+        internal string Places(IEnumerable<ChipRead> reads) =>
+            string.Join(", ", reads.GroupBy(r => r.LocationId).Select(l => l.Count() == 1
+                ? $"{LocationName(l.Key)} at {l.First().Time:HH:mm:ss}"
+                : $"{LocationName(l.Key)} from {l.First().Time:HH:mm:ss} to {l.Last().Time:HH:mm:ss}"));
 
         internal static string TimeOfDay(DateTime time) => time.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
 

@@ -23,6 +23,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Util;
 using System;
@@ -30,7 +31,7 @@ using System.Collections.Generic;
 
 namespace Chronokeep.UI.Participants;
 
-public partial class ModifyParticipantWindow : ChronokeepWindow
+public partial class ModifyParticipantWindow : ChronokeepWindow, IHoldsEdits
 {
     // Anyone older doesn't get an age.
     internal const int MAX_AGE = 120;
@@ -447,7 +448,7 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
     {
         if (participantChanged)
         {
-            database.ResetTimingResultsEvent(theEvent!.Identifier);
+            TimingWorker.Recalculate(database, theEvent!.Identifier);
             window?.NotifyTimingWorker();
             if (tPage != null)
             {
@@ -656,6 +657,10 @@ public partial class ModifyParticipantWindow : ChronokeepWindow
         Clear();
         BibBox.Focus();
     }
+
+    string IHoldsEdits.HowToLetGo => "close the window with that person's details";
+
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit == HeldEdit.Person && person?.EventSpecific.Identifier == id;
 
     protected override Border? TitleBar()
     {

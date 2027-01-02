@@ -51,7 +51,7 @@ internal static class SettingsFile
 
     /// <summary>
     /// The settings that are saved, with what each one can be. Left out are the ones that are only right for one computer or
-    /// database (the program identifier, current event and versions), and whether AI agents can read events, so that loading a
+    /// database (the program identifier, current event and versions), and whether AI agents can view or change events, so that loading a
     /// file never lets them.
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, Func<string, bool>> Saved = new Dictionary<string, Func<string, bool>>

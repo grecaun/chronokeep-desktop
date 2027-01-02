@@ -57,7 +57,7 @@ using static Chronokeep.Helpers.Globals;
 
 namespace Chronokeep.UI.MainPages;
 
-public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteReadersChangeSubscriber
+public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteReadersChangeSubscriber, IHoldsEdits
 {
     private readonly IMainWindow mWindow;
     private readonly IdbInterface database;
@@ -251,7 +251,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
         }
         total = ReadersBox.Items.Count;
-        subPage = new TimingResultsPage(this, database);
+        subPage = new TimingResultsPage(this, database, mWindow);
         TimingFrame.Content = subPage;
         List<DistanceStat> inStats = database.GetDistanceStats(theEvent.Identifier, true);
         StatsListView.ItemsSource = stats;
@@ -697,10 +697,23 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
         if (oldStartSeconds == theEvent.StartSeconds && oldStartMilliseconds == theEvent.StartMilliseconds) return;
         database.UpdateEvent(theEvent);
         database.UpdateStart(); // This is a MemStore specific database call that updates the Start value for ChipReads.
-        database.ResetTimingResultsEvent(theEvent.Identifier);
+        TimingWorker.Recalculate(database, theEvent.Identifier);
         UpdateView();
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
+    }
+
+    string IHoldsEdits.HowToLetGo => "finish typing the start time on the Timing page";
+
+    // A start time that's being typed is saved when they're done. Everything else here is saved right away.
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit == HeldEdit.StartTime && StartTime.IsKeyboardFocusWithin;
+
+    /// <summary>Shows the start time that's saved, after something besides this page changed it.</summary>
+    internal void ShowSavedStart()
+    {
+        if (theEvent is not { StartSeconds: >= 0 } || StartTime.IsKeyboardFocusWithin) return;
+        StartTime.Text = Constants.Timing.ToTimeOfDay(theEvent.StartSeconds, theEvent.StartMilliseconds);
+        UpdateStartTime();
     }
 
     /// <summary>
@@ -801,7 +814,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     {
         Log.D("UI.MainPages.TimingPage", "Going back to main display.");
         subPage?.Closing();
-        subPage = new TimingResultsPage(this, database);
+        subPage = new TimingResultsPage(this, database, mWindow);
         TimingFrame.Content = subPage;
     }
 
@@ -968,7 +981,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             }
             database.UpdateEvent(theEvent);
             database.UpdateStart();
-            database.ResetTimingResultsEvent(theEvent.Identifier);
+            TimingWorker.Recalculate(database, theEvent.Identifier);
             mWindow.NetworkClearResults();
             mWindow.NotifyTimingWorker();
             StartTime.Text = "";
@@ -1330,7 +1343,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             // We do this because we want to ensure we've reset all the results before we allow
             // the auto uploader to start uploading any more results so we don't upload
             // old results over our brand-new results.
-            database.ResetTimingResultsEvent(theEvent.Identifier);
+            TimingWorker.Recalculate(database, theEvent.Identifier);
             if (cleared)
             {
                 Rescore.WebsiteCleared(theEvent.Identifier);

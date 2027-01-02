@@ -26,6 +26,7 @@ using Chronokeep.Interfaces.IO;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.IO;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.ChipAssignment;
 using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
@@ -84,6 +85,15 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
         ChipTypeBox.SelectionChanged += ChipTypeBox_SelectionChanged;
         theEvent = database.GetCurrentEvent();
         UpdateView();
+    }
+
+    /// <summary>Shows the chips that are saved now, and leaves what's being typed alone.</summary>
+    internal void ShowChips()
+    {
+        if (theEvent == null) return;
+        List<BibChipAssociation> list = database.GetBibChips(theEvent.Identifier);
+        list.Sort();
+        BibChipList.ItemsSource = list;
     }
 
     public async void UpdateView()
@@ -197,7 +207,7 @@ public partial class ChipAssignmentPage : UserControl, IMainPage
             UpdateDatabase();
         }
         if (!bibsChanged) return;
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
     }

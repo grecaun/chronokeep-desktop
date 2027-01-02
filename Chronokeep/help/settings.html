@@ -187,7 +187,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Check for Updates - Looks for a new version when Chronokeep starts.</li>
                             <li>Back Up Database Before Updating - Makes a backup of the database when you install an update from Chronokeep, the same as Backup Database does. If the database can't be backed up, or there are 5 or more backups in the folder, you're asked before the update is installed. Off unless you turn it on.</li>
                             <li>Show What's New After Update - The first time you open a new version, asks if you want to see the <a href="changelog.html">Changelog</a>.</li>
-                            <li>Let AI Agents Check Results - Lets an AI agent on this computer, such as Claude Code, look through your events for problems with results. It can't change anything. Off unless you turn it on. Connect an AI Agent shows what to run or add to connect Claude Code and other agents. See <a href="agents.html">AI Agents</a>.</li>
+                            <li>Let AI Agents View Events - Lets an AI agent on this computer, such as Claude Code, look through your events for problems with results. Off unless you turn it on. Connect an AI Agent shows what to run or add to connect Claude Code and other agents. See <a href="agents.html">AI Agents</a>.</li>
+                            <li>Let AI Agents Make Changes - Lets those agents change the event that's open, such as people, times and start times. Off unless you turn it on, and it can only be on while they can view events. Everything they change is written to ai-changes.log in the Data folder. See <a href="agents.html#changes">What Agents Can Change</a>.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center">Backing Up the Database</h3>
@@ -195,7 +196,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <hr>
                         <h3 class="text-center">Saving Settings to a File</h3>
                         <p>Save Settings to a File saves everything on this page, your API connections, and how you've set up the lists on the Timing page. Keep it as a backup, or use it to set up another computer. Your API keys are in the file, so it's encrypted with a password of at least 8 characters. There's no way to get the password back if it's forgotten, only to save a new file.</p>
-                        <p>Load Settings from a File replaces the settings on this computer with the ones in the file, and adds any API connections you don't have. Your other API connections stay. The program identifier, the current event and Let AI Agents Check Results are never saved or changed. The export directory isn't changed if this computer doesn't have that folder.</p>
+                        <p>Load Settings from a File replaces the settings on this computer with the ones in the file, and adds any API connections you don't have. Your other API connections stay. The program identifier, the current event and the settings for AI agents are never saved or changed. The export directory isn't changed if this computer doesn't have that folder.</p>
                         <hr>
                         <h3 class="text-center">Resetting the Database</h3>
                         <p>Reset Database deletes all of your data. Rebuild Database deletes all of your data along with the tables and creates them again. Neither can be undone, and they delete every event, not just the open one. Back up anything you want to keep with Backup Database, or with Save Event on the <a href="dashboard.html">Dashboard</a> first.</p>

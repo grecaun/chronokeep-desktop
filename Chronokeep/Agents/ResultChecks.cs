@@ -32,7 +32,11 @@ namespace Chronokeep.Agents
     /// <param name="Kind">What kind of problem it is, the same for every problem like it.</param>
     /// <param name="Bibs">Who it's about. Empty when it's about the event or a chip nobody has.</param>
     /// <param name="Reads">The chip reads to look at.</param>
-    internal sealed record Problem(Severity Severity, string Kind, string Message, IReadOnlyList<string> Bibs, IReadOnlyList<int> Reads, string? Chip = null);
+    internal sealed record Problem(Severity Severity, string Kind, string Message, IReadOnlyList<string> Bibs, IReadOnlyList<int> Reads)
+    {
+        /// <summary>The chips it's about, when it isn't about who has them.</summary>
+        internal IReadOnlyList<string> Chips { get; init; } = [];
+    }
 
     /// <summary>
     /// Looks through an event for likely problems with its results. These are hints for someone to look into: a runner without a
@@ -57,7 +61,6 @@ namespace Chronokeep.Agents
         private const double FAR_AHEAD = 0.8;
         private const double FAR_BEHIND = 1.5;
         private const int ENOUGH_PEOPLE = 10;
-        private const int ENOUGH_CHIPS = 20;
         // How much of a distance has no chips when it isn't being timed, and how many people it takes to tell.
         private const double UNTIMED = 0.8;
         private const int UNTIMED_PEOPLE = 5;
@@ -124,7 +127,7 @@ namespace Chronokeep.Agents
         }
 
         private void Add(Severity severity, string kind, string message, IEnumerable<string>? bibs = null, IEnumerable<ChipRead>? reads = null, string? chip = null) =>
-            problems.Add(new(severity, kind, message, [.. bibs ?? []], [.. (reads ?? []).Select(r => r.ReadId).Distinct().Take(20)], chip));
+            problems.Add(new(severity, kind, message, [.. bibs ?? []], [.. (reads ?? []).Select(r => r.ReadId).Distinct().Take(20)]) { Chips = chip == null ? [] : [chip] });
 
         internal static string NameOf(Participant person)
         {
@@ -239,19 +242,12 @@ namespace Chronokeep.Agents
         // Reads that don't lead to a person, and chips that lead to the wrong one.
         private void Chips()
         {
-            int withoutBib = race.People.Count(p => !p.EventSpecific.IsRemoved && p.Bib.Length < 1);
-            foreach (IGrouping<string, ChipRead> chip in race.Reads.Where(r => r.Bib.Length < 1 && r.ChipNumber.Length > 0 && !race.IgnoredChips.Contains(r.ChipNumber)).GroupBy(r => r.ChipNumber))
+            UnknownReads unknown = new(race);
+            problems.AddRange(unknown.Bibs());
+            problems.AddRange(unknown.OutOfRange());
+            if (unknown.Chips() is { } unassigned)
             {
-                List<ChipRead> racing = [.. chip.Where(r => race.HasStarted && r.Time >= race.StartOf(null))];
-                (bool foreign, string clue) = Origin(chip.Key);
-                Add(racing.Count > 0 && !foreign ? Severity.Warning : Severity.Info, "unknown_chip",
-                    $"Chip {chip.Key} isn't assigned to a bib but was read {Count(chip.Count(), "time", "times")}, {(racing.Count == chip.Count() ? "all" : racing.Count)} after the start: {Places(chip)}.{clue}", reads: racing.Count > 0 ? racing : chip, chip: chip.Key);
-            }
-            foreach (IGrouping<string, ChipRead> bib in race.Reads.Where(r => r.Bib.Length > 0 && race.PersonWith(r.Bib) == null).GroupBy(r => r.Bib))
-            {
-                bool results = race.ResultsOf[TimeResult.BibToIdentifier(bib.Key)].Any();
-                Add(results ? Severity.Error : Severity.Warning, "bib_without_person",
-                    $"Bib {bib.Key} was read {Count(bib.Count(), "time", "times")} but nobody has that bib{(results ? ", so its results don't have a name or a distance" : "")}: {Places(bib)}.{(withoutBib > 0 ? $" It may belong to one of the {withoutBib} people without a bib." : "")}", [bib.Key], bib);
+                problems.Add(unassigned);
             }
             foreach (BibChipAssociation ignored in race.Chips.Where(c => race.IgnoredChips.Contains(c.Chip)))
             {
@@ -269,24 +265,6 @@ namespace Chronokeep.Agents
                 }
             }
         }
-
-        // Whether an unknown chip is one of the race's, going by its number. Chips are usually numbered in order.
-        private (bool Foreign, string Clue) Origin(string chip)
-        {
-            if (race.Chips.Count < ENOUGH_CHIPS || race.Chips.Any(c => c.Chip.Length < 4 || !c.Chip.All(char.IsAsciiDigit))) return (false, "");
-            if (race.Chips.All(c => c.Chip.Length != chip.Length))
-            {
-                return (true, " Its number isn't like this race's chips, so it's probably from something else, such as another race's bib or a tag in clothing.");
-            }
-            return chip.All(char.IsAsciiDigit) && (string.CompareOrdinal(chip, race.Chips.Min(c => c.Chip)) < 0 || string.CompareOrdinal(chip, race.Chips.Max(c => c.Chip)) > 0)
-                ? (false, " It's numbered like this race's chips but outside the ones assigned, so it may be left over from another event or missing from the chips.")
-                : (false, " It's numbered like this race's chips, so whoever wore it is probably missing a chip or a result.");
-        }
-
-        private string Places(IEnumerable<ChipRead> reads) =>
-            string.Join(", ", reads.GroupBy(r => r.LocationId).Select(l => l.Count() == 1
-                ? $"{race.LocationName(l.Key)} at {At(l.First())}"
-                : $"{race.LocationName(l.Key)} from {At(l.First())} to {At(l.Last())}"));
 
         // Results that don't match the reads or settings they came from. Chronokeep scores again when something changes, so these
         // shouldn't happen.
@@ -337,7 +315,7 @@ namespace Chronokeep.Agents
                 && r.Time >= race.StartOf(race.DistanceOf(race.PersonFor(RaceData.Key(r))))).GroupBy(RaceData.Key))
             {
                 Participant? person = race.PersonFor(late.Key);
-                Add(Severity.Warning, "read_after_dns", $"{(person != null ? NameOf(person) : late.Key.Replace(":", " "))} is marked as did not start, but was read after the start: {Places(late)}.", person != null ? [person.Bib] : null, late);
+                Add(Severity.Warning, "read_after_dns", $"{(person != null ? NameOf(person) : late.Key.Replace(":", " "))} is marked as did not start, but was read after the start: {race.Places(late)}.", person != null ? [person.Bib] : null, late);
             }
             foreach (Participant person in people)
             {

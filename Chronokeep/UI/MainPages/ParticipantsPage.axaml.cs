@@ -836,7 +836,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
         if (parts.Count < 1) return;
         database.RemoveParticipantEntries(parts);
         // The people left may have moved up, and the web server may still show the people who were removed.
-        database.ResetTimingResultsEvent(theEvent!.Identifier);
+        TimingWorker.Recalculate(database, theEvent!.Identifier);
         mWindow.NetworkClearResults();
         mWindow.NotifyTimingWorker();
         UpdateView();
@@ -990,7 +990,7 @@ public partial class ParticipantsPage : UserControl, IMainPage
     {
         if (rescore)
         {
-            database.ResetTimingResultsEvent(downloadEvent.Identifier);
+            TimingWorker.Recalculate(database, downloadEvent.Identifier);
             mWindow.NetworkClearResults();
         }
         mWindow.NotifyTimingWorker();

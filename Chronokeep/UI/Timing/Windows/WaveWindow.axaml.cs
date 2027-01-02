@@ -22,6 +22,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Parts;
 using System;
 using System.Collections.Generic;
@@ -29,7 +30,7 @@ using System.Linq;
 
 namespace Chronokeep.UI.Timing.Windows;
 
-public partial class WaveWindow : ChronokeepWindow
+public partial class WaveWindow : ChronokeepWindow, IHoldsEdits
 {
     private readonly IMainWindow window;
     private readonly IdbInterface database;
@@ -139,7 +140,7 @@ public partial class WaveWindow : ChronokeepWindow
         }
         if (update)
         {
-            database.ResetTimingResultsEvent(theEvent.Identifier);
+            TimingWorker.Recalculate(database, theEvent.Identifier);
             window.UpdateTiming();
             window.NotifyTimingWorker();
         }
@@ -151,6 +152,11 @@ public partial class WaveWindow : ChronokeepWindow
         Log.D("UI.Timing.WaveWindow", "We don't really want to set the wave times.");
         Close();
     }
+
+    string IHoldsEdits.HowToLetGo => "close the Wave Times window";
+
+    // A time of day is turned into time from the start, so both have to stay the same.
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit is HeldEdit.WaveStarts or HeldEdit.StartTime;
 
     protected override Border? TitleBar()
     {

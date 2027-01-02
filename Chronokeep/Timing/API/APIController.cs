@@ -92,7 +92,7 @@ namespace Chronokeep.Timing.API
         /// <param name="result">The result.</param>
         /// <param name="uploadDistances">The names of the distances to upload when the event only uploads specific distances.</param>
         /// <returns>True if the result should be uploaded.</returns>
-        private static bool ShouldUpload(Event theEvent, TimeResult result, HashSet<string> uploadDistances)
+        internal static bool ShouldUpload(Event theEvent, TimeResult result, HashSet<string> uploadDistances)
         {
             bool output = !theEvent.UploadSpecific || uploadDistances.Contains(result.DistanceName);
             if (IsUnusedDnf(theEvent, result))

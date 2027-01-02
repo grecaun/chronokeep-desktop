@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
@@ -26,6 +27,7 @@ using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,16 +39,20 @@ public partial class TimingResultsPage : UserControl, ISubPage
     private readonly TimingPage parent;
     private readonly IdbInterface database;
     private readonly Event? theEvent;
+    private readonly IMainWindow mWindow;
 
     private int resultCount;
     private int lastUpdate;
     private int shownUpdate;
+    // What was selected the last time the list had anything in it. It's empty for a moment while results are worked out again.
+    private HashSet<(int, int, int, int, string)> selected = [];
 
-    public TimingResultsPage(TimingPage parent, IdbInterface database)
+    public TimingResultsPage(TimingPage parent, IdbInterface database, IMainWindow mWindow)
     {
         InitializeComponent();
         this.parent = parent;
         this.database = database;
+        this.mWindow = mWindow;
         theEvent = database.GetCurrentEvent();
         new ListColumns(database, Constants.Settings.RESULTS_COLUMNS, Columns(theEvent!)).Attach<TimeResult>(UpdateListView, HeaderPanel, ShowRemoved);
         UpdateView();
@@ -233,8 +239,9 @@ public partial class TimingResultsPage : UserControl, ISubPage
             int oldCount = resultCount;
             resultCount = newResults.Count;
             // Replaced all at once, so the list is only laid out once.
-            UpdateListView.ItemsSource = newResults;
-            if (newResults.Count > 0 && newResults.Count > oldCount)
+            ShowResults(newResults);
+            // With nothing selected it follows the newest results.
+            if (newResults.Count > 0 && newResults.Count > oldCount && selected.Count < 1)
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
@@ -247,6 +254,31 @@ public partial class TimingResultsPage : UserControl, ISubPage
             Log.D("UI.Timing.TimingResultsPage", "Error updating view.");
         }
     }
+
+    /// <summary>Replaces what's in the list, keeping what's selected.</summary>
+    private void ShowResults(List<TimeResult> results)
+    {
+        if (UpdateListView.ItemCount > 0)
+        {
+            selected = [.. Selected().Select(Key)];
+        }
+        UpdateListView.ItemsSource = results;
+        if (selected.Count < 1) return;
+        UpdateListView.Selection.BeginBatchUpdate();
+        for (int i = 0; i < results.Count; i++)
+        {
+            if (selected.Contains(Key(results[i])))
+            {
+                UpdateListView.Selection.Select(i);
+            }
+        }
+        UpdateListView.Selection.EndBatchUpdate();
+    }
+
+    // What makes it the same result after everything is worked out again.
+    private static (int, int, int, int, string) Key(TimeResult r) => (r.EventSpecificId, r.LocationId, r.SegmentId, r.Occurrence, r.UnknownId);
+
+    private List<TimeResult> Selected() => [.. UpdateListView.SelectedItems?.OfType<TimeResult>() ?? []];
 
     public void CancelableUpdateView(CancellationToken token)
     {
@@ -263,8 +295,52 @@ public partial class TimingResultsPage : UserControl, ISubPage
     private void UpdateListView_DoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         if (UpdateListView.SelectedItem == null) return;
-        TimeResult selected = (TimeResult)UpdateListView.SelectedItem;
-        ModifyParticipantWindow modifyParticipant = new(parent, database, selected.EventSpecificId, selected.Bib);
+        EditPerson((TimeResult)UpdateListView.SelectedItem);
+    }
+
+    /// <summary>One result for each person or bib selected. Bibs nobody has are left out when there's someone to edit.</summary>
+    private List<TimeResult> SelectedPeople()
+    {
+        List<TimeResult> output = [.. Selected().DistinctBy(r => (r.EventSpecificId, r.UnknownId))];
+        return output.Exists(TimeResult.IsKnown) ? [.. output.Where(TimeResult.IsKnown).DistinctBy(r => r.EventSpecificId)] : output;
+    }
+
+    private void ContextMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        List<TimeResult> people = SelectedPeople();
+        e.Cancel = people.Count < 1;
+        // Nobody has these bibs, so there's nobody to change. Just one opens the window to add them.
+        EditItem.IsEnabled = 1 == people.Count || people.Exists(TimeResult.IsKnown);
+    }
+
+    private void Edit_Click(object? sender, RoutedEventArgs e)
+    {
+        List<TimeResult> people = SelectedPeople();
+        if (people.Count < 1) return;
+        if (1 == people.Count)
+        {
+            EditPerson(people[0]);
+            return;
+        }
+        HashSet<int> ids = [.. people.Select(r => r.EventSpecificId)];
+        List<Participant> toChange = database.GetParticipants(theEvent!.Identifier).FindAll(p => ids.Contains(p.EventSpecific.Identifier));
+        ChangeMultiParticipantWindow window = new(mWindow, database, toChange);
+        window.Closed += (_, _) => StopSelecting();
+        mWindow.AddWindow(window);
+        window.ShowDialog((Window)mWindow);
+    }
+
+    // The list follows the newest results again.
+    private void StopSelecting()
+    {
+        selected = [];
+        UpdateListView.SelectedItems?.Clear();
+    }
+
+    private void EditPerson(TimeResult result)
+    {
+        ModifyParticipantWindow modifyParticipant = new(parent, database, result.EventSpecificId, result.Bib);
+        modifyParticipant.Closed += (_, _) => StopSelecting();
         // Owned by the Timing page's window so it closes with Chronokeep instead of keeping it running.
         if (TopLevel.GetTopLevel(this) is Window owner)
         {

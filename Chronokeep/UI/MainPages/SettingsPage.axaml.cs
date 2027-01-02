@@ -41,6 +41,8 @@ public partial class SettingsPage : UserControl, IMainPage
     public SettingsPage(IMainWindow mainWindow, IdbInterface database)
     {
         InitializeComponent();
+        // Agents can't change what they can't view.
+        AiAgents.IsCheckedChanged += (_, _) => AiChanges.IsChecked = AiAgents.IsChecked == true && AiChanges.IsChecked == true;
         mWindow = mainWindow;
         this.database = database;
         DefaultTimingBox.Items.Clear();
@@ -101,6 +103,7 @@ public partial class SettingsPage : UserControl, IMainPage
         BackUpOnUpdate.IsChecked = database.GetAppSetting(Constants.Settings.BACKUP_ON_UPDATE)?.Value == Constants.Settings.SETTING_TRUE;
         AutoChangelog.IsChecked = database.GetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG)!.Value == Constants.Settings.SETTING_TRUE;
         AiAgents.IsChecked = database.GetAppSetting(Constants.Settings.AI_AGENTS)?.Value == Constants.Settings.SETTING_TRUE;
+        AiChanges.IsChecked = AiAgents.IsChecked == true && database.GetAppSetting(Constants.Settings.AI_CHANGES)?.Value == Constants.Settings.SETTING_TRUE;
         AppSetting themeSetting = database.GetAppSetting(Constants.Settings.CURRENT_THEME)!;
         ThemeColorBox.SelectedIndex = themeSetting.Value switch
         {
@@ -150,6 +153,7 @@ public partial class SettingsPage : UserControl, IMainPage
         database.SetAppSetting(Constants.Settings.BACKUP_ON_UPDATE, BackUpOnUpdate.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.AUTO_SHOW_CHANGELOG, AutoChangelog.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.AI_AGENTS, AiAgents.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+        database.SetAppSetting(Constants.Settings.AI_CHANGES, AiAgents.IsChecked == true && AiChanges.IsChecked == true ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
         database.SetAppSetting(Constants.Settings.UPLOAD_INTERVAL, Convert.ToInt32(UploadSlider.Value).ToString());
         Globals.UploadInterval = Convert.ToInt32(UploadSlider.Value);
         database.SetAppSetting(Constants.Settings.DOWNLOAD_INTERVAL, Convert.ToInt32(DownloadSlider.Value).ToString());

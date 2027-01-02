@@ -69,6 +69,8 @@ namespace Chronokeep.Constants
         public const string CHIP_READER_COLUMNS         = "SETTING_CHIP_READER_COLUMNS";
         // Whether AI agents on this computer can read events and results (see Agents.AgentDatabase), off unless it's turned on
         public const string AI_AGENTS                   = "SETTING_AI_AGENTS";
+        // Whether they can also change the event that's open (see Agents.Changes.AgentChanges), only used when they can read it
+        public const string AI_CHANGES                  = "SETTING_AI_CHANGES";
         // Where the course map comes from, blank for the usual services (see Maps.MapData)
         // The part of the course map that was last looked at, default is not set
         public const string MAP_VIEW                    = "SETTING_MAP_VIEW";
@@ -123,6 +125,7 @@ namespace Chronokeep.Constants
                 (MINIMUM_COMPATIBLE_DATABASE, () => SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString()),
                 (PROGRAM_UNIQUE_MODIFIER, () => AlphaNum().Replace(Guid.NewGuid().ToString("N"), "").ToUpper()[0..3]),
                 (AI_AGENTS, () => SETTING_FALSE),
+                (AI_CHANGES, () => SETTING_FALSE),
             ];
             List<Objects.AppSetting> missing = [];
             foreach ((string name, Func<string> value) in defaults)

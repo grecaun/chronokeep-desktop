@@ -22,12 +22,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="200"
+        mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="200"
         x:Class="Chronokeep.UI.Participants.ChangeMultiParticipantWindow"
         Background="{DynamicResource PrimaryBackground}"
         WindowStartupLocation="CenterScreen"
-        Title="Modify Participants"
-        Width="300"
+        Title="Change Distances"
+        Width="460"
         CanResize="False"
         Topmost="True"
         SizeToContent="Height"
@@ -35,16 +35,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         >
     <Grid RowDefinitions="auto,*">
         <StackPanel VerticalAlignment="Center" Grid.Row="0" Grid.RowSpan="2" Margin="0,25,0,15">
-            <TextBlock Text="Switch Participants to"
+            <TextBlock Text="Switch Everyone Selected In"
                        FontSize="14"
-                       Width="210"
                        VerticalAlignment="Center"
                        TextAlignment="Center"/>
-            <ComboBox Name="DistanceBox"
-                      Width="210"
-                      FontSize="16"
-                      Margin="10,5,10,5"
-                      HorizontalAlignment="Center"/>
+            <ScrollViewer MaxHeight="400" Margin="20,5,20,5">
+                <StackPanel Name="DistanceRows"/>
+            </ScrollViewer>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button Name="Change"
                         Content="Change"

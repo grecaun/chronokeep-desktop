@@ -23,6 +23,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.Timing;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -30,7 +31,7 @@ using System.Text.RegularExpressions;
 
 namespace Chronokeep.UI.Timing.Windows;
 
-public partial class EditRawReadsWindow : ChronokeepWindow
+public partial class EditRawReadsWindow : ChronokeepWindow, IHoldsEdits
 {
     private readonly ITimingPage parent;
     private readonly IdbInterface database;
@@ -113,7 +114,7 @@ public partial class EditRawReadsWindow : ChronokeepWindow
             }
         }
         database.UpdateChipReads(chipReads);
-        database.ResetTimingResultsEvent(theEvent.Identifier);
+        TimingWorker.Recalculate(database, theEvent.Identifier);
         parent.UpdateView();
         parent.NotifyTimingWorker();
         Close();
@@ -124,6 +125,10 @@ public partial class EditRawReadsWindow : ChronokeepWindow
         Log.D("UI.Timing.EditRawReadsWindow", "Cancel clicked.");
         Close();
     }
+
+    string IHoldsEdits.HowToLetGo => "close the window for shifting reads";
+
+    bool IHoldsEdits.Holds(HeldEdit edit, int id) => edit == HeldEdit.Read && chipReads.Exists(x => x.ReadId == id);
 
     protected override Border? TitleBar()
     {

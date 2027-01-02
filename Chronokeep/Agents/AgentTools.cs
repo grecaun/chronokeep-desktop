@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 using Chronokeep.Helpers;
+using Chronokeep.Maps;
 using Chronokeep.Objects;
 using System;
 using System.Collections.Generic;
@@ -87,7 +88,7 @@ namespace Chronokeep.Agents
             };
         });
 
-        [Description("Gets how an event is set up: start time, start window, how long repeat reads are ignored, distances, timing locations, and each distance's course (segments and loops) in order.")]
+        [Description("Gets how an event is set up: start time, start window, how long repeat reads are ignored, time zone, distances, timing locations, each distance's course (segments and loops) in order, its course map and anything about the map that doesn't match, and what's been uploaded to the website and why the rest hasn't.")]
         internal string GetEvent([Description(EventHelp)] int? eventId = null) => Answer(() =>
         {
             RaceData race = database.Race(eventId);
@@ -104,6 +105,7 @@ namespace Chronokeep.Agents
                 StartTime = race.HasStarted ? RaceData.TimeOfDay(race.StartOf(null)) : null,
                 StartWindowSeconds = e.StartWindow,
                 SameStartAndFinishReader = e.CommonStartFinish,
+                e.TimeZone,
                 LastRead = race.LastRead is { } last ? RaceData.TimeOfDay(last) : null,
                 Locations = race.Locations.Values.OrderBy(l => l.Identifier).Select(l => new
                 {
@@ -113,6 +115,7 @@ namespace Chronokeep.Agents
                     Reads = race.Reads.Count(r => r.LocationId == l.Identifier),
                 }).ToList(),
                 Distances = race.Distances.Values.OrderBy(d => d.Name, StringComparer.Ordinal).Select(d => DescribeDistance(race, d)).ToList(),
+                Website = UploadStatus.Of(race),
             };
         });
 
@@ -155,8 +158,40 @@ namespace Chronokeep.Agents
                     DistanceIn = Length(s.CumulativeDistance, s.DistanceUnit),
                 }).ToList(),
                 Course = linked || Constants.Timing.EVENT_TYPE_DISTANCE != scoring ? null : race.CourseOf(main).Select(p => Course(race, p)).ToList(),
+                Map = race.Courses.TryGetValue(distance.Identifier, out Course? course) ? DescribeMap(race, distance, course) : null,
             };
         }
+
+        private static object DescribeMap(RaceData race, Distance distance, Course course)
+        {
+            CourseFile file;
+            try
+            {
+                file = CourseFile.FromGpx(course.Gpx);
+            }
+            catch (FormatException)
+            {
+                return new { Problems = (string[])["The map can't be read."] };
+            }
+            // What changing the segments now would do to it.
+            CourseSegments.Result fitted = CourseSegments.Fit(race.Event, distance, race.Segments, [.. race.Locations.Values.Where(l => l.Identifier > 0)], course.Gpx);
+            List<string> problems = [.. fitted.Problems];
+            if (fitted.Gpx != course.Gpx)
+            {
+                problems.Add("The map doesn't have the segments the way they are now. Saving the distance's segments or its course map updates it.");
+            }
+            return new
+            {
+                Segments = file.Pins.Where(p => p.Loop < 1).Select(p => new { p.Name, Location = PinLocation(race, p), Crossing = p.Occurrence, KmIn = Km(p.Meters), InLoop = file.Pins.Find(l => l.Loop > 0 && l.Loop == p.InLoop)?.Name }).ToList(),
+                Loops = file.Pins.Where(p => p.Loop > 0).Select(p => new { p.Name, LengthKm = Km(p.Meters), TimesThrough = p.Times }).ToList(),
+                Problems = problems.Count > 0 ? problems : null,
+            };
+        }
+
+        // A copied event's locations have other ids, so the map keeps their names.
+        private static string PinLocation(RaceData race, CourseFile.SavedPin pin) => pin.LocationName.Length > 0 ? pin.LocationName : race.LocationName(pin.LocationId);
+
+        private static double Km(double meters) => Math.Round(meters / 1000, 2);
 
         private static string Course(RaceData race, RaceData.Point point) =>
             $"{point.Name}: crossing {point.Occurrence} of {race.LocationName(point.LocationId)}{(point.Meters is { } meters ? $", {(meters / 1000).ToString("0.##", CultureInfo.InvariantCulture)} km in" : "")}";
@@ -171,7 +206,7 @@ namespace Chronokeep.Agents
             _ => "distance based",
         };
 
-        [Description("Checks an event for likely problems with its results, most serious first: people with no finish or no results, people who started late and had their start counted as their finish, paces nobody or nobody their age could run, times that are out of order, legs far quicker than the rest of a person's race, missed splits, laps that are too long or short, duplicate bibs, unknown chips, reads after a DNS or DNF, results that don't match their reads, and segment setup. "
+        [Description("Checks an event for likely problems with its results, most serious first: people with no finish or no results, people who started late and had their start counted as their finish, paces nobody or nobody their age could run, times that are out of order, legs far quicker than the rest of a person's race, missed splits, laps that are too long or short, duplicate bibs, bibs that were read but nobody has (probably runners whose information is missing), bibs unlike the others in their distance, chips without a bib that were probably missed when chips were assigned, reads after a DNS or DNF, results that don't match their reads, and segment setup. "
             + "Each is a hint to look into, not proof. Use get_person for the reads behind one. While a race is in progress some problems fix themselves.")]
         internal string FindProblems(
             [Description(EventHelp)] int? eventId = null,
@@ -202,7 +237,7 @@ namespace Chronokeep.Agents
             problem.Kind,
             problem.Message,
             Bibs = problem.Bibs.Count > 0 ? problem.Bibs : null,
-            problem.Chip,
+            Chips = problem.Chips.Count > 0 ? problem.Chips.Take(MAX_LIMIT) : null,
             ReadIds = problem.Reads.Count > 0 ? problem.Reads : null,
         };
 
@@ -248,6 +283,7 @@ namespace Chronokeep.Agents
                 throw new AgentException($"There's no {key.Replace(":", " ").ToLowerInvariant()} in {race.Event.Name}.");
             }
             Distance? distance = race.DistanceOf(person);
+            Unfinished near = new(race);
             return new
             {
                 Event = race.Event.Name,
@@ -263,9 +299,10 @@ namespace Chronokeep.Agents
                 {
                     Point = Course(race, p),
                     Time = results.Find(r => r.LocationId == p.LocationId && r.Occurrence == p.Occurrence) is { } at ? at.IsDnf() ? "DNF" : at.IsDns() ? "DNS" : RaceData.TimeOfDay(at.SystemTime) : "not timed",
+                    Near = results.Find(r => r.LocationId == p.LocationId && r.Occurrence == p.Occurrence) is { } here ? near.Near(here) : null,
                 }).ToList(),
                 Reads = Runs(race, reads),
-                Problems = race.Problems.Where(p => keyBib.Length > 0 ? p.Bibs.Contains(keyBib) : p.Chip != null && TimeResult.ChipToIdentifier(p.Chip) == key).Select(Describe).ToList(),
+                Problems = race.Problems.Where(p => keyBib.Length > 0 ? p.Bibs.Contains(keyBib) : p.Chips.Any(c => TimeResult.ChipToIdentifier(c) == key)).Select(Describe).ToList(),
             };
         });
 
@@ -383,6 +420,30 @@ namespace Chronokeep.Agents
                 .Where(p => string.IsNullOrWhiteSpace(status) || p.EventSpecific.StatusStr.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase))
                 .Order(Comparer<Participant>.Create(Participant.CompareByBib))];
             return new { Event = race.Event.Name, AsOf = RaceData.TimeOfDay(race.AsOf), Total = found.Count, People = Page(found, limit, offset).Select(p => Describe(race, p)).ToList() };
+        });
+
+        [Description("Lists people who started a distance based race and don't have a finish, including DNFs: where they were last timed and read, the points they missed before that, who was just ahead of and behind them and whether those people finished, and a hint when they crossed the start with another distance. Also counts how many people were timed at each point, to tell a reader that missed people from people who dropped out.")]
+        internal string ListUnfinished(
+            [Description(EventHelp)] int? eventId = null,
+            [Description("Only people in this distance, by name. Includes distances linked to it.")] string? distance = null,
+            [Description(LimitHelp)] int limit = DEFAULT_LIMIT,
+            [Description(OffsetHelp)] int offset = 0) => Answer(() =>
+        {
+            RaceData race = database.Race(eventId);
+            HashSet<int>? distances = DistanceIds(race, distance);
+            Unfinished unfinished = new(race);
+            List<Unfinished.Runner> runners = unfinished.Runners(distances);
+            return new
+            {
+                Event = race.Event.Name,
+                AsOf = RaceData.TimeOfDay(race.AsOf),
+                race.InProgress,
+                Distances = race.Distances.Values
+                    .Where(d => ReferenceEquals(race.MainOf(d), d) && Constants.Timing.EVENT_TYPE_DISTANCE == race.ScoringOf(d) && (distances == null || distances.Contains(d.Identifier)))
+                    .OrderBy(d => d.Name, StringComparer.Ordinal).Select(d => unfinished.Table(d, runners)).ToList(),
+                Total = runners.Count,
+                People = Page(runners.OrderBy(r => r.Main.Name, StringComparer.Ordinal).ThenBy(r => r.Person, Comparer<Participant>.Create(Participant.CompareByBib)), limit, offset).Select(unfinished.Describe).ToList(),
+            };
         });
 
         [Description("Lists an event's results in finishing order, with clock and chip times and places. Splits and starts are included only when asked for with point.")]
