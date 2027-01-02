@@ -328,6 +328,18 @@ namespace Chronokeep.Test.Timing
             Assert.Equal(new DateTime(2026, 6, 15, 8, 5, 3).ToString("dd MMM yyyy  HH:mm:ss"), Assert.Single(output[MessageType.TIME]));
         }
 
+        [Fact]
+        public void TimeMessage_FromAnotherTimeZone_IsInThisComputersTime()
+        {
+            // Portal's own local time is never this computer's, so it only matches when UTC is used.
+            DateTime utc = new(2026, 6, 15, 15, 5, 3, DateTimeKind.Utc);
+            string local = (utc.ToLocalTime() + TimeSpan.FromHours(3)).ToString("yyyy-MM-dd HH:mm:ss");
+
+            var output = Reader().ParseMessages($"{{\"command\":\"time\",\"local\":\"{local}\",\"utc\":\"2026-06-15 15:05:03\"}}\n", Sock);
+
+            Assert.Equal(utc.ToLocalTime().ToString("dd MMM yyyy  HH:mm:ss"), Assert.Single(output[MessageType.TIME]));
+        }
+
         [Theory]
         [InlineData("da-DK")]
         [InlineData("fi-FI")]

@@ -28,6 +28,9 @@
 .course-line-loop {
   stroke: #8a3cc4;
 }
+.course-line-done {
+  stroke: #1f5fbf;
+}
 .course-label {
   position: absolute;
   z-index: 1;
@@ -39,10 +42,10 @@
   text-shadow: 1px 1px 1px #ffffff, -1px -1px 1px #ffffff, 1px -1px 1px #ffffff, -1px 1px 1px #ffffff, 0 0 3px #ffffff;
   pointer-events: none;
 }
-.course-label[data-side="top"] { transform: translate(-50%, calc(-100% - 11px)); }
-.course-label[data-side="bottom"] { transform: translate(-50%, 11px); }
-.course-label[data-side="left"] { transform: translate(calc(-100% - 13px), -50%); }
-.course-label[data-side="right"] { transform: translate(13px, -50%); }
+.course-label[data-side="top"] { transform: translate(-50%, calc(-100% - 7px)); }
+.course-label[data-side="bottom"] { transform: translate(-50%, 7px); }
+.course-label[data-side="left"] { transform: translate(calc(-100% - 8px), -50%); }
+.course-label[data-side="right"] { transform: translate(8px, -50%); }
 .course-credits {
   position: absolute;
   right: 0;
@@ -61,10 +64,10 @@
 .course-pin {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 18px;
-  height: 18px;
+  width: 9px;
+  height: 9px;
   padding: 0;
-  border: 4px solid #1f5fbf;
+  border: 2px solid #1f5fbf;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .5);
@@ -72,25 +75,14 @@
 }
 .course-pin-passed {
   background: #1f5fbf;
-  border: 2px solid #ffffff;
+  border: 1px solid #ffffff;
 }
-/* A point of interest, such as an aid station */
-.course-place {
+/* Makes the small dots as easy to press as bigger ones */
+.course-pin::after {
+  content: "";
   position: absolute;
-  transform: translate(-50%, -50%);
-  width: 26px;
-  height: 26px;
-  padding: 3px;
-  border: 2px solid #ffffff;
+  inset: -12px;
   border-radius: 50%;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .5);
-  cursor: pointer;
-}
-.course-place svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: #ffffff;
 }
 .course-popup {
   position: absolute;
@@ -208,6 +200,13 @@
   stroke-width: 1;
   stroke-opacity: .5;
 }
+.course-chart-done {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.course-chart-done .course-chart-line, .course-chart-done .course-chart-again { stroke: #1f5fbf; }
+.course-chart-done .course-chart-area { fill: #1f5fbf; }
 .course-chart-cross {
   position: absolute;
   top: 0;

@@ -11,7 +11,7 @@ namespace Chronokeep.Test.Timing
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void A_repeat_read_at_an_aid_station_isnt_another_crossing(bool knownChip)
+        public void A_repeat_read_at_an_aid_station_isnt_another_crossing(bool knownBib)
         {
             SetupEvent(TC.EVENT_TYPE_BACKYARD_ULTRA, e => { e.FinishMaxOccurrences = 100; e.CommonStartFinish = true; });
             Distance d = AddRaceDistance("Backyard", x => x.StartOffsetSeconds = 3600);
@@ -19,7 +19,8 @@ namespace Chronokeep.Test.Timing
             int aid = Db.GetTimingLocations(TheEvent.Identifier).Single(l => l.Name == "Aid").Identifier;
             Db.AddSegment(new Segment(TheEvent.Identifier, d.Identifier, aid, 1, 1, 1, 1, "Out", "", ""));
             Db.AddSegment(new Segment(TheEvent.Identifier, d.Identifier, aid, 2, 3, 3, 1, "Back", "", ""));
-            if (knownChip) AddRunner(d, "1");
+            if (knownBib) AddRunner(d, "1");
+            else NobodysChip(Chip("1"));
             ReadAt(Chip("1"), 5);
             ReadAt(Chip("1"), 900, aid);
             ChipRead extra = ReadAt(Chip("1"), 910, aid);

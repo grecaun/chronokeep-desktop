@@ -44,6 +44,8 @@ namespace Chronokeep.Timing
 
         private static readonly TimingDictionary Dictionary = new();
 
+        private readonly WinnerAlarms winnerAlarms = new();
+
         private TimingWorker(IMainWindow window, IdbInterface database)
         {
             this.window = window;
@@ -223,7 +225,7 @@ namespace Chronokeep.Timing
                 }
                 Dictionary.DistanceStartDict[d.Identifier] = (startSeconds, startMilliseconds);
                 Dictionary.DistanceEndDict[d.Identifier] = (startSeconds + d.EndSeconds, startMilliseconds);
-                // We don't know what distance an unknown chip is in, so it can be timed until the last one ends.
+                // We don't know what distance a bib nobody has is in, so it can be timed until the last one ends.
                 if (Dictionary.DistanceEndDict[0].Seconds < startSeconds + d.EndSeconds)
                 {
                     Dictionary.DistanceEndDict[0] = (startSeconds + d.EndSeconds, startMilliseconds);
@@ -384,7 +386,7 @@ namespace Chronokeep.Timing
 
         /// <summary>
         /// Checks for new results that aren't counted as unprocessed, since they can't be ranked by themselves, but still
-        /// get something: a DNF in a backyard ultra gets the person's place, and laps by an unknown chip get lap times.
+        /// get something: a DNF in a backyard ultra gets the person's place, and laps by a bib nobody has get lap times.
         /// </summary>
         internal static bool NeedsPlacing(List<TimeResult> scored) =>
             scored.Exists(x => Constants.Timing.SEGMENT_FINISH == x.SegmentId && (x.IsDnf() || TimeResult.IsNotKnown(x)));
@@ -557,6 +559,11 @@ namespace Chronokeep.Timing
                             if (uploaded == null)
                             {
                                 window.NetworkUpdateResults();
+                            }
+                            List<string> winners = winnerAlarms.FindNew(theEvent, database);
+                            if (winners.Count > 0)
+                            {
+                                window.NotifyWinnerAlarm(winners);
                             }
                         }
                     }

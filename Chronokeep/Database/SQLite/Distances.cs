@@ -34,8 +34,9 @@ namespace Chronokeep.Database.SQLite
             command.CommandText = "INSERT INTO distances (distance_name, event_id, distance_distance, distance_distance_unit," +
                 "distance_start_location, distance_start_within, distance_finish_location, distance_finish_occurance, distance_wave, " +
                 "distance_start_offset_seconds, distance_start_offset_milliseconds, distance_end_offset_seconds, " +
-                "distance_linked_id, distance_type, distance_ranking_order, distance_upload_results, distance_certification, distance_scoring_type) " +
-                "values (@name,@event_id,@distance,@unit,@startloc,@startwithin,@finishloc,@finishocc,@wave,@soffsec,@soffmill,@endSec,@linked,@type,@rank,@upload,@cert,@scoring)";
+                "distance_linked_id, distance_type, distance_ranking_order, distance_upload_results, distance_certification, distance_scoring_type, " +
+                "distance_overall_winner_alarms, distance_age_group_winner_alarms, distance_winner_alarms_double_dip) " +
+                "values (@name,@event_id,@distance,@unit,@startloc,@startwithin,@finishloc,@finishocc,@wave,@soffsec,@soffmill,@endSec,@linked,@type,@rank,@upload,@cert,@scoring,@overallAlarms,@ageAlarms,@doubleDip)";
             command.Parameters.AddRange([
                 new SQLiteParameter("@name", d.Name),
                 new SQLiteParameter("@event_id", d.EventIdentifier),
@@ -55,6 +56,9 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@upload", d.Upload ? 1 : 0),
                 new SQLiteParameter("@cert", d.Certification),
                 new SQLiteParameter("@scoring", d.ScoringType),
+                new SQLiteParameter("@overallAlarms", d.OverallWinnerAlarms),
+                new SQLiteParameter("@ageAlarms", d.AgeGroupWinnerAlarms),
+                new SQLiteParameter("@doubleDip", d.WinnerAlarmsDoubleDip ? 1 : 0),
             ]);
             Log.D("Database.SQLite.Distances", $"SQL query: '{command.CommandText}'");
             command.ExecuteNonQuery();
@@ -100,7 +104,9 @@ namespace Chronokeep.Database.SQLite
                 "distance_finish_occurance=@occurance, distance_wave=@wave, distance_start_offset_seconds=@soffsec, " +
                 "distance_start_offset_milliseconds=@soffmill, distance_end_offset_seconds=@endSec, " +
                 "distance_linked_id=@linked, distance_type=@type, distance_ranking_order=@rank, " +
-                "distance_upload_results=@upload, distance_certification=@cert, distance_scoring_type=@scoring " +
+                "distance_upload_results=@upload, distance_certification=@cert, distance_scoring_type=@scoring, " +
+                "distance_overall_winner_alarms=@overallAlarms, distance_age_group_winner_alarms=@ageAlarms, " +
+                "distance_winner_alarms_double_dip=@doubleDip " +
                 "WHERE distance_id=@id";
             command.Parameters.AddRange([
                 new SQLiteParameter("@name", d.Name),
@@ -122,9 +128,38 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@upload", d.Upload ? 1 : 0),
                 new SQLiteParameter("@cert", d.Certification),
                 new SQLiteParameter("@scoring", d.ScoringType),
+                new SQLiteParameter("@overallAlarms", d.OverallWinnerAlarms),
+                new SQLiteParameter("@ageAlarms", d.AgeGroupWinnerAlarms),
+                new SQLiteParameter("@doubleDip", d.WinnerAlarmsDoubleDip ? 1 : 0),
             ]);
             command.ExecuteNonQuery();
         }
+
+        private static Distance ReadDistance(SQLiteDataReader reader) =>
+            new(Convert.ToInt32(reader["distance_id"]),
+                reader["distance_name"].ToString()!,
+                Convert.ToInt32(reader["event_id"]),
+                Convert.ToDouble(reader["distance_distance"]),
+                Convert.ToInt32(reader["distance_distance_unit"]),
+                Convert.ToInt32(reader["distance_finish_location"]),
+                Convert.ToInt32(reader["distance_finish_occurance"]),
+                Convert.ToInt32(reader["distance_start_location"]),
+                Convert.ToInt32(reader["distance_start_within"]),
+                Convert.ToInt32(reader["distance_wave"]),
+                Convert.ToInt32(reader["distance_start_offset_seconds"]),
+                Convert.ToInt32(reader["distance_start_offset_milliseconds"]),
+                Convert.ToInt32(reader["distance_end_offset_seconds"]),
+                Convert.ToInt32(reader["distance_linked_id"]),
+                Convert.ToInt32(reader["distance_type"]),
+                Convert.ToInt32(reader["distance_ranking_order"]),
+                Convert.ToInt32(reader["distance_upload_results"]) != 0,
+                reader["distance_certification"].ToString()!,
+                Convert.ToInt32(reader["distance_scoring_type"]))
+            {
+                OverallWinnerAlarms = Convert.ToInt32(reader["distance_overall_winner_alarms"]),
+                AgeGroupWinnerAlarms = Convert.ToInt32(reader["distance_age_group_winner_alarms"]),
+                WinnerAlarmsDoubleDip = Convert.ToInt32(reader["distance_winner_alarms_double_dip"]) != 0,
+            };
 
         internal static List<Distance> GetDistances(SQLiteConnection connection)
         {
@@ -134,26 +169,7 @@ namespace Chronokeep.Database.SQLite
             SQLiteDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
-                output.Add(new Distance(Convert.ToInt32(reader["distance_id"]),
-                    reader["distance_name"].ToString()!,
-                    Convert.ToInt32(reader["event_id"]),
-                    Convert.ToDouble(reader["distance_distance"]),
-                    Convert.ToInt32(reader["distance_distance_unit"]),
-                    Convert.ToInt32(reader["distance_finish_location"]),
-                    Convert.ToInt32(reader["distance_finish_occurance"]),
-                    Convert.ToInt32(reader["distance_start_location"]),
-                    Convert.ToInt32(reader["distance_start_within"]),
-                    Convert.ToInt32(reader["distance_wave"]),
-                    Convert.ToInt32(reader["distance_start_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_start_offset_milliseconds"]),
-                    Convert.ToInt32(reader["distance_end_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_linked_id"]),
-                    Convert.ToInt32(reader["distance_type"]),
-                    Convert.ToInt32(reader["distance_ranking_order"]),
-                    Convert.ToInt32(reader["distance_upload_results"]) != 0,
-                    reader["distance_certification"].ToString()!,
-                    Convert.ToInt32(reader["distance_scoring_type"])
-                    ));
+                output.Add(ReadDistance(reader));
             }
             reader.Close();
             return output;
@@ -171,26 +187,7 @@ namespace Chronokeep.Database.SQLite
             SQLiteDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
-                output.Add(new Distance(Convert.ToInt32(reader["distance_id"]),
-                    reader["distance_name"].ToString()!,
-                    Convert.ToInt32(reader["event_id"]),
-                    Convert.ToDouble(reader["distance_distance"]),
-                    Convert.ToInt32(reader["distance_distance_unit"]),
-                    Convert.ToInt32(reader["distance_finish_location"]),
-                    Convert.ToInt32(reader["distance_finish_occurance"]),
-                    Convert.ToInt32(reader["distance_start_location"]),
-                    Convert.ToInt32(reader["distance_start_within"]),
-                    Convert.ToInt32(reader["distance_wave"]),
-                    Convert.ToInt32(reader["distance_start_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_start_offset_milliseconds"]),
-                    Convert.ToInt32(reader["distance_end_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_linked_id"]),
-                    Convert.ToInt32(reader["distance_type"]),
-                    Convert.ToInt32(reader["distance_ranking_order"]),
-                    Convert.ToInt32(reader["distance_upload_results"]) != 0,
-                    reader["distance_certification"].ToString()!,
-                    Convert.ToInt32(reader["distance_scoring_type"])
-                    ));
+                output.Add(ReadDistance(reader));
             }
             reader.Close();
             return output;
@@ -227,26 +224,7 @@ namespace Chronokeep.Database.SQLite
             Distance? output = null;
             if (reader.Read())
             {
-                output = new Distance(Convert.ToInt32(reader["distance_id"]),
-                    reader["distance_name"].ToString()!,
-                    Convert.ToInt32(reader["event_id"]),
-                    Convert.ToDouble(reader["distance_distance"]),
-                    Convert.ToInt32(reader["distance_distance_unit"]),
-                    Convert.ToInt32(reader["distance_finish_location"]),
-                    Convert.ToInt32(reader["distance_finish_occurance"]),
-                    Convert.ToInt32(reader["distance_start_location"]),
-                    Convert.ToInt32(reader["distance_start_within"]),
-                    Convert.ToInt32(reader["distance_wave"]),
-                    Convert.ToInt32(reader["distance_start_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_start_offset_milliseconds"]),
-                    Convert.ToInt32(reader["distance_end_offset_seconds"]),
-                    Convert.ToInt32(reader["distance_linked_id"]),
-                    Convert.ToInt32(reader["distance_type"]),
-                    Convert.ToInt32(reader["distance_ranking_order"]),
-                    Convert.ToInt32(reader["distance_upload_results"]) != 0,
-                    reader["distance_certification"].ToString()!,
-                    Convert.ToInt32(reader["distance_scoring_type"])
-                    );
+                output = ReadDistance(reader);
             }
             reader.Close();
             return output;

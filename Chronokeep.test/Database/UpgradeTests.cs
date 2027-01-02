@@ -1,3 +1,4 @@
+using Chronokeep.Helpers;
 using Chronokeep.Database;
 using Chronokeep.Database.SQLite;
 using Chronokeep.Objects;
@@ -11,7 +12,7 @@ namespace Chronokeep.Test.Database
     /// </summary>
     public class UpgradeTests : DatabaseTestBase
     {
-        private const int CurrentVersion = 83;
+        private const int CurrentVersion = 85;
 
         private void SetVersion(int version)
             => Exec($"UPDATE settings SET value='{version}' WHERE setting='{Constants.Settings.DATABASE_VERSION}';");
@@ -27,15 +28,45 @@ namespace Chronokeep.Test.Database
         private SqLiteInterface Reopen()
         {
             SqLiteInterface db = new(DbPath);
-            db.Initialize();
+            db.Initialize(UpdateQuestions.For(DbPath));
             return db;
         }
 
         /// <summary>Sets an event up the way older versions did when its distances shared segments.</summary>
         private void Share(Event e) => Exec($"UPDATE events SET event_distance_specific_segments=0 WHERE event_id={e.Identifier};");
 
-        /// <summary>Undoes upgrade step 81 (more than one loop at a location).</summary>
-        private void DowngradeTo81() => Exec(
+        /// <summary>Undoes upgrade step 84 (times in UTC).</summary>
+        private void DowngradeTo84()
+        {
+            foreach (Event e in Db.GetEvents())
+            {
+                using SQLiteConnection connection = new($"Data Source={DbPath};Version=3;Foreign Keys=False");
+                connection.Open();
+                SavedTimes.ShiftReads(e.Identifier, SavedTimes.Offset(e.Identifier, connection), connection);
+                Exec($"UPDATE events SET event_start_time_seconds={e.StartSeconds}, event_start_time_milliseconds={e.StartMilliseconds} WHERE event_id={e.Identifier};");
+            }
+            Exec("ALTER TABLE events DROP COLUMN event_time_zone;" +
+                $"UPDATE settings SET value='63' WHERE setting='{Constants.Settings.MINIMUM_COMPATIBLE_DATABASE}';");
+        }
+
+        /// <summary>Undoes upgrade steps 83 and 84 (83 is alarms for winners).</summary>
+        private void DowngradeTo83()
+        {
+            DowngradeTo84();
+            foreach (string table in new[] { "event", "distance" })
+            {
+                foreach (string column in new[] { "overall_winner_alarms", "age_group_winner_alarms", "winner_alarms_double_dip" })
+                {
+                    Exec($"ALTER TABLE {table}s DROP COLUMN {table}_{column};");
+                }
+            }
+        }
+
+        /// <summary>Undoes upgrade steps 81 to 84 (81 is more than one loop at a location, and 82 needs no undo).</summary>
+        private void DowngradeTo81()
+        {
+            DowngradeTo83();
+            Exec(
             "DROP INDEX idx_segment_crossing;" +
             Update.CreateSegmentsTable("segments_old").Replace("loop_count INTEGER NOT NULL DEFAULT 0", "loop_count INTEGER NOT NULL DEFAULT 0," +
                 "UNIQUE (event_id, distance_id, location_id, location_occurance, segment_type, parent_segment_id) ON CONFLICT IGNORE") +
@@ -43,6 +74,7 @@ namespace Chronokeep.Test.Database
             "DROP TABLE segments;" +
             "ALTER TABLE segments_old RENAME TO segments;" +
             "CREATE INDEX idx_segment_id ON segments(segment_id);");
+        }
 
         /// <summary>Undoes upgrade steps 79 to 81 (79 and 80 are courses drawn on the map, then sharing them).</summary>
         private void DowngradeTo79()
@@ -190,6 +222,79 @@ namespace Chronokeep.Test.Database
             Assert.Equal(Constants.Distances.KILOMETERS, SegmentUnit("Other 10"));
         }
 
+        private (Event Race, List<DateTime> Reads) AddOldRace(DateTime start, string name = "Race")
+        {
+            Event e = new() { Name = name, Date = EventDates.From(start), YearCode = "2026", StartSeconds = (long)start.TimeOfDay.TotalSeconds };
+            e.Identifier = Db.AddEvent(e);
+            List<DateTime> reads = [start, start.AddMinutes(20), start.AddMinutes(80), start.AddHours(10)];
+            Db.AddChipReads([.. reads.Select(x => new ChipRead(e.Identifier, Constants.Timing.LOCATION_FINISH, "C1", x))]);
+            return (e, reads);
+        }
+
+        private static List<UpdateQuestion> Answer(List<UpdateQuestion> questions, params (int EventId, string Zone)[] answers)
+        {
+            foreach ((int id, string zone) in answers)
+            {
+                questions.OfType<TimeZoneQuestion>().Single().Events.Single(x => x.EventId == id).TimeZone = zone;
+            }
+            return questions;
+        }
+
+        [Fact]
+        public void Version84_ChangesTimesToUTCFromEachEventsTimeZone()
+        {
+            // The clocks change during this one in New York, and not in Tokyo.
+            (Event york, List<DateTime> yorkReads) = AddOldRace(new(2026, 10, 31, 20, 0, 0), "York");
+            (Event tokyo, List<DateTime> tokyoReads) = AddOldRace(new(2026, 6, 15, 8, 0, 0), "Tokyo");
+            DowngradeTo84();
+            SetVersion(84);
+            List<UpdateQuestion> answers = UpdateQuestions.For(DbPath);
+            Assert.Equal([("Tokyo", "08:00:00", TimeZones.Computer), ("York", "20:00:00", TimeZones.Computer)],
+                Assert.IsType<TimeZoneQuestion>(Assert.Single(answers)).Events.Select(x => (x.Name, x.Start, x.TimeZone)));
+
+            SqLiteInterface db = new(DbPath);
+            db.Initialize(Answer(answers, (york.Identifier, "America/New_York"), (tokyo.Identifier, "Asia/Tokyo")));
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Assert.Equal("85", Db.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!.Value);
+            Assert.Empty(UpdateQuestions.For(DbPath));
+            Assert.Equal(24 * 3600, Convert.ToInt32(Scalar($"SELECT event_start_time_seconds FROM events WHERE event_id={york.Identifier};")));
+            Assert.Equal(-1 * 3600, Convert.ToInt32(Scalar($"SELECT event_start_time_seconds FROM events WHERE event_id={tokyo.Identifier};")));
+            foreach ((Event race, List<DateTime> reads) in new[] { (york, yorkReads), (tokyo, tokyoReads) })
+            {
+                Assert.Equal(race.StartSeconds, db.GetEvent(race.Identifier)!.StartSeconds);
+                Assert.Equal(reads, db.GetChipReads(race.Identifier).Select(x => x.Time).Order());
+            }
+        }
+
+        [Fact]
+        public void Version84_KeepsTheTimeFromTheStartWhenTheClocksSkippedIt()
+        {
+            // There was no 2:30 in New York that day, so it can only have been timed by a computer set to somewhere else.
+            (Event e, List<DateTime> reads) = AddOldRace(new(2026, 3, 8, 2, 30, 0));
+            DowngradeTo84();
+            SetVersion(84);
+
+            SqLiteInterface db = new(DbPath);
+            db.Initialize(Answer(UpdateQuestions.For(DbPath), (e.Identifier, "America/New_York")));
+
+            DateTime start = RaceClock.StartOf(db.GetEvent(e.Identifier)!)!.Value;
+            Assert.Equal(reads.Select(x => x - reads[0]), db.GetChipReads(e.Identifier).Select(x => x.Time - start).Order());
+        }
+
+        [Fact]
+        public void Version84_IsntChangedWithoutAnAnswer()
+        {
+            AddOldRace(new(2026, 6, 15, 8, 0, 0));
+            DowngradeTo84();
+            SetVersion(84);
+
+            Assert.Throws<InvalidOperationException>(() => new SqLiteInterface(DbPath).Initialize());
+
+            Assert.Equal(84, StoredVersion());
+            Assert.False(ColumnExists("events", "event_time_zone"));
+        }
+
         [Fact]
         public void Version81_KeepsSegmentsAndLetsLoopsShareALocation()
         {
@@ -222,6 +327,7 @@ namespace Chronokeep.Test.Database
         {
             Event e = AddEvent();
             Distance d = AddDistance(e.Identifier), without = AddDistance(e.Identifier, "Other");
+            DowngradeTo83();
             Exec("DROP TABLE courses; DROP TABLE distance_courses; CREATE TABLE courses (event_id INTEGER NOT NULL, distance_id INTEGER NOT NULL, " +
                 "course_gpx VARCHAR NOT NULL DEFAULT '', UNIQUE (event_id, distance_id) ON CONFLICT REPLACE);" +
                 $"INSERT INTO courses VALUES ({e.Identifier}, {d.Identifier}, 'drawn');");
@@ -705,6 +811,7 @@ namespace Chronokeep.Test.Database
                 Db.SetAppSetting(name, "1");
             }
             Db.SetAppSetting(Constants.Settings.CONTACT_EMAIL, "contact@example.com");
+            DowngradeTo83();
             SetVersion(82);
 
             SqLiteInterface db = Reopen();
@@ -718,6 +825,23 @@ namespace Chronokeep.Test.Database
             Assert.All(removed, x => Assert.Equal(0, Count("settings", $"setting='{x}'")));
             Assert.Equal("contact@example.com", db.GetAppSetting(Constants.Settings.CONTACT_EMAIL)!.Value);
             Assert.Equal("1", Assert.Single(db.GetParticipants(e.Identifier)).Bib);
+        }
+
+        [Fact]
+        public void Version83_StartsWithWinnerAlarmsOff()
+        {
+            Event e = AddEvent();
+            Distance d = AddDistance(e.Identifier);
+            DowngradeTo83();
+            SetVersion(83);
+
+            SqLiteInterface db = Reopen();
+
+            Assert.Equal(CurrentVersion, StoredVersion());
+            Event saved = db.GetEvent(e.Identifier)!;
+            Assert.Equal((e.Name, 0, 0, false), (saved.Name, saved.OverallWinnerAlarms, saved.AgeGroupWinnerAlarms, saved.WinnerAlarmsDoubleDip));
+            Distance distance = db.GetDistance(d.Identifier)!;
+            Assert.Equal((d.Name, 0, 0, false), (distance.Name, distance.OverallWinnerAlarms, distance.AgeGroupWinnerAlarms, distance.WinnerAlarmsDoubleDip));
         }
 
         [Fact]

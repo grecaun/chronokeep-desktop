@@ -90,8 +90,16 @@ namespace Chronokeep.Test.UI
             window.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump();
             // The line isn't as long as the distance.
-            window.OwnedWindows.OfType<DialogBox>().FirstOrDefault()?.FindControl<Button>("RightButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Pump();
+            Press("Use ", "RightButton");
+            // Segments that had a distance get the map's.
+            Press("Change Distances", "LeftButton");
+
+            void Press(string asked, string answer)
+            {
+                window.OwnedWindows.OfType<DialogBox>().FirstOrDefault(x => x.FindControl<Button>("LeftButton")!.Content!.ToString()!.StartsWith(asked))
+                    ?.FindControl<Button>(answer)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump();
+            }
         }
 
         [AvaloniaFact]

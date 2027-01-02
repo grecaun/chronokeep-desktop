@@ -143,8 +143,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>What's new and what was fixed in each version, newest first. Check for Updates on the <a href="about.html">About</a> page gets the newest version.</p>
                         <hr>
                         <h3 class="text-center" id="v2.0.1">v2.0.1</h3>
+                        <h5>Changes</h5>
+                        <ul class="px-5">
+                            <li>Every event has a time zone, which you pick when you make it and can change on the Dashboard. Race times are shown in it, even when the computer is set to another one, and are saved in UTC. Results don't change.</li>
+                            <li>The first time you open Chronokeep after updating, it asks for the time zone of each event you have, then backs up the database and updates it. Importing an event saved by an older version asks too. Versions before this one can't open the database or event files afterward.</li>
+                            <li>Setting a reader's time to Now uses the event's time zone on the RFID Ultra and Ipico.</li>
+                            <li>An event's time zone is sent to the results website when its year is added or edited, so everyone sees the right date.</li>
+                            <li>Added winner alarms to the Alarms page, which sound when the first few of each gender finish, overall or in their age group. The numbers can be for every distance or just one. They're copied to new events, and saved with them.</li>
+                            <li>The map on a runner's page colors the part of the course they've finished, starting over each time through a loop. The elevation chart colors everything they've run. Out and backs are drawn side by side. Points of interest aren't shown anymore, and timing points are smaller.</li>
+                            <li>Saving a course map asks before it changes distances your segments already have. Saving segments moves them on the map too, and asks first if another event uses the same map.</li>
+                            <li>When you drop a segment on a part of the course map that's passed more than once, it asks which time past it is, by distance. You can change it by right-clicking the segment.</li>
+                            <li>Chips that aren't linked to a bib don't get results anymore, since they're almost always stray. Their reads are still saved, and are scored if the chip is linked to a bib. Events that were already scored keep theirs until they're recalculated.</li>
+                        </ul>
                         <h5>Fixes</h5>
                         <ul class="px-5">
+                            <li>Fixed an issue where Get Time showed the Chronokeep Portal's time in the Portal's time zone instead of the computer's.</li>
+                            <li>Fixed an issue where a runner disappeared from the map on their page after the first time around a course that's run more than once, when it wasn't marked as a loop.</li>
+                            <li>Fixed an issue where runners still on the course weren't listed by how far along they are on the Distance Stats page.</li>
+                            <li>Fixed an issue where saving a course map left out loops and segments that were only placed by their distance, so the map on a runner's page didn't show every time through a loop. Maps that were already saved that way are fixed when they're uploaded.</li>
+                            <li>Fixed an issue where a segment stayed on the wrong part of an out and back after its distance was typed, and saving the map changed the distance back.</li>
+                            <li>Fixed an issue where Manual Upload didn't send a changed course, distance or segment when there weren't any results to upload. It also says when there's nothing new to upload.</li>
+                            <li>Fixed an issue where a result the website doesn't accept kept the ones sent with it from being marked as uploaded.</li>
                             <li>Fixed an issue where macOS said Chronokeep was damaged and wouldn't open it. The first time you open it, macOS may still ask you to allow it in System Settings, under Privacy &amp; Security.</li>
                         </ul>
                         <hr>

@@ -79,6 +79,9 @@ namespace Chronokeep.Maps
         private const double OTHER_COURSE_METERS = 100;
         // A loop's finish can be this far from its start, since a line isn't always drawn right back to where it was.
         internal const double LOOP_GAP_METERS = 50;
+        // A distance that was typed is for a spot the map has within this many meters of it, or this much of the distance.
+        private const double MATCH_METERS = 160.9344;
+        private const double MATCH_PART = 0.05;
         // Segments can be this far into a loop they aren't in, or past the ends of one they are.
         private const double LOOP_END_METERS = 1;
 
@@ -781,15 +784,111 @@ namespace Chronokeep.Maps
             return output;
         }
 
+        private static bool Matches(double measured, double typed)
+        {
+            return Math.Abs(measured - typed) <= Math.Max(MATCH_METERS, typed * MATCH_PART);
+        }
+
+        /// <summary>
+        /// Finds the spots on the line a pin could be at without moving on the map: each time the course goes past it, or for a
+        /// loop each time it comes back to where it starts.
+        /// </summary>
+        /// <returns>How far along the line each one is, in order.</returns>
+        public List<double> Choices(CoursePin pin)
+        {
+            if (pin.Segment.IsLoop)
+            {
+                return Finishes(pin);
+            }
+            return LineSpot(pin) is Location spot && Room(pin) is (double least, double most)
+                ? Passes(spot).FindAll(x => x >= least - LOOP_END_METERS && x <= most + LOOP_END_METERS)
+                : [];
+        }
+
+        /// <summary>
+        /// Finds what a pin's distance would be at a spot on the line, going by the map.
+        /// </summary>
+        public double? DistanceIfAt(CoursePin pin, double along)
+        {
+            CoursePins moved = Copy();
+            CoursePin copy = moved.Find(pin.Segment)!;
+            moved.Place(copy, along);
+            copy.ByHand = null;
+            return moved.Distance(copy);
+        }
+
+        /// <summary>
+        /// Gives a pin on the line the distance that was typed for its segment. It goes to the time past its spot that's closest to
+        /// that distance, or to where the distance is on the line if none of them are close.
+        /// </summary>
+        /// <returns>False if the distance isn't anywhere on the line, so it was left where it was.</returns>
+        public bool Match(CoursePin pin, double meters)
+        {
+            if (!pin.Segment.IsLoop)
+            {
+                List<(double Along, double Away)> choices = [.. Choices(pin).Select(x => (x, Math.Abs((DistanceIfAt(pin, x) ?? double.MaxValue) - meters)))];
+                double along = 0 < choices.Count ? choices.MinBy(x => x.Away).Along : pin.Along;
+                if (!Matches(DistanceIfAt(pin, along) ?? double.MaxValue, meters))
+                {
+                    Location? place = pin.Place;
+                    pin.Place = null;
+                    pin.ByHand = null;
+                    if (null != Along(pin))
+                    {
+                        return true;
+                    }
+                    pin.Place = place;
+                    pin.ByHand = meters;
+                    return false;
+                }
+                Place(pin, along);
+            }
+            pin.ByHand = meters;
+            return true;
+        }
+
+        /// <summary>
+        /// Goes back to segments' distances from before the map was opened. The others keep theirs too.
+        /// </summary>
+        public void KeepSaved(List<CoursePin> changed)
+        {
+            foreach (CoursePin pin in changed)
+            {
+                pin.Removed = false;
+                if (null != pin.Place)
+                {
+                    Match(pin, pin.TypedMeters);
+                }
+            }
+            Settle();
+            KeepTyped(Pins);
+        }
+
+        // Sets distances by hand where the map would change one that's already there.
+        private void KeepTyped(IEnumerable<CoursePin> pins)
+        {
+            // Loops go first, since the points in them are measured from where they start.
+            foreach (CoursePin pin in pins.Where(x => null != x.Place && null == x.ByHand && 0 < x.Typed).OrderBy(x => x.Segment.IsLoop ? 0 : 1))
+            {
+                if (!SegmentDistance(pin).Equals(pin.Typed))
+                {
+                    pin.ByHand = pin.TypedMeters;
+                }
+            }
+        }
+
         /// <summary>
         /// Puts the segments that were on a saved course back where they were.
         /// </summary>
-        public void Load(IEnumerable<CourseFile.SavedPin> saved)
+        /// <returns>The ones whose distance was changed since then to one that isn't on the course.</returns>
+        public List<CoursePin> Load(IEnumerable<CourseFile.SavedPin> saved)
         {
+            List<CoursePin> output = [];
             if (!HasLine)
             {
-                return;
+                return output;
             }
+            List<CoursePin> typed = [];
             // Loops go first, since the points in one are found by which loop it was.
             Dictionary<int, CoursePin> loops = [];
             foreach (CourseFile.SavedPin old in saved.OrderBy(x => 0 < x.Loop ? 0 : 1))
@@ -811,23 +910,72 @@ namespace Chronokeep.Maps
                 }
                 Place(pin, old.Along);
                 pin.ByHand = old.ByHand ? old.Meters : null;
-                // A distance typed on the segments page since then was meant, so the map doesn't change it back.
                 if (0 < pin.TypedMeters && 0.01 < Math.Abs(pin.TypedMeters - old.Meters))
                 {
-                    pin.ByHand = pin.TypedMeters;
+                    pin.ByHand = pin.Segment.IsLoop ? pin.TypedMeters : null;
+                    typed.Add(pin);
                 }
                 if (0 < old.Loop)
                 {
                     loops[old.Loop] = pin;
                 }
             }
+            // A distance typed on the segments page since then was meant, so the map doesn't change it back.
+            output.AddRange(typed.Where(x => !Match(x, x.TypedMeters)));
             Settle();
+            if (0 < typed.Count)
+            {
+                // The line is fitted to what was typed, which would move the rest.
+                KeepTyped(Pins);
+            }
+            return output;
+        }
+
+        // Puts the segments that are only where their distance says they are on the line there, without changing their distances.
+        private void PutShown()
+        {
+            List<(CoursePin Pin, double Along)> shown = [];
+            foreach (CoursePin pin in Pins.Where(x => null == x.Place))
+            {
+                if (Along(pin) is not double along)
+                {
+                    continue;
+                }
+                if (pin.Segment.IsLoop)
+                {
+                    // One that doesn't finish where it starts isn't ready to be put anywhere.
+                    List<double> finishes = Finishes(pin);
+                    if (0 == finishes.Count || !Matches(Closest(finishes, along), along))
+                    {
+                        continue;
+                    }
+                    along = Closest(finishes, along);
+                }
+                shown.Add((pin, along));
+            }
+            foreach ((CoursePin pin, double along) in shown)
+            {
+                Place(pin, along);
+            }
+            Settle();
+            KeepTyped(shown.Select(x => x.Pin));
         }
 
         /// <summary>
-        /// The pins to save with the course: the ones that were put somewhere. The rest go by their segment's distance.
+        /// The pins to save with the course: all of the ones that are shown on it, whether they were put there or only go by
+        /// their segment's distance.
         /// </summary>
         public List<CourseFile.SavedPin> ToSave()
+        {
+            CoursePins all = Copy();
+            if (HasLine)
+            {
+                all.PutShown();
+            }
+            return all.Placed();
+        }
+
+        private List<CourseFile.SavedPin> Placed()
         {
             List<CourseFile.SavedPin> output = [];
             List<Segment> loops = [.. Pins.Where(x => x.Segment.IsLoop).Select(x => x.Segment)];

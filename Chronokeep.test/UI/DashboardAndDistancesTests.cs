@@ -1,3 +1,4 @@
+using Chronokeep.Helpers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Objects;
@@ -33,6 +34,39 @@ namespace Chronokeep.Test.UI
             Assert.True(name.IsEnabled);
             Assert.Equal(Constants.DashboardLabels.SAVE, ContentText(edit));
             Assert.True(Find<Button>(page, "CancelButton").IsVisible);
+        }
+
+        /// <summary>Starts the event in New York at an hour, then picks Los Angeles on the Dashboard and saves.</summary>
+        private async Task<Event> MoveToLosAngeles(int startHour, string? message = null)
+        {
+            (Event e, _) = SeedEvent("Spring Fling");
+            (e.TimeZone, e.StartSeconds) = ("America/New_York", startHour * 3600);
+            Db.UpdateEvent(e);
+            DashboardPage page = OpenDashboard();
+            Click(Find<Button>(page, "EditButton"));
+            ComboBox zone = Find<ComboBox>(page, "TimeZoneBox");
+            zone.SelectedItem = zone.Items.OfType<TimeZones.Choice>().First(x => x.Id == "America/Los_Angeles");
+            Click(Find<Button>(page, "EditButton"));
+            if (message != null)
+            {
+                await WaitForDialog(message);
+            }
+            return Db.GetEvent(e.Identifier)!;
+        }
+
+        [AvaloniaFact]
+        public async Task Dashboard_time_zone_changes_how_the_start_is_shown()
+        {
+            Event saved = await MoveToLosAngeles(8);
+            Assert.Equal(("America/Los_Angeles", 5 * 3600), (saved.TimeZone, saved.StartSeconds));
+        }
+
+        [AvaloniaFact]
+        public async Task Dashboard_time_zone_that_moves_the_start_to_another_day_isnt_saved()
+        {
+            AllowDialogs();
+            Event saved = await MoveToLosAngeles(1, "The race would have started on a different day than the event's date in that time zone. If the start time is wrong, fix it on the Timing page first.");
+            Assert.Equal(("America/New_York", 3600), (saved.TimeZone, saved.StartSeconds));
         }
 
         [AvaloniaFact]

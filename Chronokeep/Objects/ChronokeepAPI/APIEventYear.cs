@@ -32,6 +32,9 @@ namespace Chronokeep.Objects.ChronokeepAPI
         public int DaysAllowed { get; set; } = 1;
         [JsonPropertyName("ranking_type")]
         public string RankingType { get; set; } = "gun";
+        /// <summary>The IANA name of the race's time zone. Older servers don't have one.</summary>
+        [JsonPropertyName("time_zone")]
+        public string? TimeZone { get; set; }
     }
 }
 

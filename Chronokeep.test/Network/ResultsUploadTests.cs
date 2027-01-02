@@ -1,5 +1,6 @@
 using Chronokeep.Database;
 using Chronokeep.Objects;
+using Chronokeep.Objects.ChronokeepAPI;
 using Chronokeep.Test.Database;
 using Chronokeep.Timing.API;
 using System.Net;
@@ -42,7 +43,7 @@ namespace Chronokeep.Test.Network
 
         private void Setup(Action<Event>? configure = null)
         {
-            theEvent = new Event { Name = "Race", Date = DateString(), StartSeconds = 8 * 3600, ApiId = api.Identifier, ApiEventId = "race,2026" };
+            theEvent = new Event { Name = "Race", Date = DateString(), StartSeconds = 8 * 3600, TimeZone = Chronokeep.Helpers.TimeZones.Computer, ApiId = api.Identifier, ApiEventId = "race,2026" };
             configure?.Invoke(theEvent);
             theEvent.Identifier = Db.AddEvent(theEvent);
             Db.UpdateEvent(theEvent);
@@ -476,6 +477,47 @@ namespace Chronokeep.Test.Network
             await CourseUpload.SendChanged(api, ["race", "2026"], Db, theEvent);
 
             Assert.Single(DistanceRequests());
+        }
+
+        [Theory]
+        [InlineData(10)]
+        [InlineData(25)]
+        public async Task A_result_the_website_refuses_is_left_out_so_the_rest_are_marked(int count)
+        {
+            Setup();
+            Finishers(Distance("5K"), count);
+            TimeResult result = Db.GetTimingResults(theEvent.Identifier).Single(x => x.Bib == "3");
+            Db.RemoveTimingResult(result);
+            Db.AddTimingResult(new TimeResult(theEvent.Identifier, TimingConstants.TIMERESULT_DUMMYREAD, result.EventSpecificId, TimingConstants.LOCATION_FINISH,
+                TimingConstants.SEGMENT_FINISH, -1, 1800, 0, TimeResult.BibToIdentifier("3"), 1800, 0, DateTime.Now, "3", TimingConstants.TIMERESULT_STATUS_NONE, ""));
+
+            await Upload();
+
+            Assert.DoesNotContain("3", SentBibs());
+            Assert.Equal("3", Assert.Single(Db.GetNonUploadedResults(theEvent.Identifier)).Bib);
+        }
+
+        [Theory]
+        [InlineData("1", "Finish", 0, 0, 0, "")]
+        [InlineData("", "Finish", 5, 5, 1, "It doesn't have a bib.")]
+        [InlineData("1", "", 5, 5, 1, "It doesn't have a location.")]
+        [InlineData("1", "Finish", -5, 5, 1, "Its time is before the start.")]
+        [InlineData("1", "Finish", 5, -5, 1, "Its time is before the start.")]
+        [InlineData("1", "Finish", 5, 5, -1, "Its occurrence is less than 0.")]
+        public void The_websites_rules_are_checked_before_sending(string bib, string location, int seconds, int chipSeconds, int occurrence, string expected)
+        {
+            Setup();
+            Finishers(Distance("5K"), 1);
+            ApiResult result = new(theEvent, Db.GetTimingResults(theEvent.Identifier).Single(), DateTime.Now, "XYZ")
+            {
+                Bib = bib,
+                Location = location,
+                Seconds = seconds,
+                ChipSeconds = chipSeconds,
+                Occurrence = occurrence,
+            };
+
+            Assert.Equal(expected, ApiController.Refused(result));
         }
     }
 }

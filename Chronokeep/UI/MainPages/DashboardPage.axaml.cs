@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.UI.Parts;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Chronokeep.Database;
@@ -80,6 +81,7 @@ public partial class DashboardPage : UserControl, IMainPage
         EventNameTextBox.Text = theEvent.Name;
         EventYearCodeTextBox.Text = theEvent.YearCode;
         EventDatePicker.SelectedDate = EventDates.Parse(theEvent.Date);
+        TimeZoneBox.ShowTimeZones(theEvent.TimeZone);
         RankBox.Items.Clear();
         if (theEvent.EventType == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)
         {
@@ -188,6 +190,7 @@ public partial class DashboardPage : UserControl, IMainPage
         EventNameTextBox.IsEnabled = false;
         EventYearCodeTextBox.IsEnabled = false;
         EventDatePicker.IsEnabled = false;
+        TimeZoneBox.IsEnabled = false;
         RankBox.IsEnabled = false;
         CommonAgeCheckBox.IsEnabled = false;
         CommonStartCheckBox.IsEnabled = false;
@@ -202,6 +205,7 @@ public partial class DashboardPage : UserControl, IMainPage
         EventNameTextBox.IsEnabled = true;
         EventYearCodeTextBox.IsEnabled = true;
         EventDatePicker.IsEnabled = true;
+        TimeZoneBox.IsEnabled = true;
         RankBox.IsEnabled = true;
         if (TypeBox.SelectedItem != null && (int)((ComboBoxItem)TypeBox.SelectedItem).Tag! == Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA)
         {
@@ -759,7 +763,7 @@ public partial class DashboardPage : UserControl, IMainPage
             DialogBox.AsyncShow($"Unable to read {fileName}.");
             return;
         }
-        List<Event> events;
+        List<UpdateQuestion> questions;
         try
         {
             // Opening a file without Chronokeep's tables would make them, so check for them first.
@@ -769,7 +773,48 @@ public partial class DashboardPage : UserControl, IMainPage
                 DialogBox.AsyncShow($"{fileName} isn't a Chronokeep event file.");
                 return;
             }
-            savedDatabase.Initialize();
+            questions = UpdateQuestions.For(copyPath);
+        }
+        catch (Exception ex)
+        {
+            CantReadEventFile(fileName, copyPath, ex);
+            return;
+        }
+        if (questions.Count == 0)
+        {
+            ImportFromCopy(savedDatabase, copyPath, fileName, questions);
+            return;
+        }
+        UpdateWizard wizard = new(questions, $"This is about the events in {fileName}. The file isn't changed.");
+        wizard.Closed += (_, _) =>
+        {
+            if (wizard.Answered)
+            {
+                ImportFromCopy(savedDatabase, copyPath, fileName, questions);
+            }
+            else
+            {
+                DeleteTempFile(copyPath);
+            }
+        };
+        mWindow.AddWindow(wizard);
+        wizard.Show();
+    }
+
+    private static void CantReadEventFile(string fileName, string copyPath, Exception ex)
+    {
+        Log.E("UI.DashboardPage", $"Unable to read {fileName} as an event file. {ex.Message}");
+        DeleteTempFile(copyPath);
+        DialogBox.AsyncShow($"{fileName} isn't a Chronokeep event file.");
+    }
+
+    /// <summary>Imports the events in the copy of an event file, updating the copy with the user's answers first if it's from an older version.</summary>
+    private void ImportFromCopy(SqLiteInterface savedDatabase, string copyPath, string fileName, List<UpdateQuestion> answers)
+    {
+        List<Event> events;
+        try
+        {
+            savedDatabase.Initialize(answers);
             events = savedDatabase.GetEvents();
         }
         catch (InvalidDatabaseVersion)
@@ -780,9 +825,7 @@ public partial class DashboardPage : UserControl, IMainPage
         }
         catch (Exception ex)
         {
-            Log.E("UI.DashboardPage", $"Unable to read {path} as an event file. {ex.Message}");
-            DeleteTempFile(copyPath);
-            DialogBox.AsyncShow($"{fileName} isn't a Chronokeep event file.");
+            CantReadEventFile(fileName, copyPath, ex);
             return;
         }
         if (0 == events.Count)
@@ -1087,12 +1130,21 @@ public partial class DashboardPage : UserControl, IMainPage
                 DialogBox.AsyncShow("A backyard ultra can only have one distance. Remove the others on the Distances page before changing the event's type.");
                 return;
             }
+            // Checked on a copy, so the event isn't half changed.
+            Event moved = new();
+            moved.CopyAll(theEvent!);
+            if (!moved.ChangeTimeZone(TimeZoneBox.PickedTimeZone()))
+            {
+                DialogBox.AsyncShow("The race would have started on a different day than the event's date in that time zone. If the start time is wrong, fix it on the Timing page first.");
+                return;
+            }
             EditButton.Content = Constants.DashboardLabels.WORKING;
             DisableEditableFields();
             // The event is the one in use everywhere, so remember what it was to know what's changed.
             Event oldEvent = new();
             oldEvent.CopyAll(theEvent!);
-            theEvent!.Name = Names.ToSave(EventNameTextBox.Text, theEvent.Name);
+            theEvent!.ChangeTimeZone(moved.TimeZone);
+            theEvent.Name = Names.ToSave(EventNameTextBox.Text, theEvent.Name);
             theEvent.YearCode = EventYearCodeTextBox.Text!;
             theEvent.Date = EventDates.From(EventDatePicker.SelectedDate ?? DateTime.Now);
             theEvent.RankedBy = RankBox.SelectedIndex switch
@@ -1187,7 +1239,7 @@ public partial class DashboardPage : UserControl, IMainPage
                     Rescore.MarkNotUploaded(theEvent, database);
                 }
                 // The web pages show these.
-                if (placementsChanged || oldEvent.Name != theEvent.Name || oldEvent.YearCode != theEvent.YearCode)
+                if (placementsChanged || oldEvent.Name != theEvent.Name || oldEvent.YearCode != theEvent.YearCode || oldEvent.TimeZone != theEvent.TimeZone)
                 {
                     mWindow.NetworkUpdateResults();
                 }

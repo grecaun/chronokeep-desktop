@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using System.Collections.Generic;
 using Chronokeep.Database.SQLite;
 using Chronokeep.Helpers;
 using System.Data.SQLite;
@@ -29,8 +30,8 @@ namespace Chronokeep.Database
          * HIGHEST LOCK ID = 181
          * NEXT AVAILABLE   = 182
          */
-        internal const int Version = 83;
-        public const int MINIMUM_COMPATIBLE_VERSION = 63;
+        internal const int Version = 85;
+        public const int MINIMUM_COMPATIBLE_VERSION = 85;
         // Reads give up after a few seconds. Writes wait for the lock however long it takes, since nothing
         // checks whether a write worked and giving up would lose what was being saved.
         private readonly Lock dbLock = new();
@@ -40,13 +41,13 @@ namespace Chronokeep.Database
         /// </summary>
         internal string DatabasePath => info;
 
-        public void Initialize()
+        public void Initialize(List<UpdateQuestion>? answers = null)
         {
             Log.D("SQLiteInterface", "Attempting to grab Lock: ID 0");
             dbLock.Enter();
             try
             {
-                Setup.Initialize(Version, info);
+                Setup.Initialize(Version, info, answers);
             }
             finally
             {

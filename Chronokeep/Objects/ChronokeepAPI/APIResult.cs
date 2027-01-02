@@ -24,6 +24,11 @@ namespace Chronokeep.Objects.ChronokeepAPI
 {
     public class ApiResult
     {
+        // The local time at the race, with how far it is from UTC. This is what clocks there showed, even if they changed during it.
+        private static string TimeAtRace(DateTime utc, Event theEvent) =>
+            new DateTimeOffset(utc).ToOffset(TimeZones.Find(theEvent.TimeZone).GetUtcOffset(utc)).ToString("o");
+
+        /// <param name="start">When the clock time of the result's distance is counted from, in the race's local time.</param>
         public ApiResult(Event theEvent, TimeResult result, DateTime start, string uniquePad)
         {
             PersonId = $"{result.EventSpecificId}-{uniquePad}";
@@ -45,8 +50,7 @@ namespace Chronokeep.Objects.ChronokeepAPI
             Finish = result.SegmentId == Constants.Timing.SEGMENT_FINISH;
             Type = result.Type;
             Anonymous = result.Anonymous;
-            // Added in UTC, so a clock change during the race doesn't move the time.
-            LocalTime = start.ToUniversalTime().AddSeconds(result.Seconds).AddMilliseconds(result.Milliseconds).ToLocalTime().ToString("o");
+            LocalTime = TimeAtRace(RaceClock.ToUtc(start, theEvent).AddSeconds(result.Seconds).AddMilliseconds(result.Milliseconds), theEvent);
             Division = result.Division;
             DivisionRanking = result.DivisionPlace;
             DistanceType = Event.ApiType(theEvent.ResultScoringType(result));

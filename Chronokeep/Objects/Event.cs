@@ -144,6 +144,11 @@ namespace Chronokeep.Objects
         public long StartSeconds { get; set; } = -1;
         public int StartMaxOccurrences { get; set; } = 1;
         public int StartMilliseconds { get; set; }
+        /// <summary>
+        /// The time zone the race is in (see <see cref="TimeZones"/>). The start, and the times of reads, are in its local time
+        /// here and saved in UTC. Use <see cref="ChangeTimeZone"/> for an event that's saved.
+        /// </summary>
+        public string TimeZone { get; set; } = TimeZones.UTC;
         public int EventType { get; set; } = Constants.Timing.EVENT_TYPE_DISTANCE;
         public int ApiId { get; set; } = ApiConstants.NULL_ID;
         public string ApiEventId { get; set; } = ApiConstants.NULL_EVENT_ID;
@@ -160,6 +165,17 @@ namespace Chronokeep.Objects
         public int DaysAllowed { get; private set; } = 1;
         public bool UploadSpecific { get => uploadSpecific != 0; set => uploadSpecific = value ? 1 : 0; }
         public bool UseMaleFemale { get => useMaleFemale != 0; set => useMaleFemale = value ? 1 : 0; }
+
+        /// <summary>
+        /// How many of each gender to sound an alarm for when they finish, in each distance that doesn't have its own numbers.
+        /// </summary>
+        public int OverallWinnerAlarms { get; set; }
+        /// <summary>How many of each age group to sound an alarm for when they finish.</summary>
+        public int AgeGroupWinnerAlarms { get; set; }
+        /// <summary>
+        /// Whether overall winners count as their age group's winners too. Otherwise the next people in the age group do.
+        /// </summary>
+        public bool WinnerAlarmsDoubleDip { get; set; }
 
         public string EventTypeString
         {
@@ -226,6 +242,27 @@ namespace Chronokeep.Objects
             ? scoringType is Constants.Timing.EVENT_TYPE_DISTANCE or Constants.Timing.EVENT_TYPE_TIME
             : EventType == scoringType;
 
+        /// <summary>
+        /// Changes the time zone without changing when anything happened, so only how times are shown changes. It can't be changed
+        /// to one where the race started on a different day than the event's date.
+        /// </summary>
+        /// <returns>Whether it was changed.</returns>
+        public bool ChangeTimeZone(string timeZone)
+        {
+            if (RaceClock.StartOf(this) is DateTime start)
+            {
+                DateTime utc = RaceClock.ToUtc(start, this);
+                DateTime local = utc + TimeZones.Find(timeZone).GetUtcOffset(utc);
+                if (local.Date != start.Date)
+                {
+                    return false;
+                }
+                StartSeconds = (long)local.TimeOfDay.TotalSeconds;
+            }
+            TimeZone = timeZone;
+            return true;
+        }
+
         public int CompareTo(Event? other)
         {
             if (other == null) return 1;
@@ -254,7 +291,16 @@ namespace Chronokeep.Objects
             DaysAllowed = other.DaysAllowed;
             RankedBy = other.RankedBy;
             UseMaleFemale = other.UseMaleFemale;
+            TimeZone = other.TimeZone;
             UploadSpecific = other.UploadSpecific;
+            CopyWinnerAlarms(other);
+        }
+
+        private void CopyWinnerAlarms(Event other)
+        {
+            OverallWinnerAlarms = other.OverallWinnerAlarms;
+            AgeGroupWinnerAlarms = other.AgeGroupWinnerAlarms;
+            WinnerAlarmsDoubleDip = other.WinnerAlarmsDoubleDip;
         }
 
         public void CopyAll(Event other)
@@ -271,6 +317,7 @@ namespace Chronokeep.Objects
             StartSeconds = other.StartSeconds;
             StartMaxOccurrences = other.StartMaxOccurrences;
             StartMilliseconds = other.StartMilliseconds;
+            TimeZone = other.TimeZone;
             EventType = other.EventType;
             ApiId = other.ApiId;
             ApiEventId = other.ApiEventId;
@@ -282,6 +329,7 @@ namespace Chronokeep.Objects
             DaysAllowed = other.DaysAllowed;
             UploadSpecific = other.UploadSpecific;
             UseMaleFemale = other.UseMaleFemale;
+            CopyWinnerAlarms(other);
         }
     }
 }

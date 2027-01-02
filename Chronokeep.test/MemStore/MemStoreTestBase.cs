@@ -39,7 +39,7 @@ namespace Chronokeep.Test.MemStore
         /// <summary>Adds an event through the MemStore and makes it the current event.</summary>
         internal Event AddCurrentEvent(string name = "Test Race")
         {
-            Event e = new() { Name = name, Date = DateString(), YearCode = "2026" };
+            Event e = new() { Name = name, Date = DateString(), YearCode = "2026", TimeZone = Chronokeep.Helpers.TimeZones.Computer };
             Store.AddEvent(e);
             Store.SetCurrentEvent(e.Identifier);
             return e;

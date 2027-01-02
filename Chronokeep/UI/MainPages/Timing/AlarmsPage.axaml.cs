@@ -70,6 +70,48 @@ public partial class AlarmsPage : UserControl, ISubPage
         {
             AlarmsBox.Items.Add(new AlarmPart(this, alarm));
         }
+        UpdateWinnerAlarms();
+    }
+
+    // Winners are only known while racing in distance based distances, and linked ones are placed with the one they're linked to.
+    private void UpdateWinnerAlarms()
+    {
+        WinnerRows.Children.Clear();
+        WinnerPanel.IsVisible = theEvent!.Scores(Constants.Timing.EVENT_TYPE_DISTANCE);
+        if (!WinnerPanel.IsVisible) return;
+        List<Distance> distances = [.. database.GetDistances(theEvent.Identifier)
+            .Where(x => Constants.Timing.DISTANCE_NO_LINKED_ID == x.LinkedDistance && Constants.Timing.EVENT_TYPE_DISTANCE == theEvent.ScoringType(x))
+            .Order()];
+        bool several = distances.Count > 1;
+        WinnerHint.Text = "Sounds an alarm when a winner finishes. Leave a box blank for none."
+            + (several ? " Each Distance is for every distance that doesn't have its own numbers." : "");
+        WinnerRows.Children.Add(new WinnerAlarmPart(theEvent, several ? "Each Distance" : "Winners"));
+        // One distance can use the event's, unless it already has its own.
+        foreach (Distance distance in distances.Where(x => several || x.HasWinnerAlarms))
+        {
+            WinnerRows.Children.Add(new WinnerAlarmPart(distance));
+        }
+    }
+
+    private void SaveWinnerAlarms()
+    {
+        foreach (WinnerAlarmPart row in WinnerRows.Children.Cast<WinnerAlarmPart>())
+        {
+            if (row.DistanceId is not int distanceId)
+            {
+                theEvent!.OverallWinnerAlarms = row.Overall;
+                theEvent.AgeGroupWinnerAlarms = row.AgeGroup;
+                theEvent.WinnerAlarmsDoubleDip = row.DoubleDip;
+                database.UpdateEvent(theEvent);
+            }
+            else if (database.GetDistance(distanceId) is Distance distance)
+            {
+                distance.OverallWinnerAlarms = row.Overall;
+                distance.AgeGroupWinnerAlarms = row.AgeGroup;
+                distance.WinnerAlarmsDoubleDip = row.DoubleDip;
+                database.UpdateDistance(distance);
+            }
+        }
     }
 
     /// <summary>Shows which alarms have gone off, without losing changes that haven't been saved.</summary>
@@ -167,6 +209,7 @@ public partial class AlarmsPage : UserControl, ISubPage
             row.SetSaved(updated);
         }
         Alarm.SaveAlarms(theEvent!.Identifier, database);
+        SaveWinnerAlarms();
     }
 
     // Says which bibs or chips are in more than one row, so they can be fixed before saving.

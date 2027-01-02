@@ -56,17 +56,18 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void An_unknown_chips_last_lap_gets_a_lap_time()
+        public void An_unknown_bibs_last_lap_gets_a_lap_time()
         {
             SetupEvent(TC.EVENT_TYPE_TIME, e => { e.FinishMaxOccurrences = 100; e.CommonStartFinish = true; });
             AddRaceDistance("6 Hour", d => d.EndSeconds = 6 * Hour);
+            NobodysChip("X9");
             ReadAt("X9", 5);
             ReadAt("X9", 1000);
             ProcessTime();
             ReadAt("X9", 2000);
             ProcessTime();
 
-            List<TimeResult> laps = [.. Results().Where(x => x.Chip == "X9" && x.SegmentId == TC.SEGMENT_FINISH).OrderBy(x => x.Occurrence)];
+            List<TimeResult> laps = [.. Results().Where(x => x.Bib == "X9" && x.SegmentId == TC.SEGMENT_FINISH).OrderBy(x => x.Occurrence)];
             Assert.Equal(2, laps.Count);
             Assert.All(laps, x => Assert.NotEqual("", x.LapTime));
         }
@@ -134,10 +135,11 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void An_unknown_chip_read_at_the_finish_right_after_starting_has_not_finished()
+        public void An_unknown_bib_read_at_the_finish_right_after_starting_has_not_finished()
         {
             SetupEvent(TC.EVENT_TYPE_DISTANCE, e => { e.CommonStartFinish = false; e.FinishMaxOccurrences = 2; e.StartWindow = 300; e.FinishIgnoreWithin = 90; });
             AddRaceDistance();
+            NobodysChip("X9");
             ReadAt("X9", 170, TC.LOCATION_START);
             ProcessDistance();
             ChipRead early = ReadAt("X9", 185);

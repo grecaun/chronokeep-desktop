@@ -53,7 +53,7 @@ namespace Chronokeep.Maps
         /// <param name="Icon">Its shape, which is 24 across and 24 down.</param>
         internal record Kind(PlaceTypes Type, string Key, string Name, string Color, string Icon);
 
-        /// <summary>Every type of place, with the ones that matter most first. The website has the same list.</summary>
+        /// <summary>Every type of place, with the ones that matter most first.</summary>
         internal static readonly IReadOnlyList<Kind> KINDS =
         [
             new(PlaceTypes.Aid, "aid", "Aid Station", "#b45309", "M12 3L22 9V12H2V9ZM4 13H6V21H4ZM18 13H20V21H18ZM7 15H17V17H7Z"),

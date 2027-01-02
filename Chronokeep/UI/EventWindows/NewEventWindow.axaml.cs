@@ -23,6 +23,7 @@ using Chronokeep.Database;
 using Chronokeep.Helpers;
 using Chronokeep.Interfaces.UI;
 using Chronokeep.Objects;
+using Chronokeep.UI.Parts;
 using Chronokeep.UI.Util;
 using System;
 using System.Collections.Generic;
@@ -58,6 +59,15 @@ public partial class NewEventWindow : ChronokeepWindow
             eventNames.Add(name);
         }
         OldEvent.ItemsSource = eventNames;
+        TimeZoneBox.ShowTimeZones(TimeZones.Computer);
+        // A new year of a race is usually in the same place.
+        OldEvent.TextChanged += (_, _) =>
+        {
+            if (eventDict.TryGetValue(OldEvent.Text?.Trim() ?? "", out Event? old))
+            {
+                TimeZoneBox.ShowTimeZones(old.TimeZone);
+            }
+        };
     }
 
     public static NewEventWindow NewWindow(IWindowCallback window, IdbInterface database)
@@ -88,7 +98,7 @@ public partial class NewEventWindow : ChronokeepWindow
             }
             oldEventId = oEvent.Identifier;
         }
-        Event newEvent = new(nameString, dateVal, yearString);
+        Event newEvent = new(nameString, dateVal, yearString) { TimeZone = TimeZoneBox.PickedTimeZone() };
         int success = database.AddEvent(newEvent);
         if (success < 1)
         {
@@ -102,6 +112,7 @@ public partial class NewEventWindow : ChronokeepWindow
             // Copy old event values.
             Event oldEvent = database.GetEvent(oldEventId)!;
             newEvent.CopyFrom(oldEvent);
+            newEvent.TimeZone = TimeZoneBox.PickedTimeZone();
             // Update database with current values.
             database.UpdateEvent(newEvent);
             // Get distances from old event

@@ -100,6 +100,14 @@ namespace Chronokeep.Objects
         /// </summary>
         public int ScoringType { get; set; } = Constants.Timing.EVENT_TYPE_DISTANCE;
 
+        /// <summary>
+        /// Winner alarms for only this distance, which work like the event's. The event's are used when both numbers are 0.
+        /// </summary>
+        public int OverallWinnerAlarms { get; set; }
+        public int AgeGroupWinnerAlarms { get; set; }
+        public bool WinnerAlarmsDoubleDip { get; set; }
+        public bool HasWinnerAlarms => OverallWinnerAlarms > 0 || AgeGroupWinnerAlarms > 0;
+
         public int CompareTo(Distance? other)
         {
             if (other == null) return 1;
@@ -135,6 +143,9 @@ namespace Chronokeep.Objects
             Upload = other.Upload;
             Certification = other.Certification;
             ScoringType = other.ScoringType;
+            OverallWinnerAlarms = other.OverallWinnerAlarms;
+            AgeGroupWinnerAlarms = other.AgeGroupWinnerAlarms;
+            WinnerAlarmsDoubleDip = other.WinnerAlarmsDoubleDip;
         }
 
         public void SetWaveTime(int iWave, long seconds, int milliseconds)

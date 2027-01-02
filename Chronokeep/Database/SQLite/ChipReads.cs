@@ -32,7 +32,7 @@ namespace Chronokeep.Database.SQLite
         /// entered at two places, or entered and marked as DNF, at the same time. The time they're told apart by isn't
         /// the one they're scored with, so change that until it's different.
         /// </summary>
-        private static void SeparateManualEntry(ChipRead read, SQLiteConnection connection)
+        private static void SeparateManualEntry(ChipRead read, long offset, SQLiteConnection connection)
         {
             while (true)
             {
@@ -44,7 +44,7 @@ namespace Chronokeep.Database.SQLite
                     new SQLiteParameter("@event", read.EventId),
                     new SQLiteParameter("@chip", read.ChipNumber),
                     new SQLiteParameter("@bib", read.ReadBib),
-                    new SQLiteParameter("@sec", read.Seconds),
+                    new SQLiteParameter("@sec", read.Seconds - offset),
                     new SQLiteParameter("@milli", read.Milliseconds)
                 ]);
                 bool different = false;
@@ -69,7 +69,7 @@ namespace Chronokeep.Database.SQLite
         /// <summary>
         /// The bib the way it's saved if the same read was saved with it in other capitals, so it isn't added twice.
         /// </summary>
-        private static string SavedBib(ChipRead read, SQLiteConnection connection)
+        private static string SavedBib(ChipRead read, long offset, SQLiteConnection connection)
         {
             if (!Bibs.HasLetters(read.ReadBib)) return read.ReadBib;
             using SQLiteCommand command = connection.CreateCommand();
@@ -80,7 +80,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@event", read.EventId),
                 new SQLiteParameter("@chip", read.ChipNumber),
                 new SQLiteParameter("@bib", read.ReadBib),
-                new SQLiteParameter("@sec", read.Seconds),
+                new SQLiteParameter("@sec", read.Seconds - offset),
                 new SQLiteParameter("@milli", read.Milliseconds)
             ]);
             return command.ExecuteScalar()?.ToString() ?? read.ReadBib;
@@ -88,11 +88,12 @@ namespace Chronokeep.Database.SQLite
 
         internal static int AddChipRead(ChipRead read, SQLiteConnection connection)
         {
+            long offset = SavedTimes.Offset(read.EventId, connection);
             if (read.IsEntered)
             {
-                SeparateManualEntry(read, connection);
+                SeparateManualEntry(read, offset, connection);
             }
-            string bib = SavedBib(read, connection);
+            string bib = SavedBib(read, offset, connection);
             SQLiteCommand command = connection.CreateCommand();
             command.CommandText = "INSERT INTO chipreads (event_id, read_status, location_id, read_chipnumber, read_seconds, " +
                 "read_milliseconds, read_antenna, read_reader, read_box, read_logindex, read_rssi, read_isrewind, read_readertime, " +
@@ -105,7 +106,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@status", read.Status),
                 new SQLiteParameter("@loc", read.LocationId),
                 new SQLiteParameter("@chip", read.ChipNumber),
-                new SQLiteParameter("@sec", read.Seconds),
+                new SQLiteParameter("@sec", read.Seconds - offset),
                 new SQLiteParameter("@milli", read.Milliseconds),
                 new SQLiteParameter("@ant", read.Antenna),
                 new SQLiteParameter("@reader", read.Reader),
@@ -115,7 +116,7 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@rewind", read.IsRewind),
                 new SQLiteParameter("@readertime", read.ReaderTime),
                 new SQLiteParameter("@starttime", read.StartTime),
-                new SQLiteParameter("@timesec", read.TimeSeconds),
+                new SQLiteParameter("@timesec", read.TimeSeconds - offset),
                 new SQLiteParameter("@timemill", read.TimeMilliseconds),
                 new SQLiteParameter("@bib", bib),
                 new SQLiteParameter("@type", read.Type)
@@ -131,7 +132,7 @@ namespace Chronokeep.Database.SQLite
             [
                 new SQLiteParameter("@event", read.EventId),
                 new SQLiteParameter("@chip", read.ChipNumber),
-                new SQLiteParameter("@sec", read.Seconds),
+                new SQLiteParameter("@sec", read.Seconds - offset),
                 new SQLiteParameter("@milli", read.Milliseconds),
                 new SQLiteParameter("@bib", bib)
             ]);
@@ -153,7 +154,7 @@ namespace Chronokeep.Database.SQLite
             [
                     new SQLiteParameter("@status", read.Status),
                     new SQLiteParameter("@id", read.ReadId),
-                    new SQLiteParameter("@time", read.TimeSeconds),
+                    new SQLiteParameter("@time", read.TimeSeconds - SavedTimes.Offset(read.EventId, connection)),
                     new SQLiteParameter("@mill", read.TimeMilliseconds)
             ]);
             command.ExecuteNonQuery();
@@ -192,6 +193,7 @@ namespace Chronokeep.Database.SQLite
             command.Parameters.Add(new SQLiteParameter("@event", eventId));
             SQLiteDataReader reader = command.ExecuteReader();
             List<ChipRead> output = [];
+            long offset = SavedTimes.Offset(eventId, connection);
             while (reader.Read())
             {
                 output.Add(new ChipRead(
@@ -200,7 +202,7 @@ namespace Chronokeep.Database.SQLite
                     Convert.ToInt32(reader["read_status"]),
                     Convert.ToInt32(reader["location_id"]),
                     reader["read_chipnumber"] != DBNull.Value ? reader["read_chipnumber"].ToString()! : Constants.Timing.CHIPREAD_DUMMYCHIP,
-                    Convert.ToInt64(reader["read_seconds"]),
+                    Convert.ToInt64(reader["read_seconds"]) + offset,
                     Convert.ToInt32(reader["read_milliseconds"]),
                     Convert.ToInt32(reader["read_antenna"]),
                     reader["read_rssi"].ToString()!,
@@ -210,7 +212,7 @@ namespace Chronokeep.Database.SQLite
                     reader["read_readertime"].ToString()!,
                     Convert.ToInt32(reader["read_starttime"]),
                     Convert.ToInt32(reader["read_logindex"]),
-                    Convert.ToInt64(reader["read_time_seconds"]),
+                    Convert.ToInt64(reader["read_time_seconds"]) + offset,
                     Convert.ToInt32(reader["read_time_milliseconds"]),
                     reader["read_bib"] != DBNull.Value ? reader["read_bib"].ToString()! : Constants.Timing.CHIPREAD_DUMMYBIB,
                     Convert.ToInt32(reader["read_type"]),
@@ -347,6 +349,8 @@ namespace Chronokeep.Database.SQLite
             {
                 partDictionary[p.Bib] = p;
             }
+            // Reads from every event can be asked for.
+            Dictionary<int, long> offsets = [];
             while (reader.Read())
             {
                 int locationId = Convert.ToInt32(reader["location_id"]);
@@ -364,14 +368,19 @@ namespace Chronokeep.Database.SQLite
                 }
                 int readId = Convert.ToInt32(reader["read_id"]);
                 int eventId = Convert.ToInt32(reader["event_id"]);
+                if (!offsets.TryGetValue(eventId, out long offset))
+                {
+                    offset = SavedTimes.Offset(eventId, connection);
+                    offsets[eventId] = offset;
+                }
                 int readStatus = Convert.ToInt32(reader["read_status"]);
-                long readSeconds = Convert.ToInt64(reader["read_seconds"]);
+                long readSeconds = Convert.ToInt64(reader["read_seconds"]) + offset;
                 int readMilliseconds = Convert.ToInt32(reader["read_milliseconds"]);
                 int readAntenna = Convert.ToInt32(reader["read_antenna"]);
                 int readIsrewind = Convert.ToInt32(reader["read_isrewind"]);
                 int readStarttime = Convert.ToInt32(reader["read_starttime"]);
                 int readLogindex = Convert.ToInt32(reader["read_logindex"]);
-                long readTimeSeconds = Convert.ToInt64(reader["read_time_seconds"]);
+                long readTimeSeconds = Convert.ToInt64(reader["read_time_seconds"]) + offset;
                 int readTimeMilliseconds = Convert.ToInt32(reader["read_time_milliseconds"]);
                 int readType = Convert.ToInt32(reader["read_type"]);
                 output.Add(new ChipRead(

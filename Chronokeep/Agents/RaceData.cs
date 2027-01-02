@@ -63,7 +63,8 @@ namespace Chronokeep.Agents
         internal RaceData(Event theEvent, SQLiteConnection connection, DateTime asOf)
         {
             Event = theEvent;
-            AsOf = asOf;
+            // Times here are all the race's.
+            AsOf = RaceClock.ToLocal(asOf.ToUniversalTime(), theEvent);
             int id = theEvent.Identifier;
             Distances = Database.SQLite.Distances.GetDistances(id, connection).ToDictionary(d => d.Identifier);
             Dictionary<int, TimingLocation> locations = TimingLocations.GetTimingLocations(id, connection).ToDictionary(l => l.Identifier);
@@ -97,7 +98,8 @@ namespace Chronokeep.Agents
             }
             ReadById = Reads.ToDictionary(r => r.ReadId);
             ReadsOf = Reads.ToLookup(Key);
-            Results = [.. Database.SQLite.Results.GetTimingResults(id, connection).OrderBy(r => r.SystemTime)];
+            // Older versions scored chips without a bib.
+            Results = [.. Database.SQLite.Results.GetTimingResults(id, connection).Where(r => r.UnknownId.StartsWith("Bib:", StringComparison.Ordinal)).OrderBy(r => r.SystemTime)];
             ResultsOf = Results.ToLookup(r => r.UnknownId);
         }
 
@@ -159,8 +161,7 @@ namespace Chronokeep.Agents
         {
             get
             {
-                DateTime now = RaceClock.ToLocal(AsOf.ToUniversalTime(), HasStarted ? StartOf(null) : null, TimeZoneInfo.Local);
-                return LastRead is { } last && (now - last).Duration() < StillRacing;
+                return LastRead is { } last && (AsOf - last).Duration() < StillRacing;
             }
         }
 

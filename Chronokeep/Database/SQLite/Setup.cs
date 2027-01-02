@@ -20,6 +20,7 @@ using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
 using System.Reflection;
@@ -28,50 +29,16 @@ namespace Chronokeep.Database.SQLite
 {
     internal static class Setup
     {
-        internal static void Initialize(int version, string connectionInfo)
+        internal static void Initialize(int version, string connectionInfo, List<UpdateQuestion>? answers)
         {
             ArrayList queries = [];
             SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
             connection.Open();
-            SQLiteCommand command = new("SELECT name FROM sqlite_master WHERE type='table' AND name='settings'", connection);
-            SQLiteDataReader reader = command.ExecuteReader();
-            int oldVersion = -1;
-            if (reader.Read())
+            SQLiteCommand command;
+            int oldVersion = SavedVersion(connection);
+            if (TablesExist(connection))
             {
-                Log.D("SQLite.Setup", "Tables do not need to be made.");
-                try
-                {
-                    // As of version 43 we've changed how we store settings values to something more sensible.
-                    command = new SQLiteCommand($"SELECT value FROM settings WHERE setting='{Constants.Settings.DATABASE_VERSION}';", connection);
-                    // If we've got an upgraded version then command.ExecuteReader will throw an exception.
-                    using SQLiteDataReader versionChecker = command.ExecuteReader();
-                    if (versionChecker.Read())
-                    {
-                        oldVersion = Convert.ToInt32(versionChecker["value"]);
-                    }
-                    else
-                    {
-                        Log.D("SQLite.Setup", "Tables made, database version not found.");
-                    }
-                    versionChecker.Close();
-                }
-                catch
-                {
-                    // Check for an older version
-                    Log.D("SQLite.Setup", "We may have a database older than version 43.");
-                    command = new SQLiteCommand("SELECT version FROM settings;", connection);
-                    using SQLiteDataReader v2Checker = command.ExecuteReader();
-                    if (v2Checker.Read())
-                    {
-                        oldVersion = Convert.ToInt32(v2Checker["version"]);
-                    }
-                    else
-                    {
-                        Log.D("SQLite.Setup", "Tables made, database version not found.");
-                    }
-                    v2Checker.Close();
-                }
-                Log.D("SQLite.Setup", $"Old Version: {oldVersion}");
+                Log.D("SQLite.Setup", $"Tables do not need to be made. Old Version: {oldVersion}");
             }
             else
             {
@@ -117,6 +84,10 @@ namespace Chronokeep.Database.SQLite
                     "event_days_allowed INTEGER NOT NULL DEFAULT 1," +
                     "event_upload_specific_distance_results INTEGER NOT NULL DEFAULT 0," +
                     "event_use_male_female INTEGER NOT NULL DEFAULT 0," +
+                    "event_overall_winner_alarms INTEGER NOT NULL DEFAULT 0," +
+                    "event_age_group_winner_alarms INTEGER NOT NULL DEFAULT 0," +
+                    "event_winner_alarms_double_dip INTEGER NOT NULL DEFAULT 0," +
+                    $"event_time_zone VARCHAR NOT NULL DEFAULT '{TimeZones.UTC}'," +
                     "api_id INTEGER REFERENCES results_api(api_id) NOT NULL DEFAULT -1," +
                     "api_event_id VARCHAR(200) NOT NULL DEFAULT ''," +
                     "registration_api_id INTEGER NOT NULL DEFAULT -1," +
@@ -146,6 +117,9 @@ namespace Chronokeep.Database.SQLite
                     "distance_sms_enabled INTEGER NOT NULL DEFAULT 0, " +
                     "distance_upload_results INTEGER NOT NULL DEFAULT 1," +
                     $"distance_scoring_type INTEGER NOT NULL DEFAULT {Constants.Timing.EVENT_TYPE_DISTANCE}," +
+                    "distance_overall_winner_alarms INTEGER NOT NULL DEFAULT 0," +
+                    "distance_age_group_winner_alarms INTEGER NOT NULL DEFAULT 0," +
+                    "distance_winner_alarms_double_dip INTEGER NOT NULL DEFAULT 0," +
                     "UNIQUE (distance_name, event_id) ON CONFLICT IGNORE" +
                     ");");
                 queries.Add("CREATE TABLE IF NOT EXISTS timing_locations (" +
@@ -341,7 +315,8 @@ namespace Chronokeep.Database.SQLite
                     gitVersion = gitVersion.Split('-')[0];
                 }
                 queries.Add("INSERT INTO settings (setting, value) VALUES " +
-                    $"('{Constants.Settings.PROGRAM_VERSION}','{gitVersion}');");
+                    $"('{Constants.Settings.PROGRAM_VERSION}','{gitVersion}'), " +
+                    $"('{Constants.Settings.MINIMUM_COMPATIBLE_DATABASE}','{SqLiteInterface.MINIMUM_COMPATIBLE_VERSION}');");
 
                 using (SQLiteTransaction? transaction = connection.BeginTransaction())
                 {
@@ -368,7 +343,6 @@ namespace Chronokeep.Database.SQLite
                 }
                 versionChecker.Close();
             }
-            reader.Close();
             // Only needed when the database isn't being upgraded. A database older than version 43 can't be
             // asked for it since it stores its settings differently until it's upgraded.
             int maxVers = -1;
@@ -379,13 +353,38 @@ namespace Chronokeep.Database.SQLite
             }
             connection.Close();
             if (oldVersion == -1) Log.D("SQLite.Setup", "Unable to get a version number. Something is terribly wrong.");
-            else if (oldVersion < version) Update.UpdateDatabase(oldVersion, connectionInfo);
+            else if (oldVersion < version) Update.UpdateDatabase(oldVersion, connectionInfo, answers ?? []);
             // Check if the db version is greater than the minimum required.
             else if (maxVers > version)
             {
                 Update.UpdateClient(version, maxVers);
             }
             Update.MoveSharedSegments(connectionInfo);
+        }
+
+        private static bool TablesExist(SQLiteConnection connection)
+        {
+            using SQLiteCommand command = new("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='settings';", connection);
+            return Convert.ToInt32(command.ExecuteScalar()) > 0;
+        }
+
+        /// <summary>The version a database was saved by, or -1 if it's new or doesn't say.</summary>
+        internal static int SavedVersion(SQLiteConnection connection)
+        {
+            if (!TablesExist(connection)) return -1;
+            using SQLiteCommand command = connection.CreateCommand();
+            try
+            {
+                // As of version 43 we've changed how we store settings values to something more sensible.
+                command.CommandText = $"SELECT value FROM settings WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                return Convert.ToInt32(command.ExecuteScalar() ?? -1);
+            }
+            catch (SQLiteException)
+            {
+                Log.D("SQLite.Setup", "We may have a database older than version 43.");
+                command.CommandText = "SELECT version FROM settings;";
+                return Convert.ToInt32(command.ExecuteScalar() ?? -1);
+            }
         }
 
         /// <summary>

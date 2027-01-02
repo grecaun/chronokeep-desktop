@@ -297,16 +297,7 @@ namespace Chronokeep.Test.UI
         [AvaloniaFact]
         public void A_race_started_at_midnight_has_started()
         {
-            try
-            {
-                RaceClock.Set(new Event { Date = "2026/06/15", StartSeconds = 0 });
-
-                Assert.NotNull(typeof(RaceClock).GetField("start", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null));
-            }
-            finally
-            {
-                RaceClock.Set(null);
-            }
+            Assert.Equal(new DateTime(2026, 6, 15), RaceClock.StartOf(new Event { Date = "2026/06/15", StartSeconds = 0 }));
         }
 
         [AvaloniaFact]

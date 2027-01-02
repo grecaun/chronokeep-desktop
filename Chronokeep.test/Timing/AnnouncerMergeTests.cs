@@ -1,3 +1,4 @@
+using Chronokeep.Helpers;
 using Chronokeep.Objects;
 using TimingConstants = Chronokeep.Constants.Timing;
 
@@ -20,7 +21,8 @@ namespace Chronokeep.Test.Timing
         private static TimeResult Finish(string bib, int secondsAgo, int segment = TimingConstants.SEGMENT_FINISH, int status = TimingConstants.TIMERESULT_STATUS_NONE) =>
             new(1, 1, 1, TimingConstants.LOCATION_FINISH, segment, 1, 1800, 0, "", 1800, 0, Now.AddSeconds(-secondsAgo), bib, status, "");
 
-        private static DateTime When(int secondsAgo) => Now.AddSeconds(-secondsAgo);
+        // Times in the list are in UTC.
+        private static DateTime When(int secondsAgo) => RaceClock.ToUtc(Now.AddSeconds(-secondsAgo));
 
         /// <summary>Merges with a 45 second window and, unless given, a 5 minute repeat window. Bibs 1 to 3 are registered.</summary>
         private static List<AnnouncerParticipant> Merge(IEnumerable<AnnouncerParticipant> announced, IEnumerable<TimeResult> results, bool includeUnknown = false, int repeatMinutes = 5)

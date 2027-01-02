@@ -32,8 +32,28 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <Setter Property="Width" Value="150"/>
         </Style> 
     </UserControl.Styles>
-    <Grid RowDefinitions="25,*,55">
-        <Grid Grid.Row="0" VerticalAlignment="Center" HorizontalAlignment="Center"
+    <Grid RowDefinitions="Auto,25,*,55">
+        <StackPanel Grid.Row="0" Name="WinnerPanel" HorizontalAlignment="Center" Margin="0,5,0,10">
+            <TextBlock Text="Winner Alarms" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Name="WinnerHint"
+                       Width="495"
+                       Margin="5"
+                       TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="195,100,100,100" HorizontalAlignment="Center">
+                <Grid.Styles>
+                    <Style Selector="TextBlock">
+                        <Setter Property="HorizontalAlignment" Value="Center"/>
+                    </Style>
+                </Grid.Styles>
+                <TextBlock Grid.Column="1" Text="Overall" ToolTip.Tip="How many of each gender to sound an alarm for."/>
+                <TextBlock Grid.Column="2" Text="Age Group" ToolTip.Tip="How many of each gender in each age group to sound an alarm for."/>
+                <TextBlock Grid.Column="3" Text="Double Dip" ToolTip.Tip="Overall winners count as their age group's winners too. When it's off, the next people in the age group do."/>
+            </Grid>
+            <ScrollViewer MaxHeight="160">
+                <StackPanel Name="WinnerRows"/>
+            </ScrollViewer>
+        </StackPanel>
+        <Grid Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
               ColumnDefinitions="100,120,175,55,45">
             <Grid.Styles>
                 <Style Selector="TextBlock">
@@ -47,12 +67,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             <TextBlock Grid.Column="3" Text="Active"/>
         </Grid>
         <ListBox
-            Grid.Row="1"
+            Grid.Row="2"
             Name="AlarmsBox"
             KeyboardNavigation.TabNavigation="Continue"
             Margin="0"
             CornerRadius="8"/>
-        <StackPanel Grid.Row="2"
+        <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">

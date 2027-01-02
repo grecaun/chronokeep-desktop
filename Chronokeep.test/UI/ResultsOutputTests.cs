@@ -81,6 +81,71 @@ namespace Chronokeep.Test.UI
             Assert.Equal("2", Assert.IsType<StatsParticipant>(active.SelectedItem).Bib);
         }
 
+        // A result's time of day comes from its read.
+        private TimeResult ReadAt(Event e, Participant who, int segmentId, int occurrence, int seconds, int loop = 0)
+        {
+            HashSet<int> before = [.. Db.GetChipReads(e.Identifier).Select(r => r.ReadId)];
+            Db.AddChipReads([NewRead(e.Identifier, who.Bib, seconds)]);
+            ChipRead read = Db.GetChipReads(e.Identifier).Single(r => !before.Contains(r.ReadId));
+            return new(e.Identifier, read.ReadId, who.EventSpecific.Identifier, Constants.Timing.LOCATION_FINISH, segmentId,
+                occurrence, seconds, 0, TimeResult.BibToIdentifier(who.Bib), seconds, 0, read.Time, who.Bib,
+                Constants.Timing.TIMERESULT_STATUS_NONE, "") { Loop = loop };
+        }
+
+        private string[] ActiveOrder(Distance distance)
+        {
+            TimingPage timing = OpenTiming();
+            DistanceStatsPage page = ShowSubPage(timing, new DistanceStatsPage(timing, MainWindow, Db, distance.Identifier, distance.Name));
+            return [.. Find<ColumnList>(page, "ActiveListView").ItemsSource!.Cast<StatsParticipant>().Select(p => p.FirstName)];
+        }
+
+        [AvaloniaFact]
+        public void Distance_stats_list_active_runners_in_the_order_they_should_come_in()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Distance race = AddDistance(e.Identifier, "50K");
+            foreach ((string name, double mile, int occurrence) in new[] { ("Mile 14", 14.0, 1), ("Mile 15", 15.0, 2), ("Mile 16", 16.0, 3) })
+            {
+                Db.AddSegment(new Segment(e.Identifier, race.Identifier, Constants.Timing.LOCATION_FINISH, occurrence, 0, mile, Constants.Distances.MILES, name, "", ""));
+            }
+            Dictionary<string, int> ids = Db.GetSegments(e.Identifier).ToDictionary(s => s.Name, s => s.Identifier);
+            Participant[] people = [.. new[] { "Unseen", "Started", "At14", "Late15", "Early15", "At16" }
+                .Select((name, i) => Runner(e, race, $"{i + 1}", name, Constants.Timing.EVENTSPECIFIC_STARTED))];
+            Db.AddTimingResults([
+                ReadAt(e, people[1], Constants.Timing.SEGMENT_START, 0, 1),
+                ReadAt(e, people[2], ids["Mile 14"], 1, 7000),
+                ReadAt(e, people[3], ids["Mile 14"], 1, 7100),
+                ReadAt(e, people[3], ids["Mile 15"], 2, 9000),
+                ReadAt(e, people[4], ids["Mile 15"], 2, 8000),
+                ReadAt(e, people[5], ids["Mile 16"], 3, 9500),
+            ]);
+
+            Assert.Equal(["At16", "Early15", "Late15", "At14", "Started", "Unseen"], ActiveOrder(race));
+        }
+
+        [AvaloniaFact]
+        public void Distance_stats_list_active_runners_of_a_time_based_race_by_laps()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            e.EventType = Constants.Timing.EVENT_TYPE_TIME;
+            Db.UpdateEvent(e);
+            // Without a length, only the laps say who's ahead.
+            Distance race = AddDistance(e.Identifier, "6 Hour");
+            race.DistanceValue = 0;
+            Db.UpdateDistance(race);
+            Participant[] people = [.. new[] { "One", "LateTwo", "EarlyTwo" }
+                .Select((name, i) => Runner(e, race, $"{i + 1}", name, Constants.Timing.EVENTSPECIFIC_STARTED))];
+            Db.AddTimingResults([
+                ReadAt(e, people[0], Constants.Timing.SEGMENT_FINISH, 1, 900, 1),
+                ReadAt(e, people[1], Constants.Timing.SEGMENT_FINISH, 1, 1000, 1),
+                ReadAt(e, people[1], Constants.Timing.SEGMENT_FINISH, 2, 2100, 2),
+                ReadAt(e, people[2], Constants.Timing.SEGMENT_FINISH, 1, 1000, 1),
+                ReadAt(e, people[2], Constants.Timing.SEGMENT_FINISH, 2, 2000, 2),
+            ]);
+
+            Assert.Equal(["EarlyTwo", "LateTwo", "One"], ActiveOrder(race));
+        }
+
         [AvaloniaFact]
         public void A_distance_with_a_slash_in_its_name_can_be_exported()
         {

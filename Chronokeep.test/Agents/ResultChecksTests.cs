@@ -91,6 +91,21 @@ namespace Chronokeep.Test.Agents
         }
 
         [Fact]
+        public void Results_an_older_version_gave_a_chip_without_a_bib_are_left_out()
+        {
+            FiveK(("1", 1500));
+            ProcessDistance();
+            ChipRead read = ReadAt("MYSTERY", 1550);
+            read.Status = Constant.CHIPREAD_STATUS_USED;
+            Db.SetChipReadStatus(read);
+            Db.AddTimingResult(new TimeResult(TheEvent.Identifier, read.ReadId, Constant.TIMERESULT_DUMMYPERSON, Constant.LOCATION_FINISH, Constant.SEGMENT_FINISH, 1,
+                1, 0, TimeResult.ChipToIdentifier("MYSTERY"), 1, 0, read.Time, "", Constant.TIMERESULT_STATUS_NONE, ""));
+
+            // The time is wrong and it has no place, which would be problems for anyone else.
+            Assert.Equal(["unknown_chip"], Problems().Select(p => p.Kind));
+        }
+
+        [Fact]
         public void A_chip_for_a_bib_nobody_has_is_found()
         {
             FiveK(("1", 1500));

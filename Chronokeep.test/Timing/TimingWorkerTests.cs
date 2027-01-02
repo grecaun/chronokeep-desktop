@@ -93,6 +93,20 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void An_alarm_sounds_for_a_winner()
+        {
+            DateTime start = DateTime.Now.AddMinutes(-20);
+            SetupEvent(configure: e => (e.Date, e.StartSeconds, e.OverallWinnerAlarms) = (start.ToShortDateString(), (long)start.TimeOfDay.TotalSeconds, 1));
+            AddRunner(AddRaceDistance(), "1");
+            Db.AddChipRead(new ChipRead(TheEvent.Identifier, TimingConstants.LOCATION_FINISH, Chip("1"), DateTime.Now.AddSeconds(-5)));
+            StartWorker();
+
+            TimingWorker.Notify();
+
+            Assert.True(WaitFor(() => CallCount("NotifyWinnerAlarm") == 1), "No alarm sounded for the winner.");
+        }
+
+        [Fact]
         public void Time_based_reads_become_laps()
         {
             SetupEvent(TimingConstants.EVENT_TYPE_TIME, e => e.FinishMaxOccurrences = 10);

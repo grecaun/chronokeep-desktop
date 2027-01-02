@@ -164,16 +164,17 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void UnknownChip_CreatesUnknownResult()
+        public void UnknownBib_CreatesUnknownResult()
         {
             SetupEvent();
             AddRaceDistance();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 1500);
 
             ProcessDistance();
 
             var result = Assert.Single(Results());
-            Assert.Equal(TimeResult.ChipToIdentifier("NOBODY"), result.UnknownId);
+            Assert.Equal(TimeResult.BibToIdentifier("NOBODY"), result.UnknownId);
             Assert.Equal(TimingConstants.TIMERESULT_DUMMYPERSON, result.EventSpecificId);
         }
 

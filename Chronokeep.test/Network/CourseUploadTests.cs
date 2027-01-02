@@ -1,3 +1,4 @@
+using Chronokeep.Maps;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepAPI;
@@ -286,6 +287,36 @@ namespace Chronokeep.Test.Network
 
             Assert.Equal(3, SavedDb.GetSegments(theEvent.Identifier).Count);
             Assert.NotNull(SavedSegment("Halfway"));
+        }
+
+        [AvaloniaFact]
+        public void A_map_saved_without_its_loop_is_sent_with_it_and_isnt_changed_here()
+        {
+            Setup();
+            marathon.FinishOccurrence = 2;
+            marathon.DistanceValue = 26.3;
+            Db.UpdateDistance(marathon);
+            theEvent.FinishMaxOccurrences = 2;
+            Db.UpdateEvent(theEvent);
+            Db.AddSegment(new Segment(theEvent.Identifier, marathon.Identifier, Constants.Timing.LOCATION_FINISH, 1, 13.15, 0, DistanceUnits.MILES, "Half", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            });
+            CourseFile file = new() { Name = "Marathon" };
+            double east = 13.15 * 1609.344 / 2 / RoadNetwork.Haversine(new(0, 0), new(0, 1));
+            file.Track.AddRange([new(0, 0), new(0, east), new(0, 0)]);
+            file.Points.AddRange([new(0, false), new(1, false), new(2, false)]);
+            Db.SaveCourse(new Course(theEvent.Identifier, marathon.Identifier, file.ToGpx()));
+
+            string sent = Assert.Single(CourseUpload.ToSend(Db, theEvent, EVENT_IDS).Courses).Gpx;
+
+            CourseFile.SavedPin loop = Assert.Single(CourseFile.FromGpx(sent).Pins, x => 0 < x.Loop);
+            Assert.Equal(("Half", 2), (loop.Name, loop.Times));
+            Assert.Equal(file.ToGpx(), Assert.Single(Db.GetCourses(theEvent.Identifier)).Gpx);
+            // One that's already right is sent just as it was saved.
+            Db.SaveCourse(new Course(theEvent.Identifier, marathon.Identifier, sent));
+            Assert.Equal(sent, Assert.Single(CourseUpload.ToSend(Db, theEvent, EVENT_IDS).Courses).Gpx);
         }
     }
 }

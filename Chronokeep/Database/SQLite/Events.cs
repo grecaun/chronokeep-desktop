@@ -34,14 +34,16 @@ namespace Chronokeep.Database.SQLite
                 RankingType.Mixed => 2,
                 _ => 1,
             };
+            (long Seconds, int Milliseconds) start = SavedTimes.StartToSave(anEvent);
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "INSERT INTO events(event_name, event_date, event_yearcode, event_rank_by_gun, " +
                 "event_common_age_groups, event_common_start_finish, event_distance_specific_segments, " +
                 "event_start_time_seconds, event_start_time_milliseconds, event_finish_max_occurances, event_finish_ignore_within, " +
                 "event_start_window, event_type, event_display_placements, event_age_groups_as_divisions, event_days_allowed, event_upload_specific_distance_results, " +
-                "event_start_max_occurrences, event_use_male_female)" +
+                "event_start_max_occurrences, event_use_male_female, " +
+                "event_overall_winner_alarms, event_age_group_winner_alarms, event_winner_alarms_double_dip, event_time_zone)" +
                 " VALUES(@name,@date,@yearcode,@gun,@age,@start,1,@startsec,@startmill,@occ,@ign,@window," +
-                "@type,@display,@agDiv,@daysAllowed,@uploadSpecific,@startOcc,@useMaleFemale)";
+                "@type,@display,@agDiv,@daysAllowed,@uploadSpecific,@startOcc,@useMaleFemale,@overallAlarms,@ageAlarms,@doubleDip,@zone)";
             command.Parameters.AddRange([
                 new SQLiteParameter("@name", anEvent.Name),
                 new SQLiteParameter("@date", anEvent.Date),
@@ -49,8 +51,8 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@gun", rankingType),
                 new SQLiteParameter("@age", anEvent.CommonAgeGroups),
                 new SQLiteParameter("@start", anEvent.CommonStartFinish),
-                new SQLiteParameter("@startsec", anEvent.StartSeconds),
-                new SQLiteParameter("@startmill", anEvent.StartMilliseconds),
+                new SQLiteParameter("@startsec", start.Seconds),
+                new SQLiteParameter("@startmill", start.Milliseconds),
                 new SQLiteParameter("@occ", anEvent.FinishMaxOccurrences),
                 new SQLiteParameter("@ign", anEvent.FinishIgnoreWithin),
                 new SQLiteParameter("@window", anEvent.StartWindow),
@@ -61,6 +63,10 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@uploadSpecific", anEvent.UploadSpecific ? 1 : 0),
                 new SQLiteParameter("@startOcc", anEvent.StartMaxOccurrences),
                 new SQLiteParameter("@useMaleFemale", anEvent.UseMaleFemale ? 1 : 0),
+                new SQLiteParameter("@overallAlarms", anEvent.OverallWinnerAlarms),
+                new SQLiteParameter("@ageAlarms", anEvent.AgeGroupWinnerAlarms),
+                new SQLiteParameter("@doubleDip", anEvent.WinnerAlarmsDoubleDip ? 1 : 0),
+                new SQLiteParameter("@zone", anEvent.TimeZone),
             ]);
             command.ExecuteNonQuery();
             long outVal = connection.LastInsertRowId;
@@ -97,6 +103,8 @@ namespace Chronokeep.Database.SQLite
 
         internal static void UpdateEvent(Event anEvent, SQLiteConnection connection)
         {
+            using SQLiteTransaction transaction = connection.BeginTransaction();
+            (string Date, long Start, string TimeZone)? before = SavedTimes.ReadZone(anEvent.Identifier, connection);
             SQLiteCommand command = connection.CreateCommand();
             var rankingType = anEvent.RankedBy switch
             {
@@ -104,6 +112,7 @@ namespace Chronokeep.Database.SQLite
                 RankingType.Mixed => 2,
                 _ => 1,
             };
+            (long Seconds, int Milliseconds) start = SavedTimes.StartToSave(anEvent);
             command.CommandType = System.Data.CommandType.Text;
             command.CommandText = "UPDATE events SET " +
                 "event_name=@name," +
@@ -128,7 +137,11 @@ namespace Chronokeep.Database.SQLite
                 "event_days_allowed=@daysAllowed," +
                 "event_upload_specific_distance_results=@uploadSpecific," +
                 "event_start_max_occurrences=@startOcc," +
-                "event_use_male_female=@useMaleFemale" +
+                "event_use_male_female=@useMaleFemale," +
+                "event_overall_winner_alarms=@overallAlarms," +
+                "event_age_group_winner_alarms=@ageAlarms," +
+                "event_winner_alarms_double_dip=@doubleDip," +
+                "event_time_zone=@zone" +
                 " WHERE event_id=@id";
             command.Parameters.AddRange([
                 new SQLiteParameter("@id", anEvent.Identifier),
@@ -138,8 +151,8 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@age", anEvent.CommonAgeGroups),
                 new SQLiteParameter("@start", anEvent.CommonStartFinish),
                 new SQLiteParameter("@gun", rankingType),
-                new SQLiteParameter("@startsec", anEvent.StartSeconds),
-                new SQLiteParameter("@startmill", anEvent.StartMilliseconds),
+                new SQLiteParameter("@startsec", start.Seconds),
+                new SQLiteParameter("@startmill", start.Milliseconds),
                 new SQLiteParameter("@type", anEvent.EventType),
                 new SQLiteParameter("@maxocc", anEvent.FinishMaxOccurrences),
                 new SQLiteParameter("@ignore", anEvent.FinishIgnoreWithin),
@@ -155,8 +168,28 @@ namespace Chronokeep.Database.SQLite
                 new SQLiteParameter("@uploadSpecific", anEvent.UploadSpecific ? 1 : 0),
                 new SQLiteParameter("@startOcc", anEvent.StartMaxOccurrences),
                 new SQLiteParameter("@useMaleFemale", anEvent.UseMaleFemale ? 1 : 0),
+                new SQLiteParameter("@overallAlarms", anEvent.OverallWinnerAlarms),
+                new SQLiteParameter("@ageAlarms", anEvent.AgeGroupWinnerAlarms),
+                new SQLiteParameter("@doubleDip", anEvent.WinnerAlarmsDoubleDip ? 1 : 0),
+                new SQLiteParameter("@zone", anEvent.TimeZone),
             ]);
             command.ExecuteNonQuery();
+            if (before != null)
+            {
+                KeepReadTimes(anEvent.Identifier, before.Value, connection);
+            }
+            transaction.Commit();
+        }
+
+        /// <summary>
+        /// Keeps reads at the same local time when a new start or date is on the other side of a clock change. A new time zone doesn't
+        /// change when they were.
+        /// </summary>
+        private static void KeepReadTimes(int eventId, (string Date, long Start, string TimeZone) before, SQLiteConnection connection)
+        {
+            if (SavedTimes.ReadZone(eventId, connection) is not { } after) return;
+            SavedTimes.ShiftReads(eventId, SavedTimes.Offset(before.Date, before.Start, after.TimeZone)
+                - SavedTimes.Offset(after.Date, after.Start, after.TimeZone), connection);
         }
 
         internal static List<Event> GetEvents(SQLiteConnection connection)
@@ -174,8 +207,12 @@ namespace Chronokeep.Database.SQLite
             return output;
         }
 
-        private static Event ReadEvent(SQLiteDataReader reader) =>
-            new(Convert.ToInt32(reader["event_id"]),
+        private static Event ReadEvent(SQLiteDataReader reader)
+        {
+            string timeZone = reader["event_time_zone"].ToString()!;
+            (long startSeconds, int startMilliseconds) = SavedTimes.StartFromSaved(reader["event_date"].ToString()!,
+                Convert.ToInt64(reader["event_start_time_seconds"]), Convert.ToInt32(reader["event_start_time_milliseconds"]), timeZone);
+            return new(Convert.ToInt32(reader["event_id"]),
                 reader["event_name"].ToString()!,
                 reader["event_date"].ToString()!,
                 Convert.ToInt32(reader["event_common_age_groups"]),
@@ -185,8 +222,8 @@ namespace Chronokeep.Database.SQLite
                 Convert.ToInt32(reader["event_finish_max_occurances"]),
                 Convert.ToInt32(reader["event_finish_ignore_within"]),
                 Convert.ToInt32(reader["event_start_window"]),
-                Convert.ToInt64(reader["event_start_time_seconds"]),
-                Convert.ToInt32(reader["event_start_time_milliseconds"]),
+                startSeconds,
+                startMilliseconds,
                 Convert.ToInt32(reader["event_type"]),
                 Convert.ToInt32(reader["api_id"]),
                 reader["api_event_id"].ToString()!,
@@ -201,7 +238,12 @@ namespace Chronokeep.Database.SQLite
                 RegistrationApiId = Convert.ToInt32(reader["registration_api_id"]),
                 RegistrationRaceId = reader["registration_race_id"].ToString()!,
                 RegistrationCommentFields = reader["registration_comment_fields"].ToString()!,
+                OverallWinnerAlarms = Convert.ToInt32(reader["event_overall_winner_alarms"]),
+                AgeGroupWinnerAlarms = Convert.ToInt32(reader["event_age_group_winner_alarms"]),
+                WinnerAlarmsDoubleDip = Convert.ToInt32(reader["event_winner_alarms_double_dip"]) != 0,
+                TimeZone = timeZone,
             };
+        }
 
         internal static int GetEventId(Event anEvent, SQLiteConnection connection)
         {

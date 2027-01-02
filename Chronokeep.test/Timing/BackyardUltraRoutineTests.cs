@@ -282,9 +282,10 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void UnknownChip_DnfAfterFinishingTheHoursLoop_IsOnTheNextLoop()
+        public void UnknownBib_DnfAfterFinishingTheHoursLoop_IsOnTheNextLoop()
         {
             Setup();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 5);
             ReadAt("NOBODY", 2400);
             ChipRead dnf = ReadAt("NOBODY", 3000);
@@ -305,6 +306,7 @@ namespace Chronokeep.Test.Timing
         {
             var d = Setup();
             if (who == "1") AddRunner(d, "1");
+            else NobodysChip(who);
             AddRunner(d, "2", first: "Other");
             string chip = who == "1" ? Chip("1") : who;
             ReadAt(chip, 5);
@@ -403,9 +405,10 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void UnknownChip_FinishingAnHourLate_IsDnf()
+        public void UnknownBib_FinishingAnHourLate_IsDnf()
         {
             Setup();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 5);
             ReadAt("NOBODY", 2400);                // finishes loop 1
             ReadAt("NOBODY", (2 * Hour) + 1000);   // crosses the line in hour 3 without doing loop 2
@@ -461,23 +464,25 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void UnknownChip_StillGetsLoopResults()
+        public void UnknownBib_StillGetsLoopResults()
         {
             Setup();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 5);
             ReadAt("NOBODY", 2400);
 
             ProcessBackyard();
 
             var finish = Assert.Single(Results(), r => r.SegmentId == TimingConstants.SEGMENT_FINISH);
-            Assert.Equal(TimeResult.ChipToIdentifier("NOBODY"), finish.UnknownId);
+            Assert.Equal(TimeResult.BibToIdentifier("NOBODY"), finish.UnknownId);
             Assert.Equal(TimingConstants.TIMERESULT_DUMMYPERSON, finish.EventSpecificId);
         }
 
         [Fact]
-        public void UnknownChip_MissingAnHour_IsAutoDnf()
+        public void UnknownBib_MissingAnHour_IsAutoDnf()
         {
             Setup();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 5);
             ReadAt("NOBODY", 2400);
             ReadAt("NOBODY", Hour + 5);

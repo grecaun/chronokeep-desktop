@@ -62,27 +62,21 @@ namespace Chronokeep.Timing.Routines
                 }
             }
             // Get all the Chip Reads we find useful (Unprocessed, and those used as a result.)
-            // and then sort them into groups based upon Bib, Chip, or put them in the ignore pile if
-            // they have no bib or chip.
+            // and then sort them into groups based upon Bib.
             Dictionary<string, List<ChipRead>> bibReadPairs = [];
-            Dictionary<string, List<ChipRead>> chipReadPairs = [];
             // Make sure we keep track of the
             // last occurrence for a person at a specific location.
             // (Bib, Location), Last Chip Read
             Dictionary<(string, int), (ChipRead Read, int Occurrence)> bibLastReadDictionary = [];
-            Dictionary<(string, int), (ChipRead Read, int Occurrence)> chipLastReadDictionary = [];
             // Keep a list of DNF participants so we can mark them as DNF in results.
             // Keep a record of the DNF chip read so we can link it with the TimeResult
             Dictionary<string, ChipRead> bibDnfDictionary = [];
-            Dictionary<string, ChipRead> chipDnfDictionary = [];
             // Keep a list of DNS participants so we can mark them as DNS in results.
             // Keep a record of the DNS chip read so we can link it with the TimeResult
             Dictionary<string, ChipRead> bibDnsDictionary = [];
-            Dictionary<string, ChipRead> chipDnsDictionary = [];
 
             List<ChipRead> allChipReads = ScoringFilter.Only(theEvent, dictionary, database.GetUsefulChipReads(theEvent.Identifier), Constants.Timing.EVENT_TYPE_DISTANCE);
             allChipReads.Sort();
-            List<ChipRead> setUnknown = [];
 
             // Create a dictionary for keeping track of all of our chip reads.
             Dictionary<int, ChipRead> chipReadDict = [];
@@ -170,62 +164,10 @@ namespace Chronokeep.Timing.Routines
                         }
                     }
                 }
-                else if (read.ChipNumber != Constants.Timing.CHIPREAD_DUMMYCHIP)
+                // Chips without a bib are almost always stray, so they aren't scored. They are once they're given a bib.
+                else if (Constants.Timing.CHIPREAD_STATUS_NONE == read.Status)
                 {
-                    // Start by checking if we've got a record of the person not starting.
-                    // If they are, we set them to AFTER_DNS.
-                    // This status can be ignored later and won't be changed to DNS_IGNORE
-                    // which would keep it as a DNS entry forever.
-                    if (dictionary.DnsChips.Contains(read.ChipNumber))
-                    {
-                        if (read.Status != Constants.Timing.CHIPREAD_STATUS_DNS)
-                        {
-                            read.Status = Constants.Timing.CHIPREAD_STATUS_AFTER_DNS;
-                        }
-                        else
-                        {
-                            chipDnsDictionary.TryAdd(read.ChipNumber, read);
-                        }
-                    }
-                    else switch (read.Status)
-                    {
-                        // Otherwise check the status and everything as we did for Bib reads.
-                        case Constants.Timing.CHIPREAD_STATUS_USED:
-                        {
-                            if (!chipLastReadDictionary.TryGetValue((read.ChipNumber, read.LocationId), out (ChipRead Read, int Occurrence) cLastReads))
-                            {
-                                cLastReads = (read, 0);
-                            }
-                            chipLastReadDictionary[(read.ChipNumber, read.LocationId)] = (read, savedOccurrences.GetValueOrDefault(read.ReadId, cLastReads.Occurrence + 1));
-                            break;
-                        }
-                        case Constants.Timing.CHIPREAD_STATUS_STARTTIME when
-                            (Constants.Timing.LOCATION_START == read.LocationId ||
-                             (Constants.Timing.LOCATION_FINISH == read.LocationId && theEvent.CommonStartFinish)):
-                            // If we haven't found anything, let us know what our start time was
-                            chipLastReadDictionary.TryAdd((read.ChipNumber, read.LocationId), (read, 0));
-                            break;
-                        case Constants.Timing.CHIPREAD_STATUS_DNF:
-                            chipDnfDictionary[read.ChipNumber] = read;
-                            break;
-                        case Constants.Timing.CHIPREAD_STATUS_DNS:
-                            dictionary.DnsChips.Add(read.ChipNumber);
-                            break;
-                        default:
-                        {
-                            if (!chipReadPairs.TryGetValue(read.ChipNumber, out List<ChipRead>? chipReads))
-                            {
-                                chipReads = [];
-                                chipReadPairs[read.ChipNumber] = chipReads;
-                            }
-                            chipReads.Add(read);
-                            break;
-                        }
-                    }
-                }
-                else
-                {
-                    setUnknown.Add(read);
+                    read.Status = Constants.Timing.CHIPREAD_STATUS_UNKNOWN;
                 }
             }
             // Go through each chip read for a single person.
@@ -578,265 +520,6 @@ namespace Chronokeep.Timing.Routines
                     }
                 }
             }
-            // process reads that have a chip
-            foreach (string chip in chipReadPairs.Keys)
-            {
-                (long startSeconds, int startMilliseconds) = dictionary.DistanceStartDict[0];
-                long maxStartSeconds = startSeconds + theEvent.StartWindow;
-                TimeResult? startResult = startTimes.GetValueOrDefault(TimeResult.ChipToIdentifier(chip));
-                foreach (ChipRead read in chipReadPairs[chip].Where(read => Constants.Timing.CHIPREAD_STATUS_NONE == read.Status))
-                {
-                    // Check if we're before the start time.
-                    if (read.TimeSeconds < startSeconds || (read.TimeSeconds == startSeconds && read.TimeMilliseconds < startMilliseconds))
-                    {
-                        read.Status = Constants.Timing.CHIPREAD_STATUS_PRESTART;
-                    }
-                    else
-                    {
-                        // If we're within the start period
-                        // And the location is the Start, or we've got a combined start finish location
-                        if ((read.TimeSeconds < maxStartSeconds || (read.TimeSeconds == maxStartSeconds && read.TimeMilliseconds <= startMilliseconds)) &&
-                            (Constants.Timing.LOCATION_START == read.LocationId
-                             || (Constants.Timing.LOCATION_FINISH == read.LocationId
-                                 && theEvent.CommonStartFinish)))
-                        {
-                            // check if we've stored a chip read as the start chip read, update it to unused if so
-                            if (chipLastReadDictionary.TryGetValue((chip, read.LocationId), out (ChipRead Read, int Occurrence) cLastReads))
-                            {
-                                cLastReads.Read.Status = Constants.Timing.CHIPREAD_STATUS_UNUSEDSTART;
-                            }
-                            // Update the last read we've seen at this location
-                            chipLastReadDictionary[(chip, read.LocationId)] = (read, 0);
-                            // Check if we previously had a TimeResult for the start.
-                            if (startResult != null)
-                            {
-                                // Remove it if so.
-                                newResults.Remove(startResult);
-                            }
-                            string identifier = TimeResult.ChipToIdentifier(chip);
-                            // Create a result for the start value.
-                            long secondsDiff = read.TimeSeconds - startSeconds;
-                            int millisecondsDiff = read.TimeMilliseconds - startMilliseconds;
-                            while (millisecondsDiff < 0)
-                            {
-                                secondsDiff--;
-                                millisecondsDiff += 1000;
-                            }
-                            while (millisecondsDiff >= 1000)
-                            {
-                                secondsDiff++;
-                                millisecondsDiff -= 1000;
-                            }
-                            startResult = new TimeResult(theEvent.Identifier,
-                                read.ReadId,
-                                Constants.Timing.TIMERESULT_DUMMYPERSON,
-                                read.LocationId,
-                                Constants.Timing.SEGMENT_START,
-                                0, // start reads are not an occurrence at the start line
-                                secondsDiff,
-                                millisecondsDiff,
-                                identifier,
-                                0,
-                                0,
-                                read.Time,
-                                read.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? read.ReadBib : read.ChipBib,
-                                Constants.Timing.TIMERESULT_STATUS_NONE,
-                                ""
-                            );
-                            newResults.Add(startResult);
-                            startTimes[startResult.Identifier] = startResult;
-                            // Finally, set the chip read status to START TIME.
-                            read.Status = Constants.Timing.CHIPREAD_STATUS_STARTTIME;
-                        }
-                        // Possible reads at this point:
-                        //      Start Location reads past the StartWindow
-                        //      Start/Finish Location reads past the StartWindow (Valid reads)
-                        //      Reads at any other location
-                        else
-                        {
-                            int maxOccurrences = 0;
-                            switch (read.LocationId)
-                            {
-                                case Constants.Timing.LOCATION_FINISH:
-                                    maxOccurrences = theEvent.FinishMaxOccurrences;
-                                    break;
-                                case Constants.Timing.LOCATION_START:
-                                    maxOccurrences = theEvent.StartMaxOccurrences - 1;
-                                    break;
-                                default:
-                                {
-                                    if (!dictionary.LocationDictionary.TryGetValue(read.LocationId, out TimingLocation? oLoc))
-                                    {
-                                        Log.E("Timing.Routines.DistanceRoutine", "Somehow the location was not found.");
-                                    }
-                                    else
-                                    {
-                                        maxOccurrences = oLoc.MaxOccurrences;
-                                    }
-
-                                    break;
-                                }
-                            }
-                            int occurrence = 1;
-                            int occursWithin = 0;
-                            if (read.LocationId is Constants.Timing.LOCATION_FINISH or Constants.Timing.LOCATION_START)
-                            {
-                                occursWithin = theEvent.FinishIgnoreWithin;
-                            }
-                            else if (dictionary.LocationDictionary.TryGetValue(read.LocationId, out TimingLocation? tLoc))
-                            {
-                                occursWithin = tLoc.IgnoreWithin;
-                            }
-                            // Minimum Time Value required to actually create a result
-                            long minSeconds = startSeconds;
-                            int minMilliseconds = startMilliseconds;
-                            // Check if there's a previous read at this location.
-                            if (chipLastReadDictionary.TryGetValue((chip, read.LocationId), out (ChipRead Read, int Occurrence) cLastReads))
-                            {
-                                occurrence = cLastReads.Occurrence + 1;
-                                minSeconds = cLastReads.Read.TimeSeconds + occursWithin;
-                                minMilliseconds = cLastReads.Read.TimeMilliseconds;
-                            }
-                            // Ensure when there's separate start finish lines that there is no finish within the ignore period after a start.
-                            else if (!theEvent.CommonStartFinish && Constants.Timing.LOCATION_FINISH == read.LocationId && startResult != null)
-                            {
-                                minSeconds += startResult.Seconds + occursWithin;
-                                minMilliseconds += startResult.Milliseconds;
-                                if (minMilliseconds >= 1000)
-                                {
-                                    minSeconds += 1;
-                                    minMilliseconds -= 1000;
-                                }
-                            }
-                            // Ensure that there are no reads within the StartWindow or the IgnoreWithin period after the start of a race.
-                            else if (read.LocationId is Constants.Timing.LOCATION_FINISH or Constants.Timing.LOCATION_START)
-                            {
-                                // If no previous entry at this location, ensure we don't let a time pop up 
-                                minSeconds += occursWithin;
-                            }
-                            // Check if we're past the max occurrences allowed for this spot.
-                            if (occurrence > maxOccurrences)
-                            {
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_OVERMAX;
-                            }
-                            // occurrence is in [1,maxOccurrences], but can't be used because it's in the
-                            // ignore period
-                            else if (read.TimeSeconds < minSeconds || (read.TimeSeconds == minSeconds && read.TimeMilliseconds < minMilliseconds))
-                            {
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_WITHINIGN;
-                            }
-                            // Check if part of the DNF list
-                            // And if the read is AFTER they were marked as DNF
-                            else if (chipDnfDictionary.TryGetValue(chip, out ChipRead? dnfRead)
-                                     && (dnfRead.TimeSeconds < read.TimeSeconds ||
-                                         (dnfRead.TimeSeconds == read.TimeSeconds && dnfRead.TimeMilliseconds < read.TimeMilliseconds)))
-                            {
-                                Log.D("Timing.Routines.DistanceRoutine", $"chipDNFDictionary contains DNF for chip {chip}");
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_OVERMAX;
-                            }
-                            // occurrence is in [1, maxOccurrences] but not in the ignore period
-                            else
-                            {
-                                chipLastReadDictionary[(chip, read.LocationId)] = (read, occurrence);
-                                // Find if there's a segment associated with this combination
-                                int segId = Constants.Timing.SEGMENT_NONE;
-                                int loop = 0;
-                                if (dictionary.SegmentDictionary.TryGetValue((dictionary.UnknownDistance, read.LocationId, occurrence), out Segment? oSeg))
-                                {
-                                    segId = oSeg.Identifier;
-                                    loop = oSeg.LoopNumber;
-                                }
-                                string identifier = TimeResult.ChipToIdentifier(chip);
-                                // Create a result for the start value.
-                                long secondsDiff = read.TimeSeconds - startSeconds;
-                                int millisecondsDiff = read.TimeMilliseconds - startMilliseconds;
-                                while (millisecondsDiff < 0)
-                                {
-                                    secondsDiff--;
-                                    millisecondsDiff += 1000;
-                                }
-                                while (millisecondsDiff >= 1000)
-                                {
-                                    secondsDiff++;
-                                    millisecondsDiff -= 1000;
-                                }
-                                bool startResExists = startTimes.TryGetValue(identifier, out TimeResult? oStartRes);
-                                long chipSecondsDiff = read.TimeSeconds - (startResExists ? Constants.Timing.RfidDateToEpoch(oStartRes!.SystemTime) : startSeconds);
-                                int chipMillisecondsDiff = read.TimeMilliseconds - (startResExists ? oStartRes!.SystemTime.Millisecond : startMilliseconds);
-                                while (chipMillisecondsDiff < 0)
-                                {
-                                    chipSecondsDiff--;
-                                    chipMillisecondsDiff += 1000;
-                                }
-                                while (chipMillisecondsDiff >= 1000)
-                                {
-                                    chipSecondsDiff++;
-                                    chipMillisecondsDiff -= 1000;
-                                }
-                                // Check that we're not adding a finish time for a DNF person, we can use any other times
-                                // for information for that person.
-                                if (Constants.Timing.SEGMENT_FINISH == segId && chipDnfDictionary.ContainsKey(chip))
-                                    continue;
-                                TimeResult newResult = new(theEvent.Identifier,
-                                    read.ReadId,
-                                    Constants.Timing.TIMERESULT_DUMMYPERSON,
-                                    read.LocationId,
-                                    segId,
-                                    occurrence,
-                                    secondsDiff,
-                                    millisecondsDiff,
-                                    identifier,
-                                    chipSecondsDiff,
-                                    chipMillisecondsDiff,
-                                    read.Time,
-                                    read.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? read.ReadBib : read.ChipBib,
-                                    Constants.Timing.TIMERESULT_STATUS_NONE,
-                                    ""
-                                ) { Loop = loop };
-                                read.Status = Constants.Timing.CHIPREAD_STATUS_USED;
-                                newResults.Add(newResult);
-                                if (Constants.Timing.SEGMENT_FINISH == segId)
-                                {
-                                    finishTimes[identifier] = newResult;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // Process the intersection of unknown DNF people and Finish results:
-            foreach (string chip in chipDnfDictionary.Keys)
-            {
-                if (finishTimes.TryGetValue(TimeResult.ChipToIdentifier(chip), out TimeResult? finish))
-                {
-                    finish.ReadId = chipDnfDictionary[chip].ReadId;
-                    finish.LocationId = chipDnfDictionary[chip].LocationId;
-                    finish.Status = Constants.Timing.TIMERESULT_STATUS_DNF;
-                    finish.Occurrence = DnfOccurrence(chipDnfDictionary[chip], theEvent.FinishMaxOccurrences, dictionary);
-                }
-                else
-                {
-                    ChipRead dnfRead = chipDnfDictionary[chip];
-                    finish = new TimeResult(theEvent.Identifier,
-                        dnfRead.ReadId,
-                        Constants.Timing.TIMERESULT_DUMMYPERSON,
-                        dnfRead.LocationId,
-                        Constants.Timing.SEGMENT_FINISH,
-                        DnfOccurrence(dnfRead, chipLastReadDictionary.TryGetValue((chip, Constants.Timing.LOCATION_FINISH), out (ChipRead Read, int Occurrence) chipLastReads) ? chipLastReads.Occurrence + 1 : 1, dictionary),
-                        0,
-                        0,
-                        TimeResult.ChipToIdentifier(chip),
-                        0,
-                        0,
-                        dnfRead.Time,
-                        dnfRead.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? dnfRead.ReadBib : dnfRead.ChipBib,
-                        Constants.Timing.TIMERESULT_STATUS_DNF,
-                        ""
-                        );
-                }
-                finishTimes[TimeResult.ChipToIdentifier(chip)] = finish;
-                newResults.Add(finish);
-            }
             // Process the intersection of known DNF people and Finish results:
             foreach (string bib in bibDnfDictionary.Keys)
             {
@@ -878,38 +561,6 @@ namespace Chronokeep.Timing.Routines
                 finishTimes[TimeResult.BibToIdentifier(bib)] = finish;
                 newResults.Add(finish);
             }
-            // Process the intersection of unknown DNS people and Finish results:
-            foreach (string chip in chipDnsDictionary.Keys)
-            {
-                if (finishTimes.TryGetValue(TimeResult.ChipToIdentifier(chip), out TimeResult? finish))
-                {
-                    finish.ReadId = chipDnsDictionary[chip].ReadId;
-                    finish.Status = Constants.Timing.TIMERESULT_STATUS_DNS;
-                    finish.Occurrence = theEvent.FinishMaxOccurrences;
-                }
-                else
-                {
-                    ChipRead chipDns = chipDnsDictionary[chip];
-                    finish = new TimeResult(theEvent.Identifier,
-                        chipDns.ReadId,
-                        Constants.Timing.TIMERESULT_DUMMYPERSON,
-                        Constants.Timing.LOCATION_FINISH,
-                        Constants.Timing.SEGMENT_FINISH,
-                        chipLastReadDictionary.TryGetValue((chip, Constants.Timing.LOCATION_FINISH), out (ChipRead Read, int Occurrence) cLastReads) ? cLastReads.Occurrence + 1 : 1,
-                        0,
-                        0,
-                        TimeResult.ChipToIdentifier(chip),
-                        0,
-                        0,
-                        chipDns.Time,
-                        chipDns.ChipBib == Constants.Timing.CHIPREAD_DUMMYBIB ? chipDns.ReadBib : chipDns.ChipBib,
-                        Constants.Timing.TIMERESULT_STATUS_DNS,
-                        ""
-                        );
-                }
-                finishTimes[TimeResult.ChipToIdentifier(chip)] = finish;
-                newResults.Add(finish);
-            }
             // Process the intersection of known DNS people and Finish results:
             foreach (string bib in bibDnsDictionary.Keys)
             {
@@ -948,11 +599,6 @@ namespace Chronokeep.Timing.Routines
                 }
                 finishTimes[TimeResult.BibToIdentifier(bib)] = finish;
                 newResults.Add(finish);
-            }
-            // process reads that need to be set to ignore
-            foreach (ChipRead read in setUnknown)
-            {
-                read.Status = Constants.Timing.CHIPREAD_STATUS_UNKNOWN;
             }
             // remove any results past the finish time
             List<TimeResult> toRemove = [];

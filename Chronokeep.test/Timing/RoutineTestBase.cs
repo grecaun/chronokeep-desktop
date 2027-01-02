@@ -86,6 +86,7 @@ namespace Chronokeep.Test.Timing
                 StartWindow = 60,
                 FinishIgnoreWithin = 120,
                 FinishMaxOccurrences = 1,
+                TimeZone = Chronokeep.Helpers.TimeZones.Computer,
             };
             configure?.Invoke(e);
             e.Identifier = ScoringDb.AddEvent(e);
@@ -112,6 +113,10 @@ namespace Chronokeep.Test.Timing
             ScoringDb.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = bib, Chip = Chip(bib) }]);
             return p;
         }
+
+        /// <summary>Gives a chip to a bib nobody is registered with, which is the same as the chip's number.</summary>
+        protected void NobodysChip(string chip) =>
+            ScoringDb.AddBibChipAssociation(TheEvent.Identifier, [new BibChipAssociation { EventId = TheEvent.Identifier, Bib = chip, Chip = chip }]);
 
         internal static string Chip(string bib) => $"C{bib}";
 

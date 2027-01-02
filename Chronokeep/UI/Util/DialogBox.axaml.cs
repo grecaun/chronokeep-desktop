@@ -179,6 +179,23 @@ public partial class DialogBox : ChronokeepWindow
     }
 
     /// <summary>
+    /// Shows a question once any message that's open, or about to be, is closed. Ones shown together fight over the focus on macOS.
+    /// </summary>
+    public static void AskNext(string message, string leftButtonContent, string rightButtonContent, ClickDelegate leftClick)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            void Ask() => AsyncShow(message, leftButtonContent, rightButtonContent, leftClick);
+            if (openMessage is { IsVisible: true } open)
+            {
+                open.Closed += (_, _) => Ask();
+                return;
+            }
+            Ask();
+        });
+    }
+
+    /// <summary>
     /// Shows a question with two answers. Closing the window counts as the right answer.
     /// </summary>
     public static async void AsyncShow(string message, string leftButtonContent, string rightButtonContent, ClickDelegate leftClick, ClickDelegate rightClick)

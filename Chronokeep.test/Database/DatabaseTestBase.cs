@@ -110,6 +110,8 @@ namespace Chronokeep.Test.Database
             DbPath = Path.Combine(directory, "test.sqlite");
             File.Copy(withDefaultSettings ? TemplateDatabases.WithSettings : TemplateDatabases.Plain, DbPath);
             Globals.ErrorLogPath = Path.Combine(directory, "error_log.txt");
+            // Another test may have left it on its event.
+            RaceClock.Set(null);
             Db = new SqLiteInterface(DbPath);
             // The program opens its database this way at startup; on a copy it only checks the version.
             Db.Initialize();
@@ -167,6 +169,8 @@ namespace Chronokeep.Test.Database
                 Name = name,
                 Date = date ?? DateString(),
                 YearCode = "2026",
+                // Tests use this computer's time for reads and starts.
+                TimeZone = TimeZones.Computer,
             };
             e.Identifier = HelperDb.AddEvent(e);
             if (makeCurrent)

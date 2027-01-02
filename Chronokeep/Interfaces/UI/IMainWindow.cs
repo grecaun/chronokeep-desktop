@@ -62,6 +62,8 @@ namespace Chronokeep.Interfaces.UI
         bool StartDidNotStartMode();
         bool StopDidNotStartMode();
         void NotifyAlarm(string bib, string chip);
+        /// <summary>Sounds one alarm for the winners with these bibs, who finished at about the same time.</summary>
+        void NotifyWinnerAlarm(List<string> bibs);
 
         // Announcer related calls.
         bool AnnouncerOpen();

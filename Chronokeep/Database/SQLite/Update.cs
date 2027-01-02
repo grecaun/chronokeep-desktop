@@ -330,12 +330,57 @@ namespace Chronokeep.Database.SQLite
             }
         }
 
+        // Sets each event's time zone, and changes its start and reads from that zone's local time to UTC.
+        private static void ConvertToUtc(List<EventTimeZone> zones, SQLiteConnection connection)
+        {
+            List<Event> events = [];
+            using (SQLiteCommand command = new("SELECT event_id, event_name, event_date, event_start_time_seconds, event_start_time_milliseconds FROM events;", connection))
+            {
+                using SQLiteDataReader reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    events.Add(new Event
+                    {
+                        Identifier = Convert.ToInt32(reader["event_id"]),
+                        Name = reader["event_name"].ToString()!,
+                        Date = reader["event_date"].ToString()!,
+                        StartSeconds = Convert.ToInt64(reader["event_start_time_seconds"]),
+                        StartMilliseconds = Convert.ToInt32(reader["event_start_time_milliseconds"]),
+                    });
+                }
+            }
+            foreach (Event theEvent in events)
+            {
+                // Guessing would put every time in the event off by hours.
+                theEvent.TimeZone = zones.Find(x => x.EventId == theEvent.Identifier)?.TimeZone
+                    ?? throw new InvalidOperationException($"There's no time zone for {theEvent.Name}.");
+                (long seconds, int milliseconds) = SavedTimes.StartToSave(theEvent);
+                using SQLiteCommand command = connection.CreateCommand();
+                command.CommandText = "UPDATE events SET event_time_zone=@zone, event_start_time_seconds=@seconds, " +
+                    "event_start_time_milliseconds=@milliseconds WHERE event_id=@event;";
+                command.Parameters.AddRange(
+                [
+                    new SQLiteParameter("@zone", theEvent.TimeZone),
+                    new SQLiteParameter("@seconds", seconds),
+                    new SQLiteParameter("@milliseconds", milliseconds),
+                    new SQLiteParameter("@event", theEvent.Identifier),
+                ]);
+                command.ExecuteNonQuery();
+                // Reads move as much as the start does, so results stay the same.
+                long shift = RaceClock.StartOf(theEvent) == null
+                    ? -1 * SavedTimes.Offset(theEvent.Identifier, connection)
+                    : seconds + ((milliseconds - theEvent.StartMilliseconds) / 1000) - theEvent.StartSeconds;
+                SavedTimes.ShiftReads(theEvent.Identifier, shift, connection);
+            }
+        }
+
         internal static void UpdateClient(int dbVersion, int maxVersion)
         {
             throw new InvalidDatabaseVersion(dbVersion, maxVersion);
         }
 
-        internal static void UpdateDatabase(int oldversion, string connectionInfo)
+        /// <param name="answers">What the user said about each question <see cref="UpdateQuestions.For"/> has for the database.</param>
+        internal static void UpdateDatabase(int oldversion, string connectionInfo, List<UpdateQuestion> answers)
         {
             SQLiteConnection connection = new($"Data Source={connectionInfo};Version=3;Foreign Keys=False");
             connection.Open();
@@ -2100,6 +2145,30 @@ namespace Chronokeep.Database.SQLite
                             "'MAILGUN_API_KEY', 'MAILGUN_API_URL', 'MAILGUN_FROM_EMAIL', 'MAILGUN_FROM_NAME');" +
                             "DELETE FROM settings WHERE setting IN ('SETTING_CERTIFICATE_TOP_MARGIN', 'SETTING_CERTIFICATE_LEFT_MARGIN', 'SETTING_CERTIFICATE_SCALE');" +
                             $"UPDATE settings SET value='83' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 83;
+                    case 83:
+                        // Version 84: alarms for winners, for an event or one of its distances.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 83.");
+                        command = connection.CreateCommand();
+                        command.CommandText = "ALTER TABLE events ADD COLUMN event_overall_winner_alarms INTEGER NOT NULL DEFAULT 0;" +
+                            "ALTER TABLE events ADD COLUMN event_age_group_winner_alarms INTEGER NOT NULL DEFAULT 0;" +
+                            "ALTER TABLE events ADD COLUMN event_winner_alarms_double_dip INTEGER NOT NULL DEFAULT 0;" +
+                            "ALTER TABLE distances ADD COLUMN distance_overall_winner_alarms INTEGER NOT NULL DEFAULT 0;" +
+                            "ALTER TABLE distances ADD COLUMN distance_age_group_winner_alarms INTEGER NOT NULL DEFAULT 0;" +
+                            "ALTER TABLE distances ADD COLUMN distance_winner_alarms_double_dip INTEGER NOT NULL DEFAULT 0;" +
+                            $"UPDATE settings SET value='84' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
+                        command.ExecuteNonQuery();
+                        goto case 84;
+                    case 84:
+                        // Version 85: times are saved in UTC. Older versions would read them as local, so they can't open it any more.
+                        Log.D("Database.SQLite.Update", "Upgrading from version 84.");
+                        command = connection.CreateCommand();
+                        command.CommandText = $"ALTER TABLE events ADD COLUMN event_time_zone VARCHAR NOT NULL DEFAULT '{TimeZones.UTC}';";
+                        command.ExecuteNonQuery();
+                        ConvertToUtc(answers.OfType<TimeZoneQuestion>().FirstOrDefault()?.Events ?? [], connection);
+                        command.CommandText = $"INSERT OR REPLACE INTO settings (setting, value) VALUES ('{Constants.Settings.MINIMUM_COMPATIBLE_DATABASE}', '85');" +
+                            $"UPDATE settings SET value='85' WHERE setting='{Constants.Settings.DATABASE_VERSION}';";
                         command.ExecuteNonQuery();
                         break;
 

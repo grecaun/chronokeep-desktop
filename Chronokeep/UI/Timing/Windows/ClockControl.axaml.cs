@@ -90,7 +90,7 @@ public partial class ClockControl : ChronokeepWindow
     {
         TimeLabel.Text = $"Clock time is {time}";
         TimeLabel.IsVisible = true;
-        CurrentTimeLabel.Text = $"System time is {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+        CurrentTimeLabel.Text = $"Race time is {RaceClock.Now:yyyy-MM-dd HH:mm:ss}";
         CurrentTimeLabel.IsVisible = true;
     }
 

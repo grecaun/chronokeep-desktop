@@ -38,6 +38,8 @@
     const NARROW = 560;
     /** How far apart names on the map are kept. */
     const LABEL_GAP = 2;
+    /** How many pixels to the right of the way it's run the line is drawn. */
+    const LINE_OFFSET = 2.5;
 
     // ---- Distances along the course -----------------------------------------------------------------------------
 
@@ -50,6 +52,8 @@
     const FIT_LIMIT = 0.1;
     // Closer than this is the same spot on the line.
     const SAME_SPOT = 1;
+    // A line whose ends are closer than this is a loop.
+    const CLOSED = 100;
 
     /** Gets how many meters are in a unit of distance, or 0 if it isn't a known one. */
     function unitMeters(unit) {
@@ -137,6 +141,17 @@
     }
 
     /**
+     * Finds how many times a course without any loops marked on it is run. It's more than once when it ends where it starts and
+     * the official distance is that many times as long.
+     */
+    function repeats(course, official) {
+        const { line, length, pins } = course;
+        const times = Math.round(official / length);
+        const loops = pins.some(pin => pin.loop > 0) || metersBetween(line[0], line[line.length - 1]) > CLOSED;
+        return loops === false && times > 1 && Math.abs(times * length - official) <= length * FIT_LIMIT ? times : 1;
+    }
+
+    /**
      * Works out the race from its course: which part of the line is run when, with every time through each loop.
      * @param official How long the distance is, or 0 if that isn't known.
      * @param laps Whether the race is laps of the course. Then this is one lap of it.
@@ -146,6 +161,12 @@
         if (null !== lap) {
             const meters = official > 0 ? official : lap.meters;
             return { legs: pass(lap.start, lap.along, 0, meters, course.pins.filter(pin => pin.inLoop === lap.loop), 0, 0), meters };
+        }
+        const times = repeats(course, official);
+        if (times > 1) {
+            const meters = official / times;
+            const legs = Array.from({ length: times }, (_, i) => pass(0, course.length, i * meters, meters, course.pins, i + 1, times));
+            return { legs: legs.flat(), meters: official };
         }
         const loops = course.pins.filter(pin => pin.loop > 0 && pin.along > pin.start).sort((a, b) => a.start - b.start);
         const inLoop = (along) => loops.some(loop => along > loop.start + SAME_SPOT && along < loop.along - SAME_SPOT);
@@ -193,7 +214,7 @@
         if (0 === run.legs.length) {
             return null;
         }
-        const leg = run.legs.find(x => meters <= x.end) ?? run.legs[run.legs.length - 1];
+        const leg = run.legs.find(x => meters <= x.end + SAME_SPOT) ?? run.legs[run.legs.length - 1];
         const fraction = Math.min(1, Math.max(0, (meters - leg.start) / (leg.end - leg.start)));
         return { along: leg.from + (leg.to - leg.from) * fraction, lap: leg.lap, laps: leg.laps };
     }
@@ -369,6 +390,24 @@
         };
     }
 
+    /**
+     * Finds how far into the race, or the lap, someone's been. It's where they might be, or where they were last read when that
+     * isn't known.
+     */
+    function doneMeters(reads, estimate) {
+        return estimate?.meters ?? (reads.length === 0 ? 0 : reads[reads.length - 1].meters);
+    }
+
+    /** Finds how far along the line that is, this time through when they're in a loop. */
+    function doneAlong(run, reads, estimate) {
+        return estimate?.along ?? spotAt(run, doneMeters(reads, estimate))?.along ?? 0;
+    }
+
+    /** Whether someone's been to a marker, this time through when they're in a loop. */
+    function isPassed(marker, done) {
+        return marker.items.some(item => item.result !== null && item.along <= done + SAME_PLACE);
+    }
+
     /** Shortens names that only have different numbers, such as "Loop 1", "Loop 2" and "Loop 3" to "Loop 1-3". */
     function shortNames(names) {
         const groups = [];
@@ -424,12 +463,11 @@
         for (const item of items) {
             const place = placeAt(course, item.along);
             const shared = output.find(marker => metersBetween(marker.place, place) < SAME_PLACE);
-            const added = { name: item.name, meters: item.meters, result: item.result };
             if (undefined !== shared) {
-                shared.items.push(added);
+                shared.items.push(item);
             }
             else {
-                output.push({ place, label: '', items: [added] });
+                output.push({ place, label: '', items: [item] });
             }
         }
         for (const marker of output) {
@@ -459,8 +497,6 @@
         run: null,
         reads: [],
         markers: [],
-        // points of interest, such as aid stations
-        places: [],
         // The parts of the page that change without the rest of it being drawn again.
         parts: null,
         // The picture of the map that's shown, kept so it isn't loaded again each time the results change.
@@ -537,7 +573,6 @@
         page.run = runCourse(page.course, official, isLaps(data.type));
         page.reads = readsOf(data.results, data.segments, page.run, data.type);
         page.markers = markersOf(page.course, page.run, data.segments, page.reads, data.type);
-        page.places = data.places;
     }
 
     function estimate() {
@@ -574,8 +609,25 @@
         return output;
     }
 
+    /**
+     * Moves a line to the right of the way it's run, so the two ways of an out and back are side by side.
+     * @param spots Where it goes on the picture, in pixels.
+     */
+    function offsetLine(spots, by) {
+        const path = spots.filter((spot, i) => i === 0 || Math.hypot(spot.x - spots[i - 1].x, spot.y - spots[i - 1].y) > 0.01);
+        return path.map((spot, i) => {
+            const before = path[Math.max(0, i - 1)];
+            const after = path[Math.min(path.length - 1, i + 1)];
+            const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+            return { x: spot.x - (after.y - before.y) / length * by, y: spot.y + (after.x - before.x) / length * by };
+        });
+    }
+
     function drawLine(spots, className) {
-        const points = spots.map(onMap).map(({ x, y }) => `${(x * page.map.width).toFixed(1)},${(y * page.map.height).toFixed(1)}`).join(' ');
+        const places = spots.map(onMap).map(({ x, y }) => ({ x: x * page.map.width, y: y * page.map.height }));
+        // the picture is made bigger or smaller to fit the page
+        const scale = page.map.width / (card.clientWidth || page.map.width);
+        const points = offsetLine(places, LINE_OFFSET * scale).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
         return drawing('polyline', { points, class: className, 'vector-effect': 'non-scaling-stroke' });
     }
 
@@ -586,17 +638,6 @@
             item.meters > 0 ? distance(item.meters) : '',
             item.result === null ? '' : formatTime(item.result),
         ].filter(x => x.length > 0).join(' - '));
-    }
-
-    /** What a point of interest is called, and what else is there. */
-    function describePlace(place) {
-        return [place.name, place.also].filter(x => x.length > 0);
-    }
-
-    /** Whether a place is on the picture, which only covers what's around the course. */
-    function isOnMap(spot) {
-        const { x, y } = onMap(spot);
-        return x >= 0 && x <= 1 && y >= 0 && y <= 1;
     }
 
     function drawMap() {
@@ -615,33 +656,15 @@
             lines.appendChild(drawLine(loop, 'course-line-edge'));
             lines.appendChild(drawLine(loop, 'course-line course-line-loop'));
         }
+        page.parts.lines = lines;
+        page.parts.done = null;
         output.appendChild(lines);
 
-        // under the timing points
-        page.places.forEach((place, i) => {
-            if (!isOnMap([place.longitude, place.latitude])) {
-                return;
-            }
-            const button = element('button', 'course-place');
-            button.type = 'button';
-            button.style.background = place.color;
-            button.setAttribute('aria-label', describePlace(place).join(', '));
-            const icon = drawing('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-            icon.appendChild(drawing('path', { d: place.icon }));
-            button.appendChild(icon);
-            button.addEventListener('click', event => {
-                event.stopPropagation();
-                page.opened = page.opened === i ? null : i;
-                showPopup();
-            });
-            putOnMap(button, [place.longitude, place.latitude]);
-            output.appendChild(button);
-        });
-
         const labels = [];
+        const pins = [];
         for (const marker of markers) {
             const described = describeMarker(marker);
-            const pin = element('button', `course-pin${marker.items.some(item => item.result !== null) ? ' course-pin-passed' : ''}`);
+            const pin = element('button', 'course-pin');
             pin.type = 'button';
             pin.setAttribute('aria-label', described.join(', '));
             pin.addEventListener('click', event => {
@@ -651,6 +674,7 @@
             });
             putOnMap(pin, marker.place);
             output.appendChild(pin);
+            pins.push(pin);
             const label = element('span', 'course-label', marker.label);
             putOnMap(label, marker.place);
             output.appendChild(label);
@@ -668,6 +692,7 @@
         output.appendChild(credits);
         page.parts.map = output;
         page.parts.labels = labels;
+        page.parts.pins = pins;
         return output;
     }
 
@@ -691,26 +716,23 @@
         }
     }
 
-    /** Shows the times at the segment that was picked, or what's at the point of interest that was. */
+    /** Shows the times at the segment that was picked. */
     function showPopup() {
         if (page.parts.popup) {
             page.parts.popup.remove();
             page.parts.popup = null;
         }
-        // segments are opened by their label, and points of interest by their number
         const marker = page.markers.find(x => x.label === page.opened);
-        const place = page.places[page.opened];
-        if (!marker && !place) {
+        if (!marker) {
             return;
         }
-        const spot = marker ? marker.place : [place.longitude, place.latitude];
-        const { x, y } = onMap(spot);
+        const { x, y } = onMap(marker.place);
         const popup = element('div', `course-popup ${y > 0.5 ? 'course-popup-above' : ''}`);
-        for (const line of marker ? describeMarker(marker) : describePlace(place)) {
+        for (const line of describeMarker(marker)) {
             popup.appendChild(element('div', '', line));
         }
         popup.addEventListener('click', event => event.stopPropagation());
-        putOnMap(popup, spot);
+        putOnMap(popup, marker.place);
         page.parts.map.appendChild(popup);
         page.parts.popup = popup;
         // kept on the map when the segment is near its side
@@ -770,10 +792,33 @@
         return output;
     }
 
+    /** Colors the part of the course they've been on, and the timing points on it. */
+    function drawDone(where) {
+        const parts = page.parts;
+        if (parts.done) {
+            parts.done.remove();
+            parts.done = null;
+        }
+        const along = doneAlong(page.run, page.reads, where);
+        if (along > 0) {
+            parts.done = drawLine(lineBetween(page.course, 0, along), 'course-line course-line-done');
+            parts.lines.appendChild(parts.done);
+        }
+        page.markers.forEach((marker, i) => {
+            parts.pins[i].className = `course-pin${isPassed(marker, along) ? ' course-pin-passed' : ''}`;
+        });
+        if (parts.chart) {
+            const meters = doneMeters(page.reads, where);
+            parts.chartAhead.style.clipPath = `inset(0 0 0 ${percent(meters, page.run.meters)})`;
+            parts.chartDone.style.clipPath = `inset(0 ${percent(page.run.meters - meters, page.run.meters)} 0 0)`;
+        }
+    }
+
     /** Moves the runner to where they might be by now. */
     function moveRunner() {
         const parts = page.parts;
         const where = estimate();
+        drawDone(where);
         if (where === null) {
             for (const name of ['runner', 'chartRunner']) {
                 if (parts[name]) {
@@ -834,9 +879,9 @@
     const chartTop = along => percent(chartY(along), CHART_HEIGHT);
 
     /** Draws how high the course is as it's run, with every time through each loop. */
-    function drawChartLines() {
+    function drawChartLines(className) {
         const { course, run } = page;
-        const output = drawing('svg', { viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+        const output = drawing('svg', { class: className, viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
         const x = meters => meters / run.meters * CHART_WIDTH;
         const step = course.length / (course.heights.length - 1);
         run.legs.forEach((leg, index) => {
@@ -877,7 +922,11 @@
         chart.setAttribute('aria-label', 'Elevation along the course');
         chart.setAttribute('aria-valuemin', 0);
         chart.setAttribute('aria-valuemax', Math.round(run.meters));
-        chart.appendChild(drawChartLines());
+        // Drawn twice, with what they've done showing from one and the rest from the other.
+        page.parts.chartAhead = drawChartLines('');
+        page.parts.chartDone = drawChartLines('course-chart-done');
+        chart.appendChild(page.parts.chartAhead);
+        chart.appendChild(page.parts.chartDone);
         output.appendChild(chart);
         page.parts.chart = chart;
 

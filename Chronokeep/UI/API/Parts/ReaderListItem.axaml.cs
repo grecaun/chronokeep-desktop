@@ -87,7 +87,7 @@ public partial class ReaderListItem : UserControl
             });
         }
         LocationBox.SelectedIndex = selectedIndex;
-        DateTime date = DateTime.Now;
+        DateTime date = RaceClock.Now;
         StartDatePicker.SelectedDate = date;
         EndDatePicker.SelectedDate = date;
     }
@@ -121,12 +121,12 @@ public partial class ReaderListItem : UserControl
         try
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "Rewind clicked.");
-            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
+            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
             {
                 DialogBox.AsyncShow("The start time isn't a valid time of day.");
                 return;
             }
-            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
+            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
             {
                 DialogBox.AsyncShow("The end time isn't a valid time of day.");
                 return;
@@ -183,12 +183,12 @@ public partial class ReaderListItem : UserControl
         try
         {
             Log.D("UI.API.RemoteReadersWindow.ReaderListItem", "User requests deletion.");
-            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
+            if (!DateTime.TryParse($"{StartDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {StartTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime startDate))
             {
                 DialogBox.AsyncShow("The start time isn't a valid time of day.");
                 return;
             }
-            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
+            if (!DateTime.TryParse($"{EndDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {EndTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime endDate))
             {
                 DialogBox.AsyncShow("The end time isn't a valid time of day.");
                 return;

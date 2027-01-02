@@ -157,7 +157,7 @@ public partial class DistanceStatsPage : UserControl, ISubPage
         if (partDict.TryGetValue(Constants.Timing.EVENTSPECIFIC_STARTED, out List<Participant>? oActiveList)) // ACTIVE
         {
             ActivePanel.IsVisible = true;
-            foreach (Participant p in oActiveList)
+            foreach (Participant p in InCourseOrder(oActiveList))
             {
                 bool lastSeenExists = lastSeenDictionary.TryGetValue(p.Bib, out TimeResult? oLastSeenRes);
                 string lastSeen = lastSeenExists ? oLastSeenRes!.SegmentName : "";
@@ -222,6 +222,24 @@ public partial class DistanceStatsPage : UserControl, ISubPage
             if (selected[i] is not int id) continue;
             lists[i].SelectedItem = lists[i].ItemsSource!.Cast<object>().FirstOrDefault(x => PersonOf(x)?.EventSpecific.Identifier == id);
         }
+    }
+
+    /// <summary>
+    /// Puts people in the order they're expected to come in, from the farthest place each one was read. People who haven't been
+    /// read are last, by name.
+    /// </summary>
+    private IEnumerable<Participant> InCourseOrder(List<Participant> people)
+    {
+        Dictionary<string, TimeResult> farthest = [];
+        foreach (TimeResult result in database.GetTimingResults(theEvent!.Identifier))
+        {
+            if (!farthest.TryGetValue(result.Bib, out TimeResult? found) || TimeResult.CompareByWhereOnCourse(result, found) < 0)
+            {
+                farthest[result.Bib] = result;
+            }
+        }
+        List<Participant> seen = [.. people.Where(p => p.Bib.Length > 0 && farthest.ContainsKey(p.Bib))];
+        return seen.OrderBy(p => farthest[p.Bib], Comparer<TimeResult>.Create(TimeResult.CompareByWhereOnCourse)).Concat(people.Except(seen));
     }
 
     private void ListView_MouseDoubleClick(object? sender, TappedEventArgs e)

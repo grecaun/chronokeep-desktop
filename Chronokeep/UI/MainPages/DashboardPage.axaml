@@ -129,6 +129,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <TextBlock Text="Date" Classes="Label"/>
                         <CalendarDatePicker Name="EventDatePicker" IsEnabled="False" />
                     </DockPanel>
+                    <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                        <TextBlock Text="Time Zone" Classes="Label"/>
+                        <ComboBox Name="TimeZoneBox" IsEnabled="False" HorizontalAlignment="Stretch" Margin="5,0,10,0"/>
+                    </DockPanel>
                     <StackPanel Orientation="Horizontal" Classes="toggle">
                         <ToggleSwitch Name="CommonAgeCheckBox" IsEnabled="False"/>
                         <Label>Common Age Groups for Distances</Label>

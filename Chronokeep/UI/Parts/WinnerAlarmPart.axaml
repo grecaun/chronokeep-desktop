@@ -1,0 +1,55 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="40"
+             x:Class="Chronokeep.UI.Parts.WinnerAlarmPart"
+             IsTabStop="False">
+    <UserControl.Styles>
+        <Style Selector="TextBox">
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="MaxLength" Value="3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid HorizontalAlignment="Center"
+          VerticalAlignment="Center" ColumnDefinitions="195,100,100,100">
+        <TextBlock Grid.Column="0"
+                   Name="NameBlock"
+                   Margin="5,0"
+                   FontSize="16"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis"/>
+        <TextBox Grid.Column="1" Name="OverallBox"/>
+        <TextBox Grid.Column="2" Name="AgeGroupBox"/>
+        <ToggleSwitch Grid.Column="3"
+                      Name="DoubleDipBox"
+                      Margin="2,-7,-9,-7"
+                      OnContent=""
+                      OffContent=""
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"/>
+    </Grid>
+</UserControl>

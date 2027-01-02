@@ -39,8 +39,8 @@ namespace Chronokeep.Objects
         public AnnouncerParticipant(Participant person, long seconds) : this(person.Bib, person, seconds) { }
 
         public static Event? TheEvent { get; set; }
-        // Read times are this computer's local time, though the RFID epoch they're counted from is marked UTC.
-        public DateTime When => RaceClock.ToUtc(Constants.Timing.RfidEpochToDate(seconds)).ToLocalTime();
+        // When they were read, in UTC. Read times are the race's local time, though the RFID epoch they're counted from is marked UTC.
+        public DateTime When => RaceClock.ToUtc(Constants.Timing.RfidEpochToDate(seconds));
         public string Distance => person?.Distance ?? "";
         public string Bib { get; } = bib;
         // Anonymous runners keep their bib, distance and age, but nothing that names them or where they're from.

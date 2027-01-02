@@ -42,7 +42,7 @@ public partial class RewindWindow : ChronokeepWindow
         SizeToContent = SizeToContent.Height;
         this.system = system;
         this.parent = parent;
-        DateTime date = DateTime.Now;
+        DateTime date = RaceClock.Now;
         FromDate.SelectedDate = date;
         ToDate.SelectedDate = date;
         FromTime.Text = "00:00:00";
@@ -64,7 +64,7 @@ public partial class RewindWindow : ChronokeepWindow
 
     private void SetYesterday_Click(object sender, RoutedEventArgs e)
     {
-        DateTime date = DateTime.Now.AddDays(-1);
+        DateTime date = RaceClock.Now.AddDays(-1);
         FromDate.SelectedDate = date;
         ToDate.SelectedDate = date;
         FromTime.Text = "00:00:00";
@@ -73,7 +73,7 @@ public partial class RewindWindow : ChronokeepWindow
 
     private void SetToday_Click(object sender, RoutedEventArgs e)
     {
-        DateTime date = DateTime.Now;
+        DateTime date = RaceClock.Now;
         FromDate.SelectedDate = date;
         ToDate.SelectedDate = date;
         FromTime.Text = "00:00:00";
@@ -82,7 +82,7 @@ public partial class RewindWindow : ChronokeepWindow
 
     private void SetTomorrow_Click(object sender, RoutedEventArgs e)
     {
-        DateTime date = DateTime.Now.AddDays(1);
+        DateTime date = RaceClock.Now.AddDays(1);
         FromDate.SelectedDate = date;
         ToDate.SelectedDate = date;
         FromTime.Text = "00:00:00";
@@ -91,12 +91,12 @@ public partial class RewindWindow : ChronokeepWindow
 
     private void Rewind_Click(object sender, RoutedEventArgs e)
     {
-        if (!DateTime.TryParse($"{FromDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {FromTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime from))
+        if (!DateTime.TryParse($"{FromDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {FromTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime from))
         {
             DialogBox.AsyncShow("The start time isn't a valid time of day.");
             return;
         }
-        if (!DateTime.TryParse($"{ToDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {ToTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime to))
+        if (!DateTime.TryParse($"{ToDate.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {ToTime.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out DateTime to))
         {
             DialogBox.AsyncShow("The end time isn't a valid time of day.");
             return;

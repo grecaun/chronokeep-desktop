@@ -20,6 +20,7 @@ using Avalonia.Styling;
 using Chronokeep.Database;
 using Chronokeep.Database.SQLite;
 using System;
+using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
 
@@ -63,7 +64,32 @@ namespace Chronokeep.Helpers
             return Utils.Theme(theme);
         }
 
-        internal static Opened Open()
+        /// <summary>What the user has to answer before the program's database can be opened, which is nothing unless it's from an older version.</summary>
+        internal static List<UpdateQuestion> Questions()
+        {
+            string path = Path.Combine(ProgramFolders.Data, UI.MainWindow.DATABASE_FILE_NAME);
+            // An empty file is made by starting to make a new database.
+            return File.Exists(path) && new FileInfo(path).Length > 0 ? UpdateQuestions.For(path) : [];
+        }
+
+        /// <summary>Backs up the database before it's updated with the user's answers, then opens it.</summary>
+        internal static Opened UpdateAndOpen(List<UpdateQuestion> answers)
+        {
+            try
+            {
+                BackUp(ProgramFolders.Data);
+            }
+            catch (Exception e)
+            {
+                Log.E("Helpers.ProgramDatabase", $"Unable to back up the database before updating it. {e}");
+                return new Opened(null, $"The database couldn't be backed up, so it wasn't updated. {e.Message}");
+            }
+            return Open(answers);
+        }
+
+        internal static Opened Open() => Open(null);
+
+        private static Opened Open(List<UpdateQuestion>? answers)
         {
             string dirPath = ProgramFolders.Data;
             string path = Path.Combine(dirPath, UI.MainWindow.DATABASE_FILE_NAME);
@@ -81,7 +107,7 @@ namespace Chronokeep.Helpers
             MemStore.MemStore database = MemStore.MemStore.GetMemStore(new SqLiteInterface(path));
             try
             {
-                database.Initialize();
+                database.Initialize(answers);
             }
             catch (InvalidDatabaseVersion db)
             {

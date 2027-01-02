@@ -196,7 +196,7 @@ namespace Chronokeep.Network
             finishResults.AddRange(finishDictionary.Values);
             finishResults.RemoveAll(r => string.IsNullOrEmpty(r.Bib));
             finishResults.RemoveAll(r => r.DistanceName.Length < 1);
-            DateTime raceStart = DateTime.SpecifyKind(started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : DateTime.Today, DateTimeKind.Local);
+            DateTime raceStart = started ? gun : EventDates.TryParse(theEvent.Date, out DateTime day) ? day : RaceClock.Now.Date;
             resultsStartTimes = ApiController.GetStartTimes(theEvent, distances, raceStart);
             foreach ((string bib, Participant person) in GetPeopleByBib(theEvent.Identifier))
             {
@@ -795,7 +795,7 @@ namespace Chronokeep.Network
                 clocks.AddRange(distanceDictionary.Values.OrderBy(d => d.Name).Select(d => new
                 {
                     distance = d.Name,
-                    start = distanceStarts.TryGetValue(d.Identifier, out DateTime start) ? new DateTimeOffset(start).ToUnixTimeMilliseconds() : (long?)null,
+                    start = distanceStarts.TryGetValue(d.Identifier, out DateTime start) ? new DateTimeOffset(RaceClock.ToUtc(start, ev!)).ToUnixTimeMilliseconds() : (long?)null,
                 }));
                 if (announcerCache.TryGetValue(includeUnknown, out var cached)
                     && cached.AnnouncerVersion == announcerVersion

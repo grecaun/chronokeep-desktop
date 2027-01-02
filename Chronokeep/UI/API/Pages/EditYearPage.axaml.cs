@@ -35,10 +35,11 @@ public partial class EditYearPage : UserControl
     private readonly ApiObject api;
     private readonly string slug;
     private readonly string year;
+    private readonly string timeZone;
 
     private EventYearResponse? response;
 
-    public EditYearPage(EditApiWindow window, ApiObject api, string slug, string year)
+    public EditYearPage(EditApiWindow window, ApiObject api, string slug, string year, string timeZone)
     {
         InitializeComponent();
         this.window = window;
@@ -46,6 +47,7 @@ public partial class EditYearPage : UserControl
         this.api = api;
         this.slug = slug;
         this.year = year;
+        this.timeZone = timeZone;
 
         GetEventYears();
     }
@@ -65,7 +67,7 @@ public partial class EditYearPage : UserControl
                 return;
             }
             YearBox.Text = response.EventYear.Year;
-            DateBox.SelectedDate = EventDates.FromWebsite(response.EventYear.DateTime, TimeZoneInfo.Local);
+            DateBox.SelectedDate = EventDates.FromWebsite(response.EventYear.DateTime, TimeZones.Find(string.IsNullOrEmpty(response.EventYear.TimeZone) ? timeZone : response.EventYear.TimeZone));
             if (response.Event.Type == Constants.ApiConstants.CHRONOKEEP_EVENT_TYPE_BACKYARD_ULTRA)
             {
                 RankBox.Items.Add(new ComboBoxItem
@@ -132,7 +134,8 @@ public partial class EditYearPage : UserControl
             await ApiHandlers.UpdateEventYear(api, slug, new ApiEventYear
             {
                 Year = YearBox.Text!,
-                DateTime = DateBox.SelectedDate?.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
+                DateTime = EventDates.ForWebsite(DateBox.SelectedDate ?? RaceClock.Now, TimeZones.Find(timeZone)),
+                TimeZone = timeZone,
                 Live = LiveBox.IsChecked == true,
                 DaysAllowed = Convert.ToInt32(DaysAllowedSlider.Value),
                 RankingType = ((string)((ComboBoxItem)RankBox.SelectedItem!).Tag!) switch

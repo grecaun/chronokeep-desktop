@@ -1192,11 +1192,7 @@ namespace Chronokeep.UI
                     // Any value not between 1-10 (inclusive both) is defined to be the default sound.
                     if (sound is < 1 or > 11)
                     {
-                        // If for some reason we can't parse the value into integer, set it to 1.
-                        if (!int.TryParse(database.GetAppSetting(Constants.Settings.ALARM_SOUND)!.Value, out sound))
-                        {
-                            sound = 0;
-                        }
+                        sound = DefaultAlarmSound();
                     }
                     else
                     {
@@ -1211,6 +1207,18 @@ namespace Chronokeep.UI
                 }
             });
         }
+
+        public void NotifyWinnerAlarm(List<string> bibs)
+        {
+            Application.Current!.Dispatcher.Invoke(() =>
+            {
+                _ = PlayAlarm(DefaultAlarmSound(), $"{(bibs.Count > 1 ? "bibs" : "bib")} {string.Join(", ", bibs)}");
+            });
+        }
+
+        // If for some reason we can't parse the value into integer, it's the first sound.
+        private int DefaultAlarmSound() =>
+            int.TryParse(database!.GetAppSetting(Constants.Settings.ALARM_SOUND)!.Value, out int sound) ? sound : 0;
 
         /// <summary>
         /// Plays an alarm's sound. The alarm has already turned itself off, so if the sound can't be played the user is shown

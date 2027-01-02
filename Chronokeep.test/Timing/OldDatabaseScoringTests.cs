@@ -47,7 +47,7 @@ namespace Chronokeep.Test.Timing
                     try
                     {
                         db = new SqLiteInterface(copy);
-                        db.Initialize();
+                        db.Initialize(UpdateQuestions.For(copy));
                     }
                     catch (Exception ex)
                     {

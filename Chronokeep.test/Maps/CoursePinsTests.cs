@@ -39,7 +39,10 @@ namespace Chronokeep.Test.Maps
             Assert.Null(route.Pins.Spot(route.Pins.Pins[1]));
             Assert.Null(route.Pins.Spot(route.Pins.Pins[2]));
             Assert.Equal(official / 2, route.Pins.SegmentDistance(route.Pins.Pins[0]));
-            Assert.Empty(route.ToFile("").Pins);
+            // What's shown is saved, still without being put there.
+            CourseFile.SavedPin half = Assert.Single(route.ToFile("").Pins);
+            Assert.Equal(("Half", official / 2, false), (half.Name, half.Meters, half.ByHand));
+            Assert.Null(route.Pins.Pins[0].Place);
         }
 
         [Fact]
@@ -308,13 +311,15 @@ namespace Chronokeep.Test.Maps
                 Assert.True(Meters(expected[i], route.Pins.Spot(route.Pins.Pins[i])!) < 1);
                 Assert.Equal(route.Pins.Pins[i].Typed, route.Pins.SegmentDistance(route.Pins.Pins[i]));
             }
-            Assert.Empty(route.ToFile("").Pins);
+            Assert.Equal(["Start", "Loop", "Aid", "After"], route.ToFile("").Pins.Select(x => x.Name));
+            Assert.DoesNotContain(route.ToFile("").Pins, x => x.ByHand);
 
             // Moving a point in it keeps the loop, and what it starts at, where their distances say.
             route.ChangePins(pins => pins.Drag(pins.Pins[2], At(510, 1150)));
             Assert.Equal(0.075, At(route, 2), 0.001);
             Assert.Equal(ACROSS * 0.25, route.Pins.SegmentDistance(route.Pins.Pins[1]), 0.01);
-            Assert.Equal(3, route.ToFile("").Pins.Count);
+            Assert.Equal(3, route.Pins.Pins.Count(x => null != x.Place));
+            Assert.Equal(4, route.ToFile("").Pins.Count);
             // It can't leave the loop.
             route.Pins.Drag(route.Pins.Pins[2], At(1900, 1000));
             Assert.Equal(0.25, At(route, 2), 0.001);
@@ -615,6 +620,89 @@ namespace Chronokeep.Test.Maps
             await Draw(route, course[5..]);
             Assert.Equal(route.AlongTo(6), loop.Along);
             Assert.Equal("", route.Pins.Problem());
+        }
+
+        private const double MILE = 1609.344;
+
+        private static Segment Mark(string name, int location, int occurrence, double miles) =>
+            new(1, 1, location, occurrence, 0, miles, Constants.Distances.MILES, name, "", "");
+
+        // Out and back, 13.149 miles around.
+        private static CourseFile HalfMarathon(params (string Name, int Location, int Occurrence, double Miles)[] pins)
+        {
+            CourseFile output = new() { Name = "Half" };
+            double metersPerDegree = Meters(new(0, 0), new(0, 1));
+            for (int i = 0; i <= 40; i++)
+            {
+                output.Track.Add(new(0, 13.149 * MILE / 40 * Math.Min(i, 40 - i) / metersPerDegree));
+            }
+            output.Points.AddRange([new(0, false), new(20, false), new(40, false)]);
+            foreach ((string name, int location, int occurrence, double miles) in pins)
+            {
+                output.Pins.Add(new CourseFile.SavedPin(name, location, occurrence, new(0, miles * MILE / metersPerDegree), miles * MILE, miles * MILE, false));
+            }
+            return output;
+        }
+
+        private static CourseRoute Open(CourseFile file, double miles, params CoursePin[] pins)
+        {
+            CourseRoute output = new(new RoadNetwork(new MapTestData().Data()), miles * MILE);
+            output.Pins.Pins.AddRange(pins);
+            output.Load(CourseFile.FromGpx(file.ToGpx()));
+            return output;
+        }
+
+        [Fact]
+        public void A_loop_thats_only_shown_by_its_length_is_saved_with_the_points_in_it()
+        {
+            Segment loop = new(1, 1, Constants.Timing.LOCATION_FINISH, 1, 13.15, 0, Constants.Distances.MILES, "Half Marathon", "", "")
+            {
+                Type = Constants.Timing.SEGMENT_TYPE_LOOP,
+                LoopCount = 2,
+            };
+            CourseRoute Marathon(CourseFile file) => Open(file, 26.3, new CoursePin(loop), new CoursePin(Mark("Out", 47, 1, 3.25)) { InLoop = loop });
+            CourseRoute route = Marathon(HalfMarathon(("Out", 47, 1, 3.25)));
+
+            CourseFile saved = route.ToFile("Marathon");
+
+            Assert.Equal(["Half Marathon", "Out"], saved.Pins.Select(x => x.Name));
+            Assert.Equal((1, 2, 1), (saved.Pins[0].Loop, saved.Pins[0].Times, saved.Pins[1].InLoop));
+            Assert.Equal(13.149 * MILE, saved.Pins[0].Along, 2.0);
+            // Opening it again doesn't change any distances.
+            CourseRoute again = Marathon(saved);
+            Assert.True(again.Pins.Fitted);
+            Assert.Equal([13.15, 3.25], again.Pins.Pins.Select(again.Pins.SegmentDistance));
+            Assert.Equal("", again.Pins.Problem());
+        }
+
+        [Fact]
+        public void A_typed_distance_moves_a_segment_to_the_time_past_it_thats_that_far()
+        {
+            // The one on the way back was put on the way out, before its distance was typed.
+            CourseFile file = HalfMarathon(("Out", 47, 1, 3.25), ("Turn", 48, 1, 6.5), ("In", 47, 2, 3.25));
+            CourseRoute route = Open(file, 13.15, new CoursePin(Mark("Out", 47, 1, 3.25)), new CoursePin(Mark("Turn", 48, 1, 6.5)), new CoursePin(Mark("In", 47, 2, 9.95)));
+
+            Assert.Equal([3.25, 6.5, 9.95], route.Pins.Pins.Select(route.Pins.SegmentDistance));
+            Assert.Equal((13.149 - 3.25) * MILE, route.Pins.Pins[2].Along, 5.0);
+            Assert.True(Meters(route.Pins.Pins[0].Place!, route.Pins.Pins[2].Place!) < 5);
+        }
+
+        [Theory]
+        // Somewhere else on the course.
+        [InlineData(5, true, 5)]
+        // Past the end of it.
+        [InlineData(20, false, 3.25)]
+        public void A_typed_distance_the_course_doesnt_pass_there_is_found_on_the_line_or_said(double typed, bool matched, double along)
+        {
+            CourseFile file = HalfMarathon(("Out", 47, 1, 3.25));
+            CoursePins pins = new(13.15 * MILE);
+            pins.Pins.Add(new CoursePin(Mark("Out", 47, 1, typed)));
+            pins.FollowLine(file.Track);
+
+            Assert.Equal(matched ? 0 : 1, pins.Load(file.Pins).Count);
+
+            Assert.Equal(along * MILE, pins.Along(pins.Pins[0])!.Value, 10.0);
+            Assert.Equal(typed, pins.SegmentDistance(pins.Pins[0]));
         }
     }
 }

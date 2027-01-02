@@ -362,6 +362,8 @@ public partial class SegmentsPage : UserControl, IMainPage
     /// </summary>
     private void UpdateDatabase()
     {
+        // Copies, since saving changes the ones in memory.
+        List<Segment> before = [.. database.GetSegments(theEvent!.Identifier).Select(x => x.Clone())];
         // The copies can be at the same places as the segments they replace, so those go first.
         if (replacedSegments.Count > 0)
         {
@@ -440,6 +442,63 @@ public partial class SegmentsPage : UserControl, IMainPage
         if (notAdded.Count > 0)
         {
             DialogBox.AsyncShow($"Another segment is already at that location and occurrence, so these weren't saved: {string.Join(", ", notAdded)}.");
+        }
+        UpdateCourseMaps(before);
+    }
+
+    /// <summary>
+    /// Changes the course maps to match the saved segments. It asks first when another event uses the same one.
+    /// </summary>
+    /// <param name="before">The event's segments before they were saved. Maps of distances whose segments are still the same are left alone.</param>
+    private void UpdateCourseMaps(List<Segment> before)
+    {
+        List<Course> changed = [];
+        List<string> problems = [];
+        List<string> names = [];
+        HashSet<int> others = [];
+        List<Segment> segments = database.GetSegments(theEvent!.Identifier);
+        List<TimingLocation> places = database.GetTimingLocations(theEvent.Identifier);
+        foreach (Course course in database.GetCourses(theEvent.Identifier))
+        {
+            List<Segment> old = before.FindAll(x => x.DistanceId == course.DistanceId);
+            List<Segment> now = segments.FindAll(x => x.DistanceId == course.DistanceId);
+            bool same = old.Count == now.Count && now.TrueForAll(x => old.Exists(y => x.Identifier == y.Identifier && SameValues(x, y)));
+            if (same || database.GetDistance(course.DistanceId) is not Distance distance)
+            {
+                continue;
+            }
+            CourseSegments.Result fitted = CourseSegments.Fit(theEvent, distance, segments, places, course.Gpx);
+            problems.AddRange(fitted.Problems.Select(x => $"{distance.Name}: {x}"));
+            if (fitted.Gpx == course.Gpx)
+            {
+                continue;
+            }
+            Course next = new(theEvent.Identifier, distance.Identifier, fitted.Gpx);
+            List<int> sharing = [.. database.GetCourseEvents(course.Identifier).Where(x => x != theEvent.Identifier)];
+            if (0 == sharing.Count)
+            {
+                database.SaveCourse(next);
+                mWindow.NetworkUpdateResults();
+                continue;
+            }
+            changed.Add(next);
+            names.Add(distance.Name);
+            others.UnionWith(sharing);
+        }
+        if (0 < problems.Count)
+        {
+            DialogBox.AsyncShow($"These course maps couldn't be changed to match their segments. Open Course Map to fix them.\n\n{string.Join("\n", problems)}");
+        }
+        if (0 < changed.Count)
+        {
+            string events = string.Join(", ", others.Select(database.GetEvent).Select(x => $"{x?.YearCode} {x?.Name}".Trim()));
+            DialogBox.AskNext($"The course {(1 == changed.Count ? "map" : "maps")} for {string.Join(", ", names)} can be changed to match the segments you saved, but {events} "
+                + $"{(1 == others.Count ? "uses" : "use")} the same {(1 == changed.Count ? "one" : "ones")}. Do you want to change {(1 == changed.Count ? "it" : "them")}?",
+                "Change Map", "Keep Map", () =>
+                {
+                    changed.ForEach(database.SaveCourse);
+                    mWindow.NetworkUpdateResults();
+                });
         }
     }
 

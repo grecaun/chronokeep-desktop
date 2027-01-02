@@ -103,6 +103,33 @@ namespace Chronokeep.Timing.API
         }
 
         /// <summary>
+        /// Checks a result against the website's rules. It leaves out ones that break them without saying which, and then
+        /// none of the results sent along with it can be marked as uploaded.
+        /// </summary>
+        /// <returns>Why the website won't take it, or "" if it will.</returns>
+        internal static string Refused(ApiResult result)
+        {
+            string output = "";
+            if (string.IsNullOrEmpty(result.Bib))
+            {
+                output = "It doesn't have a bib.";
+            }
+            else if (string.IsNullOrEmpty(result.Location))
+            {
+                output = "It doesn't have a location.";
+            }
+            else if (result.Seconds < 0 || result.ChipSeconds < 0)
+            {
+                output = "Its time is before the start.";
+            }
+            else if (result.Occurrence < 0)
+            {
+                output = "Its occurrence is less than 0.";
+            }
+            return output;
+        }
+
+        /// <summary>
         /// Uploads results in batches. <paramref name="progress"/> is told how many of the results have
         /// been worked through after each batch, out of results.Count.
         /// </summary>
@@ -119,7 +146,7 @@ namespace Chronokeep.Timing.API
         {
             // Results are shown by distance, so the website needs the current distances, segments and courses first.
             await CourseUpload.SendChanged(api, eventIds, database, theEvent);
-            DateTime start = DateTime.SpecifyKind(EventDates.Parse(theEvent.Date), DateTimeKind.Local).AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
+            DateTime start = EventDates.Parse(theEvent.Date).AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
             List<Distance> distances = database.GetDistances(theEvent.Identifier);
             Dictionary<string, DateTime> waveStartTimes = GetStartTimes(theEvent, distances, start);
             HashSet<string> uploadDistances = [];
@@ -179,6 +206,12 @@ namespace Chronokeep.Timing.API
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            string refused = Refused(sending);
+                            if (refused.Length > 0)
+                            {
+                                Log.E("API.APIController", $"Not uploading a result for bib '{sending.Bib}' at '{sending.Location}'. {refused}");
+                                continue;
+                            }
                             bool done = tr.Done;
                             upRes.Add(sending);
                             sent.Add((tr, SentValues(sending, done)));
@@ -232,6 +265,12 @@ namespace Chronokeep.Timing.API
                         if (ShouldUpload(theEvent, tr, uploadDistances))
                         {
                             ApiResult sending = new(theEvent, tr, trStart, uniquePad);
+                            string refused = Refused(sending);
+                            if (refused.Length > 0)
+                            {
+                                Log.E("API.APIController", $"Not uploading a result for bib '{sending.Bib}' at '{sending.Location}'. {refused}");
+                                continue;
+                            }
                             bool done = tr.Done;
                             upRes.Add(sending);
                             sent.Add((tr, SentValues(sending, done)));

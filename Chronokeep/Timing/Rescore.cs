@@ -151,7 +151,7 @@ namespace Chronokeep.Timing
             {
                 statuses[person.Bib] = person.Status;
             }
-            foreach (ChipRead entry in entries.Where(x => !scored.Contains(Identifier(x))))
+            foreach (ChipRead entry in entries.Where(x => Identifier(x).Length > 0 && !scored.Contains(Identifier(x))))
             {
                 int status = statuses.GetValueOrDefault(entry.Bib, -1);
                 int scoringType = ScoringFilter.TypeOf(theEvent, dictionary, entry);
@@ -209,19 +209,9 @@ namespace Chronokeep.Timing
             return bibs.Count > 0 && database.GetChipReads(theEvent.Identifier).Exists(read => bibs.Contains(read.Bib));
         }
 
-        private static string Identifier(ChipRead read)
-        {
-            string output = "";
-            if (Constants.Timing.CHIPREAD_DUMMYBIB != read.Bib)
-            {
-                output = TimeResult.BibToIdentifier(read.Bib);
-            }
-            else if (Constants.Timing.CHIPREAD_DUMMYCHIP != read.ChipNumber)
-            {
-                output = TimeResult.ChipToIdentifier(read.ChipNumber);
-            }
-            return output;
-        }
+        /// <summary>Who a read is scored for, or "" when it has no bib, since those aren't scored.</summary>
+        private static string Identifier(ChipRead read) =>
+            Constants.Timing.CHIPREAD_DUMMYBIB == read.Bib ? "" : TimeResult.BibToIdentifier(read.Bib);
 
         private static bool IsBeforeStart(Event theEvent, ChipRead read, TimingDictionary dictionary)
         {

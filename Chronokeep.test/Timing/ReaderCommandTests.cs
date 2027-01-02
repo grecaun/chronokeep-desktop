@@ -118,6 +118,22 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void SetTime_IsInTheRacesTimeZone()
+        {
+            // The reader doesn't know what time zone it's in, and its reads are taken as the race's time.
+            Chronokeep.Helpers.RaceClock.Set(new Chronokeep.Objects.Event { Date = "2026/06/15", TimeZone = "UTC" });
+            try
+            {
+                reader.SetTime(new DateTime(2026, 6, 15, 15, 5, 3, DateTimeKind.Utc));
+            }
+            finally
+            {
+                Chronokeep.Helpers.RaceClock.Set(null);
+            }
+            Assert.Equal("t 15:05:03 15-06-2026\n", pair.Line());
+        }
+
+        [Fact]
         public void SetTime_SendsTimeThenDate()
         {
             reader.SetTime(new DateTime(2026, 6, 15, 8, 5, 3));
@@ -331,6 +347,22 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
+        public void SetTime_IsInTheRacesTimeZone()
+        {
+            // The reader doesn't know what time zone it's in, and its reads are taken as the race's time.
+            Chronokeep.Helpers.RaceClock.Set(new Chronokeep.Objects.Event { Date = "2026/06/15", TimeZone = "UTC" });
+            try
+            {
+                reader.SetTime(new DateTime(2026, 6, 15, 15, 5, 3, DateTimeKind.Utc));
+            }
+            finally
+            {
+                Chronokeep.Helpers.RaceClock.Set(null);
+            }
+            Assert.Equal("setdate.26061515:05:03\n", pair.Line());
+        }
+
+        [Fact]
         public void SetTime_SendsTheTimeAskedFor()
         {
             reader.SetTime(new DateTime(2026, 6, 15, 8, 5, 3));
@@ -448,7 +480,7 @@ namespace Chronokeep.Test.Timing
         {
             // Where the clocks go back on November 1st, that's during this race.
             DateTime raceStart = new(2026, 10, 31, 18, 0, 0);
-            Chronokeep.Helpers.RaceClock.Set(new Chronokeep.Objects.Event { Date = "2026/10/31", StartSeconds = 18 * 3600 });
+            Chronokeep.Helpers.RaceClock.Set(new Chronokeep.Objects.Event { Date = "2026/10/31", StartSeconds = 18 * 3600, TimeZone = Chronokeep.Helpers.TimeZones.Computer });
             try
             {
                 portal.Rewind(raceStart.AddHours(11), raceStart.AddHours(12));

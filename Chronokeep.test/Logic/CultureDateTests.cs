@@ -57,6 +57,21 @@ namespace Chronokeep.Test.Logic
         }
 
         [Theory]
+        [InlineData("America/New_York", 6, "2026/06/15 00:00:00 -04:00")]
+        [InlineData("America/New_York", 12, "2026/12/15 00:00:00 -05:00")]
+        [InlineData("Asia/Tokyo", 6, "2026/06/15 00:00:00 +09:00")]
+        public void A_day_is_sent_to_the_website_in_the_races_time_zone(string timeZone, int month, string expected)
+        {
+            TimeZoneInfo zone = TimeZones.Find(timeZone);
+            DateTime day = new(2026, month, 15, 8, 30, 0, DateTimeKind.Local);
+
+            string sent = EventDates.ForWebsite(day, zone);
+
+            Assert.Equal(expected, sent);
+            Assert.Equal(day.Date, EventDates.FromWebsite(sent, zone));
+        }
+
+        [Theory]
         [InlineData("en-US", "01/02/2026", "2026/01/02")]
         [InlineData("en-GB", "01/02/2026", "2026/02/01")]
         [InlineData("en-GB", "2026/02/01 09:30:00", "2026/02/01")]

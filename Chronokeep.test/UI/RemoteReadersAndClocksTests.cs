@@ -112,7 +112,7 @@ namespace Chronokeep.Test.UI
             Find<CalendarDatePicker>(a, "EndDatePicker").SelectedDate = new DateTime(2026, 11, 1);
             Find<MaskedTextBox>(a, "StartTimeBox").Text = "05:00:00";
             Find<MaskedTextBox>(a, "EndTimeBox").Text = "06:00:00";
-            RaceClock.Set(new Event { Date = "2026/10/31", StartSeconds = 18 * 3600 });
+            RaceClock.Set(new Event { Date = "2026/10/31", StartSeconds = 18 * 3600, TimeZone = TimeZones.Computer });
             try
             {
                 if (delete)

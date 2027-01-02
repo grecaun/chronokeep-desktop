@@ -118,6 +118,7 @@ namespace Chronokeep.MemStore
         {
             // Load event
             theEvent = database.GetCurrentEvent();
+            RaceClock.Set(theEvent);
             distances.Clear();
             distanceNameDict.Clear();
             locations.Clear();
@@ -193,13 +194,21 @@ namespace Chronokeep.MemStore
             alarms.AddRange(database.GetAlarms(theEvent.Identifier));
             // load remote readers
             remoteReaders.AddRange(database.GetRemoteReaders(theEvent.Identifier));
+            LoadTimes(theEvent.Identifier);
+        }
+
+        // Loads everything with a time of day, which is in the event's time zone. Caller must hold memStoreLock.
+        private void LoadTimes(int eventId)
+        {
+            timingResults.Clear();
+            chipReads.Clear();
             // load timing results
-            foreach (TimeResult result in database.GetTimingResults(theEvent.Identifier))
+            foreach (TimeResult result in database.GetTimingResults(eventId))
             {
                 timingResults[(result.EventSpecificId, result.LocationId, result.Occurrence, result.UnknownId)] = result;
             }
             // load chip reads
-            foreach (ChipRead read in database.GetChipReads(theEvent.Identifier))
+            foreach (ChipRead read in database.GetChipReads(eventId))
             {
                 chipReads[read.ReadId] = read;
             }
@@ -335,9 +344,9 @@ namespace Chronokeep.MemStore
             LoadEvent();
         }
 
-        public void Initialize()
+        public void Initialize(List<UpdateQuestion>? answers = null)
         {
-            database.Initialize();
+            database.Initialize(answers);
             // Use eventLock to ensure nothing reads from the database.
             try
             {

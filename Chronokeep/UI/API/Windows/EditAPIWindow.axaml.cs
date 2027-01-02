@@ -30,7 +30,7 @@ public partial class EditApiWindow : ChronokeepWindow
 
     // Variables relating to information we're collecting.
     private readonly ApiObject? api;
-    private readonly string? slug, year;
+    private readonly string? slug, year, timeZone;
 
     private EditApiWindow(IMainWindow window, IdbInterface database)
     {
@@ -53,6 +53,7 @@ public partial class EditApiWindow : ChronokeepWindow
         }
         slug = eventIds[0];
         year = eventIds[1];
+        timeZone = theEvent1.TimeZone;
         EditApiFrame.Content = new Pages.EditApiPage1(this, database);
     }
 
@@ -73,7 +74,7 @@ public partial class EditApiWindow : ChronokeepWindow
 
     public void GotoEditYear()
     {
-        EditApiFrame.Content = new Pages.EditYearPage(this, api!, slug!, year!);
+        EditApiFrame.Content = new Pages.EditYearPage(this, api!, slug!, year!, timeZone!);
     }
 
     private void Window_Closing(object? sender, WindowClosingEventArgs e)

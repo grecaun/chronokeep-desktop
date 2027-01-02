@@ -182,37 +182,58 @@ namespace Chronokeep.Test.Network
             Assert.Matches(@"^Jane is about 2\.5\d km\*Estimate based on Loop 1 at .+ in, on loop 2 of 3$", Assert.Single(Texts(engine, "h5"), x => x.StartsWith("Jane")));
             Assert.Single(Texts(engine, "course-runner"));
             Assert.Single(Texts(engine, "course-chart-runner"));
-            Assert.Equal(3, Texts(engine, "course-chart-loop").Length);
+            // The chart is drawn once for what they've done, and once for the rest.
+            Assert.Equal(6, Texts(engine, "course-chart-loop").Length);
             Assert.DoesNotContain("next timing point", engine.Evaluate("found.course.textContent").AsString());
+            // The chart shows they've done 2.5 of the 5 km.
+            Assert.Matches(@"^inset\(0 (49|50|51)\.?\d*% 0 0\)$", engine.Evaluate("all('course-chart-done')[0].style.clipPath").AsString());
             // Halfway through the loop, which is halfway along the line.
             Assert.InRange(double.Parse(engine.Evaluate("all('course-runner')[0].style.left").AsString().TrimEnd('%')), 49, 51.5);
         }
 
         [Fact]
-        public async Task Page_shows_points_of_interest_and_whats_there()
+        public async Task Page_shows_someone_on_the_second_time_through_a_loop_that_isnt_marked()
         {
-            AddCourse(new PointOfInterest("", PlaceTypes.Water | PlaceTypes.Aid | PlaceTypes.Restroom, new Location(0.001, 0.005)),
-                new PointOfInterest("Lot <B>", PlaceTypes.Parking, new Location(0, 0.01)),
-                // Too far away for the map.
-                new PointOfInterest("Hotel", PlaceTypes.Other, new Location(1, 1)));
+            // The half marathon's course, out 1 km and back, which the marathon runs twice.
+            Db.RemoveSegments([.. Db.GetSegments(theEvent.Identifier)]);
+            distance.DistanceValue = 4;
+            Db.UpdateDistance(distance);
+            int Add(string name, int occurrence, double at) => Db.AddSegment(new Segment(theEvent.Identifier, distance.Identifier, aid, occurrence, 0, at, Constants.Distances.KILOMETERS, name, "", ""));
+            int turn = Add("Turn 1", 1, 1), half = Add("Half", 2, 2);
+            Add("Turn 2", 3, 3);
+            CourseFile file = new() { Name = "Course" };
+            file.Track.AddRange([new Location(0, 0), new Location(0, 1000 / 111195.08), new Location(0, 0)]);
+            Db.SaveCourse(new Course(theEvent.Identifier, distance.Identifier, file.ToGpx()));
+            AddRunner("12", 750, (TC.LOCATION_START, TC.SEGMENT_START, 0, 0, 0), (aid, turn, 1, 0, 300), (aid, half, 2, 0, 600));
+
+            Engine engine = await LoadPage();
+
+            Assert.Matches(@"^Jane is about 2\.5\d km\*Estimate based on Half at .+ in, on loop 2 of 2$", Assert.Single(Texts(engine, "h5"), x => x.StartsWith("Jane")));
+            Assert.Single(Texts(engine, "course-runner"));
+            // Only what they've done of this loop is colored, which is the 500 m they're into it.
+            Assert.Single(Texts(engine, "course-line-done"));
+            double Length(string line) => engine.Evaluate($"(points => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0))(all('{line}')[0].attributes.points.split(' ').map(p => p.split(',').map(Number)))").AsNumber();
+            Assert.Empty(Texts(engine, "course-pin-passed"));
+            Assert.InRange(Length("course-line-done") / Length("course-line"), 0.24, 0.28);
+        }
+
+        [Fact]
+        public async Task Page_leaves_out_points_of_interest()
+        {
+            AddCourse(new PointOfInterest("Lot", PlaceTypes.Parking, new Location(0, 0.01)));
             AddRunner("12", 100);
             Engine engine = await LoadPage();
-            string[] Labels() => JsonSerializer.Deserialize<string[]>(engine.Evaluate("JSON.stringify(all('course-place').map(x => x.attributes['aria-label']))").AsString())!;
-            Assert.Equal(["Aid Station, Water, Restroom", "Lot <B>, Parking"], Labels());
-            Assert.Equal(PointOfInterest.KINDS[0].Icon, engine.Evaluate("all('course-place')[0].children[0].children[0].attributes.d").AsString());
-            // They aren't timing points.
             Assert.Equal(4, Texts(engine, "course-label").Length);
+            Assert.Equal(4, Texts(engine, "course-pin").Length);
+            Assert.DoesNotContain("Lot", engine.Evaluate("found.course.textContent").AsString());
+            // Nobody's been anywhere on it yet.
+            Assert.Empty(Texts(engine, "course-line-done"));
 
-            void Click(string name, int index) => engine.Execute($"all('{name}')[{index}].listeners.click({{ stopPropagation() {{}} }})");
-            Click("course-place", 1);
-            Assert.Equal(["Lot <B>Parking"], Texts(engine, "course-popup").Append(Texts(engine, "course-popup-above").FirstOrDefault()).Where(x => x != null).Distinct());
-            // Another one's opened instead.
-            Click("course-place", 0);
-            Assert.Equal("Aid StationWater, Restroom", Assert.Single(Texts(engine, "course-popup")));
-            Click("course-place", 0);
-            Assert.Empty(Texts(engine, "course-popup"));
-            Click("course-pin", 0);
+            void Click(int index) => engine.Execute($"all('course-pin')[{index}].listeners.click({{ stopPropagation() {{}} }})");
+            Click(0);
             Assert.Single(Texts(engine, "course-popup"));
+            Click(0);
+            Assert.Empty(Texts(engine, "course-popup"));
         }
 
         [Fact]

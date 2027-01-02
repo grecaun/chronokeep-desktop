@@ -215,7 +215,8 @@ namespace Chronokeep.Test.UI
 
             JsonElement added = JsonDocument.Parse(server.Requests.Single(r => r.Path == "event/add").Body).RootElement;
             Assert.Equal("unlisted-race", added.GetProperty("event").GetProperty("slug").GetString());
-            Assert.Contains(server.Requests, r => r.Path == "event-year/add");
+            JsonElement year = JsonDocument.Parse(server.Requests.Single(r => r.Path == "event-year/add").Body).RootElement.GetProperty("event_year");
+            Assert.Equal(Db.GetCurrentEvent()!.TimeZone, year.GetProperty("time_zone").GetString());
             Assert.Equal("brand-new,2026", Db.GetCurrentEvent()!.ApiEventId);
         }
 

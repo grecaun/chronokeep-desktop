@@ -1,0 +1,69 @@
+<!--
+/*
+Chronokeep Desktop - Race Scoring Software
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="600"
+        x:Class="Chronokeep.UI.Util.UpdateWizard"
+        Background="{DynamicResource PrimaryBackground}"
+        WindowStartupLocation="CenterScreen"
+        Title="Update the Database"
+        CanResize="False"
+        Width="760"
+        SizeToContent="Height"
+        >
+    <Grid RowDefinitions="auto,*">
+        <Border Grid.Row="0"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped"
+                Name="ChronokeepToolBar"
+                >
+            <DockPanel Margin="0">
+               <StackPanel DockPanel.Dock="Right"
+                           Orientation="Horizontal"
+                           HorizontalAlignment="Right">
+                    <Button WindowDecorationProperties.ElementRole="CloseButton"
+                            Name="CloseButton"
+                            Click="OnClose"
+                            Classes="title close">
+                    <PathIcon Classes="title"
+                              Data="{OnPlatform Linux={StaticResource close_linux_regular}, Default={StaticResource close_win_regular}}"
+                              />
+                   </Button>
+               </StackPanel> 
+            </DockPanel>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="20,10,20,20" Spacing="10">
+            <TextBlock Name="TitleBlock" FontSize="20"/>
+            <TextBlock Name="ExplanationBlock" TextWrapping="Wrap" FontSize="14"/>
+            <ContentControl Name="QuestionHolder" HorizontalContentAlignment="Stretch"/>
+            <TextBlock TextWrapping="Wrap" FontSize="14" Name="NoteBlock"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="20">
+                <Button Name="BackButton" Content="Back" Width="120" Height="35" FontSize="16" HorizontalContentAlignment="Center"/>
+                <Button Name="NextButton" Width="120" Height="35" FontSize="16" HorizontalContentAlignment="Center"/>
+                <Button Name="CancelButton" Content="Cancel" Click="OnClose" Width="120" Height="35" FontSize="16" HorizontalContentAlignment="Center"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -876,7 +876,16 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
             results.RemoveAll(x => !ApiController.IsReady(x));
             if (results.Count < 1)
             {
-                Log.D("UI.MainPages.TimingPage", "Nothing to upload.");
+                // The course can have changed on its own.
+                Log.D("UI.MainPages.TimingPage", "No results to upload.");
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => ManualApiButton.Content = "Sending Courses");
+                string message = await CourseUpload.SendChanged(api, eventIds, database, theEvent) switch
+                {
+                    true => "There weren't any results to upload, so only the distances, segments and courses were sent.",
+                    false => "There's nothing new to upload.",
+                    null => "There weren't any results to upload, and the distances, segments and courses couldn't be sent. Check the internet connection and try again.",
+                };
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => DialogBox.AsyncShow(message));
                 return;
             }
             // Upload results
@@ -977,7 +986,7 @@ public partial class TimingPage : UserControl, IMainPage, ITimingPage, IRemoteRe
     private async void StartRaceClick(object? sender, RoutedEventArgs e)
     {
         Log.D("UI.MainPages.TimingPage", "Starting race.");
-        StartTime.Text = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        StartTime.Text = RaceClock.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
         StartRace.IsEnabled = false;
         ElapsedRelativeToBox.IsEnabled = true;
         ElapsedRelativeToBox.IsVisible = waveClock.HasWaves;

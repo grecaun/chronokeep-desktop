@@ -172,7 +172,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>The Ipico Lite only connects and disconnects. The clock, rewind and settings buttons don't work with it. If a reader disconnects unexpectedly you will be told. An Ipico has one connection for reads and one for settings. If only the settings one is lost, reads keep coming in while Chronokeep opens it again.</p>
                         <hr>
                         <h3 class="text-center">Reader Time</h3>
-                        <p>To set a reader's time choose Now, or choose the other option and fill in a date and time, then click Set Time. Set All Connected Readers sets every connected reader at once. Get Time shows the reader's time next to your computer's time. Check this before every race. If daylight saving starts or ends during a race, don't set a reader's time until it's over.</p>
+                        <p>To set a reader's time choose Now, or choose the other option and fill in a date and time, then click Set Time. Set All Connected Readers sets every connected reader at once. Get Time shows the reader's time next to your computer's time, both in the computer's time zone. Check this before every race. An RFID Ultra or Ipico is set to the time in the event's time zone, so check that on the <a href="dashboard.html">Dashboard</a> first. If daylight saving starts or ends during a race, don't set a reader's time until it's over.</p>
                         <div class="row justify-content-center">
                             <a class="col-sm-3 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-set-time">
                                 <img class="img-fluid" alt="set time window" src="images/Set-Time.png">
@@ -257,6 +257,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         </div>
                         <hr>
                         <h3 class="text-center">Alarms</h3>
+                        <p>Winner Alarms play the Alarm Sound from the Settings page when a winner finishes. A finish from more than a minute ago doesn't sound. Overall is how many of each gender to sound it for, and Age Group is how many of each gender in each age group. Leave a box blank to turn it off. With Double Dip on, overall winners count as their age group's winners too. With it off, the next people in the age group do. Each Distance is for every distance that doesn't have numbers of its own. They're only for races scored by distance.</p>
                         <p>Alarms play a sound when a bib or chip is read. Click Add Alarm, input a bib or a chip, and pick a sound. Default uses the Alarm Sound from the Settings page. An alarm goes off once, then turns itself off. Switch Active back on to use it again. If you fill in both, only the bib is used. If the sound can't be played, a message says who the alarm was for. Alarms without a bib or chip aren't saved, and neither are changes to a bib or chip that's in more than one alarm. On Linux, sounds need paplay or aplay, which most desktops come with.</p>
                         <div class="row justify-content-center">
                             <a class="col-md-6 mb-3" href="#" data-bs-toggle="modal" data-bs-target="#img-alarms">
@@ -277,7 +278,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <p>Load Log imports chip reads from a file. Chronokeep works out what kind of log it is and you pick the location the reads are for. If it doesn't recognize the log, pick CUSTOM and choose the columns holding the chip and the time. Save Log saves the chip reads to a CSV file. If there are reads from more than one location you get a file for each one.</p>
                         <hr>
                         <h3 class="text-center">Results List</h3>
-                        <p>Search finds people by name or bib. The boxes below it filter and sort what you see. Hide Unknown leaves out bibs and chips that don't belong to a participant. If you've added locations there's also a box to show just one of them. Double click a line to edit that participant, or add one if it's unknown.</p>
+                        <p>Search finds people by name or bib. The boxes below it filter and sort what you see. Hide Unknown leaves out bibs that don't belong to a participant. Chips that aren't linked to a bib don't get results, since they're almost always stray. Their reads are still saved, with a status of Unknown, and are scored if you link the chip to a bib on the Chips page. If you've added locations there's also a box to show just one of them. Double click a line to edit that participant, or add one if it's unknown.</p>
                         <p>Pl is the overall place, GP the gender place, AP the age group place and DP the division place. Occ is how many times they've crossed the location. People with identical times share a place, so two people tied for 1st are followed by 3rd. Completed is how far into the race they were, when the distance or segment has one set.</p>
                         <p>Drag the edge of a heading to resize its column, or right-click the headings to pick which columns show. Division and Division Place start out hidden. Raw Data has its own columns, which work the same way. They're kept on this computer for every event, and Reset columns in the same menu puts them back.</p>
                         <hr>
@@ -316,7 +317,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                         <ul class="px-5">
                             <li>Recalculate - Works out every result again from the chip reads. It also clears uploaded results if the event is linked.</li>
                             <li>Auto Upload - Uploads results periodically. While it's on, the button says Stop Uploads and Manual Upload is disabled. A number on the button is the count of upload errors.</li>
-                            <li>Manual Upload - Uploads results that haven't been uploaded yet.</li>
+                            <li>Manual Upload - Uploads results that haven't been uploaded yet, and the distances, segments and courses if they've changed.</li>
                             <li>Start DNS Mode - While it's on, every chip read by a connected reader is recorded as DNS. Use it to quickly mark bibs that might be brought near the finish line, so stray reads of them don't count as starts or finishes. Turn it off once they've been read.</li>
                             <li>Start Web - Starts a local web server for displaying results, and the announcer. See below.</li>
                             <li>Raw Data - Shows the chip reads. See below.</li>

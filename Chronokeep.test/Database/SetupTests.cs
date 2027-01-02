@@ -37,6 +37,8 @@ namespace Chronokeep.Test.Database
             var version = Db.GetAppSetting(Constants.Settings.DATABASE_VERSION);
             Assert.NotNull(version);
             Assert.True(int.Parse(version.Value) >= SqLiteInterface.MINIMUM_COMPATIBLE_VERSION);
+            // Saved event files only have what's set here, and older versions have to refuse them too.
+            Assert.Equal(SqLiteInterface.MINIMUM_COMPATIBLE_VERSION.ToString(), Db.GetAppSetting(Constants.Settings.MINIMUM_COMPATIBLE_DATABASE)!.Value);
         }
 
         [Fact]

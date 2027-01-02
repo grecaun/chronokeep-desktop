@@ -1,3 +1,8 @@
+using Chronokeep.UI.Parts;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Chronokeep.Helpers;
+using Chronokeep.UI.Util;
 using System.Data.SQLite;
 using Avalonia.Headless.XUnit;
 using Chronokeep.Database;
@@ -158,22 +163,61 @@ namespace Chronokeep.Test.UI
             Assert.True(File.Exists(path + ".moved"));
         }
 
-        [AvaloniaFact]
-        public void Importing_an_older_file_leaves_the_file_as_it_was()
+        /// <summary>An event file the way version 75 saved it, with a race that started at 8:00.</summary>
+        private string MakeOlderFile(string name)
         {
-            string path = MakeEventFile("older.sqlite", "Race One");
-            Exec(path, "DROP TABLE registration_distances; ALTER TABLE events DROP COLUMN registration_api_id; " +
+            string path = MakeEventFile(name, "Race One");
+            string winners = string.Concat(new[] { "event", "distance" }.SelectMany(t => new[] { "overall_winner_alarms", "age_group_winner_alarms", "winner_alarms_double_dip" }
+                .Select(c => $"ALTER TABLE {t}s DROP COLUMN {t}_{c}; ")));
+            Exec(path, winners + "UPDATE events SET event_start_time_seconds=28800, event_start_time_milliseconds=0; ALTER TABLE events DROP COLUMN event_time_zone; DROP TABLE registration_distances; ALTER TABLE events DROP COLUMN registration_api_id; " +
                 "ALTER TABLE events DROP COLUMN registration_race_id; ALTER TABLE events DROP COLUMN registration_comment_fields; " +
                 "ALTER TABLE eventspecific DROP COLUMN eventspecific_external_id; ALTER TABLE eventspecific DROP COLUMN eventspecific_removed; " +
                 "ALTER TABLE distances DROP COLUMN distance_scoring_type; " +
                 $"UPDATE settings SET value='75' WHERE setting='{Constants.Settings.DATABASE_VERSION}';");
             ReleaseFiles();
-            byte[] before = File.ReadAllBytes(path);
+            return path;
+        }
 
+        private UpdateWizard ImportOlder(string path)
+        {
             OpenDashboard().ImportFromFile(path);
+            Pump();
+            return MainWindow.AddedWindows.OfType<UpdateWizard>().Single();
+        }
 
-            Assert.Equal(2, Db.GetParticipants(Imported("Race One").Identifier).Count);
+        [AvaloniaFact]
+        public void Importing_an_older_file_asks_for_its_time_zone_and_leaves_the_file_as_it_was()
+        {
+            string path = MakeOlderFile("older.sqlite");
+            byte[] before = File.ReadAllBytes(path);
+            UpdateWizard wizard = ImportOlder(path);
+            Assert.Empty(Db.GetEvents());
+            Assert.Contains(wizard.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "08:00:00");
+            ComboBox zones = Find<ComboBox>(wizard.GetVisualDescendants().OfType<TimeZoneQuestionPart>().Single(), "ZoneBox");
+            zones.SelectedItem = zones.Items.OfType<TimeZones.Choice>().First(x => x.Id == "America/New_York");
+
+            Click(Find<Button>(wizard.GetVisualDescendants().OfType<TimeZoneQuestionPart>().Single(), "SetButton"));
+            Click(Find<Button>(wizard, "NextButton"));
+            Pump();
+
+            Event imported = Imported("Race One");
+            Assert.Equal(("America/New_York", 28800), (imported.TimeZone, imported.StartSeconds));
+            Assert.Equal(2, Db.GetParticipants(imported.Identifier).Count);
+            Assert.Equal([new(2026, 6, 15, 8, 0, 10), new(2026, 6, 15, 8, 0, 20)], Db.GetChipReads(imported.Identifier).Select(x => x.Time).Order());
             Assert.Equal(before, File.ReadAllBytes(path));
+        }
+
+        [AvaloniaFact]
+        public void Nothing_is_imported_from_an_older_file_when_the_question_is_canceled()
+        {
+            int copiesBefore = ImportCopiesLeft();
+            UpdateWizard wizard = ImportOlder(MakeOlderFile("older.sqlite"));
+
+            Click(Find<Button>(wizard, "CancelButton"));
+            Pump();
+
+            Assert.Empty(Db.GetEvents());
+            Assert.Equal(copiesBefore, ImportCopiesLeft());
         }
 
         [AvaloniaFact]

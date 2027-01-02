@@ -242,6 +242,7 @@ namespace Chronokeep.MemStore
         public void UpdateEvent(Event anEvent)
         {
             Log.D("MemStore", "UpdateEvent");
+            string? oldTimeZone = database.GetEvent(anEvent.Identifier)?.TimeZone;
             database.UpdateEvent(anEvent);
             // A name and date another event already has isn't saved, so keep what was saved.
             if (database.GetEvent(anEvent.Identifier) is Event saved)
@@ -256,7 +257,12 @@ namespace Chronokeep.MemStore
                     if (theEvent != null && theEvent.Identifier == anEvent.Identifier)
                     {
                         theEvent.CopyAll(anEvent);
+                        RaceClock.Set(theEvent);
                         SetBuiltInLocations();
+                        if (oldTimeZone != theEvent.TimeZone)
+                        {
+                            LoadTimes(theEvent.Identifier);
+                        }
                         UpdateReadBibs();
                         RefreshResults();
                     }

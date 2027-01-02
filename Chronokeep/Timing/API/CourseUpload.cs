@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Chronokeep.Database;
 using Chronokeep.Helpers;
+using Chronokeep.Maps;
 using Chronokeep.Network.API;
 using Chronokeep.Objects;
 using Chronokeep.Objects.ChronokeepAPI;
@@ -78,7 +79,9 @@ namespace Chronokeep.Timing.API
                 });
             }
             Dictionary<int, string> locations = [];
-            foreach (TimingLocation l in database.GetTimingLocations(theEvent.Identifier))
+            List<TimingLocation> saved = database.GetTimingLocations(theEvent.Identifier);
+            List<Segment> segments = database.GetSegments(theEvent.Identifier);
+            foreach (TimingLocation l in saved)
             {
                 locations[l.Identifier] = string.IsNullOrWhiteSpace(l.Name) ? "Unnamed" : l.Name;
             }
@@ -86,7 +89,7 @@ namespace Chronokeep.Timing.API
             locations[Constants.Timing.LOCATION_FINISH] = "Finish";
             locations[Constants.Timing.LOCATION_START] = "Start";
             // Each time through a loop is its own segment on the website.
-            foreach (List<Segment> course in CourseLayout.Course(theEvent, database.GetSegments(theEvent.Identifier), distances).Values)
+            foreach (List<Segment> course in CourseLayout.Course(theEvent, segments, distances).Values)
             {
                 foreach (Segment seg in course)
                 {
@@ -134,7 +137,8 @@ namespace Chronokeep.Timing.API
                     output.Courses.Add(new ApiCourse
                     {
                         DistanceName = distance.Name.Trim(),
-                        Gpx = course.Gpx,
+                        // A map can have been saved without some of its segments, or before their distances were changed.
+                        Gpx = CourseSegments.Fit(theEvent, distance, segments, saved, course.Gpx).Gpx,
                     });
                 }
             }
@@ -198,7 +202,8 @@ namespace Chronokeep.Timing.API
         /// Sends the event's distances, segments and courses if any changed since they were last sent. A failure is only
         /// logged, so it never stops results from going up; they're tried again next time.
         /// </summary>
-        public static async Task SendChanged(ApiObject api, string[] eventIds, IdbInterface database, Event theEvent)
+        /// <returns>Whether they were sent, or null if sending them failed.</returns>
+        public static async Task<bool?> SendChanged(ApiObject api, string[] eventIds, IdbInterface database, Event theEvent)
         {
             try
             {
@@ -217,10 +222,12 @@ namespace Chronokeep.Timing.API
                 {
                     await Send(api, eventIds, sending, written);
                 }
+                return changed;
             }
             catch (Exception ex)
             {
                 Log.E("API.CourseUpload", $"Error sending distances, segments and courses, will try again. {ex.Message}");
+                return null;
             }
         }
 

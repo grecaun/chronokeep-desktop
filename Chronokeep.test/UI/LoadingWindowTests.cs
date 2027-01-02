@@ -1,3 +1,7 @@
+using Chronokeep.UI.Parts;
+using Chronokeep.Objects;
+using Chronokeep.Database;
+using System.Data.SQLite;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -154,6 +158,71 @@ namespace Chronokeep.Test.UI
             Assert.True(safe.IsVisible);
             Assert.True(File.Exists(Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME)));
             Assert.Equal(0, shutdowns);
+        }
+
+        /// <summary>Makes the program's database the way version 84 saved it, with a race that started at 8:00.</summary>
+        private string MakeOlderDatabase()
+        {
+            string path = Path.Combine(data, global::Chronokeep.UI.MainWindow.DATABASE_FILE_NAME);
+            SqLiteInterface db = new(path);
+            db.Initialize();
+            db.AddEvent(new Event { Name = "Old Race", Date = "2026/06/15", StartSeconds = 28800 });
+            using SQLiteConnection connection = new($"Data Source={path};Version=3");
+            connection.Open();
+            using SQLiteCommand command = new("ALTER TABLE events DROP COLUMN event_time_zone; " +
+                $"UPDATE settings SET value='84' WHERE setting='{Constants.Settings.DATABASE_VERSION}';", connection);
+            command.ExecuteNonQuery();
+            return path;
+        }
+
+        private static List<string> Backups(string folder) => [.. Directory.GetFiles(folder, "*-backup-*")];
+
+        private async Task<UpdateWizard> StartWithOlderDatabase()
+        {
+            UpdateWizard? wizard = null;
+            using IDisposable watching = Window.WindowOpenedEvent.AddClassHandler<UpdateWizard>((opened, _) => wizard = opened);
+            Start();
+            await WaitUntil(() => wizard != null, because: "the update wizard to open");
+            madeWindows.Add(wizard!);
+            return wizard!;
+        }
+
+        [AvaloniaFact]
+        public async Task An_older_database_is_backed_up_and_updated_once_the_time_zones_are_picked()
+        {
+            string path = MakeOlderDatabase();
+            UpdateWizard wizard = await StartWithOlderDatabase();
+            Assert.Empty(Backups(data));
+            ComboBox zones = Find<ComboBox>(wizard.GetVisualDescendants().OfType<TimeZoneQuestionPart>().Single(), "ZoneBox");
+            zones.SelectedItem = zones.Items.OfType<TimeZones.Choice>().First(x => x.Id == "Asia/Tokyo");
+
+            Click(Find<Button>(wizard.GetVisualDescendants().OfType<TimeZoneQuestionPart>().Single(), "SetButton"));
+            Click(Find<Button>(wizard, "NextButton"));
+
+            await WaitUntil(() => mainWindow != null, because: "the program window to open");
+            Assert.IsType<MinWindow>(mainWindow);
+            Event updated = Assert.Single(new SqLiteInterface(path).GetEvents());
+            Assert.Equal(("Asia/Tokyo", 28800), (updated.TimeZone, updated.StartSeconds));
+            string backup = Assert.Single(Backups(data));
+            Assert.Equal("84", new SqLiteInterface(backup).GetAppSetting(Constants.Settings.DATABASE_VERSION)!.Value);
+        }
+
+        [AvaloniaFact]
+        public async Task Canceling_the_update_changes_nothing_and_closes_the_program()
+        {
+            string path = MakeOlderDatabase();
+            UpdateWizard wizard = await StartWithOlderDatabase();
+
+            Click(Find<Button>(wizard, "CancelButton"));
+
+            await WaitUntil(() => mainWindow != null, because: "the message to open");
+            DialogBox message = Assert.IsType<DialogBox>(mainWindow);
+            Assert.Contains("Nothing was changed.", DialogText(message));
+            Assert.Equal("84", new SqLiteInterface(path).GetAppSetting(Constants.Settings.DATABASE_VERSION)!.Value);
+            Assert.Empty(Backups(data));
+            Click(Find<Button>(message, "RightButton"));
+            Pump();
+            Assert.Equal(1, shutdowns);
         }
 
         [AvaloniaFact]

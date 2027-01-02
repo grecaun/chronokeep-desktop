@@ -156,6 +156,9 @@ public partial class CourseWindow : ChronokeepWindow
     /// <summary>What a segment's distance was last typed into. Tests use it.</summary>
     internal TextBox? DistanceBox { get; private set; }
 
+    /// <summary>What last asked which time past a spot a segment is. Tests use it.</summary>
+    internal ContextMenu? PassMenu { get; private set; }
+
     /// <param name="segments">The distance's segments and loops.</param>
     /// <param name="saveDistances">Given the segments whose distances the map changed, and what they are now, when the course is saved. A loop's is how long it is.</param>
     /// <param name="startsAt">The segment or loop each loop starts at, or null for the start.</param>
@@ -243,15 +246,9 @@ public partial class CourseWindow : ChronokeepWindow
     // Gets the segments ready to go on the course.
     private void AddSegments(List<Segment> segments, IReadOnlyDictionary<Segment, Segment?>? startsAt)
     {
-        foreach (Segment segment in segments)
+        foreach (CoursePin pin in CourseSegments.Pins(segments, startsAt))
         {
-            Segment? inLoop = segment is { IsSubSegment: true, IsLoop: false } ? segments.Find(x => x.IsLoop && x.Identifier == segment.ParentId) : null;
-            // A point whose loop was removed isn't part of the course.
-            if (segment is { IsSubSegment: true, IsLoop: false } && null == inLoop)
-            {
-                continue;
-            }
-            CoursePin pin = new(segment) { InLoop = inLoop, StartsAt = segment.IsLoop ? startsAt?.GetValueOrDefault(segment) : null };
+            Segment segment = pin.Segment;
             route.Pins.Pins.Add(pin);
             if (segment.IsLoop)
             {
@@ -967,6 +964,7 @@ public partial class CourseWindow : ChronokeepWindow
         {
             return;
         }
+        int index = draggingSegment;
         draggingSegment = -1;
         e.Pointer.Capture(null);
         e.Handled = true;
@@ -974,6 +972,7 @@ public partial class CourseWindow : ChronokeepWindow
         {
             route.JoinLoops();
             ShowCourse();
+            AskPass(index);
         }
     }
 
@@ -992,6 +991,60 @@ public partial class CourseWindow : ChronokeepWindow
         ShowCourse();
     }
 
+    // Asks which time past a segment that was just dropped is, when the course goes past there more than once. It stays where it
+    // is if nothing's picked.
+    private void AskPass(int index)
+    {
+        List<MenuItem> passes = PassItems(index);
+        if (0 == passes.Count)
+        {
+            return;
+        }
+        ContextMenu output = new() { Placement = PlacementMode.Bottom };
+        foreach (MenuItem pass in passes)
+        {
+            output.Items.Add(pass);
+        }
+        PassMenu = output;
+        output.Open(segmentMarkers[index]);
+    }
+
+    // Makes what picks which time past a spot a segment is, by its distance there. There aren't any if the course only goes past once.
+    private List<MenuItem> PassItems(int index)
+    {
+        List<MenuItem> output = [];
+        CoursePin pin = route.Pins.Pins[index];
+        List<double> choices = route.Pins.Choices(pin);
+        if (2 > choices.Count || route.Pins.Along(pin) is not double now)
+        {
+            return output;
+        }
+        double closest = choices.MinBy(x => Math.Abs(x - now));
+        foreach (double along in choices)
+        {
+            MenuItem item = new()
+            {
+                Header = PinText(pin, route.Pins.DistanceIfAt(pin, along) ?? 0),
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = along.Equals(closest),
+            };
+            item.Click += (_, _) =>
+            {
+                // Picking the one it's at keeps a distance that was set by hand.
+                if (!along.Equals(closest))
+                {
+                    ChangeSegment(index, (pins, changed) =>
+                    {
+                        changed.ByHand = null;
+                        pins.Put(changed, along);
+                    });
+                }
+            };
+            output.Add(item);
+        }
+        return output;
+    }
+
     private ContextMenu SegmentMenu(SegmentMarker marker)
     {
         ContextMenu output = new();
@@ -1003,6 +1056,15 @@ public partial class CourseWindow : ChronokeepWindow
             {
                 e.Cancel = true;
                 return;
+            }
+            List<MenuItem> passes = PassItems(index);
+            foreach (MenuItem pass in passes)
+            {
+                output.Items.Add(pass);
+            }
+            if (0 < passes.Count)
+            {
+                output.Items.Add(new Separator());
             }
             MenuItem set = Item(route.Pins.Pins[index].Segment.IsLoop ? "Set Length..." : "Set Distance...", "ruler_regular");
             set.Click += (_, _) => AskDistance(index);
@@ -1585,6 +1647,11 @@ public partial class CourseWindow : ChronokeepWindow
             route.Pins.OfficialMeters = value * Constants.Distances.Meters(unit);
         }
         // Otherwise segments are saved the way they're shown now, before the distance changes.
+        AskDistances(() => SaveWithLength(value, unit));
+    }
+
+    private void SaveWithLength(double value, int unit)
+    {
         SaveCourse();
         distance.DistanceValue = value;
         distance.DistanceUnit = unit;
@@ -1601,8 +1668,46 @@ public partial class CourseWindow : ChronokeepWindow
 
     private void Save()
     {
-        SaveCourse();
-        CourseSaved?.Invoke();
+        AskDistances(() =>
+        {
+            SaveCourse();
+            CourseSaved?.Invoke();
+        });
+    }
+
+    // Asks before the map changes distances segments already have, then saves. Ones that were typed on the map were meant.
+    private void AskDistances(Action save)
+    {
+        List<CoursePin> changed = route.Pins.Pins.FindAll(x => !added.Contains(x.Segment) && 0 < x.Saved && !route.Pins.SegmentDistance(x).Equals(x.Saved)
+            && (null == x.ByHand || x.Removed));
+        if (0 == changed.Count)
+        {
+            save();
+            return;
+        }
+        IEnumerable<string> lines = changed.Select(x => $"{SegmentName(x.Segment)}: {ExactText(x.Segment, x.Saved)} to "
+            + (0 < route.Pins.SegmentDistance(x) ? ExactText(x.Segment, route.Pins.SegmentDistance(x)) : "none"));
+        DialogBox question = new($"Saving this course changes {(1 == changed.Count ? "this segment's distance" : "these segments' distances")}:\n\n{string.Join("\n", lines)}",
+            "Change Distances", "Keep Distances", true, () => save(), () =>
+            {
+                route.ChangePins(pins => pins.KeepSaved(changed.ConvertAll(x => pins.Find(x.Segment)!)));
+                unsaved = true;
+                if (0 < route.Pins.Problem().Length)
+                {
+                    // It can't be scored that way, so it isn't saved until that's fixed.
+                    SegmentsToggle.IsChecked = true;
+                    ShowCourse();
+                    return;
+                }
+                save();
+            });
+        _ = question.ShowDialog(this);
+    }
+
+    // A distance in a segment's unit, with as much of it as was typed.
+    private static string ExactText(Segment segment, double value)
+    {
+        return $"{value:0.00##} {Constants.Distances.Abbreviation(segment.DistanceUnit)}";
     }
 
     private void SaveCourse()

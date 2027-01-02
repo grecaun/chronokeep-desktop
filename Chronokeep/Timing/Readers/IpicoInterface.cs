@@ -233,9 +233,10 @@ namespace Chronokeep.Timing.Readers
                         string year = message.Substring(29, 4);
                         string dateStr = $"{dayVal:D2} {month} {year}  {time}";
                         Log.D("Timing.Readers.IpicoInterface", $"IpicoInterface -- date string is {dateStr}");
+                        DateTime readerTime = DateTime.ParseExact(dateStr, "dd MMM yyyy  HH:mm:ss", CultureInfo.InvariantCulture);
                         output[MessageType.TIME] =
                         [
-                            dateStr
+                            RaceClock.ToComputer(readerTime).ToString("dd MMM yyyy  HH:mm:ss", CultureInfo.InvariantCulture)
                         ];
                     }
                 }
@@ -257,7 +258,7 @@ namespace Chronokeep.Timing.Readers
         public void SetTime(DateTime date)
         {
             // setdate.YYMMDDHH:MM:SS
-            SendMessage($"setdate.{date.ToString("yyMMddHH:mm:ss", CultureInfo.InvariantCulture)}");
+            SendMessage($"setdate.{RaceClock.FromComputer(date).ToString("yyMMddHH:mm:ss", CultureInfo.InvariantCulture)}");
         }
 
         public void GetTime()

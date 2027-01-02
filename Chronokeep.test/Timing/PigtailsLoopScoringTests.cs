@@ -38,7 +38,7 @@ namespace Chronokeep.Test.Timing
             try
             {
                 SqLiteInterface db = new(copy);
-                db.Initialize();
+                db.Initialize(UpdateQuestions.For(copy));
                 foreach (Event ev in db.GetEvents().Where(e => e.Name.Contains("Pigtails", StringComparison.OrdinalIgnoreCase)))
                 {
                     if (db.GetTimingResults(ev.Identifier).Count == 0)

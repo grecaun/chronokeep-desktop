@@ -202,6 +202,16 @@ namespace Chronokeep.Objects
         public string DistanceCompleted => IsDnf() || IsDns() ? "" : distanceCompleted;
         /// <summary>The same in meters, or 0 where that's blank.</summary>
         public double MetersCompleted => IsDnf() || IsDns() ? 0 : metersCompleted;
+        /// <summary>How many laps, or hours of a backyard ultra, were finished by then. 0 in a distance based race.</summary>
+        private int LapsCompleted => ScoringType switch
+        {
+            Constants.Timing.EVENT_TYPE_TIME when Constants.Timing.SEGMENT_START != SegmentId =>
+                Constants.Timing.SEGMENT_FINISH == SegmentId ? Lap : Lap - 1,
+            Constants.Timing.EVENT_TYPE_BACKYARD_ULTRA => Constants.Timing.SEGMENT_FINISH == SegmentId ? (Occurrence / 2) + 1
+                : Constants.Timing.SEGMENT_START == SegmentId ? Occurrence / 2
+                : Loop - 1,
+            _ => 0,
+        };
         public string First { get; private set; } = "";
         public string Last { get; private set; } = "";
         public string ParticipantName => $"{First} {Last}".Trim();
@@ -681,6 +691,24 @@ namespace Chronokeep.Objects
                 return -1;
             }
             return one.Place == two.Place ? one.SystemTime.CompareTo(two.SystemTime) : one.Place.CompareTo(two.Place);
+        }
+
+        /// <summary>
+        /// Puts results in the order people would come in if nobody passed anyone: the farthest into the race first, then whoever
+        /// got there first. The start is after anywhere else.
+        /// </summary>
+        public static int CompareByWhereOnCourse(TimeResult one, TimeResult two)
+        {
+            int output = two.LapsCompleted.CompareTo(one.LapsCompleted);
+            if (output == 0)
+            {
+                output = two.MetersCompleted.CompareTo(one.MetersCompleted);
+            }
+            if (output == 0)
+            {
+                output = (Constants.Timing.SEGMENT_START == one.SegmentId).CompareTo(Constants.Timing.SEGMENT_START == two.SegmentId);
+            }
+            return output == 0 ? one.SystemTime.CompareTo(two.SystemTime) : output;
         }
 
         public static int CompareByDistanceGenderPlace(TimeResult one, TimeResult two)

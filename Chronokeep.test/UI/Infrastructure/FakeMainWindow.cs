@@ -93,6 +93,7 @@ namespace Chronokeep.Test.UI.Infrastructure
             return true;
         }
         public void NotifyAlarm(string bib, string chip) { }
+        public void NotifyWinnerAlarm(List<string> bibs) { }
 
         // Announcer related calls.
         // Like the app, the announcer runs exactly when the web server does.

@@ -29,6 +29,8 @@ namespace Chronokeep.Agents
     /// </summary>
     internal static class ReadReasons
     {
+        private const string NO_BIB = "Its chip isn't assigned to a bib, so it isn't scored.";
+
         private static string Counted(RaceData race, ChipRead read, TimeResult result)
         {
             string crossing = $"{race.LocationName(read.LocationId)} crossing {result.Occurrence}";
@@ -57,13 +59,13 @@ namespace Chronokeep.Agents
                         : $"At the start line after the {race.Event.StartWindow}s start window, so it can't be a start.";
                 case Constants.Timing.CHIPREAD_STATUS_USED:
                     TimeResult? result = race.ResultsOf[key].FirstOrDefault(r => r.ReadId == read.ReadId);
-                    return result == null ? "Counted, but there's no result saved from it." : Counted(race, read, result);
+                    return read.Bib.Length < 1 ? NO_BIB : result == null ? "Counted, but there's no result saved from it." : Counted(race, read, result);
                 case Constants.Timing.CHIPREAD_STATUS_WITHINIGN:
                     return TooSoon(race, read, key, location);
                 case Constants.Timing.CHIPREAD_STATUS_OVERMAX:
                     return Extra(race, read, key, distance, location);
                 case Constants.Timing.CHIPREAD_STATUS_UNKNOWN:
-                    return "It has no bib or chip.";
+                    return NO_BIB;
                 case Constants.Timing.CHIPREAD_STATUS_IGNORE:
                 case Constants.Timing.CHIPREAD_STATUS_DNF_IGNORE:
                 case Constants.Timing.CHIPREAD_STATUS_DNS_IGNORE:

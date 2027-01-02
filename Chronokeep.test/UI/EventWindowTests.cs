@@ -1,3 +1,4 @@
+using Chronokeep.Helpers;
 using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -37,6 +38,40 @@ namespace Chronokeep.Test.UI
             Assert.Equal("Default Distance", Assert.Single(Db.GetDistances(created.Identifier)).Name);
             Assert.False(window.IsVisible);
             Assert.True(MainWindow.WindowFinalizeCalls > 0);
+        }
+
+        private static void PickZone(ComboBox box, string id)
+        {
+            box.SelectedItem = box.Items.OfType<TimeZones.Choice>().First(x => x.Id == id);
+            Pump();
+        }
+
+        [AvaloniaFact]
+        public void New_event_starts_in_this_computers_time_zone_and_it_can_be_changed()
+        {
+            NewEventWindow window = OpenNewEvent();
+            FillNewEvent(window, "Harvest Half", "2026", new DateTime(2026, 10, 4));
+            ComboBox zone = Find<ComboBox>(window, "TimeZoneBox");
+            Assert.Equal(TimeZones.Computer, Assert.IsType<TimeZones.Choice>(zone.SelectedItem).Id);
+            PickZone(zone, "Asia/Tokyo");
+
+            Click(Find<Button>(window, "SubmitButton"));
+
+            Assert.Equal("Asia/Tokyo", Assert.Single(Db.GetEvents()).TimeZone);
+        }
+
+        [AvaloniaFact]
+        public void New_event_copied_from_an_old_one_has_its_time_zone()
+        {
+            Db.AddEvent(new Event { Name = "Harvest Half", YearCode = "2025", Date = "2025/10/04", TimeZone = "Asia/Tokyo" });
+            NewEventWindow window = OpenNewEvent();
+            FillNewEvent(window, "Harvest Half", "2026", new DateTime(2026, 10, 4));
+            Find<AutoCompleteBox>(window, "OldEvent").Text = "2025 Harvest Half";
+            Pump();
+
+            Click(Find<Button>(window, "SubmitButton"));
+
+            Assert.Equal("Asia/Tokyo", Db.GetEvents().Single(x => x.YearCode == "2026").TimeZone);
         }
 
         [AvaloniaFact]

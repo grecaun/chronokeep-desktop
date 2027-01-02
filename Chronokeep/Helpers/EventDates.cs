@@ -90,6 +90,13 @@ namespace Chronokeep.Helpers
             return here.TimeOfDay == TimeSpan.Zero ? here : sent.DateTime.AddHours(12).Date;
         }
 
+        /// <summary>A race's day as it's sent to the website, which is when that day starts in the race's time zone.</summary>
+        public static string ForWebsite(DateTime date, TimeZoneInfo zone)
+        {
+            DateTime day = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
+            return new DateTimeOffset(day, zone.GetUtcOffset(day)).ToString("yyyy/MM/dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>A date in the stored format.</summary>
         public static string From(DateTime date) => date.ToString(Format, CultureInfo.InvariantCulture);
 

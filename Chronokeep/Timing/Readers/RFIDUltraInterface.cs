@@ -335,7 +335,7 @@ namespace Chronokeep.Timing.Readers
 
                         timeList.Clear();
                         DateTime timeDt = DateTime.ParseExact(match.Groups[1].Value, "H:m:s d-M-yyyy", CultureInfo.InvariantCulture);
-                        timeList.Add(timeDt.ToString("dd MMM yyyy HH:mm:ss"));
+                        timeList.Add(RaceClock.ToComputer(timeDt).ToString("dd MMM yyyy HH:mm:ss"));
                     }
                     // If "S=[...]" then status
                     else if (Status().IsMatch(message))
@@ -447,7 +447,7 @@ namespace Chronokeep.Timing.Readers
 
         public void SetTime(DateTime date)
         {
-            SendMessage($"t{RfidUltraCodes.SET_TIME}{date.ToString("HH:mm:ss dd-MM-yyyy", CultureInfo.InvariantCulture)}");
+            SendMessage($"t{RfidUltraCodes.SET_TIME}{RaceClock.FromComputer(date).ToString("HH:mm:ss dd-MM-yyyy", CultureInfo.InvariantCulture)}");
         }
 
         public void SetTime()

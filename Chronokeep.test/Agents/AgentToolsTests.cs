@@ -128,7 +128,8 @@ namespace Chronokeep.Test.Agents
             JsonElement answer = Read(Tools.GetPerson(chip: "MYSTERY"));
 
             Assert.False(answer.TryGetProperty("person", out _));
-            Assert.Single(answer.GetProperty("reads").EnumerateArray());
+            Assert.Contains("isn't assigned to a bib", Assert.Single(answer.GetProperty("reads").EnumerateArray()).GetProperty("why").GetString());
+            Assert.Empty(answer.GetProperty("results").EnumerateArray());
             Assert.Equal(["unknown_chip"], Values(answer.GetProperty("problems"), "kind"));
         }
 

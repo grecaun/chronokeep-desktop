@@ -29,6 +29,7 @@ namespace Chronokeep.Interfaces.Timing
         void Disconnect();
         void StartReading();
         void StopReading();
+        /// <summary>Sets the reader's clock to one of this computer's local times.</summary>
         void SetTime(DateTime date);
         void GetTime();
         void GetStatus();

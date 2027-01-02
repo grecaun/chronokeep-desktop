@@ -238,7 +238,7 @@ public partial class ClockPart : UserControl
             {
                 try
                 {
-                    countDate = DateTime.Now;
+                    countDate = RaceClock.Now;
                     CountUpDownTimestampResponse resp = await clock.SetCountUpDownTime(countDate);
                     UpdateInformation(resp);
                 }
@@ -249,9 +249,9 @@ public partial class ClockPart : UserControl
             }
             else
             {
-                if (!DateTime.TryParse($"{CountDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? DateTime.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {CountTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out countDate))
+                if (!DateTime.TryParse($"{CountDatePicker.SelectedDate?.ToString("yyyy/M/d", CultureInfo.InvariantCulture) ?? RaceClock.Now.ToString("yyyy/M/d", CultureInfo.InvariantCulture)} {CountTimeBox.Text!.Replace('_', '0')}", CultureInfo.InvariantCulture, out countDate))
                 {
-                    countDate = DateTime.Now;
+                    countDate = RaceClock.Now;
                 }
                 try
                 {
@@ -322,7 +322,7 @@ public partial class ClockPart : UserControl
             clock = GetUpdatedClock();
             try
             {
-                GetTimeResponse resp = await clock.SetTime(DateTime.Now);
+                GetTimeResponse resp = await clock.SetTime(RaceClock.Now);
                 parent.UpdateTime(resp.Time);
             }
             catch (ApiException ex)

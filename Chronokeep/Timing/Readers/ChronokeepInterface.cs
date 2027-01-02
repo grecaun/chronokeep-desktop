@@ -542,8 +542,7 @@ namespace Chronokeep.Timing.Readers
                                 }
 
                                 timeList.Clear();
-                                DateTime timeDt = DateTime.ParseExact(t.Local, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-                                timeList.Add(timeDt.ToString("dd MMM yyyy  HH:mm:ss"));
+                                timeList.Add(ComputerTime(t).ToString("dd MMM yyyy  HH:mm:ss"));
                             }
                             catch (Exception e)
                             {
@@ -662,6 +661,18 @@ namespace Chronokeep.Timing.Readers
         public void SetMainSocket(Socket iSock) { }
 
         public void SetSettingsSocket(Socket iSock) { }
+
+        /// <summary>
+        /// Gets portal's time as this computer's local time, so it can be compared with this computer's clock even when they're
+        /// set to different time zones. It's portal's own local time if portal doesn't say what it is in UTC.
+        /// </summary>
+        private static DateTime ComputerTime(TimeResponse response)
+        {
+            const string format = "yyyy-MM-dd HH:mm:ss";
+            return response.Utc.Length > 0
+                ? DateTime.ParseExact(response.Utc, format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
+                : DateTime.ParseExact(response.Local, format, CultureInfo.InvariantCulture);
+        }
 
         public void SetTime(DateTime date)
         {

@@ -160,10 +160,11 @@ namespace Chronokeep.Test.Timing
         [Theory]
         [InlineData(TIME)]
         [InlineData(BACKYARD)]
-        public void A_second_read_just_after_the_start_window_is_not_a_lap_for_unknown_chips(int type)
+        public void A_second_read_just_after_the_start_window_is_not_a_lap_for_unknown_bibs(int type)
         {
             SetupEvent(type, e => { e.CommonStartFinish = true; e.StartWindow = 300; e.FinishIgnoreWithin = 600; });
             Day();
+            NobodysChip("X");
             foreach (int t in new[] { 295, 305, 1800 }) ReadAt("X", t);
 
             Process();
@@ -259,10 +260,11 @@ namespace Chronokeep.Test.Timing
         [Theory]
         [InlineData("12", "6")]
         [InlineData("6", "12")]
-        public void Unknown_chips_count_until_the_longest_distance_ends(string one, string two)
+        public void Unknown_bibs_count_until_the_longest_distance_ends(string one, string two)
         {
             SetupEvent(TIME, e => e.CommonStartFinish = true);
             foreach (string hours in new[] { one, two }) AddRaceDistance(hours, d => d.EndSeconds = int.Parse(hours) * 3600);
+            NobodysChip("X");
             ChipRead read = ReadAt("X", 8 * 3600);
 
             Process();
@@ -429,10 +431,11 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void Unknown_chips_keep_their_crossing_number_on_the_next_pass()
+        public void Unknown_bibs_keep_their_crossing_number_on_the_next_pass()
         {
             SetupEvent(DISTANCE, e => { e.CommonStartFinish = true; e.FinishMaxOccurrences = 3; });
             AddRaceDistance();
+            NobodysChip("X");
             ReadAt("X", 5);
             Process();
             ReadAt("X", 2000);
@@ -449,6 +452,7 @@ namespace Chronokeep.Test.Timing
             AddRunner(d, "1");
             ReadAt(Chip("1"), 5, TimingConstants.LOCATION_START);
             ChipRead stray = ReadAt(Chip("1"), 1000, TimingConstants.LOCATION_START);
+            NobodysChip("X");
             ChipRead unknown = ReadAt("X", 1000, TimingConstants.LOCATION_START);
             ReadAt(Chip("1"), 2400);
 

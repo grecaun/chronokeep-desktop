@@ -22,16 +22,19 @@ using System;
 namespace Chronokeep.Helpers
 {
     /// <summary>
-    /// Local time that doesn't jump when daylight saving starts or ends during a race. Read times are kept as local
-    /// times, so a race that was running when the clocks changed would otherwise gain or lose an hour.
+    /// The race's local time, in the event's time zone. It doesn't jump when daylight saving starts or ends during a race. Times
+    /// are saved in UTC and are the race's local time everywhere else, so a race that was running when the clocks changed would
+    /// otherwise gain or lose an hour.
     /// </summary>
     internal static class RaceClock
     {
-        // Races don't last this long, so further from the start it's the computer's own time that's wanted.
+        // Races don't last this long, so further from the start it's the time zone's own time that's wanted.
         private const int MAX_DAYS = 14;
 
-        // The local time the race started, or null if it hasn't.
-        private static DateTime? start;
+        // When the race started in its local time, or null if it hasn't, and the time zone it's in.
+        private sealed record Race(DateTime? Start, TimeZoneInfo Zone);
+
+        private static Race race = new(null, TimeZoneInfo.Local);
 
         public static DateTime Now => ToLocal(DateTime.UtcNow);
 
@@ -40,25 +43,46 @@ namespace Chronokeep.Helpers
         /// </summary>
         public static void Set(Event? theEvent)
         {
-            DateTime? output = null;
+            race = theEvent == null ? new(null, TimeZoneInfo.Local) : RaceOf(theEvent);
+        }
+
+        private static Race RaceOf(Event theEvent) => new(StartOf(theEvent), TimeZones.Find(theEvent.TimeZone));
+
+        /// <summary>When an event started in its local time, or null if it hasn't.</summary>
+        public static DateTime? StartOf(Event theEvent)
+        {
             // -1 is a race that hasn't started, 0 is one that started at midnight.
-            if (theEvent != null && theEvent.StartSeconds >= 0
-                && EventDates.TryParse(theEvent.Date, out DateTime date))
+            if (theEvent.StartSeconds < 0 || !EventDates.TryParse(theEvent.Date, out DateTime date))
             {
-                output = date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
+                return null;
             }
-            start = output;
+            return date.Date.AddSeconds(theEvent.StartSeconds).AddMilliseconds(theEvent.StartMilliseconds);
         }
 
         /// <summary>
         /// Converts a UTC time to the race's local time.
         /// </summary>
-        public static DateTime ToLocal(DateTime utc) => ToLocal(utc, start, TimeZoneInfo.Local);
+        public static DateTime ToLocal(DateTime utc) => ToLocal(utc, race.Start, race.Zone);
 
         /// <summary>
         /// Converts one of the race's local times to UTC.
         /// </summary>
-        public static DateTime ToUtc(DateTime local) => ToUtc(local, start, TimeZoneInfo.Local);
+        public static DateTime ToUtc(DateTime local) => ToUtc(local, race.Start, race.Zone);
+
+        /// <summary>Converts a UTC time to an event's local time.</summary>
+        public static DateTime ToLocal(DateTime utc, Event theEvent) => ToLocal(utc, StartOf(theEvent), TimeZones.Find(theEvent.TimeZone));
+
+        /// <summary>Converts one of an event's local times to UTC.</summary>
+        public static DateTime ToUtc(DateTime local, Event theEvent) => ToUtc(local, StartOf(theEvent), TimeZones.Find(theEvent.TimeZone));
+
+        /// <summary>
+        /// Converts this computer's time to the race's local time. Readers that don't know their time zone are set to it, since
+        /// their reads are taken as the race's local time.
+        /// </summary>
+        public static DateTime FromComputer(DateTime here) => ToLocal(here.ToUniversalTime());
+
+        /// <summary>Converts one of the race's local times to this computer's time.</summary>
+        public static DateTime ToComputer(DateTime local) => ToUtc(local).ToLocalTime();
 
         internal static DateTime ToLocal(DateTime utc, DateTime? raceStart, TimeZoneInfo zone)
         {

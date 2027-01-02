@@ -25,7 +25,8 @@ namespace Chronokeep.Database
     public interface IdbInterface
     {
         // Database Functions
-        void Initialize();
+        /// <summary>Makes or updates the database. An update that has questions (see <see cref="UpdateQuestions"/>) needs them answered.</summary>
+        void Initialize(List<UpdateQuestion>? answers = null);
         void Vacuum();
         void ResetDatabase();
         void HardResetDatabase();

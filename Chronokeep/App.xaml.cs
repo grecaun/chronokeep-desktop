@@ -16,6 +16,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+using Chronokeep.Database;
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -150,7 +152,7 @@ namespace Chronokeep
         /// window (or the safe mode window), or for a message that closes the program if that failed.
         /// </summary>
         /// <param name="becomeMain">Called with the window that replaces the loading window, just before it's shown.</param>
-        /// <param name="openDatabase">Opens the database; <see cref="ProgramDatabase.Open"/> unless a test swaps it.</param>
+        /// <param name="openDatabase">Opens the database, in place of asking about an update and opening the program's. For tests.</param>
         internal static Window FirstWindow(bool safeMode, bool alreadyRunning, Action shutdown,
             Action<Window>? becomeMain = null, Func<ProgramDatabase.Opened>? openDatabase = null)
         {
@@ -159,15 +161,15 @@ namespace Chronokeep
                 Log.D("AppStartup", "Chronokeep is already running.");
                 return new UI.Util.DialogBox("Chronokeep is already running.", "OK", () => shutdown());
             }
-            return new LoadingWindow(() => OpenProgram(safeMode, openDatabase ?? ProgramDatabase.Open, shutdown), becomeMain);
+            return new LoadingWindow(() => OpenProgram(safeMode, openDatabase, shutdown), becomeMain);
         }
 
         /// <summary>Opens the database off the UI thread, then makes the window the program runs in.</summary>
-        internal static async Task<Window> OpenProgram(bool safeMode, Func<ProgramDatabase.Opened> openDatabase, Action shutdown)
+        internal static async Task<Window> OpenProgram(bool safeMode, Func<ProgramDatabase.Opened>? openDatabase, Action shutdown)
         {
             try
             {
-                ProgramDatabase.Opened opened = await Task.Run(openDatabase);
+                ProgramDatabase.Opened opened = openDatabase != null ? await Task.Run(openDatabase) : await OpenDatabase();
                 if (opened.Database == null)
                 {
                     Log.D("AppStartup", $"Unable to open the database. {opened.Error}");
@@ -181,6 +183,19 @@ namespace Chronokeep
                 SentrySdk.CaptureException(ex);
                 return new UI.Util.DialogBox($"Chronokeep was unable to start. {ex.Message}", "OK", () => shutdown());
             }
+        }
+
+        /// <summary>Opens the database off the UI thread. One from an older version might need the user to answer something first.</summary>
+        private static async Task<ProgramDatabase.Opened> OpenDatabase()
+        {
+            List<UpdateQuestion> questions = await Task.Run(ProgramDatabase.Questions);
+            if (questions.Count == 0)
+            {
+                return await Task.Run(ProgramDatabase.Open);
+            }
+            return await UpdateWizard.Ask(questions)
+                ? await Task.Run(() => ProgramDatabase.UpdateAndOpen(questions))
+                : new ProgramDatabase.Opened(null, "The database wasn't updated, so Chronokeep can't open it. Nothing was changed.");
         }
 
         [STAThread]

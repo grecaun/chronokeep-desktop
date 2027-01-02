@@ -11,7 +11,7 @@ namespace Chronokeep.Test.Logic
         private static readonly string EventDate = new DateTime(2026, 6, 15).ToShortDateString();
         private static readonly DateTime Start = new(2026, 6, 15, 8, 0, 0, DateTimeKind.Local);
 
-        private static Event TheEvent() => new() { Identifier = 1, Name = "Race", Date = EventDate };
+        private static Event TheEvent() => new() { Identifier = 1, Name = "Race", Date = EventDate, TimeZone = Chronokeep.Helpers.TimeZones.Computer };
 
         private static Participant Runner(bool anonymous = false, string birthday = "06/16/1990", string gender = "Woman")
             => new(7, "Jane", "Runner", "", "", "", "", birthday,
@@ -69,6 +69,18 @@ namespace Chronokeep.Test.Logic
         {
             var api = new ApiResult(TheEvent(), Result(3725, 5), Start, "XYZ");
             Assert.Equal(Start.AddSeconds(3725).AddMilliseconds(5), DateTime.Parse(api.LocalTime));
+        }
+
+        [Theory]
+        // The clocks go back an hour, 10 hours in.
+        [InlineData("America/New_York", "2026-10-31T17:00:00.0000000-04:00", "2026-11-01T03:00:00.0000000-05:00")]
+        [InlineData("Asia/Tokyo", "2026-10-31T17:00:00.0000000+09:00", "2026-11-01T04:00:00.0000000+09:00")]
+        public void ApiResult_LocalTimeIsInTheEventsTimeZone(string zone, string atStart, string after11Hours)
+        {
+            DateTime start = new(2026, 10, 31, 17, 0, 0);
+            Event theEvent = new() { Identifier = 1, Name = "Race", Date = "2026/10/31", StartSeconds = 17 * 3600, TimeZone = zone };
+            string TimeOf(long seconds) => new ApiResult(theEvent, Result(seconds, 0), start, "XYZ").LocalTime;
+            Assert.Equal((atStart, after11Hours), (TimeOf(0), TimeOf(11 * 3600)));
         }
 
         [Fact]

@@ -430,6 +430,8 @@ public partial class MinWindow : ChronokeepWindow, IMainWindow
 
     public void NotifyAlarm(string bib, string chip) { }
 
+    public void NotifyWinnerAlarm(List<string> bibs) { }
+
     public bool AnnouncerOpen() { return false; }
 
     public void StopAnnouncer() { }

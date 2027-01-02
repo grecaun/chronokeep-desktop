@@ -62,10 +62,12 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void Unknown_chips_read_twice_at_the_start_each_keep_their_start()
+        public void Unknown_bibs_read_twice_at_the_start_each_keep_their_start()
         {
             SetupEvent(configure: e => e.CommonStartFinish = false);
             AddRaceDistance("5K");
+            NobodysChip("U1");
+            NobodysChip("U2");
             ReadAt("U1", 5, TC.LOCATION_START);
             ReadAt("U2", 6, TC.LOCATION_START);
             ReadAt("U1", 20, TC.LOCATION_START);
@@ -73,7 +75,7 @@ namespace Chronokeep.Test.Timing
 
             ProcessDistance();
 
-            Assert.Equal([("Chip:U1", 20L), ("Chip:U2", 21L)],
+            Assert.Equal([("Bib:U1", 20L), ("Bib:U2", 21L)],
                 Results().Where(r => TC.SEGMENT_START == r.SegmentId).Select(r => (r.UnknownId, r.Seconds)).Order());
         }
 

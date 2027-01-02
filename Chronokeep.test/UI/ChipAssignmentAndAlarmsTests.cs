@@ -562,6 +562,54 @@ namespace Chronokeep.Test.UI
             Assert.Equal(saveOnChange ? ["88"] : [], Db.GetAlarms(e.Identifier).Select(x => x.Bib));
         }
 
+        private static List<WinnerAlarmPart> WinnerRows(AlarmsPage page) =>
+            [.. Find<StackPanel>(page, "WinnerRows").Children.Cast<WinnerAlarmPart>()];
+
+        private static void SetWinners(WinnerAlarmPart row, string overall, string ageGroup, bool doubleDip)
+        {
+            Find<TextBox>(row, "OverallBox").Text = overall;
+            Find<TextBox>(row, "AgeGroupBox").Text = ageGroup;
+            Find<ToggleSwitch>(row, "DoubleDipBox").IsChecked = doubleDip;
+        }
+
+        [AvaloniaFact]
+        public void Winner_alarms_are_saved_for_the_event_and_its_distances()
+        {
+            Event e = AddEvent(makeCurrent: true);
+            Distance five = AddDistance(e.Identifier, "5K"), ten = AddDistance(e.Identifier, "10K");
+            AlarmsPage page = OpenAlarms(out _);
+            Assert.Equal([null, ten.Identifier, five.Identifier], WinnerRows(page).Select(x => x.DistanceId));
+            SetWinners(WinnerRows(page)[0], "3", "", false);
+            SetWinners(WinnerRows(page)[1], "1", "2", true);
+
+            Click(Find<Button>(page, "SaveButton"));
+
+            Event saved = Db.GetEvent(e.Identifier)!;
+            Assert.Equal((3, 0, false), (saved.OverallWinnerAlarms, saved.AgeGroupWinnerAlarms, saved.WinnerAlarmsDoubleDip));
+            Distance own = Db.GetDistance(ten.Identifier)!, without = Db.GetDistance(five.Identifier)!;
+            Assert.Equal((1, 2, true), (own.OverallWinnerAlarms, own.AgeGroupWinnerAlarms, own.WinnerAlarmsDoubleDip));
+            Assert.False(without.HasWinnerAlarms);
+            Assert.Equal((1, 2, true), (WinnerRows(page)[1].Overall, WinnerRows(page)[1].AgeGroup, WinnerRows(page)[1].DoubleDip));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(Constants.Timing.EVENT_TYPE_DISTANCE, true)]
+        [InlineData(Constants.Timing.EVENT_TYPE_TIME, false)]
+        [InlineData(Constants.Timing.EVENT_TYPE_MIXED, true)]
+        public void Winner_alarms_are_only_for_events_with_distance_based_distances(int type, bool shown)
+        {
+            Event e = AddEvent(makeCurrent: true);
+            e.EventType = type;
+            Db.UpdateEvent(e);
+            Db.SetCurrentEvent(e.Identifier);
+            AddDistance(e.Identifier, "5K");
+
+            AlarmsPage page = OpenAlarms(out _);
+
+            Assert.Equal(shown, Find<StackPanel>(page, "WinnerPanel").IsVisible);
+            Assert.Equal(shown ? 1 : 0, WinnerRows(page).Count);
+        }
+
         [AvaloniaFact]
         public void Done_returns_to_the_results_view()
         {

@@ -5,6 +5,7 @@ using Chronokeep.Objects;
 using Chronokeep.Test.UI.Infrastructure;
 using Chronokeep.UI.EventWindows;
 using Chronokeep.UI.MainPages;
+using Chronokeep.UI.Util;
 using Chronokeep.UI.MainPages.Timing;
 using Chronokeep.UI.Participants;
 using Chronokeep.UI.Parts;
@@ -163,6 +164,38 @@ namespace Chronokeep.Test.UI
 
             Assert.Equal(["Uploading", $"0 / {count}", $"{Constants.Timing.API_LOOP_COUNT} / {count}", $"{count} / {count}", "Manual Upload"], labels.Distinct());
             Assert.Empty(Db.GetNonUploadedResults(theEvent.Identifier));
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true, "so only the distances, segments and courses were sent")]
+        [InlineData(false, "couldn't be sent")]
+        public async Task Manual_upload_sends_a_changed_course_without_new_results(bool works, string message)
+        {
+            AllowDialogs();
+            using Network.FakeApiServer server = new();
+            server.Responder = _ => (works ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.InternalServerError, "");
+            Event theEvent = AddEvent(makeCurrent: true);
+            Distance d = AddDistance(theEvent.Identifier);
+            theEvent.ApiId = Db.AddApi(new ApiObject(0, Constants.ApiConstants.CHRONOKEEP_RESULTS_SELF, server.Url, "Local", "tok", ""));
+            theEvent.ApiEventId = "race,2026";
+            Db.UpdateEvent(theEvent);
+            Db.SaveCourse(new Course(theEvent.Identifier, d.Identifier, "<gpx>changed</gpx>"));
+            Chronokeep.Timing.API.ApiController.SetUploadableTrue(1000);
+            TimingPage page = OpenTiming();
+
+            Click(Find<Button>(page, "ManualApiButton"));
+            DialogBox sent = await WaitForDialog(message);
+
+            Assert.Contains(server.Requests, x => x.Path == "courses/add" && x.Body.Contains("changed"));
+            await WaitUntil(() => ContentText(Find<Button>(page, "ManualApiButton")) == "Manual Upload", because: "the button to reset");
+            if (works)
+            {
+                // There's nothing to send the second time.
+                Answer(sent, false);
+                Click(Find<Button>(page, "ManualApiButton"));
+                await WaitForDialog("There's nothing new to upload.");
+                Assert.Single(server.Requests, x => x.Path == "courses/add");
+            }
         }
 
         [AvaloniaFact]

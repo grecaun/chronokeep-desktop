@@ -54,15 +54,16 @@ namespace Chronokeep.Test.Timing
         }
 
         [Fact]
-        public void An_unknown_chip_is_scored_once_as_distance_based()
+        public void An_unknown_bib_is_scored_once_as_distance_based()
         {
             Setup();
+            NobodysChip("NOBODY");
             ReadAt("NOBODY", 1500);
 
             ProcessMixed();
 
             var result = Assert.Single(Results());
-            Assert.Equal(TimeResult.ChipToIdentifier("NOBODY"), result.UnknownId);
+            Assert.Equal(TimeResult.BibToIdentifier("NOBODY"), result.UnknownId);
         }
 
         [Fact]

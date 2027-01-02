@@ -17,6 +17,7 @@ namespace Chronokeep.Test.UI
     public class CourseCopyTests : UiTestBase
     {
         private Event theEvent = null!;
+        private const double THREE_MILES = 3 * 1609.344;
         private Distance fiveK = null!, tenK = null!;
 
         private void Seed(bool autoSave = false)
@@ -32,10 +33,11 @@ namespace Chronokeep.Test.UI
         // A straight course, told apart by how far east it goes.
         private static string Gpx(string name, double east)
         {
-            CourseFile file = new() { Name = name, Profile = new ElevationProfile([10, 20], RoadNetwork.Haversine(new(40, -75), new(40, east))) };
+            double length = RoadNetwork.Haversine(new(40, -75), new(40, east));
+            CourseFile file = new() { Name = name, Profile = new ElevationProfile([10, 20], length) };
             file.Track.AddRange([new(40, -75), new(40, east)]);
             file.Points.AddRange([new(0, true), new(1, true)]);
-            file.Pins.Add(new CourseFile.SavedPin("Halfway", Constants.Timing.LOCATION_FINISH, 1, new(40, -75), 0, 0, false));
+            file.Pins.Add(new CourseFile.SavedPin("Halfway", Constants.Timing.LOCATION_FINISH, 1, new(40, -75 + (east + 75) * THREE_MILES / length), THREE_MILES, THREE_MILES, false));
             return file.ToGpx();
         }
 

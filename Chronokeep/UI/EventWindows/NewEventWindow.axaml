@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         WindowStartupLocation="CenterScreen"
         Closing="Window_Closing"
         SizeToContent="Height"
-        Width="400"
+        Width="440"
         Topmost="True"
         >
     <Window.Styles>
@@ -96,6 +96,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                                     KeyUp="Keyboard_Up"
                                     Margin="5,10,10,10"
                                     FontSize="16"/>
+            </DockPanel>
+            <DockPanel Margin="10,0,10,0">
+                <TextBlock Text="Time Zone"
+                           Margin="10,10,5,10"
+                           FontSize="16"
+                           Width="80"
+                           TextAlignment="Right"
+                           VerticalAlignment="Center"/>
+                <ComboBox Name="TimeZoneBox"
+                          HorizontalAlignment="Stretch"
+                          Margin="5,10,10,10"
+                          FontSize="14"/>
             </DockPanel>
             <AutoCompleteBox Name="OldEvent"
                              FontSize="16"
