@@ -59,8 +59,8 @@ namespace Chronokeep.Maps
         }
 
         /// <summary>
-        /// Puts a distance's saved segments on a course. Ones that are missing are added, and ones whose distance has changed are
-        /// moved. Nothing's saved.
+        /// Puts a distance's saved segments on a course. Ones that are missing are added, ones whose distance has changed are
+        /// moved, and ones that were removed are taken off. Nothing's saved.
         /// </summary>
         /// <param name="segments">The event's segments. They aren't changed.</param>
         /// <param name="locations">The event's locations.</param>
@@ -79,8 +79,17 @@ namespace Chronokeep.Maps
                 Log.E("Maps.CourseSegments", $"Unable to put segments on a course. {e.Message}");
                 return output;
             }
-            if (2 > file.Track.Count || 0 == course.Count)
+            if (2 > file.Track.Count)
             {
+                return output;
+            }
+            if (0 == course.Count)
+            {
+                if (0 < file.Pins.Count)
+                {
+                    file.Pins.Clear();
+                    output = output with { Gpx = file.ToGpx() };
+                }
                 return output;
             }
             file.UseLocations(locations);

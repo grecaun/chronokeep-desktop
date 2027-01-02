@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Chronokeep.Agents.Changes;
+using Chronokeep.Maps;
 using Chronokeep.Objects;
 using Chronokeep.Timing;
 using static Chronokeep.Constants.Timing;
@@ -107,6 +108,23 @@ namespace Chronokeep.Test.Agents
             Make("remove_segment", new RemoveSegmentArguments("5K", "Halfway"));
             Assert.Empty(Course());
             Assert.Contains("doesn't have any", Refused("remove_segment", new RemoveSegmentArguments("5K", "Halfway")));
+        }
+
+        [AvaloniaFact]
+        public void Removing_the_last_segment_takes_it_off_the_map()
+        {
+            AddLocation("Aid", 2);
+            Make("set_distance_length", new SetLengthArguments("5K", 5, "km"));
+            CourseFile file = new() { Name = "5K" };
+            file.Track.AddRange([new(0, 0), new(0, 5000 / 111195.08)]);
+            Db.SaveCourse(new Course(Race.Identifier, FiveK.Identifier, file.ToGpx()));
+            List<CourseFile.SavedPin> Pins() => CourseFile.FromGpx(Assert.Single(SavedDb.GetCourses(Race.Identifier)).Gpx).Pins;
+            Make("add_segment", Segment("Turn", "Aid", distanceIn: 2));
+            Assert.Single(Pins());
+
+            Make("remove_segment", new RemoveSegmentArguments("5K", "Turn"));
+
+            Assert.Empty(Pins());
         }
 
         [AvaloniaFact]

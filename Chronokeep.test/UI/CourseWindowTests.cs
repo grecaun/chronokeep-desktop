@@ -8,6 +8,7 @@ using Chronokeep.Maps;
 using Chronokeep.Objects;
 using Chronokeep.Test.Maps;
 using Chronokeep.Test.UI.Infrastructure;
+using Chronokeep.Timing.API;
 using Chronokeep.UI.Courses;
 using Chronokeep.UI.MainPages;
 using Chronokeep.UI.Parts;
@@ -1359,6 +1360,52 @@ namespace Chronokeep.Test.UI
             Pump();
             Assert.InRange(SavedAlong(e), change ? 1400 : 999, change ? 1460 : 1001);
             Assert.Equal(SavedAlong(e), SavedAlong(next));
+        }
+
+        private static List<string> PinNames(string gpx) => [.. CourseFile.FromGpx(gpx).Pins.Select(x => x.Name)];
+
+        /// <summary>Whether leaving the page saves its changes doesn't matter, since removing a segment is saved right away.</summary>
+        [AvaloniaTheory]
+        [InlineData(false, false, true)]
+        [InlineData(false, true, true)]
+        [InlineData(false, false, false)]
+        [InlineData(true, false, true)]
+        [InlineData(true, false, false)]
+        public void Removing_segments_takes_them_off_the_map(bool another, bool clear, bool saveOnLeaving)
+        {
+            (Event e, Distance d, int id) = SeedWrongPass();
+            Db.SetAppSetting(Constants.Settings.UPDATE_ON_PAGE_CHANGE, saveOnLeaving ? Constants.Settings.SETTING_TRUE : Constants.Settings.SETTING_FALSE);
+            if (another)
+            {
+                AddSegment(e, d, "Turn", 2, 0.9);
+                Db.SaveCourse(new Course(e.Identifier, d.Identifier,
+                    CourseSegments.Fit(e, d, Db.GetSegments(e.Identifier), Db.GetTimingLocations(e.Identifier), Db.GetCourses(e.Identifier)[0].Gpx).Gpx));
+                Assert.Equal(["Bridge", "Turn"], PinNames(Db.GetCourses(e.Identifier)[0].Gpx).Order());
+            }
+            SegmentsPage page = new(MainWindow, Db);
+            Host(page);
+
+            if (clear)
+            {
+                page.ClearSegments(d.Identifier);
+                Pump();
+                foreach (DialogBox question in OpenDialogs())
+                {
+                    Answer(question, true);
+                }
+            }
+            else
+            {
+                page.RemoveSegment(page.FindControl<ListBox>("SegmentsBox")!.Items.OfType<SegmentPart>().Single(x => x.MySegment.Identifier == id).MySegment);
+            }
+            Pump();
+            page.Closing();
+            Pump();
+
+            string[] left = another ? ["Turn"] : [];
+            Assert.Equal(left, SavedDb.GetSegments(e.Identifier).Select(x => x.Name));
+            Assert.Equal(left, PinNames(Assert.Single(SavedDb.GetCourses(e.Identifier)).Gpx));
+            Assert.Equal(left, PinNames(Assert.Single(CourseUpload.ToSend(Db, e, ["a", "b"]).Courses).Gpx));
         }
     }
 }

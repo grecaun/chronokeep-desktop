@@ -31,9 +31,6 @@ namespace Chronokeep.Timing
     /// </summary>
     internal class WinnerAlarms
     {
-        // Older finishes don't sound, such as ones from a log or that were there when the alarms were turned on.
-        private const int RECENT_MINUTES = 1;
-
         // The event and entry of everyone found so far.
         private readonly HashSet<(int, int)> found = [];
 
@@ -46,7 +43,7 @@ namespace Chronokeep.Timing
             {
                 return output;
             }
-            DateTime recent = RaceClock.Now.AddMinutes(-RECENT_MINUTES);
+            DateTime recent = Alarm.Recent;
             foreach (TimeResult winner in Winners(theEvent, distances, database.GetFinishTimes(theEvent.Identifier)))
             {
                 if (winner.SystemTime > recent && found.Add((theEvent.Identifier, winner.EventSpecificId)))

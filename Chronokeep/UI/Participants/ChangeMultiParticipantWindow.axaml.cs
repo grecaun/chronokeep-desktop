@@ -85,8 +85,21 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow, IHoldsEdit
 
     private void Save(List<(Participant Person, int Distance)> changed)
     {
-        database.UpdateParticipants([.. changed.Select(x => x.Person)]);
-        int kept = changed.Count(x => x.Person.EventSpecific.DistanceIdentifier != x.Distance);
+        List<(Participant Person, int Distance)> waiting = changed;
+        int before;
+        // Someone in two distances can't move into the second one until their other entry has left it.
+        do
+        {
+            before = waiting.Count;
+            foreach ((Participant person, int distance) in waiting)
+            {
+                person.EventSpecific.DistanceIdentifier = distance;
+            }
+            database.UpdateParticipants([.. waiting.Select(x => x.Person)]);
+            waiting = waiting.FindAll(x => x.Person.EventSpecific.DistanceIdentifier != x.Distance);
+        }
+        while (waiting.Count > 0 && waiting.Count < before);
+        int kept = waiting.Count(x => !IsSwap(x, waiting));
         if (kept > 0)
         {
             DialogBox.AsyncShow($"{kept} {(kept == 1 ? "person wasn't" : "people weren't")} changed because the distance already has the same person with the same bib.");
@@ -94,6 +107,23 @@ public partial class ChangeMultiParticipantWindow : ChronokeepWindow, IHoldsEdit
         TimingWorker.Recalculate(database, theEvent!.Identifier);
         window.NetworkClearResults();
         window.NotifyTimingWorker();
+    }
+
+    /// <summary>
+    /// Whether someone only trades distances with their own other entries, which leaves them in the same distances as before.
+    /// </summary>
+    private static bool IsSwap((Participant Person, int Distance) moving, List<(Participant Person, int Distance)> waiting)
+    {
+        List<(Participant Person, int Distance)> own = waiting.FindAll(x => x.Person.PersonKey() == moving.Person.PersonKey() && x.Person.Bib == moving.Person.Bib);
+        int from = moving.Person.EventSpecific.DistanceIdentifier;
+        int next = moving.Distance;
+        for (int i = 0; i < own.Count && next != from; i++)
+        {
+            int index = own.FindIndex(x => x.Person.EventSpecific.DistanceIdentifier == next);
+            if (index < 0) break;
+            next = own[index].Distance;
+        }
+        return next == from;
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)

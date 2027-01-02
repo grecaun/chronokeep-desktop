@@ -156,6 +156,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Chips that aren't linked to a bib don't get results anymore, since they're almost always stray. Their reads are still saved, and are scored if the chip is linked to a bib. Events that were already scored keep theirs until they're recalculated.</li>
                             <li>AI agents can change the event that's open when you let them, such as moving several people to another distance, adding a missed time, ignoring reads or fixing the start time. It's off until you turn on Let AI Agents Make Changes on the Settings page, and everything they change is written to ai-changes.log in the Data folder. See <a href="agents.html#changes">What Agents Can Change</a>. Let AI Agents Check Results is now called Let AI Agents View Events.</li>
                             <li>AI agents can list everyone who hasn't finished and who was near them, and see an event's time zone, course maps and what hasn't been uploaded and why. Bibs read on the course or at the finish that aren't anyone's are pointed out, and chips that aren't linked to a bib are listed together.</li>
+                            <li>Bib and chip alarms don't sound for reads from more than a minute ago. It was 5 minutes before.</li>
                             <li>Several people's distances can be changed at once from the results on the Timing page, by selecting them, right-clicking and choosing Edit. The window, which the Participants page uses too, has a row for each distance they're in, so each can be switched to a different one. Selected results stay selected as new ones come in.</li>
                         </ul>
                         <h5>Fixes</h5>
@@ -169,6 +170,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                             <li>Fixed an issue where a result the website doesn't accept kept the ones sent with it from being marked as uploaded.</li>
                             <li>Fixed an issue where macOS said Chronokeep was damaged and wouldn't open it. The first time you open it, macOS may still ask you to allow it in System Settings, under Privacy &amp; Security.</li>
                             <li>Fixed an issue where an old result could stay after a change, such as ignoring a read or switching someone's distance, that was made while results were being worked out.</li>
+                            <li>Fixed an issue where auto upload didn't show that the connection was lost when the only results left were ones that aren't uploaded, such as from a distance that's switched off.</li>
+                            <li>Fixed an issue where removing a distance's last segment left it on the course map sent to the results website.</li>
                         </ul>
                         <hr>
                         <h3 class="text-center" id="v2.0.0">v2.0.0</h3>

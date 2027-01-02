@@ -439,6 +439,49 @@ namespace Chronokeep.Test.UI
                 SavedDb.GetParticipants(e.Identifier).Select(p => (p.FirstName, p.Distance)).Order());
         }
 
+        [AvaloniaTheory]
+        [InlineData("5K", "10K", "10K", "Half")]
+        [InlineData("10K", "5K", "5K", "Half")]
+        [InlineData("5K", "10K", "10K", "5K")]
+        public void Change_multiple_moves_someone_in_two_distances_in_any_order(string from, string to, string otherFrom, string otherTo)
+        {
+            AllowDialogs();
+            (Event e, Distance fiveK, Distance tenK) = SeedRace();
+            AddDistance(e.Identifier, "Half");
+            AddParticipant(e.Identifier, fiveK, "", first: "Ann");
+            AddParticipant(e.Identifier, tenK, "", first: "Ann");
+            ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, Db.GetParticipants(e.Identifier)));
+            Dictionary<string, DistanceSwitchPart> rows = Rows(window).ToDictionary(r => Find<TextBlock>(r, "DistanceName").Text!);
+            Pick(rows[from], to);
+            Pick(rows[otherFrom], otherTo);
+
+            Click(Find<Button>(window, "Change"));
+            Pump();
+
+            Assert.Empty(OpenDialogs());
+            string[] expected = [.. new[] { to, otherTo }.Order()];
+            Assert.Equal(expected, SavedDb.GetParticipants(e.Identifier).Select(p => p.Distance).Order());
+            Assert.Equal(expected, Db.GetParticipants(e.Identifier).Select(p => p.Distance).Order());
+        }
+
+        [AvaloniaFact]
+        public void Change_multiple_says_when_someone_is_already_in_the_distance()
+        {
+            AllowDialogs();
+            (Event e, Distance fiveK, Distance tenK) = SeedRace();
+            AddParticipant(e.Identifier, fiveK, "", first: "Ann");
+            List<Participant> chosen = Db.GetParticipants(e.Identifier);
+            AddParticipant(e.Identifier, tenK, "", first: "Ann");
+            ChangeMultiParticipantWindow window = Show(new ChangeMultiParticipantWindow(MainWindow, Db, chosen));
+            Pick(Rows(window)[0], "10K");
+
+            Click(Find<Button>(window, "Change"));
+            Pump();
+
+            Assert.Contains("1 person wasn't changed", DialogText(Assert.Single(OpenDialogs())));
+            Assert.Equal(["10K", "5K"], SavedDb.GetParticipants(e.Identifier).Select(p => p.Distance).Order());
+        }
+
         [AvaloniaFact]
         public void Change_multiple_with_nothing_picked_doesnt_work_out_results_again()
         {

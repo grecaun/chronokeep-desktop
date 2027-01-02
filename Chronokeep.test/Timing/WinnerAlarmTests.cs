@@ -51,6 +51,43 @@ namespace Chronokeep.Test.Timing
         }
 
         [Theory]
+        [InlineData(TimingConstants.EVENT_TYPE_DISTANCE)]
+        [InlineData(TimingConstants.EVENT_TYPE_TIME)]
+        [InlineData(TimingConstants.EVENT_TYPE_BACKYARD_ULTRA)]
+        public void Bib_and_chip_alarms_only_sound_for_reads_from_the_last_minute(int type)
+        {
+            StartedRecently(e => e.EventType = type);
+            Distance d = AddRaceDistance();
+            Finish(d, "1", 1.5);
+            Finish(d, "2", 0.5);
+            Finish("3", 1.5);
+            Finish("4", 0.5);
+            Alarm.ClearAlarms();
+            Alarm.AddAlarms([new(1, "1", "", true, 0), new(2, "2", "", true, 0), new(3, "", Chip("3"), true, 0), new(4, "", Chip("4"), true, 0)]);
+            try
+            {
+                switch (type)
+                {
+                    case TimingConstants.EVENT_TYPE_TIME:
+                        ProcessTime();
+                        break;
+                    case TimingConstants.EVENT_TYPE_BACKYARD_ULTRA:
+                        ProcessBackyard();
+                        break;
+                    default:
+                        ProcessDistance();
+                        break;
+                }
+            }
+            finally
+            {
+                Alarm.ClearAlarms();
+            }
+
+            Assert.Equal([("", Chip("4")), ("2", "")], FakeWindow.Alarms.Distinct().Order());
+        }
+
+        [Theory]
         [InlineData(false, new[] { "1", "2", "3", "4" })]
         [InlineData(true, new[] { "1", "2", "4" })]
         public void Overall_winners_only_count_in_their_age_group_when_double_dipping(bool doubleDip, string[] expected)

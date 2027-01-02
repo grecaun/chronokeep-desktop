@@ -133,7 +133,8 @@ namespace Chronokeep.Timing.API
         /// Uploads results in batches. <paramref name="progress"/> is told how many of the results have
         /// been worked through after each batch, out of results.Count.
         /// </summary>
-        public static async Task UploadResults(
+        /// <returns>True if the website was sent any, whether or not it answered. Some are never uploaded.</returns>
+        public static async Task<bool> UploadResults(
             List<TimeResult> results,
             ApiObject api,
             string[] eventIds,
@@ -159,6 +160,7 @@ namespace Chronokeep.Timing.API
             }
             AppSetting uniqueId = database.GetAppSetting(Constants.Settings.PROGRAM_UNIQUE_MODIFIER)!;
             string uniquePad = uniqueId.Value;
+            bool output = false;
             Log.D("API.APIController", $"Attempting to upload {results.Count} results.");
             if (ApiLock.TryEnter(3000))
             {
@@ -166,7 +168,7 @@ namespace Chronokeep.Timing.API
                 {
                     if (isUploading)
                     {
-                        return;
+                        return output;
                     }
                     isUploading = true;
                 }
@@ -224,6 +226,7 @@ namespace Chronokeep.Timing.API
                         }
                     }
                     if (upRes.Count == 0) continue;
+                    output = true;
                     Rescore.RecordSent(theEvent.Identifier, recorded);
                     try
                     {
@@ -242,7 +245,7 @@ namespace Chronokeep.Timing.API
                     Log.D("API.APIController", $"Total: {total} Count: {response.Count}");
                     // Compare with what was sent, not the batch size: skipped results would never match.
                     if (response.Count != upRes.Count) continue;
-                    if (LinkChanged(theEvent, api, eventIds, database)) return;
+                    if (LinkChanged(theEvent, api, eventIds, database)) return output;
                     MarkSent(theEvent, database, sent, tr => new ApiResult(theEvent, tr, waveStartTimes.GetValueOrDefault(tr.RealDistanceName, start), uniquePad));
                 }
                 int leftovers = results.Count - (loops * Constants.Timing.API_LOOP_COUNT);
@@ -287,6 +290,7 @@ namespace Chronokeep.Timing.API
                     {
                         if (upRes.Count > 0)
                         {
+                            output = true;
                             response = await ApiHandlers.UploadResults(api, eventIds[0], eventIds[1], upRes);
                         }
                     }
@@ -310,7 +314,7 @@ namespace Chronokeep.Timing.API
                     Log.D("API.APIController", $"Upload finished. Count total: {total}");
                 }
                 if (!loopError) progress?.Invoke(results.Count);
-                if (!loopError && controller != null)
+                if (output && !loopError && controller != null)
                 {
                     controller.Errors = 0;
                 }
@@ -335,6 +339,7 @@ namespace Chronokeep.Timing.API
                     throw new Exception("error grabbing lock to signal completion");
                 }
             }
+            return output;
         }
 
         // What was sent for a result, to tell if it changed since. Being marked finished sends a DNF with it.
@@ -562,12 +567,13 @@ namespace Chronokeep.Timing.API
                             }
                         }
                         //Log.D("Timing.API.APIController", $"We are {(!upload ? "not " : "")}able to upload right now.");
+                        bool sent = false;
                         if (results.Count > 0 && upload)
                         {
-                            await UploadResults(results, api, eventIds, database, this, mainWindow, theEvent);
+                            sent = await UploadResults(results, api, eventIds, database, this, mainWindow, theEvent);
                             mainWindow.UpdateTiming();
                         }
-                        else // KeepAlive check
+                        if (!sent) // KeepAlive check
                         {
                             try
                             {

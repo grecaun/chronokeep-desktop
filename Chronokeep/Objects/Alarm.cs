@@ -26,6 +26,9 @@ namespace Chronokeep.Objects
 {
     public class Alarm(int identifier, string bib, string chip, bool enabled, int sound) : IEquatable<Alarm>, IComparable<Alarm>
     {
+        // Older reads don't sound, such as ones from a log or that were downloaded late.
+        private const int RECENT_MINUTES = 1;
+
         private static readonly List<Alarm> Alarms = [];
         private static readonly Dictionary<string, Alarm> BibAlarms = [];
         private static readonly Dictionary<string, Alarm> ChipAlarms = new(ChipMatch.Comparer);
@@ -37,6 +40,9 @@ namespace Chronokeep.Objects
         // Any number not assigned to a sound (1-5 currently) is assumed to be the default.
         public int AlarmSound { get; set; } = sound;
         private static Lock ListMtx { get; } = new();
+
+        /// <summary>Reads and finishes have to be after this, in the race's time, to sound an alarm.</summary>
+        public static DateTime Recent => RaceClock.Now.AddMinutes(-RECENT_MINUTES);
 
         public static void SaveAlarms(int eventId, IdbInterface database)
         {

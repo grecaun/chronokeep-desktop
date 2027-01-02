@@ -54,6 +54,8 @@ public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
     private readonly Dictionary<int, List<Segment>> allSegments = [];
     // Saved segments that copies on the page take the place of. They're removed when the copies are saved.
     private readonly List<Segment> replacedSegments = [];
+    // The saved segments before any were removed, or null if the course maps have been changed to match since.
+    private List<Segment>? beforeRemoving;
     // Courses copied from another distance, by the distance they're for. They're saved with the segments.
     private readonly Dictionary<int, Course> copiedCourses = [];
     // Loops that aren't saved yet get an identifier below this, so the points in them can say which loop they're in.
@@ -308,6 +310,7 @@ public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
             segments.RemoveAll(x => ReferenceEquals(x, seg) || (seg.Identifier > 0 && x.Identifier == seg.Identifier));
             if (seg.Identifier > 0)
             {
+                beforeRemoving ??= SavedSegments();
                 database.RemoveSegment(seg);
                 updateTimingWorker = true;
             }
@@ -327,6 +330,7 @@ public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
         allSegments[distanceId].Clear();
         if (saved.Count > 0)
         {
+            beforeRemoving ??= SavedSegments();
             database.RemoveSegments(saved);
             updateTimingWorker = true;
         }
@@ -356,14 +360,17 @@ public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
         return shown;
     }
 
+    // Copies, since saving changes the ones in memory.
+    private List<Segment> SavedSegments() => [.. database.GetSegments(theEvent!.Identifier).Select(x => x.Clone())];
+
     /// <summary>
     /// Saves new segments and segments whose values differ from the database. Only an actual change
     /// marks results for recalculation, so leaving the page without edits doesn't clear results.
     /// </summary>
     private void UpdateDatabase()
     {
-        // Copies, since saving changes the ones in memory.
-        List<Segment> before = [.. database.GetSegments(theEvent!.Identifier).Select(x => x.Clone())];
+        List<Segment> before = beforeRemoving ?? SavedSegments();
+        beforeRemoving = null;
         // The copies can be at the same places as the segments they replace, so those go first.
         if (replacedSegments.Count > 0)
         {
@@ -671,6 +678,12 @@ public partial class SegmentsPage : UserControl, IMainPage, IHoldsEdits
             {
                 DialogBox.AsyncShow($"Your finish line has one or more segments beyond the maximum number it supports ({theEvent!.FinishMaxOccurrences - 1}).  These will not be added. Update locations and max occurrences to fix this.");
             }
+        }
+        // Removing a segment is saved right away, even when leaving the page doesn't save anything else.
+        if (beforeRemoving != null)
+        {
+            UpdateCourseMaps(beforeRemoving);
+            beforeRemoving = null;
         }
         if (!updateTimingWorker) return;
         TimingWorker.Recalculate(database, theEvent!.Identifier);

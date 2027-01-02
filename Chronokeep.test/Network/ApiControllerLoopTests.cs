@@ -181,6 +181,24 @@ namespace Chronokeep.Test.Network
         }
 
         [Fact]
+        public void Only_results_that_never_upload_being_left_still_checks_the_apis_health()
+        {
+            LinkedEvent();
+            theEvent.UploadSpecific = true;
+            Db.UpdateEvent(theEvent);
+            PlacedFinisher("1", 1);
+            server.Responder = request => request.Path.Contains("health") ? (HttpStatusCode.InternalServerError, """{"message":"down"}""") : (HttpStatusCode.OK, "{}");
+
+            ApiController controller = Start();
+
+            Assert.True(WaitFor(() => controller.Errors >= 2), "The lost connection wasn't counted.");
+            Assert.Equal(0, Requests("results/add"));
+            Assert.Single(Db.GetNonUploadedResults(theEvent.Identifier));
+            server.Responder = _ => (HttpStatusCode.OK, "{}");
+            Assert.True(WaitFor(() => controller.Errors == 0), "A healthy check didn't clear the errors.");
+        }
+
+        [Fact]
         public void Uploads_pause_while_recalculating()
         {
             LinkedEvent();
